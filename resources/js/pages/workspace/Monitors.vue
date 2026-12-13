@@ -318,7 +318,7 @@ const planLine = computed(() =>
               length: String(props.monitors.length),
               limit: String(props.limit),
           })
-        : trans(':length of :limit monitors on your plan.', {
+        : trans(':length of :limit monitors used.', {
               length: String(props.monitors.length),
               limit: String(props.limit),
           }),
@@ -330,7 +330,7 @@ const fullTitle = computed(() =>
             ? trans('This install allows :limit monitors', {
                   limit: String(props.limit),
               })
-            : trans('Your plan includes :limit monitors', {
+            : trans('Your workspace can have :limit monitors', {
                   limit: String(props.limit),
               })
         : undefined,
@@ -576,7 +576,7 @@ onBeforeUnmount(() => {
                     v-else-if="limit === 0"
                     class="mt-4 text-[13px]/5 text-fg-muted"
                 >
-                    {{ $t('Monitors come with every plan.') }}
+                    {{ $t('Set up billing to add monitors.') }}
                 </p>
             </div>
 

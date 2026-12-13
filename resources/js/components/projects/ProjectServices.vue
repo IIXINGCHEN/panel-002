@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
-import { computed } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
 import {
@@ -16,6 +16,7 @@ import {
     nodeLogo,
     nodeSoftware,
 } from './format';
+import { useTableLabels } from '@/lib/tableLabels';
 import NodeMenuItems from './NodeMenuItems.vue';
 import type { Member, NodeLink, ProjectLink, ProjectNode } from './types';
 
@@ -106,13 +107,18 @@ const head =
     'p-0 text-left text-[12px]/4 font-medium whitespace-nowrap text-fg-tertiary';
 const pill =
     'rounded-[5px] border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] px-1.5 py-0.5 font-ui-mono text-[10.5px]/4 whitespace-nowrap dark:border-[#323232] dark:bg-[#202020]';
+
+useTableLabels(useTemplateRef<HTMLTableElement>('table'));
 </script>
 
 <template>
     <div
-        class="overflow-x-auto rounded-[10px] border-[0.5px] border-edge-card bg-surface-main shadow-card"
+        class="dash-table dash-table-bare overflow-x-auto rounded-[10px] border-[0.5px] border-edge-card bg-surface-main shadow-card"
     >
-        <table class="w-full min-w-[1000px] border-separate border-spacing-0">
+        <table
+            ref="table"
+            class="w-full min-w-[1000px] border-separate border-spacing-0"
+        >
             <thead>
                 <tr
                     class="h-9 bg-[#f6f6f6] dark:bg-[#1b1b1b] [&>th]:border-b-[0.5px] [&>th]:border-edge-tabs"

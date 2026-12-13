@@ -63,7 +63,8 @@ test('a new person gets an account and a workspace', function () {
     expect($user->email_verified_at)->not->toBeNull()
         ->and($user->name)->toBe('Ada Lovelace')
         ->and($user->ownedWorkspaces()->count())->toBe(1)
-        ->and($user->socialAccounts()->where('provider', 'google')->value('provider_id'))->toBe('123');
+        ->and($user->socialAccounts()->where('provider', 'google')->value('provider_id'))->toBe('123')
+        ->and($user->dashboard_design)->toBe('new');
 });
 
 test('an existing account with the same email is linked, then found by the link', function () {
@@ -72,7 +73,8 @@ test('an existing account with the same email is linked, then found by the link'
 
     $this->get('/auth/github/callback');
     $this->assertAuthenticatedAs($user);
-    expect(SocialAccount::count())->toBe(1);
+    expect(SocialAccount::count())->toBe(1)
+        ->and($user->refresh()->dashboard_design)->toBeNull();
 
     auth()->logout();
     returnsFrom('github', providerUser('new@example.com', id: '42'));

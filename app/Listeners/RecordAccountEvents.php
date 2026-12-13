@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Models\AccountEvent;
 use App\Models\User;
 use App\Support\Admin\Impersonation;
+use App\Support\Audit\WorkspaceSignIns;
 use App\Support\Auth\GoogleTeamAccess;
 use App\Support\Auth\PasskeySignIn;
 use App\Support\Auth\SessionCutoff;
@@ -110,6 +111,8 @@ class RecordAccountEvents
 
             return;
         }
+
+        WorkspaceSignIns::forget($request);
 
         $firstStep = $method;
         $twoFactor = false;

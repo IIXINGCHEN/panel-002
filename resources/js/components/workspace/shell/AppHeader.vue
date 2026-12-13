@@ -7,7 +7,11 @@ import { useAutoCrumbs } from '@/components/workspace/shell/useAutoCrumbs';
 import { useCommandPalette } from '@/composables/useCommandPalette';
 import { useDashShell } from '@/composables/useDashShell';
 
-const { menu = true } = defineProps<{ menu?: boolean }>();
+const { menu = true, inPanel = false } = defineProps<{
+    menu?: boolean;
+    /** At the top of the new dashboard's panel: the top bar has the workspace, menu and search. */
+    inPanel?: boolean;
+}>();
 
 const emit = defineEmits<{ menu: [] }>();
 
@@ -23,10 +27,15 @@ const iconButton =
 
 <template>
     <header
-        class="flex h-14 shrink-0 items-center gap-2.5 border-b-[0.5px] border-edge bg-surface-main pr-4 pl-5 font-ui max-lg:pl-3"
+        class="flex shrink-0 items-center gap-2.5 border-b-[0.5px] border-edge bg-surface-main pr-4 font-ui"
+        :class="
+            inPanel
+                ? 'h-12 pl-5 max-lg:pl-4 max-sm:h-auto max-sm:min-h-12 max-sm:flex-wrap max-sm:gap-y-2 max-sm:py-2'
+                : 'h-14 pl-5 max-lg:pl-3'
+        "
     >
         <button
-            v-if="menu"
+            v-if="menu && !inPanel"
             type="button"
             class="-ml-1 lg:hidden"
             :class="iconButton"
@@ -39,8 +48,12 @@ const iconButton =
             :aria-label="$t('Breadcrumb')"
             class="flex min-w-0 items-center gap-2.5 overflow-hidden"
         >
-            <WorkspaceMenu variant="crumb" class="shrink-0" />
-            <DashBreadcrumb :crumbs="crumbs" class="max-sm:hidden" />
+            <WorkspaceMenu v-if="!inPanel" variant="crumb" class="shrink-0" />
+            <DashBreadcrumb
+                :crumbs="crumbs"
+                :leading="!inPanel"
+                :class="{ 'max-sm:hidden': !inPanel }"
+            />
         </nav>
         <div
             id="dash-header-meta"
@@ -49,9 +62,10 @@ const iconButton =
         <span class="min-w-0 flex-1" />
         <div
             id="dash-header-actions"
-            class="flex shrink-0 items-center gap-2 empty:hidden max-sm:min-w-0 max-sm:shrink max-sm:[scrollbar-width:none] max-sm:overflow-x-auto"
+            class="flex shrink-0 items-center gap-2 empty:hidden max-sm:min-w-0 max-sm:shrink max-sm:flex-wrap"
         />
         <button
+            v-if="!inPanel"
             type="button"
             class="md:hidden"
             :class="iconButton"

@@ -298,12 +298,12 @@ function output(job: ConsoleJob): string[] {
                     >
                         <div class="flex max-w-md flex-col gap-1.5">
                             <h2 class="text-base font-semibold">
-                                {{ $t('The console needs a plan') }}
+                                {{ $t('The console is paused') }}
                             </h2>
                             <p class="text-[13px]/5 text-fg-muted">
                                 {{
                                     $t(
-                                        ':displayName keeps running as it is. Choose a plan to run commands in it again.',
+                                        ':displayName keeps running as it is. Billing needs attention before you can run commands in it again.',
                                         { displayName },
                                     )
                                 }}
@@ -313,7 +313,7 @@ function output(job: ConsoleJob): string[] {
                             v-if="upgrade"
                             :href="upgrade.href"
                             class="ds-raised-button text-[13px]!"
-                            >{{ $t('Choose a plan') }}</Link
+                            >{{ $t('Open billing') }}</Link
                         >
                     </div>
 

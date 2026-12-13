@@ -138,6 +138,11 @@ class Workspace extends Model
 
     protected static function booted(): void
     {
+        // Its service accounts are only ever its own: they go with it.
+        static::deleting(function (Workspace $workspace): void {
+            User::query()->where('service_for_workspace_id', $workspace->id)->delete();
+        });
+
         static::saving(function (Workspace $workspace): void {
             if (! $workspace->isDirty('trial_ends_at') || $workspace->trial_ends_at === null) {
                 return;
@@ -207,7 +212,8 @@ class Workspace extends Model
 
     public function satisfiesTwoFactor(User $user, ?Request $request = null): bool
     {
-        if (! $this->require_two_factor || $user->two_factor_confirmed_at !== null) {
+        // A service account never signs in, so there's no sign-in to protect: its keys are its only way in.
+        if (! $this->require_two_factor || $user->two_factor_confirmed_at !== null || $user->service_for_workspace_id === $this->id) {
             return true;
         }
 
@@ -578,6 +584,8 @@ class Workspace extends Model
             'machineCount' => $machineCount,
             'machineLimit' => $limit,
             'canAddMachine' => $limit === null || $machineCount < $limit,
+            // Open: it can deploy, run commands and change things. Not the same as having a plan.
+            'active' => $this->isActive(),
             'contract' => $billing['contract'],
             ...(Edition::selfHosted() ? ['selfHosted' => true] : []),
         ];

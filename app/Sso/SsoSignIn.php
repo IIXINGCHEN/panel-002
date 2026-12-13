@@ -213,7 +213,7 @@ final class SsoSignIn
             'email' => $profile->email,
             'password' => Str::random(64),
         ]);
-        $user->forceFill(['email_verified_at' => now(), 'signup_source' => ['source' => 'sso']])->save();
+        $user->forceFill(['email_verified_at' => now(), 'signup_source' => ['source' => 'sso'], 'dashboard_design' => User::NEW_ACCOUNT_DASHBOARD])->save();
 
         return $user;
     }

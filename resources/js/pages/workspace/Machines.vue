@@ -1588,7 +1588,7 @@ function formatBytes(bytes: number | undefined): string {
                 </td>
             </tr>
 
-            <tr v-else class="bg-[#f7f7f7] dark:bg-[#151515]">
+            <tr v-else class="bg-surface-card-footer">
                 <DashTd first :height="43.5">
                     <span class="font-medium tracking-[-0.01em]">{{
                         totals.count === 1

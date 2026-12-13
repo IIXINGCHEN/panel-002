@@ -24,4 +24,4 @@ Pick a new name, take out the ServerOS logo and other brand assets, and don't po
 
 ## Asking
 
-Not sure, or want permission for something above? Email [liam@serveros.com](mailto:liam@serveros.com).
+Not sure, or want permission for something above? Email [dylan@serveros.com](mailto:dylan@serveros.com).

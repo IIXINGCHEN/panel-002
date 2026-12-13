@@ -15,6 +15,7 @@ const badge = computed(() => planBadge(billing));
 
 <template>
     <span
+        v-if="badge"
         class="inline-flex shrink-0 items-center rounded-[4px] border font-body font-medium tracking-[0.08em] whitespace-nowrap uppercase"
         :class="[
             planBadgeTones[badge.tone],

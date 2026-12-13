@@ -1017,19 +1017,22 @@ function resize(): void {
                 </dl>
                 <div
                     v-if="machine.facts?.interfaces?.length"
-                    class="flex flex-col"
+                    class="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-6"
                 >
-                    <span class="text-[12px]/4 text-fg-tertiary">{{
-                        $t('Network interfaces')
-                    }}</span>
+                    <span
+                        class="col-span-2 pb-1 text-[12px]/4 text-fg-tertiary"
+                        >{{ $t('Network interfaces') }}</span
+                    >
                     <span
                         v-for="network in machine.facts.interfaces"
                         :key="network.name"
-                        class="flex gap-3 border-b-[0.5px] border-edge-row py-1.5 font-ui-mono text-[12px]/4 last:border-b-0"
+                        class="col-span-2 grid grid-cols-subgrid border-b-[0.5px] border-edge-row py-2 font-ui-mono text-[12px]/4 last:border-b-0"
                     >
-                        <span class="w-20 shrink-0 text-fg-secondary">{{
-                            network.name
-                        }}</span>
+                        <span
+                            class="truncate text-fg-secondary"
+                            :title="network.name"
+                            >{{ network.name }}</span
+                        >
                         <span class="min-w-0 truncate text-fg-tertiary">{{
                             network.addresses.join(', ') || $t('No address')
                         }}</span>

@@ -229,13 +229,14 @@ test('the dashboard asks for no plan on a self-hosted install', function () {
     expect($pageGroups())->not->toContain('plan')
         ->and($guideGroups())->not->toContain('plan');
 
+    // Nor where something bills workspaces: what's charged for is servers, so there's no plan to pick.
     app(Extensions::class)->setUpgradeLink(new UpgradeLink(label: 'Billing', route: 'workspace.settings.general'));
 
     $this->actingAs($workspace->owner)->get(selfHostedUrl($workspace, 'setup'))
         ->assertInertia(fn (Assert $page) => $page->component('workspace/SetupGuide')
-            ->where('guide.groups', fn ($groups) => collect($groups)->pluck('key')->contains('plan'))
+            ->where('guide.groups', fn ($groups) => ! collect($groups)->pluck('key')->contains('plan'))
             ->missing('workspace.billing.selfHosted'));
-    expect($guideGroups())->toContain('plan');
+    expect($guideGroups())->not->toContain('plan');
 
     selfHostedInstall();
 

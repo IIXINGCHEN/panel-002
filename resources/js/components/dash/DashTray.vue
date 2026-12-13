@@ -9,12 +9,15 @@ const {
     meta = null,
     as = 'section',
     panelClass = '',
+    stacked = false,
 } = defineProps<{
     icon?: FilledIconName;
     title?: string;
     meta?: string | null;
     as?: string;
     panelClass?: string;
+    /** Puts the meta on its own line under the title, for a sentence too long to sit beside it. */
+    stacked?: boolean;
 }>();
 
 const slots = defineSlots<{
@@ -37,30 +40,54 @@ const titled = computed(() => title !== '' || slots.title !== undefined);
     >
         <header
             class="flex min-h-[43px] min-w-0 items-center gap-[9px] pt-3 pr-[11px] pb-[11px] pl-[13px]"
+            :class="{ 'max-sm:flex-wrap max-sm:gap-y-3': stacked }"
         >
-            <slot name="icon">
-                <FilledIcon
-                    v-if="icon"
-                    :name="icon"
-                    :size="15"
-                    class="text-fg-muted"
-                />
-            </slot>
-            <h2
-                v-if="titled"
-                :id="headingId"
-                class="min-w-0 shrink-0 truncate text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
-            >
-                <slot name="title">{{ title }}</slot>
-            </h2>
             <span
-                v-if="$slots.meta || meta"
-                class="min-w-0 truncate text-[13px]/5 tracking-[-0.005em] text-fg-muted"
+                v-if="icon || $slots.icon"
+                class="flex h-5 shrink-0 items-center"
+                :class="{ 'self-start': stacked }"
             >
-                <slot name="meta">{{ meta }}</slot>
+                <slot name="icon">
+                    <FilledIcon
+                        v-if="icon"
+                        :name="icon"
+                        :size="15"
+                        class="text-fg-muted"
+                    />
+                </slot>
             </span>
-            <span class="grow" />
-            <slot name="actions" />
+            <div
+                class="flex min-w-0"
+                :class="
+                    stacked
+                        ? 'flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-24px)]'
+                        : 'items-center gap-[9px]'
+                "
+            >
+                <h2
+                    v-if="titled"
+                    :id="headingId"
+                    class="min-w-0 shrink-0 truncate text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
+                    :class="{ 'max-w-full': stacked }"
+                >
+                    <slot name="title">{{ title }}</slot>
+                </h2>
+                <span
+                    v-if="$slots.meta || meta"
+                    class="min-w-0 text-[13px]/5 tracking-[-0.005em] text-fg-muted"
+                    :class="stacked ? 'text-pretty' : 'truncate'"
+                >
+                    <slot name="meta">{{ meta }}</slot>
+                </span>
+            </div>
+            <span v-if="!stacked" class="grow" />
+            <div
+                v-if="stacked && $slots.actions"
+                class="flex shrink-0 items-center gap-[9px] max-sm:w-full max-sm:pl-6"
+            >
+                <slot name="actions" />
+            </div>
+            <slot v-else name="actions" />
         </header>
         <div
             class="flex min-h-0 grow flex-col overflow-hidden rounded-[10px] border-[0.5px] border-edge-tray-panel bg-surface-tray-panel shadow-[0_-0.5px_0_var(--dash-tray-panel-lip)]"

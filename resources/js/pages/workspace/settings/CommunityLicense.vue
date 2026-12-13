@@ -23,6 +23,7 @@ const featureLabels: Record<string, string> = {
     custom_domains: 'Your own domains',
     own_log_storage: 'Your own log storage',
     fleet_status_page: 'A status page for every machine',
+    evidence_packs: 'Evidence packs for SOC 2 and ISO 27001',
 };
 
 const imageName = computed(() => props.image.replace(/:[^:/]+$/, ''));

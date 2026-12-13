@@ -271,7 +271,7 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
 
                 <div class="relative">
                     <pre
-                        class="overflow-x-auto rounded-lg border border-(--ds-border) bg-(--ds-field) px-3.5 py-3 font-ui-mono text-[12px]/5"
+                        class="overflow-x-auto rounded-lg border border-(--ds-border) bg-(--ds-field) py-3 pr-11 pl-3.5 font-ui-mono text-[12px]/5 max-sm:break-all max-sm:whitespace-pre-wrap"
                         >{{ example }}</pre>
                     <button
                         type="button"

@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Auth\SocialLoginController;
+use App\Http\Controllers\Settings\AppearanceController;
 use App\Http\Controllers\Settings\AvatarController;
+use App\Http\Controllers\Settings\DashboardDesignController;
 use App\Http\Controllers\Settings\McpTermsController;
 use App\Http\Controllers\Settings\NavLayoutController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -45,10 +47,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
-    Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
+    Route::get('settings/appearance', AppearanceController::class)->name('appearance.edit');
     Route::put('settings/appearance/navigation', NavLayoutController::class)
         ->middleware('throttle:30,1')
         ->name('nav-layout.update');
+    Route::put('settings/appearance/dashboard', DashboardDesignController::class)
+        ->middleware('throttle:30,1')
+        ->name('dashboard-design.update');
 
     Route::post('settings/mcp-terms', McpTermsController::class)
         ->middleware('throttle:10,1')

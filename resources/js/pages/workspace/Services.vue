@@ -61,6 +61,7 @@ import { usePagination } from '@/composables/usePagination';
 import { useWhenVisible } from '@/composables/useWhenVisible';
 import { describe, errorMessage, jobReason } from '@/lib/errors';
 import { toast } from '@/lib/toast';
+import IconTip from '@/components/workspace/IconTip.vue';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import machinesRoutes from '@/routes/workspace/machines';
 import type { Workspace, WorkspaceAccess } from '@/types';
@@ -100,6 +101,34 @@ const deployTargets = computed(() =>
         ? props.machines.filter(isOnline)
         : [],
 );
+
+// Why Deploy service is off, so hovering it says what to do instead of nothing.
+const deployBlocked = computed<{ label: string; hint: string } | null>(() => {
+    if (deployTargets.value.length) return null;
+    if (!canManage.value) {
+        return {
+            label: trans('Your role can’t deploy here'),
+            hint: trans('Ask an owner or admin of the workspace.'),
+        };
+    }
+    if (!props.deployEnabled) {
+        return {
+            label: trans('Deploying isn’t set up on this panel yet'),
+            hint: trans('The panel needs its daemon gateway to send commands.'),
+        };
+    }
+    const machines = props.machines;
+
+    return {
+        label: trans('Deploying needs a machine that is online'),
+        hint:
+            machines.length === 1
+                ? trans(':name is offline', { name: machines[0].name })
+                : trans(':count are offline', {
+                      count: String(machines.length),
+                  }),
+    };
+});
 
 const waitingForScan = computed(() => props.machines.some((m) => !m.scanned));
 
@@ -651,17 +680,32 @@ onBeforeUnmount(() => {
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
+            <IconTip
+                v-else-if="deployBlocked"
+                :label="deployBlocked.label"
+                :hint="deployBlocked.hint"
+                align="end"
+            >
+                <span
+                    tabindex="0"
+                    class="inline-flex cursor-not-allowed rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
+                    :aria-label="`${$t('Deploy service')}: ${deployBlocked.label}`"
+                >
+                    <DashButton
+                        variant="primary"
+                        :icon="Plus"
+                        :label="$t('Deploy service')"
+                        class="pointer-events-none"
+                        disabled
+                        tabindex="-1"
+                    />
+                </span>
+            </IconTip>
             <DashButton
                 v-else
                 variant="primary"
                 :icon="Plus"
                 :label="$t('Deploy service')"
-                :disabled="deployTargets.length === 0"
-                :title="
-                    deployTargets.length === 0
-                        ? $t('Deploying needs a machine that is online')
-                        : undefined
-                "
                 @click="deployTargets[0] && deployTo(deployTargets[0].id)"
             />
         </template>

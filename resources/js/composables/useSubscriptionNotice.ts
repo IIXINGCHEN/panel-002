@@ -179,10 +179,9 @@ export function useSubscriptionNotice(): ComputedRef<SubscriptionNotice | null> 
             !isCreditHidden(workspace.id)
         ) {
             return {
-                text: trans(
-                    'Your plan comes with :amount off your first Cloud server.',
-                    { amount: credit },
-                ),
+                text: trans('You have :amount off your first Cloud server.', {
+                    amount: credit,
+                }),
                 action: trans('Get :amount off', { amount: credit }),
                 choose: null,
                 tone: 'urgent',

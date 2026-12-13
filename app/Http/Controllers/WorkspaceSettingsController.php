@@ -68,6 +68,7 @@ class WorkspaceSettingsController extends Controller
             ] : null,
             'panelUpdate' => fn () => Edition::installAdmin($request->user(), $workspace) ? PanelUpdates::props() : null,
             'mailHealth' => fn () => Edition::installAdmin($request->user(), $workspace) ? MailHealth::props() : null,
+            'waitingAccounts' => fn () => Edition::installAdmin($request->user(), $workspace) ? AccountVerificationController::waiting() : null,
             'panelBackups' => fn () => PanelBackupController::visible($request, $workspace) ? PanelBackups::props() : null,
             'panelHealth' => fn () => Edition::installAdmin($request->user(), $workspace) ? PanelHealth::props() : null,
         ]);

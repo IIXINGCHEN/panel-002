@@ -62,6 +62,14 @@ function pickLayout(
     }
 }
 
+// The new dashboard's boot screen (app.blade.php) fades once the first page is on screen.
+function hideBoot(): void {
+    const boot = document.getElementById('boot');
+    if (!boot) return;
+    boot.classList.add('boot-done');
+    setTimeout(() => boot.remove(), 300);
+}
+
 void createInertiaApp({
     resolve: resolvePanelPage,
     title: (title, page) =>
@@ -96,7 +104,7 @@ void createInertiaApp({
     progress: {
         color: '#4B5563',
     },
-});
+}).then(() => requestAnimationFrame(hideBoot));
 
 requestAnimationFrame(() => document.getElementById('page-outline')?.remove());
 

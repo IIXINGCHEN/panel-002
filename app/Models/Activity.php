@@ -21,6 +21,7 @@ use Throwable;
  * @property string|null $actor_name
  * @property string|null $actor_email
  * @property int|null $machine_id
+ * @property string|null $machine_name
  * @property string $action
  * @property string|null $subject
  * @property array<string, mixed>|null $meta
@@ -35,7 +36,7 @@ use Throwable;
  */
 class Activity extends Model
 {
-    public const KEEP_DAYS = 90;
+    public const KEEP_DAYS = 365;
 
     public const UPDATED_AT = null;
 
@@ -126,8 +127,9 @@ class Activity extends Model
                 'user_id' => $user?->id,
                 'impersonation_session_id' => $session,
                 'actor_name' => $user?->name,
-                'actor_email' => $user?->email,
+                'actor_email' => $user?->isServiceAccount() ? null : $user?->email,
                 'machine_id' => $machine?->id,
+                'machine_name' => $machine === null ? null : mb_substr($machine->name, 0, 120),
                 'action' => $action,
                 'subject' => $subject === null ? null : mb_substr($subject, 0, 200),
                 'meta' => $meta === [] ? null : $meta,

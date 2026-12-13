@@ -37,6 +37,8 @@ import type { PickerOption } from '@/components/workspace/PickerMenu.vue';
 import ScimProvisioning from '@/components/workspace/ScimProvisioning.vue';
 import type { ScimSettings } from '@/components/workspace/ScimProvisioning.vue';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
+import ServiceAccountsTile from '@/components/workspace/ServiceAccountsTile.vue';
+import type { ServiceAccount } from '@/components/workspace/ServiceAccountsTile.vue';
 import Tile from '@/components/workspace/Tile.vue';
 
 const slotParts = import.meta.glob<Component>(
@@ -61,6 +63,7 @@ type Props = {
     invitations: (WorkspaceInvitation & { customRoleId: number | null })[];
     roles: WorkspaceRoleOption[];
     canManageMembers: boolean;
+    serviceAccounts: ServiceAccount[];
     hasStaffRoles: boolean;
     hasCustomRoles: boolean;
     customRoles: CustomRole[];
@@ -481,6 +484,13 @@ const selectClass =
                 <InputError :message="$page.props.errors.role" />
             </div>
         </Tile>
+
+        <ServiceAccountsTile
+            :workspace-slug="workspace.slug"
+            :accounts="serviceAccounts"
+            :roles="assignableRoles"
+            :can-manage="canManageMembers"
+        />
 
         <Tile
             id="join-requests"

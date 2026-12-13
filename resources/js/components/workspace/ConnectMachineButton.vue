@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
 import { router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Check, Plus } from '@lucide/vue';
+import { ArrowLeft, Check, Plus, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
@@ -10,7 +10,6 @@ import ExtensionSlot from '@/components/ExtensionSlot.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import TagPicker from '@/components/tags/TagPicker.vue';
 import type { Tag } from '@/components/tags/tags';
-import type { FilledIconName } from '@/components/icons/filledIcons';
 import {
     Dialog,
     DialogClose,
@@ -26,12 +25,10 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import ToggleSwitch from '@/components/workspace/ToggleSwitch.vue';
-import UpgradeDialog from '@/components/workspace/UpgradeDialog.vue';
 import { useUpgradeLink } from '@/composables/useUpgradeLink';
 import { errorMessage, failIfBad } from '@/lib/errors';
 import { policyBaseline, policySettings } from '@/lib/machinePolicies';
 import type { MachinePolicy } from '@/lib/machinePolicies';
-import type { LockedPlan } from '@/lib/planLocks';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import {
@@ -73,21 +70,12 @@ const upgradeLabel = computed(() => {
     if (billing.value.canAddMachine) return null;
     if (billing.value.selfHosted) return null;
 
-    return billing.value.planLabel === null
-        ? trans('Choose a plan')
-        : trans('Upgrade to connect more');
+    return billing.value.plan === null
+        ? trans('Add a card to connect more')
+        : trans('Connect more in Billing');
 });
 
-const nextPlan = computed<LockedPlan | null>(() => {
-    if (billing.value.onTrial) return null;
-    if (billing.value.plan === 'starter') return 'pro';
-    if (billing.value.plan === 'pro') return 'business';
-
-    return null;
-});
-const upgrading = ref(false);
-
-type Method = 'command' | 'ssh' | 'provider';
+type Method = 'command' | 'provider';
 type State = 'waiting' | 'expired' | 'enrolled' | 'connected' | 'discovered';
 type Options = {
     defaultPolicyId: number;
@@ -132,10 +120,9 @@ const newPolicy = ref({
     security_watch: true,
 });
 
-const methods: { value: Method; label: string; icon: FilledIconName }[] = [
-    { value: 'command', label: trans('One command'), icon: 'terminal-fill' },
-    { value: 'ssh', label: trans('Over SSH'), icon: 'key-fill' },
-    { value: 'provider', label: trans('From a provider'), icon: 'globe-fill' },
+const methods: { value: Method; label: string }[] = [
+    { value: 'command', label: trans('One command') },
+    { value: 'provider', label: trans('From a provider') },
 ];
 
 const chosenPolicy = computed(
@@ -160,7 +147,29 @@ const countdown = computed(() => {
     return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 });
 
-type Token = { text: string; tone: 'plain' | 'string' | 'flag' };
+type Tone = 'plain' | 'command' | 'flag' | 'key' | 'string' | 'operator';
+type Token = { text: string; tone: Tone };
+
+// Shell colours from the website's palette: programs blue, flags violet, quoted values green,
+// and the pipe, the end-of-options -- and line breaks quiet.
+const TONES: Record<Tone, string> = {
+    plain: '',
+    command: 'text-[#4455d9] dark:text-[#8c98ff]',
+    flag: 'text-[#7c4dff] dark:text-[#c4a8ff]',
+    key: 'text-[#7c4dff] dark:text-[#c4a8ff]',
+    string: 'text-[#16794a] dark:text-[#7dd3a8]',
+    operator: 'text-fg-muted',
+};
+const PROGRAMS = new Set(['curl', 'wget', 'sudo', 'bash', 'sh']);
+
+function toneOf(word: string): Tone {
+    if (PROGRAMS.has(word)) return 'command';
+    if (word === '|' || word === '--' || word === '&&') return 'operator';
+    if (/^['"]/.test(word)) return 'string';
+    if (word.startsWith('-')) return 'flag';
+
+    return 'plain';
+}
 
 function shorten(value: string): string {
     const inner = value.replace(/^'|'$/g, '');
@@ -181,7 +190,7 @@ const lines = computed<Token[][]>(() => {
         const option = word.match(/^(--?[\w-]+=)(.+)$/);
         if (option) {
             line.push(
-                { text: option[1], tone: 'flag' },
+                { text: option[1], tone: 'key' },
                 {
                     text:
                         option[1] === '--token='
@@ -191,10 +200,7 @@ const lines = computed<Token[][]>(() => {
                 },
             );
         } else {
-            line.push({
-                text: word,
-                tone: /^['"]/.test(word) ? 'string' : 'plain',
-            });
+            line.push({ text: word, tone: toneOf(word) });
         }
         if (word === '--') split = true;
     }
@@ -451,25 +457,8 @@ const fieldClass =
 </script>
 
 <template>
-    <template v-if="upgradeLabel && canManage && nextPlan">
-        <DashButton
-            v-bind="$attrs"
-            variant="primary"
-            :size="buttonSize"
-            icon="lock-fill"
-            :title="upgradeLabel"
-            @click="upgrading = true"
-        >
-            <slot>{{ $t('Connect machine') }}</slot>
-        </DashButton>
-        <UpgradeDialog
-            v-model:open="upgrading"
-            feature="More machines"
-            :plan="nextPlan"
-        />
-    </template>
     <DashButton
-        v-else-if="upgradeLabel && canManage && upgrade"
+        v-if="upgradeLabel && canManage && upgrade"
         v-bind="$attrs"
         :size="buttonSize"
         icon="open-fill"
@@ -490,42 +479,30 @@ const fieldClass =
     <Dialog v-model:open="open">
         <DialogContent
             :show-close-button="false"
-            class="workspace-panel flex max-h-[calc(100svh-2rem)] flex-col gap-0 overflow-hidden rounded-[12px] border-[0.5px] border-[#dcdcdc] bg-[#fbfbfb] p-0 font-ui text-fg-primary shadow-[0_24px_48px_-12px_rgb(0_0_0/0.55),0_1px_2px_0_rgb(0_0_0/0.5)] sm:max-w-[600px] dark:border-[#2c2c2c] dark:bg-[#161616]"
+            class="ds-modal workspace-panel flex max-h-[calc(100svh-2rem)] flex-col gap-0 overflow-hidden p-0 font-ui text-fg-primary sm:max-w-[560px]"
         >
-            <header
-                class="flex shrink-0 items-center gap-3.5 border-b-[0.5px] border-edge-row py-[18px] pr-[18px] pl-5"
-            >
-                <span
-                    class="flex size-[38px] shrink-0 items-center justify-center rounded-[7px] bg-[#efefef] text-fg-secondary shadow-[0_3px_6px_-2px_rgb(0_0_0/0.35),0_1px_1.5px_0_rgb(0_0_0/0.55),inset_0_1px_0_0_rgb(255_255_255/0.06)] dark:bg-[#222]"
-                    aria-hidden="true"
-                >
-                    <FilledIcon name="machines-fill" :size="18" />
-                </span>
-                <span class="flex min-w-0 flex-1 flex-col gap-px">
+            <header class="flex shrink-0 items-start gap-3 px-5 pt-5">
+                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                     <DialogTitle
-                        class="text-[15px]/[22px] font-medium text-fg-primary"
+                        class="text-[16px]/6 font-medium tracking-[-0.01em] text-fg-primary"
                         >{{ $t('Connect a machine') }}</DialogTitle
                     >
-                    <DialogDescription
-                        class="text-[13px]/[19px] text-fg-tertiary"
-                        >{{
-                            $t(
-                                'Any Linux server you manage, from any provider.',
-                            )
-                        }}</DialogDescription
-                    >
+                    <DialogDescription class="text-[13px]/5 text-fg-tertiary">{{
+                        $t('Any Linux server you manage, from any provider.')
+                    }}</DialogDescription>
                 </span>
                 <DialogClose
-                    class="cursor-pointer rounded-[5px] border-[0.5px] border-[#d4d4d4] bg-[#f4f4f4] px-[7px] py-0.5 font-ui-mono text-[11px]/4 text-fg-tertiary shadow-[0_1px_1.5px_0_rgb(0_0_0/0.5),inset_0_1px_0_0_rgb(255_255_255/0.05)] hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:border-[#333] dark:bg-[#1f1f1f]"
+                    class="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
                     :aria-label="$t('Close')"
-                    >Esc</DialogClose
                 >
+                    <X class="size-4" :stroke-width="1.75" />
+                </DialogClose>
             </header>
 
             <div class="min-h-0 flex-1 overflow-y-auto">
                 <div class="px-5 pt-4">
                     <div
-                        class="flex gap-0.5 rounded-[8px] border-[0.5px] border-edge-row bg-[#ececec] p-0.5 shadow-[inset_0_1px_2px_0_rgb(0_0_0/0.15)] dark:bg-[#101010] dark:shadow-[inset_0_1px_2px_0_rgb(0_0_0/0.5)]"
+                        class="flex gap-0.5 rounded-[9px] bg-black/[0.045] p-0.5 dark:bg-white/[0.05]"
                         role="tablist"
                         :aria-label="$t('How to connect')"
                     >
@@ -535,15 +512,14 @@ const fieldClass =
                             type="button"
                             role="tab"
                             :aria-selected="method === item.value"
-                            class="flex h-[30px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-[7px] rounded-[6px] px-3 text-[12.5px]/[18px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+                            class="flex h-[30px] min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[7px] px-3 text-[13px]/5 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
                             :class="
                                 method === item.value
-                                    ? 'border-[0.5px] border-[#d4d4d4] bg-white text-fg-primary shadow-[0_1px_2px_0_rgb(0_0_0/0.5)] dark:border-[#404040] dark:bg-[#2b2b2b]'
-                                    : 'text-fg-muted hover:text-fg-secondary'
+                                    ? 'bg-surface-main text-fg-primary shadow-[0_1px_2px_rgb(0_0_0/0.12)] ring-[0.5px] ring-edge-control'
+                                    : 'text-fg-muted hover:text-fg-primary'
                             "
                             @click="method = item.value"
                         >
-                            <FilledIcon :name="item.icon" :size="14" />
                             <span class="truncate">{{ item.label }}</span>
                         </button>
                     </div>
@@ -553,7 +529,7 @@ const fieldClass =
                     v-if="method === 'provider' && options?.clouds?.length"
                     class="flex flex-col gap-3 p-5"
                 >
-                    <p class="text-[13px]/[19px] text-fg-tertiary">
+                    <p class="text-[13px]/5 text-fg-tertiary">
                         {{
                             $t(
                                 'Make a server that joins on its own, or import one you have.',
@@ -613,46 +589,28 @@ const fieldClass =
                 </div>
 
                 <div
-                    v-else-if="method !== 'command'"
-                    class="flex flex-col items-start gap-3 p-5"
+                    v-else-if="method === 'provider'"
+                    class="flex flex-col items-start gap-2 p-5"
                 >
-                    <p class="text-[13.5px]/[22px] font-medium text-fg-primary">
+                    <p class="text-[13.5px]/5 font-medium text-fg-primary">
+                        {{ $t('Connect a cloud account first') }}
+                    </p>
+                    <p class="text-[13px]/5 text-fg-tertiary">
                         {{
-                            method === 'ssh'
-                                ? $t('Over SSH is coming')
-                                : $t('Connect a cloud account first')
+                            $t(
+                                'Connect Hetzner Cloud in Integrations, then make servers that join on their own, or import the ones you have.',
+                            )
                         }}
                     </p>
-                    <p class="text-[13px]/[19px] text-fg-tertiary">
-                        {{
-                            method === 'ssh'
-                                ? $t(
-                                      'Soon you can give ServerOS an address, a user and a key, and it installs the daemon for you. For now, run the one command on the server.',
-                                  )
-                                : $t(
-                                      'Connect Hetzner Cloud in Integrations, then make servers that join on their own, or import the ones you have.',
-                                  )
-                        }}
-                    </p>
-                    <div class="flex flex-wrap gap-2">
-                        <DashButton
-                            v-if="method === 'provider'"
-                            size="sm"
-                            variant="primary"
-                            icon="plug"
-                            :label="$t('Open Integrations')"
-                            :href="
-                                onWorkspace(workspaceRoutes.integrations(slug))
-                                    .url
-                            "
-                        />
-                        <DashButton
-                            size="sm"
-                            icon="terminal-fill"
-                            :label="$t('Use one command')"
-                            @click="method = 'command'"
-                        />
-                    </div>
+                    <DashButton
+                        size="sm"
+                        variant="primary"
+                        class="mt-1"
+                        :label="$t('Open Integrations')"
+                        :href="
+                            onWorkspace(workspaceRoutes.integrations(slug)).url
+                        "
+                    />
                 </div>
 
                 <form
@@ -758,236 +716,136 @@ const fieldClass =
                     </div>
                 </form>
 
-                <ol v-else class="flex flex-col gap-[18px] p-5">
-                    <li class="flex gap-3">
+                <div v-else class="flex flex-col gap-2.5 p-5">
+                    <div
+                        class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"
+                    >
+                        <p class="text-[13px]/5 text-fg-secondary">
+                            {{
+                                $t(
+                                    'Run this on the server, as root or with sudo.',
+                                )
+                            }}
+                        </p>
                         <span
-                            class="flex size-[22px] shrink-0 items-center justify-center rounded-full border border-[#d4d4d4] text-[11px]/3.5 font-medium text-fg-muted dark:border-[#3d3d3d]"
-                            aria-hidden="true"
-                            >1</span
+                            v-if="countdown && state !== 'expired'"
+                            class="text-[12px]/4 text-fg-faint tabular-nums"
+                            >{{
+                                $t('One use · expires in :time', {
+                                    time: countdown,
+                                })
+                            }}</span
                         >
-                        <div class="flex min-w-0 flex-1 flex-col gap-1">
-                            <p
-                                class="text-[13.5px]/[22px] font-medium text-fg-primary"
-                            >
-                                {{ $t('Run this on the server') }}
-                            </p>
-                            <p class="text-[13px]/[19px] text-fg-tertiary">
-                                {{
-                                    $t(
-                                        'As root, or with sudo. It installs the ServerOS daemon and starts it.',
-                                    )
-                                }}
-                            </p>
-                            <div
-                                class="mt-1.5 min-h-[104px] overflow-x-auto rounded-[8px] border-[0.5px] border-edge-row bg-[#f1f1f1] px-3.5 py-3 shadow-[inset_0_1px_2px_0_rgb(0_0_0/0.12)] dark:bg-[#101010] dark:shadow-[inset_0_1px_2px_0_rgb(0_0_0/0.5)]"
-                            >
-                                <p
-                                    v-if="loading"
-                                    class="flex items-center gap-2 text-[13px]/5 text-fg-tertiary"
-                                >
-                                    <FilledIcon
-                                        name="history"
-                                        class="animate-spin text-fg-muted motion-reduce:animate-none"
-                                    />
-                                    {{
-                                        $t(
-                                            'Preparing a one-use install command…',
-                                        )
-                                    }}
-                                </p>
-                                <div
-                                    v-else-if="error"
-                                    class="flex flex-col items-start gap-2"
-                                >
-                                    <p
-                                        role="alert"
-                                        class="text-[13px]/5 text-status-down"
-                                    >
-                                        {{ error }}
-                                    </p>
-                                    <DashButton
-                                        size="sm"
-                                        :label="$t('Try again')"
-                                        @click="makeCommand"
-                                    />
-                                </div>
-                                <code
-                                    v-else-if="command"
-                                    class="block font-ui-mono text-[12px]/5 whitespace-pre text-fg-primary"
-                                    :class="{
-                                        'break-all whitespace-pre-wrap': full,
-                                    }"
-                                    :aria-label="command"
-                                    ><span
-                                        v-for="(line, index) in lines"
-                                        :key="index"
-                                        class="block"
-                                        ><template
-                                            v-for="(token, at) in line"
-                                            :key="at"
-                                            ><span
-                                                :class="{
-                                                    'text-fg-secondary':
-                                                        token.tone === 'string',
-                                                    'text-fg-muted':
-                                                        token.tone === 'flag',
-                                                }"
-                                                >{{ token.text }}</span
-                                            >{{
-                                                at < line.length - 1 &&
-                                                token.tone !== 'flag' &&
-                                                token.text !== '  '
-                                                    ? ' '
-                                                    : ''
-                                            }}</template
-                                        >{{
-                                            index < lines.length - 1
-                                                ? ' \\'
-                                                : ''
-                                        }}</span
-                                    ></code
-                                >
-                            </div>
-                            <div class="flex items-center gap-2 pt-1.5">
-                                <FilledIcon
-                                    name="activity-fill"
-                                    :size="14"
-                                    class="text-fg-muted"
-                                />
-                                <span class="text-[12px]/4 text-fg-muted">{{
-                                    countdown && state !== 'expired'
-                                        ? $t('One use · expires in :time', {
-                                              time: countdown,
-                                          })
-                                        : $t(
-                                              'One use · expires after 15 minutes',
-                                          )
-                                }}</span>
-                                <span class="grow" />
-                                <DashButton
-                                    variant="primary"
-                                    icon="copy"
-                                    :label="$t('Copy command')"
-                                    :disabled="!command || state === 'expired'"
-                                    @click="copyCommand"
-                                />
-                            </div>
-                        </div>
-                    </li>
-                    <li class="flex gap-3">
-                        <span
-                            class="flex size-[22px] shrink-0 items-center justify-center rounded-full border border-[#d4d4d4] text-[11px]/3.5 font-medium text-fg-muted dark:border-[#3d3d3d]"
-                            aria-hidden="true"
-                            >2</span
+                    </div>
+                    <div
+                        class="min-h-[100px] overflow-x-auto rounded-[10px] border-[0.5px] border-edge-card bg-surface-well px-4 py-3.5"
+                    >
+                        <p
+                            v-if="loading"
+                            class="flex items-center gap-2 text-[13px]/5 text-fg-tertiary"
                         >
-                        <div class="flex min-w-0 flex-1 flex-col gap-1">
-                            <p
-                                class="text-[13.5px]/[22px] font-medium text-fg-primary"
-                            >
-                                {{ $t('It connects out and looks around') }}
-                            </p>
-                            <p class="text-[13px]/[19px] text-fg-tertiary">
-                                {{
-                                    $t(
-                                        'The daemon connects to ServerOS over HTTPS and lists what’s already running and the ports it uses. It changes nothing.',
-                                    )
-                                }}
-                            </p>
-                        </div>
-                    </li>
-                    <li class="flex gap-3" aria-live="polite">
-                        <span
-                            v-if="state === 'expired'"
-                            class="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#f5a833]/12 text-[12px] font-medium text-[#f5a833]"
-                            aria-hidden="true"
-                            >!</span
-                        >
-                        <span
-                            v-else
-                            class="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#87a3ff]/12"
-                            aria-hidden="true"
-                        >
-                            <svg
-                                viewBox="0 0 12 12"
-                                class="size-3 animate-spin motion-reduce:animate-none"
-                            >
-                                <circle
-                                    cx="6"
-                                    cy="6"
-                                    r="4.8"
-                                    fill="none"
-                                    stroke="#87a3ff"
-                                    stroke-opacity="0.25"
-                                    stroke-width="1.6"
-                                />
-                                <path
-                                    d="M6 1.2a4.8 4.8 0 0 1 4.8 4.8"
-                                    fill="none"
-                                    stroke="#87a3ff"
-                                    stroke-width="1.6"
-                                    stroke-linecap="round"
-                                />
-                            </svg>
-                        </span>
+                            {{ $t('Preparing a one-use install command…') }}
+                        </p>
                         <div
-                            class="flex min-w-0 flex-1 flex-col items-start gap-1"
+                            v-else-if="error"
+                            class="flex flex-col items-start gap-2"
                         >
                             <p
-                                class="text-[13.5px]/[22px] font-medium"
-                                :class="
-                                    state === 'expired'
-                                        ? 'text-[#f5a833]'
-                                        : 'text-[#4d6fe8] dark:text-[#87a3ff]'
-                                "
+                                role="alert"
+                                class="text-[13px]/5 text-status-down"
                             >
-                                {{
-                                    state === 'expired'
-                                        ? $t('This command expired')
-                                        : $t('Waiting for the daemon to enrol…')
-                                }}
-                            </p>
-                            <p class="text-[13px]/[19px] text-fg-tertiary">
-                                {{
-                                    state === 'expired'
-                                        ? $t(
-                                              'Each command works once and only for 15 minutes. Make a new one and run that instead.',
-                                          )
-                                        : $t(
-                                              'Keep this open. The machine shows up in your list as soon as it says hello, and its setup carries on there.',
-                                          )
-                                }}
+                                {{ error }}
                             </p>
                             <DashButton
-                                v-if="state === 'expired'"
                                 size="sm"
-                                class="mt-1"
-                                :label="$t('Make a new command')"
+                                :label="$t('Try again')"
                                 @click="makeCommand"
                             />
                         </div>
-                    </li>
-                </ol>
+                        <code
+                            v-else-if="command"
+                            class="block font-ui-mono text-[12px]/5 whitespace-pre text-fg-primary"
+                            :class="{ 'break-all whitespace-pre-wrap': full }"
+                            :aria-label="command"
+                            ><span
+                                v-for="(line, index) in lines"
+                                :key="index"
+                                class="block"
+                                ><template v-for="(token, at) in line" :key="at"
+                                    ><span :class="TONES[token.tone]">{{
+                                        token.text
+                                    }}</span
+                                    >{{
+                                        at < line.length - 1 &&
+                                        token.tone !== 'key' &&
+                                        token.text !== '  '
+                                            ? ' '
+                                            : ''
+                                    }}</template
+                                ><span
+                                    v-if="index < lines.length - 1"
+                                    class="text-fg-muted"
+                                    >{{ ' \\' }}</span
+                                ></span
+                            ></code
+                        >
+                    </div>
+                    <div
+                        class="flex items-center gap-3 pt-1"
+                        aria-live="polite"
+                    >
+                        <p
+                            v-if="state === 'expired'"
+                            class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-[12.5px]/5"
+                        >
+                            <span class="text-status-pending">{{
+                                $t('This command expired')
+                            }}</span>
+                            <button
+                                type="button"
+                                class="cursor-pointer text-fg-secondary underline underline-offset-2 hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+                                @click="makeCommand"
+                            >
+                                {{ $t('Make a new command') }}
+                            </button>
+                        </p>
+                        <p
+                            v-else
+                            class="flex min-w-0 flex-1 items-center gap-2 text-[12.5px]/5 text-fg-muted"
+                        >
+                            <span
+                                class="size-1.5 shrink-0 animate-pulse rounded-full bg-dash-blue motion-reduce:animate-none"
+                                aria-hidden="true"
+                            />
+                            <span class="truncate">{{
+                                $t('Waiting for the machine to connect…')
+                            }}</span>
+                        </p>
+                        <DashButton
+                            variant="primary"
+                            icon="copy"
+                            :label="$t('Copy command')"
+                            :disabled="!command || state === 'expired'"
+                            @click="copyCommand"
+                        />
+                    </div>
+                </div>
             </div>
 
             <div
                 v-if="method === 'command' && view === 'pick'"
-                class="flex shrink-0 flex-wrap items-center gap-2 border-y-[0.5px] border-edge-row bg-[#f4f4f4] px-5 py-3 dark:bg-[#131313]"
+                class="flex shrink-0 flex-wrap items-center gap-2 border-t-[0.5px] border-edge-row px-5 py-3"
             >
                 <span class="text-[12.5px]/[18px] text-fg-tertiary">{{
-                    $t('Follows')
+                    $t('Policy')
                 }}</span>
                 <DropdownMenu>
                     <DropdownMenuTrigger as-child>
                         <button
                             type="button"
-                            class="flex h-[26px] max-w-48 cursor-pointer items-center gap-1.5 rounded-[6px] border-[0.5px] border-[#d4d4d4] bg-white pr-[7px] pl-[9px] text-[12.5px]/[18px] font-medium text-fg-primary shadow-card focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:opacity-60 dark:border-[#333] dark:bg-[#1f1f1f]"
+                            class="flex h-7 max-w-48 cursor-pointer items-center gap-1.5 rounded-[7px] border-[0.5px] border-edge-control bg-surface-control pr-2 pl-2.5 text-[12.5px]/[18px] font-medium text-fg-primary shadow-card transition-colors hover:border-edge-strong focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:opacity-60"
                             :disabled="!options"
                         >
-                            <FilledIcon
-                                name="sliders"
-                                :size="13"
-                                class="text-fg-muted"
-                            />
                             <span class="truncate">{{
                                 chosenPolicy?.name ?? $t('Default policy')
                             }}</span>
@@ -1031,7 +889,7 @@ const fieldClass =
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
-                <span class="text-[12.5px]/[18px] text-fg-tertiary">{{
+                <span class="ml-2 text-[12.5px]/[18px] text-fg-tertiary">{{
                     $t('Tags')
                 }}</span>
                 <TagPicker
@@ -1051,16 +909,10 @@ const fieldClass =
                 }}</span>
             </div>
 
-            <p
-                v-if="method === 'command' && view === 'pick'"
-                class="flex shrink-0 gap-2 px-5 pt-3 pb-3.5 text-[12px]/[18px] text-fg-muted"
+            <footer
+                class="flex shrink-0 flex-col gap-1 border-t-[0.5px] border-edge-row px-5 py-3 text-[12px]/[18px] text-fg-muted"
             >
-                <FilledIcon
-                    name="info-fill"
-                    :size="14"
-                    class="mt-0.5 text-fg-muted"
-                />
-                <span>
+                <p v-if="method === 'command'">
                     {{
                         $t(
                             'Needs Linux with systemd, sudo, curl and outbound HTTPS. The daemon runs as root.',
@@ -1072,29 +924,12 @@ const fieldClass =
                         rel="noopener"
                         class="text-fg-secondary underline underline-offset-2 hover:text-fg-primary"
                         >{{ $t('Read the install script') }}</a
-                    >{{ ', ' + $t('or') + ' '
-                    }}<a
-                        :href="`${page.props.appUrl}/security`"
-                        target="_blank"
-                        rel="noopener"
-                        class="text-fg-secondary underline underline-offset-2 hover:text-fg-primary"
-                        >{{ $t('see what the daemon can and can’t do') }}</a
                     >.
-                </span>
-            </p>
-
-            <footer
-                class="flex h-[58px] shrink-0 items-center gap-2.5 border-t-[0.5px] border-edge-row bg-[#f4f4f4] pr-3.5 pl-5 dark:bg-[#151515]"
-            >
-                <div class="min-w-0 flex-1">
-                    <ExtensionSlot
-                        name="workspace/ConnectMachine/footer"
-                        :parts="slotParts"
-                    />
-                </div>
-                <DialogClose as-child>
-                    <DashButton :label="$t('Close')" />
-                </DialogClose>
+                </p>
+                <ExtensionSlot
+                    name="workspace/ConnectMachine/footer"
+                    :parts="slotParts"
+                />
             </footer>
         </DialogContent>
     </Dialog>

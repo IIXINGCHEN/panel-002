@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Workspace;
 use App\Support\Admin\Impersonation;
+use App\Support\Audit\WorkspaceSignIns;
 use App\Support\Stats\Visits;
 use Closure;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ class RecordWorkspaceVisit
         if ($request->isMethod('GET') && $workspace instanceof Workspace && $user !== null
             && $response->isSuccessful() && ! Impersonation::active($request)) {
             Visits::record($workspace->id, $user->id);
+            WorkspaceSignIns::opened($request, $workspace, $user);
         }
 
         return $response;

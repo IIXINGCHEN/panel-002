@@ -13,10 +13,17 @@ import FilledIcon from '@/components/icons/FilledIcon.vue';
 import SettingsNavIcon from '@/components/workspace/settings/SettingsNavIcon.vue';
 import type { Group, Result } from '@/components/workspace/settingsNav';
 
-const { groups, backHref, backLabel } = defineProps<{
+const {
+    groups,
+    backHref,
+    backLabel,
+    inline = false,
+} = defineProps<{
     groups: Group[];
     backHref: string;
     backLabel: string;
+    /** In the page on the new dashboard, beside the settings: no way back, the sidebar is still there. */
+    inline?: boolean;
 }>();
 
 const query = ref('');
@@ -117,9 +124,11 @@ const row =
 
 <template>
     <div
-        class="flex h-full min-h-0 flex-col gap-0.5 overflow-y-auto px-3 pb-4 font-ui"
+        class="flex min-h-0 flex-col gap-0.5 font-ui"
+        :class="inline ? '' : 'h-full overflow-y-auto px-3 pb-4'"
     >
         <Link
+            v-if="!inline"
             :href="backHref"
             class="group/back flex h-14 shrink-0 items-center gap-2 rounded-[8px] pl-2 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-(--ds-ring)"
         >

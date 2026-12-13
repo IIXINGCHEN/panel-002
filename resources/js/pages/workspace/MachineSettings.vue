@@ -106,13 +106,13 @@ const online = computed(
 );
 const hasPlan = computed(
     () =>
-        props.workspace.billing.plan !== null ||
+        props.workspace.billing.active ||
         props.workspace.billing.selfHosted === true,
 );
 const deployBlocked = computed<string | null>(() => {
     if (!hasPlan.value)
         return trans(
-            'Your plan has ended, so deploys are paused. Everything already running keeps running.',
+            'Billing needs attention, so deploys are paused. Everything already running keeps running.',
         );
     if (!props.canManage)
         return trans('You need permission to manage machines to deploy here.');

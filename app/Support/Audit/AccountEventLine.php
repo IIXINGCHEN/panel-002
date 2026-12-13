@@ -32,6 +32,7 @@ final class AccountEventLine
             'password.reset' => ['Reset your password from an email link', []],
             'password.reset_requested' => ['Password reset link sent', []],
             'email.verified' => ['Verified your email address', []],
+            'email.verified_by_admin' => ['An admin of this panel verified your email address', []],
             'email.changed' => ['Changed your email to :email', ['email' => $meta['email'] ?? '']],
             'name.changed' => ['Changed your name to :name', ['name' => $meta['name'] ?? '']],
             'avatar.changed' => ['Changed your profile picture', []],

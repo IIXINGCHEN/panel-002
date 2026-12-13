@@ -29,7 +29,11 @@ class CreateWorkspace
         ]);
         $actor = Auth::user();
         $selfMade = $actor === null || $actor->getAuthIdentifier() === $owner->id;
-        $first = Edition::selfHosted() ? Workspace::query()->where('owner_id', $owner->id)->doesntExist() : $trial;
+        // A person's first workspace gets the welcome steps. On the hosted edition with trials on, that's
+        // the one their trial starts in (so one made after deleting the rest doesn't start them again).
+        $first = Edition::selfHosted() || ! self::trialsOffered()
+            ? Workspace::query()->where('owner_id', $owner->id)->doesntExist()
+            : $trial;
         $workspace->onboarded_at = $first && $selfMade ? null : now();
         if ($trial && $selfMade) {
             app(TrialCards::class)->assign($owner, $workspace);
@@ -55,6 +59,15 @@ class CreateWorkspace
 
     public static function getsTrial(User $owner): bool
     {
-        return $owner->trial_used_at === null && ! Edition::selfHosted();
+        return self::trialsOffered() && $owner->trial_used_at === null && ! Edition::selfHosted();
+    }
+
+    /**
+     * Whether new workspaces start a trial at all. On unless whoever bills the panel turns it off
+     * (`serveros.trials`), as a hosted edition with a free tier does.
+     */
+    public static function trialsOffered(): bool
+    {
+        return (bool) config('serveros.trials', true);
     }
 }

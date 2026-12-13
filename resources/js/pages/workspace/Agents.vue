@@ -7,9 +7,9 @@ import AgentStatus from '@/components/agents/AgentStatus.vue';
 import { ago, taskPhrase, taskStatus } from '@/components/agents/agentTasks';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
-import DashTray from '@/components/dash/DashTray.vue';
+import FilterPills from '@/components/dash/FilterPills.vue';
+import type { FilterPill } from '@/components/dash/FilterPills.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
-import type { FilledIconName } from '@/components/icons/filledIcons';
 import {
     Dialog,
     DialogContent,
@@ -90,96 +90,44 @@ const working = computed(
     () => props.tasks.filter((t) => t.status === 'running').length,
 );
 
-const queued = computed(
-    () => props.tasks.filter((t) => t.status === 'queued').length,
-);
-const toReview = computed(
-    () => props.tasks.filter((t) => t.status === 'review').length,
-);
-const finished = computed(
-    () =>
-        props.tasks.filter((t) => ['merged', 'done'].includes(t.status)).length,
-);
-const failed = computed(
-    () => props.tasks.filter((t) => t.status === 'failed').length,
-);
+type Filter = 'all' | 'working' | 'review' | 'done' | 'failed';
 
-const standing = computed(() => {
-    if (!props.tasks.length) return trans('No tasks yet. Start one below.');
-    if (toReview.value)
-        return toReview.value === 1
-            ? trans('1 task has a pull request to review.')
-            : trans(':count tasks have pull requests to review.', {
-                  count: String(toReview.value),
-              });
-    if (working.value)
-        return working.value === 1
-            ? trans('1 task is being worked on.')
-            : trans(':count tasks are being worked on.', {
-                  count: String(working.value),
-              });
+const FILTERS: Record<Exclude<Filter, 'all'>, TaskRow['status'][]> = {
+    working: ['running', 'queued', 'new'],
+    review: ['review'],
+    done: ['merged', 'done', 'stopped'],
+    failed: ['failed'],
+};
 
-    return trans('Nothing is running right now.');
-});
-
-const figures = computed<
-    {
-        key: string;
-        icon: FilledIconName;
-        label: string;
-        value: number;
-        foot: string;
-        dot: string | null;
-    }[]
->(() => [
-    {
-        key: 'working',
-        icon: 'activity-fill',
-        label: trans('Working'),
-        value: working.value,
-        foot: queued.value
-            ? trans(':count waiting for room', { count: String(queued.value) })
-            : trans('None waiting'),
-        dot: working.value ? 'bg-status-live' : null,
-    },
-    {
-        key: 'review',
-        icon: 'branch-fill',
-        label: trans('To review'),
-        value: toReview.value,
-        foot: trans('Pull requests open'),
-        dot: toReview.value ? 'bg-status-pending' : null,
-    },
-    {
-        key: 'finished',
-        icon: 'list-checks',
-        label: trans('Finished'),
-        value: finished.value,
-        foot: trans('Merged or done'),
-        dot: null,
-    },
-    {
-        key: 'failed',
-        icon: 'info-fill',
-        label: trans('Failed'),
-        value: failed.value,
-        foot: failed.value ? trans('Open one to see why') : trans('None'),
-        dot: failed.value ? 'bg-status-down' : null,
-    },
+const filter = ref<Filter>('all');
+const count = (key: Exclude<Filter, 'all'>): number =>
+    props.tasks.filter((t) => FILTERS[key].includes(t.status)).length;
+const pills = computed<FilterPill<Filter>[]>(() => [
+    { value: 'all', label: trans('All'), count: props.tasks.length },
+    { value: 'working', label: trans('Working'), count: count('working') },
+    { value: 'review', label: trans('To review'), count: count('review') },
+    { value: 'done', label: trans('Done'), count: count('done') },
+    { value: 'failed', label: trans('Failed'), count: count('failed') },
 ]);
 
 // What still needs someone first, then the newest.
 const order = ['review', 'running', 'queued', 'failed'];
 const rows = computed(() =>
-    [...props.tasks].sort((a, b) => {
-        const rank = (s: string) =>
-            order.includes(s) ? order.indexOf(s) : order.length;
+    [...props.tasks]
+        .filter(
+            (t) =>
+                filter.value === 'all' ||
+                FILTERS[filter.value].includes(t.status),
+        )
+        .sort((a, b) => {
+            const rank = (s: string) =>
+                order.includes(s) ? order.indexOf(s) : order.length;
 
-        return (
-            rank(a.status) - rank(b.status) ||
-            (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
-        );
-    }),
+            return (
+                rank(a.status) - rank(b.status) ||
+                (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
+            );
+        }),
 );
 
 // The composer stays shut until these are in place. Say which one, with the way to do it:
@@ -254,63 +202,15 @@ onBeforeUnmount(() => clearInterval(poll));
         </template>
     </DashHeader>
 
-    <div class="@container flex min-w-0 flex-col gap-6 px-4 pt-7 pb-8 sm:px-8">
-        <div class="flex min-w-0 flex-col gap-1">
-            <h1
-                class="truncate text-[20px]/7 font-medium tracking-[-0.015em] text-fg-primary"
-            >
-                {{ $t('Agents') }}
-            </h1>
-            <p class="text-[13px]/5 tracking-[-0.005em] text-fg-tertiary">
-                {{ standing }}
-            </p>
-        </div>
-
-        <div class="flex min-w-0 flex-col gap-3">
-            <DashTray icon="sparkle-fill" :title="$t('Overview')">
-                <template #meta>{{ busy ? $t('live') : null }}</template>
-                <dl class="grid grid-cols-2 @3xl:grid-cols-4">
-                    <div
-                        v-for="figure in figures"
-                        :key="figure.key"
-                        class="flex min-w-0 flex-col border-[#e3e3e3] px-4 py-3.5 @max-3xl:odd:border-r-[0.5px] @3xl:not-last:border-r-[0.5px] dark:border-[#2a2a2a] @max-3xl:[&:nth-child(-n+2)]:border-b-[0.5px]"
-                    >
-                        <dt
-                            class="flex min-w-0 items-center gap-[7px] text-[13px]/5 tracking-[-0.005em] text-fg-secondary"
-                        >
-                            <FilledIcon
-                                :name="figure.icon"
-                                :size="14"
-                                class="text-fg-muted"
-                            />
-                            <span class="truncate">{{ figure.label }}</span>
-                        </dt>
-                        <dd
-                            class="mt-2 text-[24px]/8 tracking-[-0.02em] text-fg-primary tabular-nums"
-                        >
-                            {{ figure.value }}
-                        </dd>
-                        <dd
-                            class="mt-[22px] flex min-w-0 items-center gap-[7px] text-[12px]/4 tracking-[-0.005em] text-fg-muted"
-                        >
-                            <span
-                                v-if="figure.dot"
-                                class="size-1.5 shrink-0 rounded-full"
-                                :class="figure.dot"
-                                aria-hidden="true"
-                            />
-                            <span class="truncate">{{ figure.foot }}</span>
-                        </dd>
-                    </div>
-                </dl>
-            </DashTray>
-
-            <DashTray
-                icon="plus-fill"
-                :title="$t('New task')"
-                panel-class="overflow-visible! p-3 sm:p-4"
-            >
-                <template #meta>{{
+    <div
+        class="mx-auto flex w-full max-w-[880px] min-w-0 flex-col gap-10 px-5 pt-8 pb-12 sm:px-8"
+    >
+        <section
+            class="flex min-w-0 flex-col gap-3"
+            :aria-label="$t('New task')"
+        >
+            <p class="text-[13px]/5 text-fg-tertiary">
+                {{
                     hosting
                         ? $t(
                               'Claude Code, Codex or OpenCode, on your machines or ours. Each agent hands back a pull request.',
@@ -318,123 +218,139 @@ onBeforeUnmount(() => clearInterval(poll));
                         : $t(
                               'Claude Code, Codex or OpenCode on your own machines. Each agent hands back a pull request.',
                           )
-                }}</template>
-                <div
-                    v-if="blocker"
-                    class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] border-[0.5px] border-edge-control bg-surface-control px-3.5 py-2.5"
-                    role="status"
-                >
-                    <FilledIcon
-                        name="lock-fill"
-                        :size="14"
-                        class="shrink-0 text-status-pending"
-                    />
-                    <p
-                        class="min-w-0 flex-1 basis-64 text-[13px]/5 tracking-[-0.005em] text-fg-secondary"
-                    >
-                        {{ blocker.text }}
-                    </p>
-                    <DashButton
-                        variant="primary"
-                        :label="blocker.action"
-                        :href="blocker.href"
-                    />
-                </div>
-                <PlanLock
-                    :locked="!planAllows && !hosting"
-                    feature="Agents"
-                    plan="pro"
-                    :description="
-                        $t(
-                            'Run coding agents on the machines you already pay for, side by side, with a pull request at the end.',
-                        )
-                    "
-                >
-                    <AgentComposer
-                        ref="composer"
-                        class="w-full"
-                        :boxes="boxes"
-                        :two-factor="twoFactor"
-                        :plan-allows="planAllows"
-                        :can-manage="canManage"
-                        :context="context"
-                        :hosting="hosting"
-                    />
-                </PlanLock>
-                <div
-                    v-if="!context && canManage"
-                    class="mt-3 flex flex-wrap gap-2"
-                >
-                    <button
-                        v-for="s in starters"
-                        :key="s.label"
-                        type="button"
-                        class="flex h-7 cursor-pointer items-center rounded-[7px] border-[0.5px] border-edge-control bg-surface-control px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] text-fg-secondary transition-colors duration-150 hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
-                        @click="composer?.suggest(s.prompt)"
-                    >
-                        {{ s.label }}
-                    </button>
-                </div>
-            </DashTray>
-
-            <DashTray icon="history" :title="$t('Tasks')">
-                <template #meta>{{
-                    tasks.length ? String(tasks.length) : null
-                }}</template>
-                <ul v-if="rows.length" class="flex flex-col">
-                    <li
-                        v-for="task in rows"
-                        :key="task.id"
-                        class="border-edge-row not-last:border-b-[0.5px]"
-                    >
-                        <Link
-                            :href="taskHref(task.id)"
-                            prefetch
-                            class="flex min-h-[52px] min-w-0 items-center gap-4 px-4 py-2.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ds-ring)"
-                        >
-                            <span class="flex min-w-0 flex-1 flex-col">
-                                <span
-                                    class="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                                    >{{ task.title }}</span
-                                >
-                                <span
-                                    class="truncate text-[12px]/4 tracking-[-0.005em] text-fg-muted"
-                                    >{{
-                                        [
-                                            task.repo,
-                                            task.agentName,
-                                            task.machine.name,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')
-                                    }}</span
-                                >
-                            </span>
-                            <AgentStatus
-                                class="shrink-0 text-[12px]/4 text-fg-secondary"
-                                :label="taskPhrase(task)"
-                                :tone="taskStatus(task.status).tone"
-                                :busy="task.status === 'running'"
-                            />
-                            <span
-                                class="w-[72px] shrink-0 text-right text-[12px]/4 whitespace-nowrap text-fg-muted tabular-nums max-sm:hidden"
-                                >{{ ago(task.updatedAt) }}</span
-                            >
-                            <FilledIcon
-                                name="chevron-right"
-                                class="shrink-0 text-fg-muted"
-                            />
-                        </Link>
-                    </li>
-                </ul>
+                }}
+            </p>
+            <div
+                v-if="blocker"
+                class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] border-[0.5px] border-edge-card bg-surface-card px-3.5 py-2.5"
+                role="status"
+            >
+                <FilledIcon
+                    name="lock-fill"
+                    :size="14"
+                    class="shrink-0 text-fg-muted"
+                />
                 <p
-                    v-else
-                    class="px-4 py-10 text-center text-[13px]/5 text-fg-muted"
+                    class="min-w-0 flex-1 basis-64 text-[13px]/5 text-fg-secondary"
                 >
-                    {{ $t('Your tasks show here.') }}
+                    {{ blocker.text }}
                 </p>
-            </DashTray>
-        </div>
+                <DashButton
+                    variant="primary"
+                    :label="blocker.action"
+                    :href="blocker.href"
+                />
+            </div>
+            <PlanLock
+                :locked="!planAllows && !hosting"
+                feature="Agents"
+                plan="pro"
+                :description="
+                    $t(
+                        'Run coding agents on the machines you already pay for, side by side, with a pull request at the end.',
+                    )
+                "
+            >
+                <AgentComposer
+                    ref="composer"
+                    class="w-full"
+                    :boxes="boxes"
+                    :two-factor="twoFactor"
+                    :plan-allows="planAllows"
+                    :can-manage="canManage"
+                    :context="context"
+                    :hosting="hosting"
+                />
+            </PlanLock>
+            <div
+                v-if="!context && canManage"
+                class="-ml-2 flex flex-wrap gap-0.5"
+            >
+                <button
+                    v-for="s in starters"
+                    :key="s.label"
+                    type="button"
+                    class="flex h-7 cursor-pointer items-center rounded-[7px] px-2 text-[12.5px]/4 text-fg-tertiary transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
+                    @click="composer?.suggest(s.prompt)"
+                >
+                    {{ s.label }}
+                </button>
+            </div>
+        </section>
+
+        <section class="flex min-w-0 flex-col gap-3" :aria-label="$t('Tasks')">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2
+                    class="flex items-center gap-2 text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
+                >
+                    {{ $t('Tasks') }}
+                    <span
+                        v-if="working"
+                        class="size-1.5 animate-pulse rounded-full bg-status-live motion-reduce:animate-none"
+                        :title="$t('Working')"
+                        aria-hidden="true"
+                    />
+                </h2>
+                <FilterPills
+                    v-if="tasks.length"
+                    v-model="filter"
+                    :options="pills"
+                    :label="$t('Show')"
+                />
+            </div>
+
+            <ul
+                v-if="rows.length"
+                class="flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
+            >
+                <li
+                    v-for="task in rows"
+                    :key="task.id"
+                    class="border-edge-row not-last:border-b-[0.5px]"
+                >
+                    <Link
+                        :href="taskHref(task.id)"
+                        prefetch
+                        class="group flex min-h-[56px] min-w-0 items-center gap-4 px-4 py-2.5 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ds-ring)"
+                    >
+                        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span
+                                class="truncate text-[13.5px]/5 font-medium tracking-[-0.01em] text-fg-primary"
+                                >{{ task.title }}</span
+                            >
+                            <span
+                                class="truncate font-ui-mono text-[11.5px]/4 text-fg-muted"
+                                >{{ task.repo ?? task.machine.name }}</span
+                            >
+                        </span>
+                        <span
+                            class="w-28 shrink-0 truncate text-[12.5px]/4 text-fg-tertiary max-md:hidden"
+                            >{{ task.agentName }}</span
+                        >
+                        <AgentStatus
+                            class="w-36 shrink-0 text-[12.5px]/4 text-fg-secondary"
+                            :label="taskPhrase(task)"
+                            :tone="taskStatus(task.status).tone"
+                            :busy="task.status === 'running'"
+                        />
+                        <span
+                            class="w-16 shrink-0 text-right text-[12px]/4 whitespace-nowrap text-fg-muted tabular-nums max-sm:hidden"
+                            >{{ ago(task.updatedAt) }}</span
+                        >
+                    </Link>
+                </li>
+            </ul>
+            <p
+                v-else
+                class="rounded-[12px] border-[0.5px] border-dashed border-edge-strong px-4 py-10 text-center text-[13px]/5 text-fg-muted"
+            >
+                {{
+                    tasks.length
+                        ? $t('Nothing matches.')
+                        : $t('Your tasks show here.')
+                }}
+            </p>
+        </section>
     </div>
 
     <Dialog v-model:open="keysOpen">

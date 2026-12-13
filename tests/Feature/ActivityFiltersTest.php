@@ -162,9 +162,9 @@ test('the export takes the filters on screen, and says so in the log', function 
     expect(Activity::query()->where('action', 'activity.export')->latest('id')->first()->meta)->toBeNull();
 });
 
-test('activity is kept as long as the workspace’s plan says', function () {
-    expect(Plan::Essential->activityRetentionDays())->toBe(90)
-        ->and(Plan::Pro->activityRetentionDays())->toBe(180)
+test('activity is kept for a year on every plan', function () {
+    expect(Plan::Essential->activityRetentionDays())->toBe(365)
+        ->and(Plan::Pro->activityRetentionDays())->toBe(365)
         ->and(Plan::Business->activityRetentionDays())->toBe(365);
 
     $trial = Workspace::factory()->create();
@@ -179,13 +179,13 @@ test('activity is kept as long as the workspace’s plan says', function () {
     $this->artisan('logs:prune')->assertSuccessful();
 
     $kept = fn (Workspace $w) => Activity::query()->where('workspace_id', $w->id)->orderBy('id')->pluck('subject')->all();
-    expect($kept($trial))->toBe(['30'])
-        ->and($kept($pro))->toBe(['30', '100'])
+    expect($kept($trial))->toBe(['30', '100', '200'])
+        ->and($kept($pro))->toBe(['30', '100', '200'])
         ->and($kept($business))->toBe(['30', '100', '200']);
 
     $this->actingAs($business->owner)->get($business->url().'/activity')
         ->assertInertia(fn (Assert $page) => $page->where('keepDays', 365));
-    expect(mcpCall($pro, mcpKey($pro), 'get_activity')['data']['keepDays'])->toBe(180);
+    expect(mcpCall($pro, mcpKey($pro), 'get_activity')['data']['keepDays'])->toBe(365);
 });
 
 test('get_activity finds ServerOS Support, kinds of action, and people whose account is gone', function () {

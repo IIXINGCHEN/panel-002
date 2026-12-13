@@ -9,6 +9,8 @@ import HomeAttention from '@/components/home/HomeAttention.vue';
 import HomeBackups from '@/components/home/HomeBackups.vue';
 import HomeBusiest from '@/components/home/HomeBusiest.vue';
 import HomeEmpty from '@/components/home/HomeEmpty.vue';
+import HomeInfra from '@/components/home/HomeInfra.vue';
+import type { InfraMachine } from '@/components/home/HomeInfra.vue';
 import HomeIssues from '@/components/home/HomeIssues.vue';
 import HomeNotice from '@/components/home/HomeNotice.vue';
 import HomeOverview from '@/components/home/HomeOverview.vue';
@@ -43,6 +45,8 @@ type Props = {
         connected: number;
         over: number;
     } | null;
+    /** The new dashboard only: every machine and what runs on it. */
+    infra?: { machines: InfraMachine[]; more: number } | null;
 };
 
 const props = defineProps<Props>();
@@ -135,6 +139,7 @@ function poll(): void {
                         'busiest',
                         'security',
                         'backups',
+                        'infra',
                     ],
                     onFinish: poll,
                 });
@@ -241,26 +246,42 @@ onBeforeUnmount(() => {
                 :ask="supportAsk"
                 :workspace-id="workspace.id"
             />
-            <HomeOverview
-                :overview="overview"
-                :workspace="workspace"
-                :license-machines="licenseMachines"
-            />
-            <div class="flex min-w-0 flex-col gap-3 @4xl:flex-row">
-                <HomeAttention
+            <template v-if="infra">
+                <HomeOverview
+                    bare
+                    :overview="overview"
+                    :workspace="workspace"
+                    :license-machines="licenseMachines"
+                />
+                <HomeIssues
+                    v-if="issues.length"
                     :issues="issues"
                     :can-dismiss="canManage"
-                    class="@4xl:flex-1"
                 />
-                <HomeBusiest
-                    :machines="busiest"
-                    class="@4xl:w-[430px] @4xl:shrink-0"
+                <HomeInfra :infra="infra" :slug="workspace.slug" />
+            </template>
+            <template v-else>
+                <HomeOverview
+                    :overview="overview"
+                    :workspace="workspace"
+                    :license-machines="licenseMachines"
                 />
-            </div>
-            <div class="grid min-w-0 gap-3 @3xl:grid-cols-2">
-                <HomeSecurity :security="security" />
-                <HomeBackups :backups="backups" />
-            </div>
+                <div class="flex min-w-0 flex-col gap-3 @4xl:flex-row">
+                    <HomeAttention
+                        :issues="issues"
+                        :can-dismiss="canManage"
+                        class="@4xl:flex-1"
+                    />
+                    <HomeBusiest
+                        :machines="busiest"
+                        class="@4xl:w-[430px] @4xl:shrink-0"
+                    />
+                </div>
+                <div class="grid min-w-0 gap-3 @3xl:grid-cols-2">
+                    <HomeSecurity :security="security" />
+                    <HomeBackups :backups="backups" />
+                </div>
+            </template>
         </div>
     </div>
 

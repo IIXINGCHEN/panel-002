@@ -3,6 +3,8 @@ type Props = {
     title: string;
     description?: string;
     toolbar?: boolean;
+    /** The header already names the page: keep the heading for screen readers only. */
+    quiet?: boolean;
 };
 
 defineProps<Props>();
@@ -12,10 +14,12 @@ defineProps<Props>();
     <div
         data-theme-part="page"
         class="workspace-panel @container flex min-h-full w-full flex-col px-4 pt-8 pb-12 font-ui text-(--ds-text) sm:px-8"
-        :class="toolbar ? 'gap-4' : 'gap-6'"
+        :class="[toolbar ? 'gap-4' : 'gap-6', quiet ? 'pt-5!' : '']"
     >
         <header data-theme-part="page-header" class="flex flex-col gap-5">
+            <h1 v-if="quiet" class="sr-only">{{ title }}</h1>
             <div
+                v-else
                 class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4"
             >
                 <div class="flex min-w-0 flex-1 basis-80 flex-col gap-1">

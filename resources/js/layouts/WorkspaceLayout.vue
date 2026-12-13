@@ -24,13 +24,28 @@ import WorkspacePageSkeleton from '@/components/workspace/WorkspacePageSkeleton.
 import AgentsSidebar from '@/components/agents/AgentsSidebar.vue';
 import AppHeader from '@/components/workspace/shell/AppHeader.vue';
 import AppSidebar from '@/components/workspace/shell/AppSidebar.vue';
+import DropToDeploy from '@/components/workspace/shell/DropToDeploy.vue';
+import ExtensionSlot from '@/components/ExtensionSlot.vue';
+import type { Component } from 'vue';
+import PaneledSidebar from '@/components/workspace/shell/PaneledSidebar.vue';
+import ShellPixels from '@/components/workspace/shell/ShellPixels.vue';
+import ShellRail from '@/components/workspace/shell/ShellRail.vue';
+import ShellTopBar from '@/components/workspace/shell/ShellTopBar.vue';
 import ThemeDraftBar from '@/components/workspace/ThemeDraftBar.vue';
 import { useAssistant } from '@/composables/useAssistant';
 import { useCommandPalette } from '@/composables/useCommandPalette';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
+import { useShellRail } from '@/composables/useShellRail';
 import { useDashShell } from '@/composables/useDashShell';
 import { useWorkspaceSwitch } from '@/composables/useWorkspaceSwitch';
 import { usePageLoading } from '@/composables/usePageLoading';
 import { usePanelUpdates } from '@/composables/usePanelUpdates';
+
+// Dialogs and panels an extension shows over any workspace page (opened from its menu items).
+const overlayParts = import.meta.glob<Component>(
+    '../../../vendor/serveroshq/*/resources/js/slots/layouts/WorkspaceLayout/**/*.vue',
+    { eager: true, import: 'default' },
+);
 
 const AssistantPanel = defineAsyncComponent(
     () => import('@/components/workspace/AssistantPanel.vue'),
@@ -50,6 +65,8 @@ const OWN_HEADER = ['workspace/AgentTaskShow'];
 
 const page = usePage();
 const shell = useDashShell();
+const { isNew: paneled } = useDashboardDesign();
+const { hidden: railHidden } = useShellRail();
 const { switchingTo } = useWorkspaceSwitch();
 const { loading: pageLoading, shape: pageShape } = usePageLoading();
 const { open: searching } = useCommandPalette();
@@ -59,11 +76,14 @@ const mobileOpen = ref(false);
 // overview is a page of the workspace like any other, on the workspace's sidebar.
 const inAgents = computed(() => page.component === 'workspace/AgentTaskShow');
 
-const sidebarMode = computed(
-    () =>
+const sidebarMode = computed(() => {
+    const mode =
         shell.sidebar.value ??
-        (NO_SIDEBAR.includes(page.component) ? 'none' : 'app'),
-);
+        (NO_SIDEBAR.includes(page.component) ? 'none' : 'app');
+
+    // The new dashboard keeps one sidebar on every page: Settings' own list is part of it.
+    return paneled.value && mode === 'custom' ? 'app' : mode;
+});
 
 const ownHeader = computed(() => OWN_HEADER.includes(page.component));
 
@@ -122,7 +142,15 @@ watch(searching, (open) => {
     }
 });
 
+// The new dashboard's colours live on <html>, so menus and dialogs outside the layout get them too.
+function markDesign(on: boolean): void {
+    document.documentElement.classList.toggle('dash-new', on);
+}
+
+watch(paneled, markDesign);
+
 onMounted(() => {
+    markDesign(paneled.value);
     window.addEventListener('keydown', onShortcut);
     desktopQuery = window.matchMedia('(min-width: 64rem)');
     syncDesktop();
@@ -133,6 +161,7 @@ onMounted(() => {
     } catch {}
 });
 onBeforeUnmount(() => {
+    markDesign(false);
     window.removeEventListener('keydown', onShortcut);
     desktopQuery?.removeEventListener('change', syncDesktop);
 });
@@ -149,14 +178,17 @@ watch(
     <div
         class="ds-root flex h-dvh flex-col overflow-hidden"
         :class="
-            subscriptionNotice?.tone === 'urgent'
-                ? 'bg-(--ds-amber-bg)'
-                : 'bg-surface-sidebar'
+            paneled
+                ? 'bg-surface-ground'
+                : subscriptionNotice?.tone === 'urgent'
+                  ? 'bg-(--ds-amber-bg)'
+                  : 'bg-surface-sidebar'
         "
     >
         <SubscriptionBanner />
         <div
-            class="relative flex min-h-0 flex-1 overflow-hidden bg-surface-main font-ui text-fg-primary antialiased"
+            class="relative flex min-h-0 flex-1 overflow-hidden font-ui text-fg-primary antialiased"
+            :class="paneled ? 'flex-col bg-surface-ground' : 'bg-surface-main'"
         >
             <a
                 href="#main"
@@ -165,128 +197,183 @@ watch(
                 {{ ' ' + $t('Skip to content') + ' ' }}
             </a>
 
-            <aside
-                v-show="sidebarMode !== 'none'"
-                data-theme-part="sidebar"
-                class="relative hidden shrink-0 border-r-[0.5px] border-edge bg-surface-sidebar transition-[width] duration-200 ease-out motion-reduce:transition-none lg:block"
-                :class="
-                    collapsed && sidebarMode === 'app' ? 'w-14' : 'w-[224px]'
-                "
-            >
-                <div
-                    v-show="sidebarMode === 'custom'"
-                    id="dash-sidebar-custom"
-                    class="h-full overflow-hidden"
+            <template v-if="paneled">
+                <ShellPixels />
+                <ShellTopBar
+                    data-theme-part="topbar"
+                    :collapsed="collapsed"
+                    @menu="mobileOpen = true"
+                    @toggle="toggleCollapsed"
                 />
-                <div
-                    v-if="sidebarMode === 'app'"
-                    class="relative h-full overflow-hidden"
-                >
-                    <Transition
-                        :name="inAgents ? 'side-to-agents' : 'side-to-servers'"
-                    >
-                        <AgentsSidebar
-                            v-if="inAgents"
-                            key="agents"
-                            class="absolute inset-0"
-                            :collapsed="collapsed"
-                            collapsible
-                            @toggle="toggleCollapsed"
-                        />
-                        <AppSidebar
-                            v-else
-                            key="servers"
-                            class="absolute inset-0"
-                            :collapsed="collapsed"
-                            collapsible
-                            @toggle="toggleCollapsed"
-                        />
-                    </Transition>
-                </div>
-            </aside>
+            </template>
 
             <div
-                data-theme-part="content"
-                class="relative isolate flex min-h-0 min-w-0 flex-1 flex-col bg-surface-main"
+                :class="
+                    paneled
+                        ? 'relative z-10 flex min-h-0 flex-1 pr-2 pb-2 max-lg:p-0'
+                        : 'contents'
+                "
             >
-                <AppHeader
-                    data-theme-part="topbar"
-                    :class="{ 'lg:hidden': ownHeader }"
-                    @menu="mobileOpen = true"
-                />
-
-                <main
-                    id="main"
-                    data-theme-part="main"
-                    class="relative isolate flex min-h-0 min-w-0 grow flex-col overflow-hidden"
+                <aside
+                    v-show="sidebarMode !== 'none'"
+                    data-theme-part="sidebar"
+                    class="relative hidden shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none lg:block"
+                    :class="[
+                        paneled
+                            ? ''
+                            : 'border-r-[0.5px] border-edge bg-surface-sidebar',
+                        collapsed && sidebarMode === 'app'
+                            ? paneled
+                                ? 'w-[60px]'
+                                : 'w-14'
+                            : paneled
+                              ? 'w-[248px]'
+                              : 'w-[224px]',
+                    ]"
                 >
                     <div
-                        class="assistant-page-glow pointer-events-none absolute inset-0 z-20 rounded-[inherit]"
-                        :class="{
-                            'is-on':
-                                assistantActivity === 'working' ||
-                                assistantActivity === 'waiting',
-                        }"
-                        :style="{
-                            '--assistant-page-glow':
-                                assistantActivity === 'waiting'
-                                    ? '245 158 11'
-                                    : '0 229 214',
-                        }"
-                        aria-hidden="true"
+                        v-show="sidebarMode === 'custom'"
+                        id="dash-sidebar-custom"
+                        class="h-full overflow-hidden"
                     />
                     <div
-                        class="min-h-0 grow overflow-y-auto overscroll-contain"
+                        v-if="sidebarMode === 'app'"
+                        class="relative h-full overflow-hidden"
                     >
-                        <WorkspacePageSkeleton v-if="switchingTo" />
-                        <slot v-else />
+                        <Transition
+                            :name="
+                                inAgents ? 'side-to-agents' : 'side-to-servers'
+                            "
+                        >
+                            <AgentsSidebar
+                                v-if="inAgents"
+                                key="agents"
+                                class="absolute inset-0"
+                                :collapsed="collapsed"
+                                collapsible
+                                @toggle="toggleCollapsed"
+                            />
+                            <PaneledSidebar
+                                v-else-if="paneled"
+                                key="paneled"
+                                class="absolute inset-0"
+                                :collapsed="collapsed"
+                            />
+                            <AppSidebar
+                                v-else
+                                key="servers"
+                                class="absolute inset-0"
+                                :collapsed="collapsed"
+                                collapsible
+                                @toggle="toggleCollapsed"
+                            />
+                        </Transition>
                     </div>
-                    <Transition
-                        enter-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"
-                        enter-from-class="opacity-0"
-                        leave-active-class="transition-opacity duration-300 ease-out motion-reduce:transition-none"
-                        leave-to-class="opacity-0"
-                    >
-                        <PageLoadingSkeleton
-                            v-if="pageLoading && !switchingTo"
-                            :shape="pageShape"
-                            class="absolute inset-0 z-10 overflow-hidden"
-                        />
-                    </Transition>
-                </main>
-            </div>
+                </aside>
 
-            <div
-                v-if="isDesktop"
-                id="assistant-panel"
-                data-theme-part="assistant"
-                class="hidden shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none lg:block"
-                :class="
-                    assistantOpen
-                        ? 'opacity-100'
-                        : 'pointer-events-none opacity-0'
-                "
-                :style="{
-                    width: assistantOpen
-                        ? assistantExpanded
-                            ? '50%'
-                            : '400px'
-                        : '0px',
-                }"
-                :inert="!assistantOpen"
-                @keydown.esc="assistantOpen = false"
-            >
                 <div
-                    class="h-full overflow-hidden border-l-[0.5px] border-edge bg-surface-main"
+                    data-theme-part="content"
+                    class="relative isolate flex min-h-0 min-w-0 flex-1 flex-col bg-surface-main"
                     :class="
-                        assistantExpanded ? 'w-full min-w-[400px]' : 'w-[400px]'
+                        paneled && [
+                            'overflow-hidden rounded-[12px] border-[0.5px] border-edge-panel shadow-panel max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0',
+                            { 'lg:ml-2': sidebarMode === 'none' },
+                        ]
                     "
                 >
-                    <AssistantPanel
-                        ref="assistantPanel"
-                        @close="assistantOpen = false"
+                    <AppHeader
+                        :data-theme-part="paneled ? undefined : 'topbar'"
+                        :in-panel="paneled"
+                        :class="{ 'lg:hidden': ownHeader }"
+                        @menu="mobileOpen = true"
                     />
+
+                    <main
+                        id="main"
+                        data-theme-part="main"
+                        class="relative isolate flex min-h-0 min-w-0 grow flex-col overflow-hidden"
+                    >
+                        <div
+                            class="assistant-page-glow pointer-events-none absolute inset-0 z-20 rounded-[inherit]"
+                            :class="{
+                                'is-on':
+                                    assistantActivity === 'working' ||
+                                    assistantActivity === 'waiting',
+                            }"
+                            :style="{
+                                '--assistant-page-glow':
+                                    assistantActivity === 'waiting'
+                                        ? '245 158 11'
+                                        : '0 229 214',
+                            }"
+                            aria-hidden="true"
+                        />
+                        <div
+                            class="min-h-0 grow overflow-y-auto overscroll-contain"
+                        >
+                            <WorkspacePageSkeleton v-if="switchingTo" />
+                            <slot v-else />
+                        </div>
+                        <Transition
+                            enter-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"
+                            enter-from-class="opacity-0"
+                            leave-active-class="transition-opacity duration-300 ease-out motion-reduce:transition-none"
+                            leave-to-class="opacity-0"
+                        >
+                            <PageLoadingSkeleton
+                                v-if="pageLoading && !switchingTo"
+                                :shape="pageShape"
+                                class="absolute inset-0 z-10 overflow-hidden"
+                            />
+                        </Transition>
+                    </main>
                 </div>
+
+                <div
+                    v-if="isDesktop"
+                    id="assistant-panel"
+                    data-theme-part="assistant"
+                    class="hidden shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none lg:block"
+                    :class="[
+                        assistantOpen
+                            ? 'opacity-100'
+                            : 'pointer-events-none opacity-0',
+                        { 'pl-2': paneled },
+                    ]"
+                    :style="{
+                        width: assistantOpen
+                            ? assistantExpanded
+                                ? '50%'
+                                : paneled
+                                  ? '408px'
+                                  : '400px'
+                            : '0px',
+                    }"
+                    :inert="!assistantOpen"
+                    @keydown.esc="assistantOpen = false"
+                >
+                    <div
+                        class="h-full overflow-hidden bg-surface-main"
+                        :class="[
+                            assistantExpanded
+                                ? 'w-full min-w-[400px]'
+                                : 'w-[400px]',
+                            paneled
+                                ? 'rounded-[12px] border-[0.5px] border-edge-panel shadow-panel'
+                                : 'border-l-[0.5px] border-edge',
+                        ]"
+                    >
+                        <AssistantPanel
+                            ref="assistantPanel"
+                            @close="assistantOpen = false"
+                        />
+                    </div>
+                </div>
+
+                <ShellRail
+                    v-if="paneled && !railHidden"
+                    class="max-lg:hidden"
+                />
             </div>
 
             <Sheet v-model:open="mobileOpen">
@@ -309,6 +396,7 @@ watch(
                         closable
                         @close="mobileOpen = false"
                     />
+                    <PaneledSidebar v-else-if="paneled" class="pt-2" />
                     <AppSidebar v-else closable @close="mobileOpen = false" />
                 </SheetContent>
             </Sheet>
@@ -339,6 +427,11 @@ watch(
                 </SheetContent>
             </Sheet>
 
+            <DropToDeploy v-if="paneled" />
+            <ExtensionSlot
+                name="layouts/WorkspaceLayout/overlays"
+                :parts="overlayParts"
+            />
             <CommandPalette v-model:open="searching" />
             <WhatsNewDialog />
             <NotchToaster />

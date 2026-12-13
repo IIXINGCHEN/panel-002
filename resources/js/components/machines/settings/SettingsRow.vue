@@ -29,7 +29,10 @@ defineSlots<{
                     : 'flex-wrap items-center sm:flex-nowrap'
             "
         >
-            <div class="flex min-w-0 flex-1 flex-col">
+            <div
+                class="flex min-w-0 flex-1 flex-col"
+                :class="{ 'max-sm:basis-40': !stack }"
+            >
                 <slot name="label">
                     <component
                         :is="labelFor ? 'label' : 'span'"
@@ -51,7 +54,7 @@ defineSlots<{
             </div>
             <div
                 class="flex min-w-0 items-center gap-x-4 gap-y-2"
-                :class="stack ? '' : 'flex-wrap justify-end'"
+                :class="stack ? '' : 'flex-wrap justify-end max-sm:grow'"
             >
                 <slot />
             </div>

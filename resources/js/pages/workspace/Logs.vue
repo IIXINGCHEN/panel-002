@@ -2,7 +2,15 @@
 import { useSelfHosted } from '@/composables/useSelfHosted';
 import { trans } from 'laravel-vue-i18n';
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { ArrowDown, ArrowLeft, Check, ChevronDown, Search } from '@lucide/vue';
+import {
+    ArrowDown,
+    ArrowLeft,
+    Check,
+    ChevronDown,
+    Copy,
+    Search,
+    WrapText,
+} from '@lucide/vue';
 import {
     SolarScrollText as ScrollText,
     SolarTextSearch as TextSearch,
@@ -18,6 +26,8 @@ import {
     watch,
 } from 'vue';
 import AppButton from '@/components/workspace/AppButton.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
+import { toast } from '@/lib/toast';
 import ConnectMachineButton from '@/components/workspace/ConnectMachineButton.vue';
 import DangerButton from '@/components/workspace/DangerButton.vue';
 import LogHistogram from '@/components/workspace/LogHistogram.vue';
@@ -138,6 +148,79 @@ const levels = [
     },
     { value: 'error', label: trans('Errors'), title: undefined },
 ] as const;
+
+const { isNew } = useDashboardDesign();
+
+// Each line on one line (cut off, whole on hover), or wrapped in full; remembered on this device.
+const wrap = ref(
+    typeof window !== 'undefined' &&
+        window.localStorage.getItem('logs-wrap') === 'on',
+);
+watch(wrap, (on) => {
+    try {
+        window.localStorage.setItem('logs-wrap', on ? 'on' : 'off');
+    } catch {
+        // Private mode: it resets next time.
+    }
+});
+
+// How many of each the chart counted, beside the level filter.
+const levelCounts = computed(() => {
+    const sum = props.histogram.buckets.reduce(
+        (t, b) => ({ warn: t.warn + b.warn, error: t.error + b.error }),
+        { warn: 0, error: 0 },
+    );
+
+    return { warn: sum.warn + sum.error, error: sum.error };
+});
+
+// What the chart covers, after its total: the same window as the lines.
+const chartWindow = computed(() => {
+    const range = props.filters.range;
+    if (range === '15m') return trans('in the last 15 minutes');
+    if (range === '1h') return trans('in the last hour');
+    if (range === '6h') return trans('in the last 6 hours');
+    if (range === '24h') return trans('in the last 24 hours');
+    if (range === '7d') return trans('in the last 7 days');
+
+    return trans(
+        props.retentionDays === 1
+            ? 'in the last day'
+            : 'in the last :count days',
+        { count: String(props.retentionDays) },
+    );
+});
+
+// A colour for each service, the same every time, so a busy list is easy to scan.
+const SERVICE_COLORS = [
+    '#6b8cff',
+    '#3fbf8f',
+    '#e0a43a',
+    '#c46bff',
+    '#ff7a6b',
+    '#3fb6d8',
+    '#d9d24a',
+    '#ff6bb5',
+];
+function serviceColor(line: { machineId: number; service: string }): string {
+    let hash = 0;
+    for (const ch of `${line.machineId}|${line.service}`) {
+        hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+    }
+
+    return SERVICE_COLORS[Math.abs(hash) % SERVICE_COLORS.length];
+}
+
+async function copyLine(line: LogLine): Promise<void> {
+    try {
+        await navigator.clipboard.writeText(
+            `${fullTime(line.at)} ${line.level.toUpperCase()} ${serviceLabel(line)}: ${line.message}`,
+        );
+        toast.success(trans('Copied the line'));
+    } catch {
+        toast.error(trans('Couldn’t copy it'));
+    }
+}
 
 const ranges = [
     { value: '15m', label: trans('Last 15 minutes') },
@@ -424,12 +507,24 @@ function fullTime(at: number): string {
     return fullFormat.format(at);
 }
 
+// Picking lines to delete: declared here because the rows read it.
+const picking = ref(false);
+
 const rows = computed(() => {
     const out: (
         | { type: 'day'; key: string; label: string }
-        | { type: 'line'; key: number; line: LogLine }
+        | {
+              type: 'line';
+              key: number;
+              line: LogLine;
+              repeats: number;
+              lastAt: number;
+          }
     )[] = [];
     let previous = '';
+    // The same line again and again (a retry loop, a health check) folds into one row with a count,
+    // except while picking lines or reading around one, where every line has to be its own.
+    const fold = !picking.value && !context.value;
 
     for (const line of shown.value) {
         const label = day(line.at);
@@ -437,7 +532,26 @@ const rows = computed(() => {
             out.push({ type: 'day', key: `day-${line.id}`, label });
             previous = label;
         }
-        out.push({ type: 'line', key: line.id, line });
+        const last = out[out.length - 1];
+        if (
+            fold &&
+            last?.type === 'line' &&
+            last.line.machineId === line.machineId &&
+            last.line.service === line.service &&
+            last.line.level === line.level &&
+            last.line.message === line.message
+        ) {
+            last.repeats++;
+            last.lastAt = line.at;
+            continue;
+        }
+        out.push({
+            type: 'line',
+            key: line.id,
+            line,
+            repeats: 1,
+            lastAt: line.at,
+        });
     }
 
     return out;
@@ -529,7 +643,6 @@ function toggleOpen(id: number): void {
     opened.value = next;
 }
 
-const picking = ref(false);
 const picked = ref(new Set<number>());
 
 const canDeleteMatching = computed(
@@ -710,7 +823,7 @@ watch(live, (on) => {
 <template>
     <Head :title="$t('Logs')" />
 
-    <WorkspacePage :title="$t('Logs')" toolbar>
+    <WorkspacePage :title="$t('Logs')" toolbar :quiet="isNew">
         <template #description>
             {{
                 ' ' +
@@ -739,6 +852,18 @@ watch(live, (on) => {
                         @click="apply({ level: level.value })"
                     >
                         {{ level.label }}
+                        <span
+                            v-if="level.value && levelCounts[level.value] > 0"
+                            class="ml-1 font-ui-mono text-[11px] tabular-nums"
+                            :class="
+                                level.value === 'error'
+                                    ? 'text-(--ds-red)'
+                                    : 'text-(--ds-amber)'
+                            "
+                            >{{
+                                levelCounts[level.value].toLocaleString()
+                            }}</span
+                        >
                     </button>
                 </div>
             </div>
@@ -953,6 +1078,21 @@ watch(live, (on) => {
 
             <button
                 type="button"
+                class="ds-raised-button cursor-pointer text-[13px]! max-md:hidden"
+                :class="[focusRing, wrap ? '' : 'text-(--ds-text-muted)!']"
+                :aria-pressed="wrap"
+                :title="
+                    wrap
+                        ? $t('Keep each line on one line')
+                        : $t('Wrap long lines')
+                "
+                @click="wrap = !wrap"
+            >
+                <WrapText class="size-3.5" :stroke-width="1.75" />
+                {{ $t('Wrap') }}
+            </button>
+            <button
+                type="button"
                 class="ds-raised-button cursor-pointer text-[13px]!"
                 :class="focusRing"
                 :aria-pressed="live"
@@ -1157,6 +1297,7 @@ watch(live, (on) => {
                 v-if="!context"
                 :histogram="histogram"
                 :searching="filters.q !== null"
+                :window="chartWindow"
             />
 
             <div
@@ -1255,7 +1396,7 @@ watch(live, (on) => {
                     </div>
                     <div
                         v-else
-                        class="group grid grid-cols-[5.75rem_2.25rem_minmax(0,1fr)] items-start gap-x-3 px-4 py-1 hover:bg-(--ds-row-hover) md:grid-cols-[5.75rem_2.25rem_8.5rem_minmax(0,1fr)_1.25rem]"
+                        class="group relative grid grid-cols-[5.75rem_2.25rem_minmax(0,1fr)] items-start gap-x-3 px-4 py-1 hover:bg-(--ds-row-hover) md:grid-cols-[5.75rem_2.25rem_8.5rem_minmax(0,1fr)_1.25rem]"
                         :class="[
                             rowTone[row.line.level],
                             picking
@@ -1282,11 +1423,14 @@ watch(live, (on) => {
                         "
                     >
                         <time
-                            class="text-(--ds-text-faint) tabular-nums select-none"
+                            class="text-(--ds-text-muted) tabular-nums select-none"
                             :datetime="new Date(row.line.at).toISOString()"
                             :title="fullTime(row.line.at)"
                         >
-                            {{ clock(row.line.at) }}
+                            {{ clock(row.line.at).slice(0, 8)
+                            }}<span class="text-(--ds-text-faint)">{{
+                                clock(row.line.at).slice(8)
+                            }}</span>
                         </time>
                         <span
                             class="w-fit rounded-[4px] px-1 text-[11px]/5 font-medium select-none"
@@ -1319,7 +1463,11 @@ watch(live, (on) => {
                                 })
                             "
                         >
-                            {{ serviceLabel(row.line) }}
+                            <span
+                                class="mr-1.5 inline-block size-1.5 rounded-full align-[2px]"
+                                :style="{ background: serviceColor(row.line) }"
+                                aria-hidden="true"
+                            />{{ serviceLabel(row.line) }}
                         </button>
 
                         <div
@@ -1367,7 +1515,13 @@ watch(live, (on) => {
                         </div>
                         <span
                             v-else
-                            class="col-span-3 min-w-0 break-words whitespace-pre-wrap md:col-span-1"
+                            class="col-span-3 min-w-0 md:col-span-1"
+                            :class="
+                                wrap
+                                    ? 'break-words whitespace-pre-wrap'
+                                    : 'truncate whitespace-pre'
+                            "
+                            :title="wrap ? undefined : row.line.message"
                             ><template
                                 v-for="(part, i) in parts(row.line.message)"
                                 :key="i"
@@ -1380,17 +1534,52 @@ watch(live, (on) => {
                                 }}</template></template
                             ></span
                         >
-                        <button
-                            v-if="!context"
-                            type="button"
-                            class="hidden size-5 cursor-pointer items-center justify-center rounded text-(--ds-text-muted) opacity-0 group-hover:opacity-100 hover:bg-(--ds-hover) hover:text-(--ds-text) focus-visible:opacity-100 md:flex"
-                            :class="focusRing"
-                            :title="$t('Show the lines around this one')"
-                            :aria-label="$t('Show the lines around this one')"
-                            @click="showContext(row.line)"
+                        <span
+                            class="hidden h-5 items-center justify-end md:flex"
                         >
-                            <TextSearch class="size-3.5" :stroke-width="1.75" />
-                        </button>
+                            <span
+                                v-if="row.repeats > 1"
+                                class="rounded-[4px] bg-(--ds-hover) px-1 font-ui text-[10.5px]/4 font-medium whitespace-nowrap text-(--ds-text-muted) tabular-nums"
+                                :title="
+                                    $t(':count times, until :time', {
+                                        count: String(row.repeats),
+                                        time: fullTime(row.lastAt),
+                                    })
+                                "
+                                >×{{ row.repeats }}</span
+                            >
+                        </span>
+                        <!-- Copy and look around: over the line on hover, so they take no room from it. -->
+                        <div
+                            class="absolute top-0.5 right-2 hidden items-center gap-0.5 rounded-md bg-(--ds-card) p-0.5 shadow-[0_0_0_0.5px_var(--ds-border),0_2px_6px_rgb(0_0_0/0.25)] group-focus-within:md:flex group-hover:md:flex"
+                        >
+                            <button
+                                type="button"
+                                class="flex size-5 cursor-pointer items-center justify-center rounded text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text)"
+                                :class="focusRing"
+                                :title="$t('Copy the line')"
+                                :aria-label="$t('Copy the line')"
+                                @click="copyLine(row.line)"
+                            >
+                                <Copy class="size-3" :stroke-width="1.75" />
+                            </button>
+                            <button
+                                v-if="!context"
+                                type="button"
+                                class="flex size-5 cursor-pointer items-center justify-center rounded text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text)"
+                                :class="focusRing"
+                                :title="$t('Show the lines around this one')"
+                                :aria-label="
+                                    $t('Show the lines around this one')
+                                "
+                                @click="showContext(row.line)"
+                            >
+                                <TextSearch
+                                    class="size-3.5"
+                                    :stroke-width="1.75"
+                                />
+                            </button>
+                        </div>
                     </div>
                 </template>
             </div>

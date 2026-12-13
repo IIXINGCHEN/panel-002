@@ -26,7 +26,7 @@ test('an install that names nobody shows no company or terms, and signs its emai
     unbranded();
 
     $this->get(route('login'))->assertInertia(fn (Assert $page) => $page
-        ->where('brand', ['company' => null, 'terms' => null, 'privacy' => null, 'source' => 'https://github.com/serveroshq/panel']));
+        ->where('brand', ['company' => null, 'terms' => null, 'privacy' => null, 'source' => 'https://github.com/serveroshq/panel', 'discord' => null]));
 
     expect(brandFooter())->toContain('<a href="https://panel.example.com" style="color:#8A8A84; text-decoration:underline;">panel.example.com</a>')->toContain('&copy; '.now()->year.' ServerOS</p>')
         ->not->toContain('ServerOS Cloud Ltd')
@@ -44,7 +44,7 @@ test('a company, its address and its terms show where serveros.com’s always di
     ]);
 
     $this->get(route('login'))->assertInertia(fn (Assert $page) => $page
-        ->where('brand', ['company' => 'Example Hosting Ltd', 'terms' => '/terms', 'privacy' => 'https://example.com/privacy', 'source' => null]));
+        ->where('brand', ['company' => 'Example Hosting Ltd', 'terms' => '/terms', 'privacy' => 'https://example.com/privacy', 'source' => null, 'discord' => null]));
 
     expect(brandFooter())->toContain('<a href="https://panel.example.com" style="color:#8A8A84; text-decoration:underline;">example.com</a>')->toContain('&copy; '.now()->year.' Example Hosting Ltd · 1 Example Street, London');
 

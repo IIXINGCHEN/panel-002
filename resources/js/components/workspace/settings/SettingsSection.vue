@@ -42,6 +42,9 @@ const filled = computed(() =>
 const component = computed(() =>
     typeof resolved.value === 'string' ? undefined : resolved.value,
 );
+// A long description wraps badly beside the title, so it gets a line of its own under it.
+const stacked = computed(() => (description?.length ?? 0) > 80);
+
 const panelClass = computed(
     () =>
         'pt-3 [--tile-bg:var(--dash-bg-tray-panel)] [--tile-edge:var(--dash-edge-row)] [--tile-head:var(--dash-bg-tray-panel)] [--tile-inner:var(--dash-bg-card-footer)] [--tile-rule:var(--dash-edge-row)]' +
@@ -59,6 +62,7 @@ const panelClass = computed(
             :title="title ?? ''"
             :icon="filled"
             :panel-class="panelClass"
+            :stacked="stacked"
         >
             <template v-if="logo || component" #icon>
                 <BrandLogo v-if="logo" :name="logo" :size="15" />
@@ -73,7 +77,8 @@ const panelClass = computed(
                 <slot name="head" />
             </template>
             <template v-if="description" #meta>
-                <span class="hidden whitespace-normal sm:inline">{{
+                <span v-if="stacked">{{ description }}</span>
+                <span v-else class="hidden whitespace-normal sm:inline">{{
                     description
                 }}</span>
             </template>
@@ -86,7 +91,7 @@ const panelClass = computed(
             </template>
 
             <p
-                v-if="description"
+                v-if="description && !stacked"
                 class="px-[18px] pt-1 text-[12.5px]/[18px] tracking-[-0.005em] text-pretty text-fg-tertiary sm:hidden"
             >
                 {{ description }}

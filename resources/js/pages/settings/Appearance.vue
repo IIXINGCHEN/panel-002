@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
 import { Head } from '@inertiajs/vue3';
+import type { Component } from 'vue';
 import AppearanceTabs from '@/components/AppearanceTabs.vue';
+import ExtensionSlot from '@/components/ExtensionSlot.vue';
 import Heading from '@/components/Heading.vue';
 import NavLayoutTabs from '@/components/NavLayoutTabs.vue';
 import { edit } from '@/routes/appearance';
 
 defineOptions({
+    inheritAttrs: false,
     layout: {
         breadcrumbs: [
             {
@@ -16,6 +19,12 @@ defineOptions({
         ],
     },
 });
+
+// Sections a package adds at the end of the page, with props it adds through pagePropsFor.
+const slotParts = import.meta.glob<Component>(
+    '../../../../vendor/serveroshq/*/resources/js/slots/settings/Appearance/**/*.vue',
+    { eager: true, import: 'default' },
+);
 </script>
 
 <template>
@@ -44,4 +53,6 @@ defineOptions({
         />
         <NavLayoutTabs />
     </div>
+
+    <ExtensionSlot name="settings/Appearance/end" :parts="slotParts" />
 </template>

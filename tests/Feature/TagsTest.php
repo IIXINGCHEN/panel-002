@@ -610,10 +610,11 @@ test('AI apps and the API list, create, change, merge and delete tags, and tag m
 });
 
 test('the tags migration turns groups and labels into tags', function () {
-    $last = DB::table('migrations')->orderByDesc('batch')->orderByDesc('migration')->value('migration');
-    expect($last)->toBe('2027_01_01_000000_create_tags');
+    // Back to just before the tags migration, however many came after it.
+    $since = DB::table('migrations')->where('migration', '>=', '2027_01_01_000000_create_tags')->count();
+    expect(DB::table('migrations')->where('migration', '2027_01_01_000000_create_tags')->exists())->toBeTrue();
 
-    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    $this->artisan('migrate:rollback', ['--step' => $since])->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasTable('machine_groups'))->toBeTrue()
         ->and(DB::getSchemaBuilder()->hasTable('tags'))->toBeFalse();
 
@@ -708,7 +709,7 @@ test('the tags migration turns groups and labels into tags', function () {
 
     // Rolled back, scoped tags go back to labels, in rules and join commands too;
     // groups aren't restored, so their rules go.
-    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    $this->artisan('migrate:rollback', ['--step' => $since])->assertSuccessful();
     expect(json_decode((string) DB::table('machines')->where('id', $a)->value('labels'), true))->toBe(['customer' => 'acme', 'rack' => 'b2'])
         ->and($rules($byLabel))->toBe([['field' => 'label:customer', 'value' => 'acme'], ['field' => 'tier', 'value' => 'big']])
         ->and($rules($grouped))->toBeNull()

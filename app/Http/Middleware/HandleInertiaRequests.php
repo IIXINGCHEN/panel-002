@@ -14,6 +14,7 @@ use App\Support\InstallPing;
 use App\Support\SetupGuide;
 use App\Support\Theme\DashboardTheme;
 use App\Support\Workspaces\Dashboard;
+use App\Support\Workspaces\DashboardRail;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as Router;
@@ -142,6 +143,7 @@ class HandleInertiaRequests extends Middleware
             },
             'setupGuide' => fn () => $setupGuide()['guide'] ?? null,
             'setupStepsLeft' => fn () => $setupGuide()['left'] ?? null,
+            'rail' => fn () => DashboardRail::for($request),
             'locale' => app()->getLocale(),
             'locales' => config('app.locales'),
             'githubApp' => GitHubApp::enabled(),

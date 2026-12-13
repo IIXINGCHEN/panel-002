@@ -77,7 +77,6 @@ const groupIcons: Record<string, FilledIconName> = {
     connect: 'machines-fill',
     safe: 'monitors-fill',
     team: 'user-fill',
-    plan: 'file-fill',
 };
 
 const numbers = computed(
@@ -116,21 +115,11 @@ const labels: Record<string, { next: string; todo: string }> = {
     backups: { next: trans('Set up backups'), todo: trans('Set up') },
     members: { next: trans('Invite a teammate'), todo: trans('Invite') },
     security: { next: trans('Turn on two-factor'), todo: trans('Turn on') },
-    plan: { next: trans('See plans'), todo: trans('See plans') },
 };
 
 function label(key: string, kind: 'next' | 'todo'): string {
     return labels[key]?.[kind] ?? trans('Open');
 }
-
-const trialMeta = computed(() => {
-    const days = props.workspace.billing.trialDaysLeft;
-    if (!props.workspace.billing.onTrial || days === null) return null;
-
-    return days === 1
-        ? trans('1 day left on your trial')
-        : trans(':count days left on your trial', { count: String(days) });
-});
 
 const destinations = computed(() => [
     { key: 'r2', label: trans('Cloudflare R2'), logo: 'cloudflare' },
@@ -283,7 +272,6 @@ const machinesHref = computed(
                     "
                     :result="results[step.key] ?? null"
                     :locked="group.locked"
-                    :meta="step.key === 'plan' ? trialMeta : null"
                     :next-label="label(step.key, 'next')"
                     :todo-label="label(step.key, 'todo')"
                     :dialog="step.key === 'machine' && canManage"

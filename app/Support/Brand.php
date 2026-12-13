@@ -33,7 +33,7 @@ final class Brand
             : 'agent@localhost';
     }
 
-    /** @return array{company: string|null, terms: string|null, privacy: string|null, source: string|null} */
+    /** @return array{company: string|null, terms: string|null, privacy: string|null, source: string|null, discord: string|null} */
     public static function shared(): array
     {
         return [
@@ -41,6 +41,7 @@ final class Brand
             'terms' => self::filled('terms_url'),
             'privacy' => self::filled('privacy_url'),
             'source' => self::filled('source_url'),
+            'discord' => self::filled('discord_url'),
         ];
     }
 

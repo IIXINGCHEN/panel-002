@@ -34,7 +34,7 @@ Contributions to this repo are made under our [Contributor License Agreement](CL
 
 ## A different license
 
-If the AGPL doesn't work for your company, for example because you want to ship a modified panel without publishing your changes, email [liam@serveros.com](mailto:liam@serveros.com) about a commercial license.
+If the AGPL doesn't work for your company, for example because you want to ship a modified panel without publishing your changes, email [dylan@serveros.com](mailto:dylan@serveros.com) about a commercial license.
 
 ## Trademarks
 

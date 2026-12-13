@@ -2,6 +2,7 @@
 
 namespace App\Support\Activity;
 
+use App\Enums\WorkspacePermission;
 use App\Models\Activity;
 use App\Support\Audit\AuditContext;
 use App\Support\Deploys\AppNodes;
@@ -201,9 +202,9 @@ final class ActivityLine
             'member.uninvite' => $set('cancelled the invite for'),
             'member.role' => ($meta['via'] ?? null) === 'sso_sync'
                 ? $set($t('got the :role role from their SSO groups', ['role' => $t((string) ($meta['role'] ?? ''))]), isset($meta['from']) ? $t('(was :role)', ['role' => $t($meta['from'])]) : null)
-                : $set('gave', isset($meta['role']) ? $t('the :role role', ['role' => $t($meta['role'])]) : 'a new role'),
+                : $set('gave', isset($meta['role']) ? trim($t('the :role role', ['role' => $t($meta['role'])]).(isset($meta['from']) ? ' '.$t('(was :role)', ['role' => $t($meta['from'])]) : '')) : 'a new role'),
             'role.create' => $set('added the role'),
-            'role.update' => $set('changed the role'),
+            'role.update' => $set('changed the role', self::permissionChanges($meta, $t)),
             'role.delete' => $set('deleted the role', null, 'warn'),
             'security.two_factor_on' => $set('required two-factor sign-in for everyone', null, 'good'),
             'security.two_factor_off' => $set('stopped requiring two-factor sign-in', null, 'warn'),
@@ -587,6 +588,39 @@ final class ActivityLine
             'fix.decline' => $set('turned down the agent’s fix'),
             'fix.done' => $set('fixed', null, 'good'),
             'fix.failed' => $set('couldn’t fix', null, 'bad'),
+            'service.deploy_done' => $set('finished deploying', trim(implode(' ', array_filter([
+                isset($meta['commit']) ? $t('at :commit', ['commit' => (string) $meta['commit']]) : null,
+                isset($meta['seconds']) ? $t('in :duration', ['duration' => MonitorAlerts::duration((int) $meta['seconds'])]) : null,
+            ]))) ?: null, 'good'),
+            'service.deploy_failed' => $set('failed to deploy', isset($meta['seconds']) ? $t('after :duration', ['duration' => MonitorAlerts::duration((int) $meta['seconds'])]) : null, 'bad'),
+            'machine.update_done' => $set(($meta['security_only'] ?? false) ? 'installed security updates' : 'installed updates', isset($meta['count']) ? $t((int) $meta['count'] === 1 ? '(1 package)' : '(:count packages)', ['count' => (int) $meta['count']]) : null, 'good'),
+            'machine.update_failed' => $set('couldn’t install updates', null, 'bad'),
+            'backup.restore_done' => $set('finished restoring', isset($meta['taken']) ? $t('from the backup of :date', ['date' => Carbon::parse((string) $meta['taken'])->format('j M Y, H:i')]) : null, 'good'),
+            'machine.cves_fixed' => (function () use (&$out, $t, $meta): void {
+                $count = (int) ($meta['count'] ?? 0);
+                $out['subject'] = $t($count === 1 ? '1 known vulnerability' : ':count known vulnerabilities', ['count' => number_format($count)]);
+                $out['verb'] = $t($count === 1 ? 'was fixed' : 'were fixed');
+                $out['tone'] = 'good';
+            })(),
+            'sign_in' => $set('signed in', trim(implode(', ', array_filter([
+                match ($meta['method'] ?? null) {
+                    'password' => $t('with a password'),
+                    'passkey' => $t('with a passkey'),
+                    'sso' => $t('with single sign-on'),
+                    'google' => $t('with Google'),
+                    'github' => $t('with GitHub'),
+                    'recovery_code' => $t('with a recovery code'),
+                    default => null,
+                },
+                ($meta['two_factor'] ?? false) ? $t('and two-factor') : null,
+                isset($meta['country']) ? $t('from :country', ['country' => (string) $meta['country']]) : null,
+            ]))) ?: null),
+            'access_review.done' => $set('finished an access review', $t(':kept kept, :removed to remove', ['kept' => (int) ($meta['kept'] ?? 0), 'removed' => (int) ($meta['removed'] ?? 0)]), 'good'),
+            'account.verify' => $set('verified the email of', 'by hand'),
+            'member.service_add' => $set('added the service account', isset($meta['role']) ? $t('as :role', ['role' => $t((string) $meta['role'])]) : null),
+            'member.service_remove' => $set('removed the service account', 'and revoked its keys', 'warn'),
+            'marketplace.submit' => $set(($meta['kind'] ?? null) === 'automation' ? 'shared the automation' : 'shared the app', 'with the marketplace, for review'),
+            'evidence.export' => $set('downloaded an evidence pack', isset($meta['framework'], $meta['from'], $meta['to']) ? $t('for :framework, :from to :to', ['framework' => (string) $meta['framework'], 'from' => (string) $meta['from'], 'to' => (string) $meta['to']]) : null),
             default => null,
         };
 
@@ -601,11 +635,20 @@ final class ActivityLine
             $out['detail'] = $meta['cause'] ?? null;
         } elseif ($a->action === 'machine.ssh_access.failed') {
             $out['detail'] = $meta['error'] ?? null;
+        } elseif (in_array($a->action, ['service.deploy_failed', 'machine.update_failed'], true)) {
+            $out['detail'] = $meta['error'] ?? null;
+        } elseif ($a->action === 'machine.update_done' && $details && is_array($meta['packages'] ?? null)) {
+            $out['detail'] = implode(', ', array_slice(array_map('strval', $meta['packages']), 0, 20)).(count($meta['packages']) > 20 ? ', …' : '');
+        } elseif ($a->action === 'machine.cves_fixed' && is_array($meta['cves'] ?? null)) {
+            $out['detail'] = implode(', ', array_map(
+                fn ($c) => is_array($c) ? $t(':cve (:severity, open :days days)', ['cve' => (string) ($c['cve'] ?? ''), 'severity' => $t((string) ($c['severity'] ?? 'unknown')), 'days' => (string) ($c['days'] ?? '0')]) : '',
+                array_slice($meta['cves'], 0, $details ? 10 : 3),
+            )).(count($meta['cves']) > ($details ? 10 : 3) ? ', …' : '');
         } elseif ($a->action === 'machine.ssh_access.end') {
             $out['detail'] = $t(($meta['reason'] ?? null) === 'left' ? 'They left the workspace.' : 'Their access expired.');
         }
 
-        if (! $a->byPerson() && in_array($a->action, ['machine.offline', 'machine.online', 'machine.disk_full', 'monitor.down', 'monitor.up', 'backup.failed', 'backup.restore_failed', 'machine.connect', 'service.down', 'service.up', 'service.crash_loop', 'workflow.run', 'workflow.failed', 'workflow.skipped', 'workflow.expire', 'app.push_skipped', 'app.push_replaced', 'app.schedule_skipped', 'fix.done', 'fix.failed', 'mcp.revoke', 'domain.active', 'machine.daemon_updated', 'daemon.update_waiting', 'panel.updated', 'panel.update_failed', 'panel.certificate_expiring', 'email_domain.unverified', 'cloud.suspend', 'cloud.resume', 'cloud.end', 'cloud.throttle', 'machine.ssh_access.failed', 'machine.ssh_access.end'], true)) {
+        if (! $a->byPerson() && in_array($a->action, ['machine.offline', 'machine.online', 'machine.disk_full', 'monitor.down', 'monitor.up', 'backup.failed', 'backup.restore_failed', 'machine.connect', 'service.down', 'service.up', 'service.crash_loop', 'workflow.run', 'workflow.failed', 'workflow.skipped', 'workflow.expire', 'app.push_skipped', 'app.push_replaced', 'app.schedule_skipped', 'fix.done', 'fix.failed', 'mcp.revoke', 'domain.active', 'machine.daemon_updated', 'daemon.update_waiting', 'panel.updated', 'panel.update_failed', 'panel.certificate_expiring', 'email_domain.unverified', 'cloud.suspend', 'cloud.resume', 'cloud.end', 'cloud.throttle', 'machine.ssh_access.failed', 'machine.ssh_access.end', 'service.deploy_done', 'service.deploy_failed', 'backup.restore_done', 'machine.cves_fixed'], true)) {
             $out['leads'] = true;
         }
 
@@ -680,6 +723,21 @@ final class ActivityLine
         };
     }
 
+    /**
+     * @param  array<string, mixed>  $meta
+     * @param  callable(string, array<string, mixed>=): string  $t
+     */
+    private static function permissionChanges(array $meta, callable $t): ?string
+    {
+        $label = fn ($value) => ($p = WorkspacePermission::tryFrom((string) $value)) === null ? (string) $value : $t($p->label());
+        $parts = array_filter([
+            ($meta['added'] ?? []) !== [] ? $t('added :what', ['what' => implode(', ', array_map($label, (array) $meta['added']))]) : null,
+            ($meta['removed'] ?? []) !== [] ? $t('took away :what', ['what' => implode(', ', array_map($label, (array) $meta['removed']))]) : null,
+        ]);
+
+        return $parts === [] ? null : '('.implode('; ', $parts).')';
+    }
+
     /** @param  array<string, mixed>  $meta */
     private static function billed(array $meta): ?string
     {
@@ -738,9 +796,10 @@ final class ActivityLine
             ? [$line['subject'], $line['verb']]
             : [self::actor($a)['name'] ?? 'ServerOS', $line['verb'], $line['subject']];
         $words[] = $line['after'];
-        if ($a->machine !== null && $line['subject'] !== $a->machine->name) {
-            $on = __('on :machine', ['machine' => $a->machine->name]);
-            $words[] = is_string($on) ? $on : "on {$a->machine->name}";
+        $machine = $a->machine->name ?? $a->machine_name;
+        if ($machine !== null && $line['subject'] !== $machine) {
+            $on = __('on :machine', ['machine' => $machine]);
+            $words[] = is_string($on) ? $on : "on {$machine}";
         }
 
         return implode(' ', array_filter(array_map(fn ($w) => trim((string) $w), $words), fn (string $w) => $w !== ''));

@@ -912,12 +912,16 @@ const pullRequestUrl = computed(() =>
                             part.text
                         }}</span>
                     </template>
-                    <span v-if="!titleParts.length" class="text-fg-tertiary">{{
-                        $t(
-                            'Add an app, then what it uses. They’ll share a private network: :cidr.',
-                            { cidr: project.cidr },
-                        )
-                    }}</span>
+                    <span
+                        v-if="!titleParts.length"
+                        class="min-w-0 whitespace-normal text-fg-tertiary"
+                        >{{
+                            $t(
+                                'Add an app, then what it uses. They’ll share a private network: :cidr.',
+                                { cidr: project.cidr },
+                            )
+                        }}</span
+                    >
                 </p>
             </div>
         </div>

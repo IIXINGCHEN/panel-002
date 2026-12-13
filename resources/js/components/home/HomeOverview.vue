@@ -12,9 +12,16 @@ import monitorsRoutes from '@/routes/workspace/monitors';
 import servicesRoutes from '@/routes/workspace/services';
 import type { Workspace } from '@/types';
 
-const { overview, workspace, licenseMachines } = defineProps<{
+const {
+    overview,
+    workspace,
+    licenseMachines,
+    bare = false,
+} = defineProps<{
     overview: HomeOverview;
     workspace: Workspace;
+    /** The new dashboard: the figures alone, in one bordered strip, without the tray around them. */
+    bare?: boolean;
     licenseMachines?: {
         allowed: number;
         connected: number;
@@ -59,7 +66,7 @@ function allowance(): string {
               count,
               limit: String(limit),
           })
-        : trans(':count of :limit on your plan', {
+        : trans(':count of :limit included', {
               count,
               limit: String(limit),
           });
@@ -205,8 +212,17 @@ const figures = computed<Figure[]>(() => [
 </script>
 
 <template>
-    <DashTray icon="house-fill" :title="$t('Overview')">
-        <template #meta>{{ $t('live') }}</template>
+    <component
+        :is="bare ? 'div' : DashTray"
+        v-bind="
+            bare
+                ? {
+                      class: 'overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card',
+                  }
+                : { icon: 'house-fill', title: $t('Overview') }
+        "
+    >
+        <template v-if="!bare" #meta>{{ $t('live') }}</template>
         <div class="@container">
             <dl class="grid grid-cols-2 @3xl:grid-cols-4">
                 <div
@@ -253,5 +269,5 @@ const figures = computed<Figure[]>(() => [
                 </div>
             </dl>
         </div>
-    </DashTray>
+    </component>
 </template>

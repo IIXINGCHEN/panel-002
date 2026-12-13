@@ -184,7 +184,7 @@ const online = computed(
 );
 const hasPlan = computed(
     () =>
-        props.workspace.billing.plan !== null ||
+        props.workspace.billing.active ||
         props.workspace.billing.selfHosted === true,
 );
 const canControl = computed(
@@ -1917,7 +1917,6 @@ onBeforeUnmount(() => {
             :can-fetch="canControl"
             :machine-job="logsJob"
             :history-url="historyUrl"
-            :plan-label="workspace.billing.planLabel"
             @fetch="fetchLogs"
         />
 

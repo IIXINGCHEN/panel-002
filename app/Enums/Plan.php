@@ -102,11 +102,8 @@ enum Plan: string
 
     public function activityRetentionDays(): int
     {
-        return match ($this) {
-            self::Essential => 90,
-            self::Pro => 180,
-            self::Business => 365,
-        };
+        // The record auditors ask for is a year, on every plan.
+        return 365;
     }
 
     public function monitorLimit(): int

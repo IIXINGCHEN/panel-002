@@ -85,6 +85,7 @@ class CreateNewUser implements CreatesNewUsers
             ]);
             $user->forceFill([
                 'password_set_at' => now(),
+                'dashboard_design' => User::NEW_ACCOUNT_DASHBOARD,
                 ...($owner ? ['email_verified_at' => now()] : []),
             ])->save();
 

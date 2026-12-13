@@ -8,11 +8,14 @@ import SettingsMobileNav from '@/components/workspace/settings/SettingsMobileNav
 import SettingsSidebar from '@/components/workspace/settings/SettingsSidebar.vue';
 import { SETTINGS_SECTIONS } from '@/components/workspace/settings/sections';
 import { backHref, useSettingsNav } from '@/components/workspace/settingsNav';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import type { DashCrumb } from '@/composables/useDashShell';
 import type { Workspace } from '@/types';
 
 const page = usePage<{ workspace: Workspace }>();
 const groups = useSettingsNav();
+// The new dashboard keeps its own sidebar: the settings menu sits in the page instead.
+const { isNew } = useDashboardDesign();
 
 provide(SETTINGS_SECTIONS, true);
 
@@ -76,7 +79,7 @@ onBeforeUnmount(() => stopNavigate?.());
 <template>
     <DashHeader :crumbs="crumbs" />
 
-    <DashCustomSidebar v-if="ownSidebar">
+    <DashCustomSidebar v-if="ownSidebar && !isNew">
         <SettingsSidebar
             :groups="groups"
             :back-href="backHref(page.props.workspace.slug)"
@@ -88,35 +91,62 @@ onBeforeUnmount(() => stopNavigate?.());
 
     <div
         data-theme-part="page"
-        class="workspace-panel mx-auto flex min-h-full w-full max-w-[940px] flex-col px-5 pt-5 pb-16 font-ui text-fg-secondary sm:px-10 lg:pt-9"
+        class="workspace-panel mx-auto flex min-h-full w-full font-ui text-fg-secondary"
+        :class="
+            isNew
+                ? 'max-w-[1160px] gap-10 px-5 pt-6 pb-16 sm:px-8 lg:pt-8'
+                : 'max-w-[940px] flex-col px-5 pt-5 pb-16 sm:px-10 lg:pt-9'
+        "
     >
-        <SettingsMobileNav
-            v-if="ownSidebar"
-            class="mb-6 lg:hidden"
-            :groups="groups"
-        />
-
-        <header
-            v-if="current"
-            data-theme-part="page-header"
-            class="flex flex-col gap-1 pb-2"
+        <aside
+            v-if="isNew && ownSidebar"
+            class="sticky top-6 hidden max-h-[calc(100dvh-8rem)] w-[220px] shrink-0 [scrollbar-width:none] self-start overflow-y-auto lg:block"
+            :aria-label="$t('Settings')"
         >
-            <h1
-                data-theme-part="page-title"
-                class="text-[20px]/7 font-medium tracking-[-0.015em] text-fg-primary"
-            >
-                {{ current.item.label }}
-            </h1>
-            <p
-                v-if="current.item.description"
-                class="text-[13px]/5 tracking-[-0.005em] text-fg-tertiary"
-            >
-                {{ current.item.description }}
-            </p>
-        </header>
+            <SettingsSidebar
+                inline
+                :groups="groups"
+                :back-href="backHref(page.props.workspace.slug)"
+                :back-label="
+                    $t('Back to :name', {
+                        name: String(page.props.workspace.name),
+                    })
+                "
+            />
+        </aside>
 
-        <div class="settings-body flex min-w-0 flex-col">
-            <slot />
+        <div
+            class="flex min-w-0 flex-1 flex-col"
+            :class="{ 'max-w-[860px]': isNew }"
+        >
+            <SettingsMobileNav
+                v-if="ownSidebar"
+                class="mb-6 lg:hidden"
+                :groups="groups"
+            />
+
+            <header
+                v-if="current"
+                data-theme-part="page-header"
+                class="flex flex-col gap-1 pb-2"
+            >
+                <h1
+                    data-theme-part="page-title"
+                    class="text-[20px]/7 font-medium tracking-[-0.015em] text-fg-primary"
+                >
+                    {{ current.item.label }}
+                </h1>
+                <p
+                    v-if="current.item.description"
+                    class="text-[13px]/5 tracking-[-0.005em] text-fg-tertiary"
+                >
+                    {{ current.item.description }}
+                </p>
+            </header>
+
+            <div class="settings-body flex min-w-0 flex-col">
+                <slot />
+            </div>
         </div>
     </div>
 </template>

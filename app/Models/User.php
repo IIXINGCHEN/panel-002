@@ -38,9 +38,11 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property CarbonImmutable|null $early_access_at
  * @property string|null $locale
  * @property string|null $nav_layout
+ * @property string|null $dashboard_design
  * @property CarbonImmutable|null $mcp_terms_accepted_at
  * @property CarbonImmutable|null $trial_used_at
  * @property bool $is_admin
+ * @property int|null $service_for_workspace_id
  * @property CarbonImmutable|null $suspended_at
  * @property string|null $suspended_reason
  * @property string|null $remember_token
@@ -56,6 +58,9 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /** The dashboard a new account starts on. Older accounts keep the classic one until they switch. */
+    public const NEW_ACCOUNT_DASHBOARD = 'new';
 
     /**
      * @return array<string, string>
@@ -84,6 +89,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return Attribute::get(fn () => $this->avatar_path === null
             ? null
             : Storage::disk('public')->url($this->avatar_path));
+    }
+
+    /** A member of one workspace that isn't a person: it never signs in, and acts only through its API keys. */
+    public function isServiceAccount(): bool
+    {
+        return $this->service_for_workspace_id !== null;
     }
 
     /**

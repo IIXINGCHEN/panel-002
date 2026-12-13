@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import activityRoutes from '@/routes/workspace/activity';
+import evidenceRoutes from '@/routes/workspace/evidence';
 import machinesRoutes from '@/routes/workspace/machines';
 import type { Workspace } from '@/types';
 
@@ -133,6 +134,10 @@ function query(
 
 const filtered = computed(() =>
     Object.values(props.filters).some((value) => value !== null),
+);
+
+const evidenceHref = computed(
+    () => onWorkspace(evidenceRoutes.index(props.workspace.slug)).url,
 );
 
 const exportHref = computed(() => {
@@ -473,6 +478,14 @@ const dateField =
             >
                 {{ $t('Clear filters') }}
             </button>
+            <Link
+                v-if="canExport"
+                :href="evidenceHref"
+                class="dash-button dash-button--secondary"
+            >
+                <FilledIcon name="lock-fill" />
+                {{ $t('Evidence') }}
+            </Link>
             <a
                 v-if="canExport"
                 :href="exportHref"

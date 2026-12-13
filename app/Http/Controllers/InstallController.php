@@ -354,7 +354,7 @@ class InstallController extends Controller
 
         $user = DB::transaction(function () use ($owner, $createWorkspace): User {
             $user = User::create(['name' => $owner['name'], 'email' => $owner['email'], 'password' => $owner['password']]);
-            $user->forceFill(['email_verified_at' => now(), 'password_set_at' => now()])->save();
+            $user->forceFill(['email_verified_at' => now(), 'password_set_at' => now(), 'dashboard_design' => User::NEW_ACCOUNT_DASHBOARD])->save();
             $createWorkspace->create($user, $owner['slug'], $owner['workspace']);
 
             return $user;

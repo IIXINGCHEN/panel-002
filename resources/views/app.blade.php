@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 @php($themeAppearance = preg_match('/--theme-appearance\s*:\s*(dark|light)\b/i', (string) ($page['props']['workspaceTheme']['css'] ?? ''), $themeMode) ? strtolower($themeMode[1]) : null)
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => $themeAppearance !== null ? $themeAppearance === 'dark' : ($appearance ?? 'system') == 'dark']) @if ($themeAppearance) data-theme-appearance="{{ $themeAppearance }}" @endif>
+@php($dashNew = str_starts_with($page['component'] ?? '', 'workspace/') && data_get($page, 'props.auth.user.dashboard_design') === 'new')
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => $themeAppearance !== null ? $themeAppearance === 'dark' : ($appearance ?? 'system') == 'dark', 'dash-new' => $dashNew]) @if ($themeAppearance) data-theme-appearance="{{ $themeAppearance }}" @endif>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,6 +22,31 @@
         </script>
 
         @include('partials.gpu-check')
+
+        @if ($dashNew)
+            {{-- The new dashboard's boot screen: painted before any script runs, shown only if
+                 loading takes a moment, and faded out by app.ts once the page has mounted. --}}
+            <style>
+                #boot { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #f4f4f8; color: #14131e; opacity: 0; animation: boot-in 240ms ease-out 150ms forwards; transition: opacity 260ms ease; }
+                html.dark #boot { background: #0e0d14; color: #ededed; }
+                #boot.boot-done { opacity: 0 !important; animation: none; pointer-events: none; }
+                #boot svg { width: 36px; height: 41px; }
+                #boot .boot-px { display: flex; gap: 4px; }
+                #boot .boot-px i { width: 7px; height: 7px; border-radius: 1.5px; opacity: 0.14; animation: boot-px 1400ms ease-in-out infinite; }
+                #boot .boot-px i:nth-child(1) { background: #ff7cc4; animation-delay: 0ms; }
+                #boot .boot-px i:nth-child(2) { background: #ff5fa8; animation-delay: 90ms; }
+                #boot .boot-px i:nth-child(3) { background: #e264e6; animation-delay: 180ms; }
+                #boot .boot-px i:nth-child(4) { background: #b072ff; animation-delay: 270ms; }
+                #boot .boot-px i:nth-child(5) { background: #8a82ff; animation-delay: 360ms; }
+                #boot .boot-px i:nth-child(6) { background: #5fa6ff; animation-delay: 450ms; }
+                #boot .boot-px i:nth-child(7) { background: #5cc8ff; animation-delay: 540ms; }
+                #boot .boot-px i:nth-child(8) { background: #5fa6ff; animation-delay: 630ms; }
+                #boot p { margin: 0; font: 500 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.01em; opacity: 0.62; }
+                @keyframes boot-in { to { opacity: 1; } }
+                @keyframes boot-px { 0%, 70%, 100% { opacity: 0.14; } 25%, 45% { opacity: 1; } }
+                @media (prefers-reduced-motion: reduce) { #boot .boot-px i { animation: none; opacity: 0.7; } }
+            </style>
+        @endif
 
         <style>
             html {
@@ -114,6 +140,14 @@
                 <h1>{{ $page['props']['meta']['title'] }}</h1>
                 <p>{{ $page['props']['meta']['description'] ?? '' }}</p>
             </header>
+        @endif
+        @if ($dashNew)
+            <div id="boot" role="status" aria-live="polite">
+                {!! file_get_contents(resource_path('js/components/dash/assets/serveros-mark.svg')) !!}
+                <span class="boot-px" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                <p>{{ __('Loading your workspace…') }}</p>
+            </div>
+            <script>setTimeout(function () { var boot = document.getElementById('boot'); if (boot) boot.remove(); }, 15000);</script>
         @endif
         <x-inertia::app />
         <!--/email_off-->

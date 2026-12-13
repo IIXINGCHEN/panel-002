@@ -261,6 +261,7 @@ The page shows them through an `<ExtensionSlot name="..." :parts="slotParts">` (
 | ----------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
 | `workspace/settings/Members`  | `workspace/settings/Members/after-invitations`     | `workspaceName`, `roleOptions` (the roles people can be given here) |
 | `workspace/settings/Security` | `workspace/settings/Security/after-google-sign-in` | `workspaceName`                                                     |
+| `settings/Appearance`         | `settings/Appearance/end`                          | nothing                                                             |
 | `auth/Login`                  | `auth/Login/notices`                               | nothing                                                             |
 | `auth/Login`                  | `auth/Login/sign-in-options`                       | `lastUsed`                                                          |
 

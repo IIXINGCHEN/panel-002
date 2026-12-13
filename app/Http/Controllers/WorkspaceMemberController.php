@@ -30,6 +30,7 @@ class WorkspaceMemberController extends Controller
         $extensions = app(Extensions::class);
 
         $members = $workspace->members()
+            ->whereNull('users.service_for_workspace_id')
             ->withCount('passkeys')
             ->orderByRaw('case user_workspace.role when ? then 0 when ? then 1 when ? then 2 else 3 end', ['owner', 'admin', 'member'])
             ->orderBy('name')
@@ -87,6 +88,7 @@ class WorkspaceMemberController extends Controller
         return Inertia::render('workspace/settings/Members', [
             'workspace' => $workspace->toPageProps(),
             'members' => $members,
+            'serviceAccounts' => WorkspaceServiceAccountController::list($workspace),
             'invitations' => $invitations,
             'roles' => array_map(fn (WorkspaceRole $role) => $role->toPageProps(), WorkspaceRole::cases()),
             'canManageMembers' => $canManage,
@@ -107,12 +109,13 @@ class WorkspaceMemberController extends Controller
         abort_unless($workspace->hasMember($member), 404);
 
         $custom = $request->chosenCustomRole();
+        $from = $this->roleLabel($workspace, $member);
         $workspace->members()->updateExistingPivot($member->id, [
             'role' => $request->chosenRole()->value,
             'custom_role_id' => $custom?->id,
         ]);
         $label = $custom->name ?? $request->chosenRole()->label();
-        Activity::record($workspace, 'member.role', $member->name, meta: ['role' => $label]);
+        Activity::record($workspace, 'member.role', $member->name, meta: array_filter(['role' => $label, 'from' => $from !== $label ? $from : null]));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$member->name} now has the {$label} role."]);
 
@@ -151,5 +154,20 @@ class WorkspaceMemberController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$member->name} was removed."]);
 
         return back();
+    }
+
+    /** The role someone has now, by the name people see: a custom role's own, or the built-in one's. */
+    private function roleLabel(Workspace $workspace, User $member): ?string
+    {
+        $pivot = $workspace->members()->whereKey($member->id)->first()?->pivot;
+        if (! $pivot instanceof Pivot) {
+            return null;
+        }
+        $custom = $pivot->getAttribute('custom_role_id');
+        if ($custom !== null && ($name = $workspace->customRoles()->whereKey($custom)->value('name')) !== null) {
+            return (string) $name;
+        }
+
+        return WorkspaceRole::tryFrom((string) $pivot->getAttribute('role'))?->label();
     }
 }

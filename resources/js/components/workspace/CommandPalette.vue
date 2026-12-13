@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
 import { router, usePage } from '@inertiajs/vue3';
-import { CornerDownLeft, Plus, Search } from '@lucide/vue';
+import { Plus } from '@lucide/vue';
 import {
     SolarPulse as Activity,
     SolarLayoutGrid as LayoutGrid,
@@ -29,7 +29,14 @@ import {
 } from '@/components/ui/dialog';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
-import { useWorkspaceNav } from '@/components/workspace/workspaceNav';
+import ReIcon from '@/components/icons/ReIcon.vue';
+import type { ReiconName } from '@/components/icons/reicons';
+import { useSettingsNav } from '@/components/workspace/settingsNav';
+import {
+    navReicon,
+    useGroupedNav,
+} from '@/components/workspace/shell/groupedNav';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { useUpgradeLink } from '@/composables/useUpgradeLink';
 import { useWorkspaceSwitch } from '@/composables/useWorkspaceSwitch';
 import { workspaceInitial, workspaceTileColor } from '@/lib/workspaceTile';
@@ -49,6 +56,7 @@ const GROUPS = [
     'Workflows',
     'Actions',
     'Pages',
+    'Settings',
     'Workspaces',
 ] as const;
 
@@ -61,6 +69,8 @@ type Command = {
     hint?: string;
     icon?: Component;
     filledIcon?: FilledIconName;
+    /** The filled Reicon the new dashboard draws instead. */
+    reicon?: ReiconName;
     workspace?: WorkspaceSummary;
     run: () => void;
 };
@@ -80,8 +90,11 @@ function visit(url: string): void {
     router.visit(url);
 }
 
-const nav = useWorkspaceNav();
+const nav = useGroupedNav();
+const settingsNav = useSettingsNav();
+const { isNew } = useDashboardDesign();
 
+// Every page the sidebar has, then every settings page, each with its own icon.
 const pages = computed<Command[]>(() => {
     const slug = page.props.workspace?.slug;
 
@@ -92,39 +105,63 @@ const pages = computed<Command[]>(() => {
     const entries: Command[] = [];
     const seen = new Set<string>();
     const add = (
+        group: Group,
+        key: string,
         label: string,
         url: string,
         icon: FilledIconName | Component | undefined,
         external = false,
     ): void => {
-        if (seen.has(url)) {
+        if (url === '' || seen.has(url)) {
             return;
         }
 
         seen.add(url);
         entries.push({
-            id: `page:${label}`,
-            group: 'Pages',
+            id: `page:${key}:${label}`,
+            group,
             label,
             filledIcon: typeof icon === 'string' ? icon : undefined,
             icon: typeof icon === 'string' ? undefined : icon,
+            reicon: navReicon(key),
             run: () => (external ? openExternal(url) : visit(url)),
         });
     };
 
-    for (const item of nav.value) {
-        add(item.label, item.href, item.icon, item.external);
-
-        for (const child of item.children ?? []) {
-            add(child.label, child.href, item.icon);
-        }
+    const { top, groups, more, setup, help } = nav.value;
+    for (const leaf of [
+        ...top,
+        ...groups.flatMap((group) => group.items),
+        ...more.filter((leaf) => leaf.key !== 'settings'),
+        ...(setup ? [setup] : []),
+        ...(help ? [help] : []),
+    ]) {
+        add('Pages', leaf.key, leaf.label, leaf.href, leaf.icon, leaf.external);
     }
 
     if (upgrade.value) {
-        add(upgrade.value.label, upgrade.value.href, CreditCard);
+        add(
+            'Pages',
+            'workspace/Billing',
+            upgrade.value.label,
+            upgrade.value.href,
+            CreditCard,
+        );
     }
 
-    add(trans('Profile'), onWorkspace(settingsRoutes.profile(slug)).url, User);
+    for (const group of settingsNav.value) {
+        for (const item of group.items) {
+            add('Settings', item.key, item.label, item.href, item.icon);
+        }
+    }
+
+    add(
+        'Settings',
+        'workspace/settings/Profile',
+        trans('Profile'),
+        onWorkspace(settingsRoutes.profile(slug)).url,
+        User,
+    );
 
     return entries;
 });
@@ -161,6 +198,7 @@ const workspaces = computed<Command[]>(() => {
         group: 'Workspaces',
         label: trans('All workspaces'),
         icon: LayoutGrid,
+        reicon: 'grid',
         run: () => {
             open.value = false;
             window.location.assign(
@@ -209,6 +247,12 @@ const foundCommands = computed<Command[]>(() => {
         monitors: Activity,
         workflows: Workflow,
     };
+    const reicons: Record<string, ReiconName> = {
+        machines: 'server',
+        services: 'layers',
+        monitors: 'activity',
+        workflows: 'hierarchy',
+    };
     const groups: Record<string, Group> = {
         machines: 'Machines',
         services: 'Services',
@@ -223,6 +267,7 @@ const foundCommands = computed<Command[]>(() => {
             label: item.label,
             hint: item.hint ?? undefined,
             icon: icons[kind],
+            reicon: reicons[kind],
             run: () => visit(item.url),
         })),
     );
@@ -241,6 +286,7 @@ const actions = computed<Command[]>(() => {
                 needle: String(needle),
             }),
             icon: ScrollText,
+            reicon: 'document-text',
             run: () =>
                 visit(
                     onWorkspace(
@@ -255,6 +301,7 @@ const actions = computed<Command[]>(() => {
             group: 'Actions',
             label: trans('New monitor'),
             icon: Plus,
+            reicon: 'add-circle',
             run: () =>
                 visit(
                     onWorkspace(
@@ -267,6 +314,7 @@ const actions = computed<Command[]>(() => {
             group: 'Actions',
             label: trans('New workflow'),
             icon: Plus,
+            reicon: 'add-circle',
             run: () =>
                 visit(
                     onWorkspace(
@@ -346,6 +394,9 @@ function onWindowKeydown(event: KeyboardEvent): void {
     }
 }
 
+const kbd =
+    'flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] border-[0.5px] border-edge-control bg-surface-badge px-[5px] font-ui-mono text-[10.5px]/3.5 text-fg-tertiary dark:border-white/12 dark:bg-white/[0.06]';
+
 onMounted(() => window.addEventListener('keydown', onWindowKeydown));
 onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydown));
 </script>
@@ -353,7 +404,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydown));
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="ds-modal top-[20%] translate-y-0 gap-0 overflow-hidden p-0 font-ui text-(--ds-text) sm:max-w-lg"
+            class="ds-modal top-[18%] translate-y-0 gap-0 overflow-hidden p-0 font-ui text-fg-primary sm:max-w-[600px]"
             :show-close-button="false"
         >
             <DialogTitle class="sr-only">{{ $t('Search') }}</DialogTitle>
@@ -362,11 +413,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydown));
             </DialogDescription>
 
             <label
-                class="flex h-12 items-center gap-2.5 border-b border-(--ds-border) px-4"
+                class="flex h-[52px] items-center gap-3 border-b-[0.5px] border-edge-row px-4"
             >
-                <Search
-                    class="size-4 shrink-0 text-(--ds-text-muted)"
-                    :stroke-width="1.5"
+                <ReIcon
+                    name="search-outline"
+                    :size="17"
+                    class="shrink-0 text-fg-muted"
                 />
                 <span class="sr-only">{{
                     $t('Search pages and workspaces')
@@ -384,33 +436,31 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydown));
                     autocomplete="off"
                     spellcheck="false"
                     :placeholder="$t('Search pages and workspaces…')"
-                    class="h-full min-w-0 grow bg-transparent text-sm text-(--ds-text) outline-none placeholder:text-(--ds-text-faint)"
+                    class="h-full min-w-0 grow bg-transparent text-[14.5px] tracking-[-0.01em] text-fg-primary outline-none placeholder:text-fg-faint"
                     @keydown="onInputKeydown"
                 />
-                <kbd
-                    class="rounded-[5px] border border-(--ds-border-hover) px-1.25 py-px text-[11px]/3.5 text-(--ds-text-muted)"
-                    aria-hidden="true"
-                >
-                    Esc
-                </kbd>
             </label>
 
             <div
                 :id="listId"
                 role="listbox"
                 :aria-label="$t('Results')"
-                class="max-h-80 overflow-y-auto p-1.5"
+                class="max-h-[min(420px,56vh)] scroll-py-2 overflow-y-auto p-2"
             >
                 <p
                     v-if="results.length === 0"
-                    class="px-3 py-8 text-center text-[13px]/5 text-(--ds-text-muted)"
+                    class="px-3 py-10 text-center text-[13px]/5 text-fg-muted"
                 >
                     {{ ' ' + $t('Nothing matches “:query”.', { query }) + ' ' }}
                 </p>
 
-                <div v-for="section in grouped" :key="section.group">
+                <div
+                    v-for="(section, sectionIndex) in grouped"
+                    :key="section.group"
+                    :class="{ 'mt-2': sectionIndex > 0 }"
+                >
                     <p
-                        class="px-2.5 pt-2 pb-1.5 text-xs/4 font-medium text-(--ds-text-muted)"
+                        class="px-2.5 pt-1.5 pb-1 text-[11.5px]/4 font-medium text-fg-muted"
                         aria-hidden="true"
                     >
                         {{ $t(section.group) }}
@@ -421,56 +471,91 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydown));
                         :key="command.id"
                         role="option"
                         :aria-selected="index === activeIndex"
-                        class="flex h-9 cursor-pointer items-center gap-2.5 rounded-[7px] px-2.5 text-[13px]/4"
+                        class="group/cmd flex h-9 cursor-pointer items-center gap-3 rounded-[8px] px-2.5 text-[13.5px]/5 tracking-[-0.005em]"
                         :class="
                             index === activeIndex
-                                ? 'bg-(--ds-hover) text-(--ds-text)'
-                                : 'text-(--ds-text-secondary)'
+                                ? 'bg-black/[0.055] text-fg-primary dark:bg-white/[0.075]'
+                                : 'text-fg-secondary'
                         "
                         @mousemove="activeIndex = index"
                         @click="command.run()"
                     >
                         <span
-                            v-if="command.workspace"
-                            class="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-[4px] text-[10px]/none font-semibold"
-                            :class="workspaceTileColor(command.workspace.id)"
+                            class="flex size-4 shrink-0 items-center justify-center"
+                            :class="
+                                index === activeIndex
+                                    ? 'text-fg-primary'
+                                    : 'text-fg-muted'
+                            "
                             aria-hidden="true"
                         >
-                            <img
-                                v-if="command.workspace.logoUrl"
-                                :src="command.workspace.logoUrl"
-                                alt=""
-                                class="size-full object-cover"
+                            <span
+                                v-if="command.workspace"
+                                class="flex size-4 items-center justify-center overflow-hidden rounded-[4px] text-[9px]/none font-semibold"
+                                :class="
+                                    workspaceTileColor(command.workspace.id)
+                                "
+                            >
+                                <img
+                                    v-if="command.workspace.logoUrl"
+                                    :src="command.workspace.logoUrl"
+                                    alt=""
+                                    class="size-full object-cover"
+                                />
+                                <template v-else>{{
+                                    workspaceInitial(command.workspace.name)
+                                }}</template>
+                            </span>
+                            <ReIcon
+                                v-else-if="
+                                    command.reicon &&
+                                    (isNew ||
+                                        !(command.filledIcon || command.icon))
+                                "
+                                :name="command.reicon"
+                                :size="16"
                             />
-                            <template v-else>{{
-                                workspaceInitial(command.workspace.name)
-                            }}</template>
+                            <FilledIcon
+                                v-else-if="command.filledIcon"
+                                :name="command.filledIcon"
+                                :size="16"
+                            />
+                            <component
+                                :is="command.icon"
+                                v-else-if="command.icon"
+                                class="size-4"
+                                :stroke-width="1.6"
+                            />
                         </span>
-                        <FilledIcon
-                            v-else-if="command.filledIcon"
-                            :name="command.filledIcon"
-                            class="text-(--ds-text-muted)"
-                        />
-                        <component
-                            :is="command.icon"
-                            v-else-if="command.icon"
-                            class="size-4 shrink-0 text-(--ds-text-muted)"
-                            :stroke-width="1.5"
-                        />
-                        <span class="truncate">{{ command.label }}</span>
+                        <span class="min-w-0 truncate">{{
+                            command.label
+                        }}</span>
                         <span
                             v-if="command.hint"
-                            class="truncate text-xs text-(--ds-text-muted)"
+                            class="ml-auto min-w-0 shrink truncate pl-3 text-[12px]/4 text-fg-muted"
                         >
                             {{ command.hint }}
                         </span>
-                        <CornerDownLeft
-                            v-if="index === activeIndex"
-                            class="ml-auto size-3.5 shrink-0 text-(--ds-text-muted)"
-                            :stroke-width="1.5"
-                        />
                     </div>
                 </div>
+            </div>
+
+            <div
+                class="flex h-10 items-center gap-4 border-t-[0.5px] border-edge-row px-4 text-[11.5px]/4 text-fg-muted pointer-coarse:hidden"
+                aria-hidden="true"
+            >
+                <span class="flex items-center gap-1.5">
+                    <kbd :class="kbd">↑</kbd><kbd :class="kbd">↓</kbd>
+                    {{ $t('Move') }}
+                </span>
+                <span class="flex items-center gap-1.5">
+                    <kbd :class="kbd">↵</kbd>
+                    {{ $t('Open') }}
+                </span>
+                <span class="ml-auto flex items-center gap-1.5">
+                    <kbd :class="kbd">Esc</kbd>
+                    {{ $t('Close') }}
+                </span>
             </div>
         </DialogContent>
     </Dialog>

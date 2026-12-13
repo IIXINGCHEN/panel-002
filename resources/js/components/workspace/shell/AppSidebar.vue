@@ -8,7 +8,6 @@ import FilledIcon from '@/components/icons/FilledIcon.vue';
 import AccountMenu from '@/components/workspace/AccountMenu.vue';
 import SidebarItem from '@/components/workspace/shell/SidebarItem.vue';
 import SidebarSubItem from '@/components/workspace/shell/SidebarSubItem.vue';
-import SidebarUpgrade from '@/components/workspace/shell/SidebarUpgrade.vue';
 import { useCommandPalette } from '@/composables/useCommandPalette';
 import {
     openGroupFor,
@@ -237,8 +236,6 @@ const focusRing =
             </div>
 
             <div class="min-h-4 grow" />
-
-            <SidebarUpgrade v-if="!collapsed" />
         </nav>
 
         <div

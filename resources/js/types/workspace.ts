@@ -11,6 +11,7 @@ export type WorkspaceBilling = {
     machineCount: number;
     machineLimit: number | null;
     canAddMachine: boolean;
+    active: boolean;
     contract?: WorkspaceContract | null;
     selfHosted?: true;
 };

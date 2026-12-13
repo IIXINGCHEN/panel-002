@@ -20,6 +20,22 @@ test('only someone’s first workspace gets the Pro trial', function () {
         ->and($second->effectivePlan())->toBeNull();
 });
 
+test('with trials turned off, a first workspace has no trial but still gets the welcome steps, and a second doesn’t', function () {
+    config()->set('serveros.trials', false);
+    $user = User::factory()->create();
+
+    $first = app(CreateWorkspace::class)->create($user, name: 'First');
+    expect($first->onTrial())->toBeFalse()
+        ->and($first->trial_ends_at)->toBeNull()
+        ->and($first->onboarded_at)->toBeNull()
+        ->and($user->fresh()->trial_used_at)->toBeNull();
+
+    $second = app(CreateWorkspace::class)->create($user->fresh(), name: 'Second');
+    expect($second->onTrial())->toBeFalse()
+        ->and($second->onboarded_at)->not->toBeNull();
+    $this->actingAs($user->fresh())->getJson('/workspaces/movable-machines')->assertJsonPath('trial', false);
+});
+
 test('deleting the trial workspace doesn’t give another trial', function () {
     $user = User::factory()->create();
     app(CreateWorkspace::class)->create($user, name: 'First')->delete();

@@ -12,6 +12,7 @@ use App\Models\MachineSample;
 use App\Models\ServiceSample;
 use App\Models\StatusPage;
 use App\Models\TrafficRollup;
+use App\Support\Audit\JobOutcomes;
 use App\Support\Backups\BackupRunner;
 use App\Support\DaemonFacts;
 use App\Support\DaemonJobQueue;
@@ -337,6 +338,7 @@ class DaemonGatewayController extends Controller
                             SshAccess::finished($job);
                         }
                         StaleServices::ingest($job);
+                        JobOutcomes::record($job);
                     }
 
                     if ($job->kind === 'backup_to') {

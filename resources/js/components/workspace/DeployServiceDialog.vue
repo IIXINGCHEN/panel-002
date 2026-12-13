@@ -160,6 +160,8 @@ const props = defineProps<{
     startWith?: string | null;
     /** Opened from somewhere else (like the Agents machine picker): back closes it, so you land where you came from. */
     backCloses?: boolean;
+    /** A folder or files dropped on the dashboard: packed, uploaded and looked at as it opens. */
+    files?: PickedFile[] | null;
 }>();
 
 const emit = defineEmits<{ deployed: [result: DeployResult] }>();
@@ -1803,6 +1805,17 @@ watch(
         } else {
             // Stops any scan still waiting on the machine.
             scanToken++;
+        }
+    },
+    { immediate: true },
+);
+
+// Opened with files dropped on the dashboard: start on them, as if dropped in here.
+watch(
+    [open, () => props.files],
+    ([isOpen, files]) => {
+        if (isOpen && files?.length && step.value === 'pick') {
+            void nextTick(() => takeFiles(files));
         }
     },
     { immediate: true },

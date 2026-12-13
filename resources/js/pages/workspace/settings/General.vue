@@ -20,6 +20,8 @@ import { Input } from '@/components/ui/input';
 import AppButton from '@/components/workspace/AppButton.vue';
 import DangerButton from '@/components/workspace/DangerButton.vue';
 import MailHealthTile from '@/components/workspace/MailHealthTile.vue';
+import WaitingAccountsTile from '@/components/workspace/WaitingAccountsTile.vue';
+import type { WaitingAccount } from '@/components/workspace/WaitingAccountsTile.vue';
 import type { MailHealthState } from '@/components/workspace/MailHealthTile.vue';
 import PanelBackupsTile from '@/components/workspace/PanelBackupsTile.vue';
 import type { PanelBackupsState } from '@/components/workspace/PanelBackupsTile.vue';
@@ -67,6 +69,7 @@ type Props = {
     } | null;
     panelUpdate: PanelUpdateState | null;
     mailHealth: MailHealthState | null;
+    waitingAccounts?: WaitingAccount[] | null;
     panelBackups: PanelBackupsState | null;
     panelHealth: PanelHealthState | null;
     registries:
@@ -688,6 +691,11 @@ const fieldLabel =
     <PanelUpdateTile v-if="panelUpdate" :state="panelUpdate" />
 
     <MailHealthTile v-if="mailHealth" :state="mailHealth" />
+    <WaitingAccountsTile
+        v-if="waitingAccounts?.length"
+        :workspace-slug="workspace.slug"
+        :accounts="waitingAccounts"
+    />
     <PanelBackupsTile v-if="panelBackups" :state="panelBackups" />
     <PanelHealthTile v-if="panelHealth" :state="panelHealth" />
     <SupportBundleTile v-if="panelUpdate" />

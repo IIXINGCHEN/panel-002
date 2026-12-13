@@ -30,6 +30,7 @@ import MachineAccessTab from '@/components/machines/access/MachineAccessTab.vue'
 import type { MachineAccess } from '@/components/machines/access/access';
 import type { DaemonJob } from '@/components/machines/JobLogDialog.vue';
 import MachineBackupsTab from '@/components/machines/MachineBackupsTab.vue';
+import MachineHistoryTab from '@/components/machines/MachineHistoryTab.vue';
 import MachineConsole from '@/components/machines/MachineConsole.vue';
 import MachineIssues from '@/components/machines/MachineIssues.vue';
 import MachineOverview from '@/components/machines/MachineOverview.vue';
@@ -192,6 +193,7 @@ type TabKey =
     | 'backups'
     | 'firewall'
     | 'access'
+    | 'history'
     | 'terminal';
 
 const ALIASES: Record<string, TabKey> = {
@@ -213,6 +215,7 @@ const tab = usePathTab(
         'backups',
         'firewall',
         'access',
+        'history',
         'terminal',
         'scheduled',
         'deployments',
@@ -241,6 +244,7 @@ const tabs = computed<{ key: TabKey; label: string; icon: FilledIconName }[]>(
         { key: 'backups', label: trans('Backups'), icon: 'activity-fill' },
         { key: 'firewall', label: trans('Firewall'), icon: 'settings-fill' },
         { key: 'access', label: trans('Access'), icon: 'key-fill' },
+        { key: 'history', label: trans('History'), icon: 'history' },
         { key: 'terminal', label: trans('Terminal'), icon: 'terminal-fill' },
     ],
 );
@@ -365,7 +369,7 @@ const visibleServiceCount = computed(
 
 const hasPlan = computed(
     () =>
-        props.workspace.billing.plan !== null ||
+        props.workspace.billing.active ||
         props.workspace.billing.selfHosted === true,
 );
 const canDeploy = computed(
@@ -757,14 +761,14 @@ onBeforeUnmount(() => {
                         }}</template>
                         <template v-else>{{
                             $t(
-                                'Your plan has ended, so deploys are paused. Everything already running keeps running.',
+                                'Billing needs attention, so deploys are paused. Everything already running keeps running.',
                             )
                         }}</template>
                         <Link
                             v-if="deployBlocked === 'plan' && upgrade"
                             :href="upgrade.href"
                             class="mt-1 block font-semibold underline underline-offset-2"
-                            >{{ $t('Resubscribe in Billing') }}</Link
+                            >{{ $t('Open billing') }}</Link
                         >
                     </TooltipContent>
                 </Tooltip>
@@ -970,6 +974,14 @@ onBeforeUnmount(() => {
             :machine-id="machine.id"
             :machine-name="machine.name"
             @tab="go"
+        />
+
+        <MachineHistoryTab
+            v-else-if="current === 'history' && machine.id"
+            class="grow"
+            :workspace-slug="workspace.slug"
+            :machine-id="machine.id"
+            :machine-name="machine.name"
         />
 
         <div

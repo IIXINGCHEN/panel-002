@@ -372,7 +372,8 @@ class LogController extends Controller
      */
     private function histogram(Workspace $workspace, string $connection, EloquentCollection $machines, array $filters, bool $reachable): array
     {
-        $minutes = self::RANGES[$filters['range'] ?? '1h'];
+        // The same window as the lines below it: the picked range, or everything that's kept.
+        $minutes = $filters['range'] !== null ? self::RANGES[$filters['range']] : max(1, $workspace->logRetentionDays()) * 1440;
         $ids = $filters['machine'] !== null ? [$filters['machine']] : array_values($machines->map(fn (Machine $machine) => $machine->id)->all());
 
         if ($reachable) {

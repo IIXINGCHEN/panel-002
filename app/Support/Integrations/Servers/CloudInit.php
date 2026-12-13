@@ -10,12 +10,14 @@ final class CloudInit
 {
     public static function userData(string $hostname, string $install): string
     {
+        // The script holds the machine's join token, so it deletes itself however the install ends,
+        // not only when every step worked.
         $script = implode("\n", array_map(fn (string $line) => '      '.$line, [
             '#!/bin/bash',
+            "trap 'rm -f /root/serveros-install.sh' EXIT",
             'set -e',
             'curl -fsSL https://get.docker.com | sh',
             $install,
-            'rm -f /root/serveros-install.sh',
         ]));
 
         return <<<YAML

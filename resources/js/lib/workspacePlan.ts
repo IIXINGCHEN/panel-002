@@ -3,10 +3,14 @@ import type { WorkspaceBilling } from '@/types';
 
 export type PlanBadgeTone = 'neutral' | 'trial' | 'none';
 
+/**
+ * The badge beside a workspace: only what someone needs to act on. Features don't depend on what
+ * a workspace pays, so it never names a plan.
+ */
 export function planBadge(billing: WorkspaceBilling): {
     label: string;
     tone: PlanBadgeTone;
-} {
+} | null {
     if (billing.selfHosted) {
         return { label: trans('SELF-HOSTED'), tone: 'neutral' };
     }
@@ -15,11 +19,11 @@ export function planBadge(billing: WorkspaceBilling): {
         return { label: trans('TRIAL'), tone: 'trial' };
     }
 
-    if (billing.planLabel === null) {
-        return { label: trans('NO PLAN'), tone: 'none' };
+    if (!billing.active) {
+        return { label: trans('NEEDS BILLING'), tone: 'none' };
     }
 
-    return { label: billing.planLabel.toUpperCase(), tone: 'neutral' };
+    return null;
 }
 
 export const planBadgeTones: Record<PlanBadgeTone, string> = {
@@ -43,17 +47,23 @@ export function planSummary(billing: WorkspaceBilling): {
         return {
             label: trans(
                 days === 1
-                    ? ':plan trial · :count day left'
-                    : ':plan trial · :count days left',
-                { count: String(days), plan: billing.planLabel ?? 'Pro' },
+                    ? 'Trial · :count day left'
+                    : 'Trial · :count days left',
+                { count: String(days) },
             ),
             tone: 'trial',
         };
     }
 
-    if (billing.planLabel === null) {
-        return { label: trans('No plan'), tone: 'none' };
+    if (!billing.active) {
+        return { label: trans('Billing needs attention'), tone: 'none' };
     }
 
-    return { label: billing.planLabel, tone: 'neutral' };
+    return {
+        label: trans(
+            billing.machineCount === 1 ? ':count machine' : ':count machines',
+            { count: String(billing.machineCount) },
+        ),
+        tone: 'neutral',
+    };
 }

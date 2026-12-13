@@ -66,8 +66,7 @@ test('the Logs page reads lines, services and the chart from the workspace\'s ow
             ->where('lines.0.message', 'from their database')
             ->where('lines.1.message', 'their nginx failed')
             ->where('services', fn ($services) => collect($services)->pluck('name')->sort()->values()->all() === ['nginx.service', 'umami-umami-1'])
-            ->where('histogram.buckets.59.lines', 2)
-            ->where('histogram.buckets.59.error', 1));
+            ->where('histogram.buckets', fn ($buckets) => collect($buckets)->last()['lines'] === 2 && collect($buckets)->last()['error'] === 1));
 
     $this->actingAs($workspace->owner)->get(lsrUrl($workspace).'?q=nginx')
         ->assertInertia(fn (Assert $page) => $page->has('lines', 1)->where('lines.0.message', 'their nginx failed'));

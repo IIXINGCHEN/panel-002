@@ -112,7 +112,7 @@ class ActivityController extends Controller
                             $origin['client'] ?? '',
                             $a->action,
                             trim(implode(' ', array_filter([...$what, $line['after']]))),
-                            $a->machine->name ?? '',
+                            $a->machine->name ?? $a->machine_name ?? '',
                             $line['detail'] ?? '',
                             $origin['ip'] ?? '',
                             $origin['userAgent'] ?? '',

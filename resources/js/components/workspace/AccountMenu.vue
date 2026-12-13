@@ -30,6 +30,14 @@ import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import { profile as workspaceProfile } from '@/routes/workspace/settings';
 import type { Workspace } from '@/types';
+import ExtensionSlot from '@/components/ExtensionSlot.vue';
+import type { Component } from 'vue';
+
+// Items an extension adds to the menu (each one a DropdownMenuItem, styled with row and icon).
+const slotParts = import.meta.glob<Component>(
+    '../../../../vendor/serveroshq/*/resources/js/slots/workspace/AccountMenu/**/*.vue',
+    { eager: true, import: 'default' },
+);
 
 type Props = {
     display?: 'full' | 'avatar' | 'sidebar';
@@ -129,24 +137,6 @@ const upgrade = computed(() => {
 
     if (!workspace || !link || !canManage || workspace.billing.selfHosted) {
         return null;
-    }
-
-    const { onTrial, plan, planLabel } = workspace.billing;
-
-    if (onTrial && planLabel) {
-        return {
-            label: trans('Upgrade to :plan', { plan: planLabel }),
-            href: link.href,
-            highlight: true,
-        };
-    }
-
-    if (plan === null) {
-        return {
-            label: trans('Pick a plan'),
-            href: link.href,
-            highlight: true,
-        };
     }
 
     return { label: trans('Billing'), href: link.href, highlight: false };
@@ -497,6 +487,13 @@ const shortcut =
                             </DropdownMenuSubContent>
                         </DropdownMenuPortal>
                     </DropdownMenuSub>
+
+                    <ExtensionSlot
+                        name="workspace/AccountMenu/items"
+                        :parts="slotParts"
+                        :row="row"
+                        :icon="icon"
+                    />
 
                     <DropdownMenuItem v-if="upgrade" as-child>
                         <Link :href="upgrade.href" :class="row">

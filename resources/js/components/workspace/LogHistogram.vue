@@ -6,7 +6,12 @@ export type Histogram = {
     buckets: { at: number; lines: number; warn: number; error: number }[];
 };
 
-const props = defineProps<{ histogram: Histogram; searching: boolean }>();
+const props = defineProps<{
+    histogram: Histogram;
+    searching: boolean;
+    /** The window the chart covers, said after the total: "in the last hour". */
+    window?: string;
+}>();
 
 const buckets = computed(() => props.histogram.buckets);
 
@@ -44,7 +49,20 @@ const dayFormat = new Intl.DateTimeFormat(undefined, {
     minute: '2-digit',
 });
 
+// A day or more a bar: the axis and hover say the date.
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+});
+const byDay = computed(
+    () =>
+        props.histogram.buckets.length * props.histogram.bucketMinutes >=
+        2 * 1440,
+);
+
 function label(at: number): string {
+    if (byDay.value) return dateFormat.format(at);
+
     return (daily.value ? dayFormat : clockFormat).format(at);
 }
 
@@ -53,9 +71,24 @@ const ticks = computed(() => {
     if (list.length === 0) return [];
     const span = (list.length * props.histogram.bucketMinutes) / 5;
     const step =
-        [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440].find(
-            (m) => m >= span,
-        ) ?? 1440;
+        [
+            1,
+            2,
+            5,
+            10,
+            15,
+            30,
+            60,
+            120,
+            180,
+            360,
+            720,
+            1440,
+            2880,
+            4320,
+            7 * 1440,
+            14 * 1440,
+        ].find((m) => m >= span) ?? 14 * 1440;
     const offset = new Date().getTimezoneOffset();
 
     return list.flatMap((bucket, index) => {
@@ -99,11 +132,19 @@ function height(count: number): string {
                         )
                     }}
                 </template>
-                <template v-else>{{
-                    $t(totals.lines === 1 ? ':count line' : ':count lines', {
-                        count: whole.format(totals.lines),
-                    })
-                }}</template>
+                <template v-else
+                    ><span class="font-medium text-(--ds-text)">{{
+                        $t(
+                            totals.lines === 1 ? ':count line' : ':count lines',
+                            {
+                                count: whole.format(totals.lines),
+                            },
+                        )
+                    }}</span
+                    ><span v-if="window" class="text-(--ds-text-muted)">{{
+                        ' ' + window
+                    }}</span></template
+                >
             </p>
             <div
                 class="flex items-center gap-3 text-xs text-(--ds-text-muted) tabular-nums"

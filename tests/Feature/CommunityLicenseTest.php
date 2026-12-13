@@ -70,7 +70,7 @@ test('a self-hosted install built from source has its own License page, saying h
             ->component('workspace/settings/CommunityLicense')
             ->where('image', 'ghcr.io/serveroshq/panel:latest')
             ->where('docker', true)
-            ->where('paidFeatures', ['custom_domains', 'own_log_storage', 'fleet_status_page']));
+            ->where('paidFeatures', ['custom_domains', 'own_log_storage', 'fleet_status_page', 'evidence_packs']));
 
     $this->get(communityLicenseUrl($workspace, '/settings/members'))
         ->assertInertia(fn (Assert $page) => $page->where('extensions.settings.0.key', 'community-license')

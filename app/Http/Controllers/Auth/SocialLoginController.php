@@ -265,6 +265,7 @@ class SocialLoginController extends Controller
         ]);
         $user->forceFill([
             'email_verified_at' => now(),
+            'dashboard_design' => User::NEW_ACCOUNT_DASHBOARD,
         ])->save();
 
         $extensions = app(Extensions::class);

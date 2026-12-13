@@ -62,15 +62,10 @@ const subline = computed(() => {
         });
     }
 
-    return [
-        billing.planLabel,
-        trans(
-            billing.machineCount === 1 ? ':count machine' : ':count machines',
-            { count: String(billing.machineCount) },
-        ),
-    ]
-        .filter(Boolean)
-        .join(' · ');
+    return trans(
+        billing.machineCount === 1 ? ':count machine' : ':count machines',
+        { count: String(billing.machineCount) },
+    );
 });
 
 function onSelect(workspace: WorkspaceSummary): void {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { Copy } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import { computed, ref } from 'vue';
@@ -59,6 +59,59 @@ const props = defineProps<{
 }>();
 
 const NEEDS_LOOK_SHOWN = 4;
+
+function counted(count: number, one: string, many: string): string {
+    return count === 1 ? trans(one) : trans(many, { count: String(count) });
+}
+
+// What this page is for, as three steps, each ticked once it's done.
+const steps = computed(() => [
+    {
+        title: trans('Read the files'),
+        body: trans(
+            ':machines, :services and :monitors, in :files files below.',
+            {
+                machines: counted(
+                    props.code.machines,
+                    '1 machine',
+                    ':count machines',
+                ),
+                services: counted(
+                    props.code.services,
+                    '1 service',
+                    ':count services',
+                ),
+                monitors: counted(
+                    props.code.monitors,
+                    '1 monitor',
+                    ':count monitors',
+                ),
+                files: String(props.code.files.length),
+            },
+        ),
+        done: false,
+        href: null,
+        action: null,
+    },
+    {
+        title: trans('Send them to GitHub'),
+        body: props.repository
+            ? trans('They go to :repo.', { repo: props.repository.repo })
+            : trans('Connect GitHub and pick a repository on the right.'),
+        done: props.repository !== null,
+        href: null,
+        action: null,
+    },
+    {
+        title: trans('Change things by pull request'),
+        body: trans(
+            'Pull requests that change these files show up here for review before anything changes.',
+        ),
+        done: false,
+        href: onWorkspace(codeRoutes.changes(props.workspace.slug)).url,
+        action: trans('Review changes'),
+    },
+]);
 
 const paths = computed(() => props.code.files.map((file) => file.path));
 const folderNames = computed(() => [
@@ -154,7 +207,7 @@ function lookAt(path: string): void {
 <template>
     <Head :title="$t('Workspace as code')" />
 
-    <DashHeader :crumbs="[{ label: $t('Code') }]">
+    <DashHeader :crumbs="[{ label: $t('Config as code') }]">
         <template v-if="!empty" #actions>
             <DashButton
                 icon="zip-fill"
@@ -228,21 +281,54 @@ function lookAt(path: string): void {
             class="flex shrink-0 flex-col gap-1 border-b-[0.5px] border-edge-tabs px-6 pt-5 pb-[18px]"
         >
             <h1 class="text-[20px]/7 font-medium text-fg-primary">
-                {{ $t('Your workspace as code') }}
+                {{ $t('Your setup as files') }}
             </h1>
-            <p class="text-[13px]/5 text-fg-tertiary">
+            <p class="max-w-[720px] text-[13px]/5 text-fg-tertiary">
                 {{
                     $t(
-                        'We wrote your :machines machines, :services services and :monitors monitors as :files files. Look through them, then send them to GitHub. Nothing changes on your servers.',
-                        {
-                            machines: String(code.machines),
-                            services: String(code.services),
-                            monitors: String(code.monitors),
-                            files: String(code.files.length),
-                        },
+                        'ServerOS writes down what runs on your machines as YAML files. Keep them in a GitHub repository and every change to your setup becomes a pull request you can read, review and roll back. Nothing on your servers changes.',
                     )
                 }}
             </p>
+            <ol class="mt-4 grid gap-3 sm:grid-cols-3">
+                <li
+                    v-for="(stepItem, index) in steps"
+                    :key="stepItem.title"
+                    class="flex min-w-0 gap-3 rounded-[10px] border-[0.5px] border-edge-card bg-surface-card px-3.5 py-3"
+                >
+                    <span
+                        class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px]/3.5 font-medium"
+                        :class="
+                            stepItem.done
+                                ? 'bg-status-live/15 text-status-live'
+                                : 'bg-surface-badge text-fg-tertiary'
+                        "
+                        aria-hidden="true"
+                    >
+                        <FilledIcon
+                            v-if="stepItem.done"
+                            name="check"
+                            :size="11"
+                        />
+                        <template v-else>{{ index + 1 }}</template>
+                    </span>
+                    <span class="flex min-w-0 flex-col gap-0.5">
+                        <span
+                            class="text-[13px]/5 font-medium text-fg-primary"
+                            >{{ stepItem.title }}</span
+                        >
+                        <span class="text-[12.5px]/4.5 text-fg-tertiary">{{
+                            stepItem.body
+                        }}</span>
+                        <Link
+                            v-if="stepItem.href"
+                            :href="stepItem.href"
+                            class="mt-0.5 self-start text-[12.5px]/4.5 font-medium text-fg-secondary underline-offset-4 hover:text-fg-primary hover:underline"
+                            >{{ stepItem.action }}</Link
+                        >
+                    </span>
+                </li>
+            </ol>
         </div>
 
         <div class="flex flex-col xl:min-h-0 xl:flex-1 xl:flex-row">
@@ -374,13 +460,12 @@ function lookAt(path: string): void {
 
                 <RailSection
                     v-if="needsLook.length"
-                    :title="$t('Needs a look')"
+                    :title="$t('Left out of the files')"
                 >
                     <template #aside>
-                        <span
-                            class="text-[12px]/4 font-medium text-[#c27c12] dark:text-[#f5a833]"
-                            >{{ needsLook.length }}</span
-                        >
+                        <span class="text-[12px]/4 font-medium text-fg-muted">{{
+                            needsLook.length
+                        }}</span>
                     </template>
                     <button
                         v-for="item in shownNeedsLook"
@@ -389,7 +474,7 @@ function lookAt(path: string): void {
                         class="text-left"
                         @click="lookAt(item.path)"
                     >
-                        <RailNote :icon="item.icon" :title="item.title" amber>
+                        <RailNote :icon="item.icon" :title="item.title">
                             {{ item.body }}
                         </RailNote>
                     </button>

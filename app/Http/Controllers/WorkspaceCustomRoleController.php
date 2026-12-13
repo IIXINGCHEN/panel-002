@@ -33,8 +33,13 @@ class WorkspaceCustomRoleController extends Controller
     public function update(Request $request, Workspace $workspace, WorkspaceCustomRole $role): RedirectResponse
     {
         abort_unless($role->workspace_id === $workspace->id, 404);
+        $before = $role->permissions;
         $role->update($this->validated($request, $workspace, $role));
-        Activity::record($workspace, 'role.update', $role->name);
+        // What it can do now that it couldn't, and the other way round: an access review reads this.
+        Activity::record($workspace, 'role.update', $role->name, meta: array_filter([
+            'added' => array_values(array_diff($role->permissions, $before)),
+            'removed' => array_values(array_diff($before, $role->permissions)),
+        ]));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Saved the {$role->name} role."]);
 

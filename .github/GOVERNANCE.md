@@ -6,7 +6,7 @@ The ServerOS panel is run by ServerOS Cloud Ltd, the company that makes ServerOS
 
 | Name  | GitHub                                             | Role       |
 | ----- | -------------------------------------------------- | ---------- |
-| Liam  | [@liamdevss](https://github.com/liamdevss)         | Co-founder |
+| Dylan | [@liamdevss](https://github.com/liamdevss)         | Co-founder |
 | Harry | [@HarryServerOS](https://github.com/HarryServerOS) | CTO        |
 
 Maintainers are listed in [CODEOWNERS](CODEOWNERS) through the `serveroshq/maintainers` team, and one of them reviews every change.

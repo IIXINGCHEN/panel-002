@@ -62,7 +62,8 @@ const busy = computed(
 const blocked = computed(() => !props.online || !props.hasPlan);
 const blockedReason = computed(() => {
     if (!props.online) return trans('The machine is offline.');
-    if (!props.hasPlan) return trans('Choose a plan to deploy.');
+    if (!props.hasPlan)
+        return trans('Billing needs attention, so deploys are paused.');
     if (props.deploy.deploying) {
         return trans(':app is deploying now. Wait for it to finish.', {
             app: props.deploy.service,

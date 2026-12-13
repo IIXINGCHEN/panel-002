@@ -75,6 +75,15 @@ class MachineDeployController extends Controller
             : $response;
     }
 
+    /** The templates to deploy on this machine, for a deploy dialog opened from anywhere, like a file dropped on the dashboard. */
+    public function templates(Workspace $workspace, Machine $machine, ServiceTemplateCatalog $templates): JsonResponse
+    {
+        abort_unless($machine->workspace_id === $workspace->id, 404);
+        Gate::authorize('manageMachines', $workspace);
+
+        return response()->json(['templates' => $templates->toPageProps($machine)]);
+    }
+
     public function taken(Workspace $workspace, Machine $machine): JsonResponse
     {
         abort_unless($machine->workspace_id === $workspace->id, 404);

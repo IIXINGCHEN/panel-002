@@ -19,7 +19,7 @@ function guideSteps(array $guide): array
     return collect($guide['groups'])->flatMap(fn (array $group) => collect($group['steps'])->pluck('done', 'key'))->all();
 }
 
-test('a new workspace gets the guide on every page, with the plan locked', function () {
+test('a new workspace gets the guide on every page, with no step to choose a plan', function () {
     $workspace = Workspace::factory()->create();
     app(Extensions::class)->setUpgradeLink(new UpgradeLink(label: 'Billing', route: 'workspace.settings.general'));
 
@@ -27,8 +27,7 @@ test('a new workspace gets the guide on every page, with the plan locked', funct
         ->get(guideUrl($workspace, '/machines'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('setupGuide.percent', 0)
-            ->where('setupGuide.groups.3.key', 'plan')
-            ->where('setupGuide.groups.3.locked', 'Unlocks once a machine is connected')
+            ->where('setupGuide.groups', fn ($groups) => collect($groups)->pluck('key')->all() === ['connect', 'safe', 'team'])
             ->where('setupGuide.groups.0.locked', null));
 });
 
@@ -51,9 +50,7 @@ test('steps tick off as the workspace fills in', function () {
                 'backups' => false,
                 'members' => true,
                 'security' => false,
-                'plan' => false,
-            ])->and($guide['percent'])->toBe(42)
-                ->and($guide['groups'][3]['locked'])->toBeNull();
+            ])->and($guide['percent'])->toBe(50);
         });
 });
 
@@ -114,8 +111,8 @@ test('the setup guide page shows the same steps the sidebar counts', function ()
 
             expect($props['guide'])->toBe($props['setupGuide'])
                 ->and($props['hidden'])->toBeFalse()
-                ->and(collect($props['guide']['groups'])->pluck('key')->all())->toBe(['connect', 'safe', 'team', 'plan'])
-                ->and(collect(guideSteps($props['guide']))->reject()->count())->toBe(6);
+                ->and(collect($props['guide']['groups'])->pluck('key')->all())->toBe(['connect', 'safe', 'team'])
+                ->and(collect(guideSteps($props['guide']))->reject()->count())->toBe(5);
         });
 });
 

@@ -225,12 +225,18 @@ test('the chart counts lines per minute as they arrive, by level', function () {
     expect(DB::table('log_counts')->where('machine_id', $machine->id)->pluck('n', 'level')->all())
         ->toEqual(['info' => 3, 'error' => 1, 'warn' => 1]);
 
-    $this->actingAs($workspace->owner)->get(logsUrl($workspace))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($workspace->owner)->get(logsUrl($workspace, '/logs?range=1h'))->assertInertia(fn (Assert $page) => $page
         ->where('histogram.bucketMinutes', 1)
         ->has('histogram.buckets', 60)
         ->where('histogram.buckets.59.lines', 5)
         ->where('histogram.buckets.59.warn', 1)
         ->where('histogram.buckets.59.error', 1));
+
+    // With no range picked, the chart covers what the list does: every day that's kept.
+    $days = $workspace->logRetentionDays();
+    $this->actingAs($workspace->owner)->get(logsUrl($workspace))->assertInertia(fn (Assert $page) => $page
+        ->where('histogram', fn ($histogram) => count($histogram['buckets']) * $histogram['bucketMinutes'] >= $days * 1440
+            && collect($histogram['buckets'])->last()['lines'] === 5));
 
     $this->actingAs($workspace->owner)->get(logsUrl($workspace, '/logs?level=error&range=7d'))->assertInertia(fn (Assert $page) => $page
         ->where('histogram.bucketMinutes', 120)
