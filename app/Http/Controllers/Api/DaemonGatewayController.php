@@ -47,6 +47,7 @@ use App\Support\Machines\StaleServices;
 use App\Support\Projects\ProjectData;
 use App\Support\Projects\ProjectLinks;
 use App\Support\Projects\ProjectNetwork;
+use App\Support\Serverless\ServerlessDeploys;
 use App\Support\Traffic\ExistingSites;
 use App\Support\Traffic\TrafficSwitch;
 use App\Support\Workflows\WorkflowEngine;
@@ -682,6 +683,9 @@ class DaemonGatewayController extends Controller
             }
             if ($job->kind === 'service_exec') {
                 app(ProjectData::class)->jobFinished($job);
+            }
+            if ($job->kind === 'serverless_build') {
+                app(ServerlessDeploys::class)->jobFinished($job);
             }
             if (in_array($job->kind, ['service_exec', 'adopt', 'unadopt'], true)) {
                 app(DokployData::class)->jobFinished($job);
