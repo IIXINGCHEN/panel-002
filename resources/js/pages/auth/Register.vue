@@ -33,7 +33,7 @@ const props = defineProps<{
 defineOptions({
     layout: {
         title: trans('Create your account'),
-        description: trans('Start with 14 days of Pro, free.'),
+        description: trans('Run every server from one place.'),
     },
 });
 

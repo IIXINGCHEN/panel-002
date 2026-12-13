@@ -104,7 +104,7 @@ function toggle(id: number, on: boolean): void {
                             (movable.trial
                                 ? $t('This one starts with a 14-day Pro trial.')
                                 : $t(
-                                      'You’ve had your free trial, so this one starts without a plan. Choose one once it’s made.',
+                                      'If your free server is in another workspace, this one needs a card before it opens.',
                                   ))
                         }}
                     </template>
