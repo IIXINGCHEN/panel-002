@@ -32,14 +32,27 @@ final class SecretReferences
      */
     public const int WRAP_TTL = 180;
 
-    /** The daemon's event for a token OpenBao turned down before it ran out: something else unwrapped it first. */
+    /**
+     * The daemon's event for a token OpenBao turned down while it still had
+     * time left: it may already have been used. Neither OpenBao's answer nor
+     * the clock can prove it was.
+     */
     public const string TOKEN_USED = 'secret_token_used';
 
-    /** How long, in seconds, the same app on the same machine gets no second entry for that event. */
+    /** The daemon's event for a token made for another path, or by sys/wrapping/wrap: it stopped the deploy without unwrapping it. */
+    public const string TOKEN_MISMATCH = 'secret_token_mismatch';
+
+    /** The daemon's event for any other token OpenBao turned down: it may have run out, been revoked or been used. */
+    public const string TOKEN_INVALID = 'secret_token_invalid';
+
+    /** How long, in seconds, the same app on the same machine gets no second entry for one of those events. */
     public const int TOKEN_USED_QUIET = 300;
 
     /** How many apps the panel can't name (no deploy of theirs there lately) get an entry per machine in that time. */
     public const int TOKEN_USED_UNNAMED = 5;
+
+    /** Why a daemon says a token wasn't made for its path: made for another one, or by sys/wrapping/wrap. */
+    private const array MISMATCH_REASONS = ['other_path', 'wrap_route'];
 
     // \z, not $: $ also matches before a newline at the end, which the daemon would refuse.
     private const string PATH = '/^[A-Za-z0-9][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9][A-Za-z0-9_.-]*)+\z/';
@@ -484,28 +497,68 @@ final class SecretReferences
     }
 
     /**
-     * A machine says OpenBao turned down one of a deploy's tokens before it
-     * ran out, so something else unwrapped it first and may have read the
-     * secret. The deploy failed on the machine; this puts it in the
-     * activity log, naming the settings, never a value or a token.
+     * A machine says OpenBao turned down one of a deploy's tokens while it
+     * still had time left, so it may already have been used. The deploy
+     * failed on the machine; this puts it in the activity log, naming the
+     * settings, never a value or a token.
      *
      * @param  array<array-key, mixed>  $event  the daemon's event: service, and data with host and settings
      */
     public static function tokenUsed(Machine $machine, array $event): void
     {
+        self::tokenEvent($machine, $event, 'used');
+    }
+
+    /**
+     * A machine says one of a deploy's tokens wasn't made for the path the
+     * panel named, or was made by sys/wrapping/wrap, so it stopped the
+     * deploy without unwrapping it.
+     *
+     * @param  array<array-key, mixed>  $event  the daemon's event: service, and data with host, settings, path and reason
+     */
+    public static function tokenMismatch(Machine $machine, array $event): void
+    {
+        $data = is_array($event['data'] ?? null) ? $event['data'] : [];
+        $path = $data['path'] ?? null;
+        $reason = $data['reason'] ?? null;
+        self::tokenEvent($machine, $event, 'mismatch', array_filter([
+            // The panel's own API path, as it sent it. Anything that isn't one is dropped, not stored.
+            'path' => is_string($path) && strlen($path) <= self::MAX_PATH + 5 && preg_match(self::PATH, $path) === 1 ? $path : null,
+            'reason' => in_array($reason, self::MISMATCH_REASONS, true) ? $reason : null,
+        ], fn (?string $value) => $value !== null));
+    }
+
+    /**
+     * A machine says OpenBao turned down one of a deploy's tokens with no
+     * time left, or with no expiry to tell: it may have run out, been
+     * revoked or been used.
+     *
+     * @param  array<array-key, mixed>  $event  the daemon's event: service, and data with host and settings
+     */
+    public static function tokenInvalid(Machine $machine, array $event): void
+    {
+        self::tokenEvent($machine, $event, 'invalid');
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $event
+     * @param  array<string, string>  $extra  what else of the event's data to keep, already checked
+     */
+    private static function tokenEvent(Machine $machine, array $event, string $kind, array $extra = []): void
+    {
         $named = is_string($event['service'] ?? null) ? mb_substr($event['service'], 0, 100) : null;
         $app = self::deployedApp($machine, $named);
-        // Once per app and machine every few minutes: a daemon that sends the event again adds nothing.
+        // Once per app, machine and kind every few minutes: a daemon that sends the event again adds nothing.
         // An app the panel deployed there is keyed on its own name. A name it doesn't know is keyed on
         // that name too, but only a few such names get an entry per machine, so a machine can't fill
         // the activity log by changing the name it sends.
-        if (! Cache::add('openbao:token-used:'.$machine->id.':'.hash('sha256', $app ?? $named ?? ''), true, self::TOKEN_USED_QUIET)) {
+        $quiet = 'openbao:token-'.$kind.':'.$machine->id;
+        if (! Cache::add($quiet.':'.hash('sha256', $app ?? $named ?? ''), true, self::TOKEN_USED_QUIET)) {
             return;
         }
         if ($app === null) {
-            $key = 'openbao:token-used:'.$machine->id.':unnamed';
-            Cache::add($key, 0, self::TOKEN_USED_QUIET);
-            if (Cache::increment($key) > self::TOKEN_USED_UNNAMED) {
+            Cache::add($quiet.':unnamed', 0, self::TOKEN_USED_QUIET);
+            if (Cache::increment($quiet.':unnamed') > self::TOKEN_USED_UNNAMED) {
                 return;
             }
         }
@@ -514,9 +567,10 @@ final class SecretReferences
             array_map(fn (string $name) => mb_substr(trim($name), 0, 100), explode(',', is_string($data['settings'] ?? null) ? $data['settings'] : '')),
             fn (string $name) => $name !== '',
         ));
-        Activity::system($machine->workspace_id, 'secret.token_used', $app ?? $named, $machine, [
+        Activity::system($machine->workspace_id, 'secret.token_'.$kind, $app ?? $named, $machine, [
             'host' => is_string($data['host'] ?? null) ? mb_substr($data['host'], 0, 255) : null,
             'settings' => array_slice($settings, 0, 50),
+            ...$extra,
         ]);
     }
 

@@ -206,9 +206,12 @@ class DaemonGatewayController extends Controller
                     LogIngest::store($machine, $payload);
                     break;
                 case 'event':
-                    if (($payload['kind'] ?? null) === SecretReferences::TOKEN_USED) {
-                        SecretReferences::tokenUsed($machine, $payload);
-                    }
+                    match ($payload['kind'] ?? null) {
+                        SecretReferences::TOKEN_USED => SecretReferences::tokenUsed($machine, $payload),
+                        SecretReferences::TOKEN_MISMATCH => SecretReferences::tokenMismatch($machine, $payload),
+                        SecretReferences::TOKEN_INVALID => SecretReferences::tokenInvalid($machine, $payload),
+                        default => null,
+                    };
                     break;
                 case 'facts':
                     $changes['facts'] = $payload;
