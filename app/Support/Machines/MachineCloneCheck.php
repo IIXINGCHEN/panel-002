@@ -166,7 +166,13 @@ final class MachineCloneCheck
                 $names[] = ServiceLabels::display($to, $service);
             }
         }
-        $deployed = DaemonJob::query()->where('machine_id', $to->id)->where('kind', 'deploy')->where('state', 'succeeded')->exists()
+        // The latest scan says what's there now: an app deployed and removed
+        // since doesn't count, one deployed after the scan does until the next.
+        $scanned = $to->inventory_scanned_at;
+        $deployed = DaemonJob::query()->where('machine_id', $to->id)->where('kind', 'deploy')->where('state', 'succeeded')
+            ->when($scanned !== null, fn ($q) => $q->where(fn ($q) => $q->where('finished_at', '>=', $scanned)
+                ->orWhere(fn ($q) => $q->whereNull('finished_at')->where('updated_at', '>=', $scanned))))
+            ->exists()
             || ProjectNode::query()->where('machine_id', $to->id)->exists();
         if ($names === [] && ! $deployed) {
             return null;

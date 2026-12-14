@@ -241,6 +241,10 @@ test('a destination that isn’t fresh, has another OS or too little disk, or an
         'move-test-b already runs worker.'],
     'an app ServerOS deployed' => [fn (Machine $from, Machine $to) => DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $to->id, 'kind' => 'deploy', 'service' => 'blog', 'state' => 'succeeded', 'command' => ['job' => []]]),
         'ServerOS has deployed apps on move-test-b.'],
+    'an app deployed since its last scan' => [function (Machine $from, Machine $to) {
+        $to->forceFill(['inventory_scanned_at' => now()->subHour()])->save();
+        DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $to->id, 'kind' => 'deploy', 'service' => 'blog', 'state' => 'succeeded', 'command' => ['job' => []], 'finished_at' => now()->subMinutes(5)]);
+    }, 'ServerOS has deployed apps on move-test-b.'],
     'not scanned yet' => [fn (Machine $from, Machine $to) => $to->forceFill(['inventory' => null])->save(),
         'ServerOS doesn’t know what move-test-b runs yet.'],
     'too little disk' => [fn (Machine $from, Machine $to) => $to->forceFill(['disks' => [['mount' => '/', 'used' => 2 << 30, 'total' => 34 << 30]]])->save(),
@@ -692,4 +696,15 @@ test('what a whole-machine move says comes in the person’s language', function
         $strings = json_decode((string) file_get_contents(lang_path("{$code}.json")), true);
         expect(array_values(array_diff($found[1], array_keys($strings))))->toBe([], "lang/{$code}.json doesn’t have every string of a whole-machine move");
     }
+});
+
+test('apps deployed on the destination and removed before its last scan don’t stop a whole-machine move', function () {
+    [$workspace, $from, $to, $url] = wholeSetup();
+    DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $to->id, 'kind' => 'deploy', 'service' => 'blog', 'state' => 'succeeded', 'command' => ['job' => []], 'finished_at' => now()->subDay()]);
+    $to->forceFill(['inventory_scanned_at' => now()->subHour()])->save();
+
+    $check = $this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->assertOk()->json();
+
+    expect($check['mode'])->toBe('machine')
+        ->and($check['machine']['ready'])->toBeTrue();
 });
