@@ -708,3 +708,16 @@ test('apps deployed on the destination and removed before its last scan don’t 
     expect($check['mode'])->toBe('machine')
         ->and($check['machine']['ready'])->toBeTrue();
 });
+
+test('a stopped one-shot unit from the provider’s image doesn’t stop a whole-machine move', function () {
+    [$workspace, $from, $to, $url] = wholeSetup();
+    $to->forceFill(['inventory' => ['services' => [
+        ['key' => 'systemd:synteq-net-revision.service', 'name' => 'synteq-net-revision', 'kind' => 'other', 'status' => 'stopped', 'details' => ['origin' => 'user-created unit']],
+        ['key' => 'systemd:qemu-guest-agent.service', 'name' => 'qemu-guest-agent', 'kind' => 'other', 'status' => 'running', 'details' => ['origin' => 'distribution package']],
+    ]]])->save();
+
+    $check = $this->actingAs($workspace->owner)->postJson($url.'/move-check', ['to' => $to->id])->assertOk()->json();
+
+    expect($check['mode'])->toBe('machine')
+        ->and($check['machine']['ready'])->toBeTrue();
+});

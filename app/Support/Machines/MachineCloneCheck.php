@@ -161,7 +161,9 @@ final class MachineCloneCheck
                 continue;
             }
             $container = str_starts_with($service['key'], 'docker:');
-            $own = ($service['details']['origin'] ?? null) === 'user-created unit';
+            // A unit of someone's own counts while it runs: a stopped one-shot
+            // the provider's image put there (a network hook) isn't in use.
+            $own = ($service['details']['origin'] ?? null) === 'user-created unit' && ($service['status'] ?? null) === 'running';
             if ($container || $own || ($service['kind'] ?? 'other') !== 'other') {
                 $names[] = ServiceLabels::display($to, $service);
             }
