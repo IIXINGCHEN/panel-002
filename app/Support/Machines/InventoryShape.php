@@ -21,6 +21,10 @@ final class InventoryShape
 
     private const array SERVICE_TEXT = ['key', 'name', 'kind', 'manager', 'status', 'version', 'working_dir', 'user', 'exec', 'data_dir', 'origin'];
 
+    private const array VERDICTS = ['allow', 'limit', 'deny', 'reject'];
+
+    private const array EXPOSURES = ['open', 'restricted', 'blocked', 'docker', 'unknown'];
+
     /**
      * @param  array<array-key, mixed>  $payload
      * @return array<string, mixed>|null null when it isn't an inventory at all
@@ -57,8 +61,65 @@ final class InventoryShape
         if (array_key_exists('warnings', $payload)) {
             $clean['warnings'] = self::texts($payload['warnings']);
         }
+        if (($firewall = self::firewall($payload['firewall'] ?? null)) !== null) {
+            $clean['firewall'] = $firewall;
+        }
 
         return $clean;
+    }
+
+    /**
+     * What the firewall lets in, as the protocol says it is. It comes in
+     * every scan and in the result of a change to a rule.
+     *
+     * @return array<string, mixed>|null null when it isn't a firewall report
+     */
+    public static function firewall(mixed $report): ?array
+    {
+        if (! is_array($report) || ! is_string($report['backend'] ?? null)) {
+            return null;
+        }
+
+        $rules = [];
+        foreach (is_array($report['rules'] ?? null) ? array_slice($report['rules'], 0, self::MAX_ROWS) : [] as $rule) {
+            if (! is_array($rule) || ! in_array($rule['verdict'] ?? null, self::VERDICTS, true)) {
+                continue;
+            }
+            $rules[] = [
+                'verdict' => $rule['verdict'],
+                'ports' => self::ranges($rule['ports'] ?? null),
+                'proto' => self::text($rule['proto'] ?? null),
+                'source' => self::text($rule['source'] ?? null),
+                'ipv6' => ($rule['ipv6'] ?? false) === true,
+                'managed' => ($rule['managed'] ?? false) === true,
+                'opaque' => ($rule['opaque'] ?? false) === true,
+                'text' => self::text($rule['text'] ?? null) ?? '',
+            ];
+        }
+
+        $ports = [];
+        foreach (is_array($report['ports'] ?? null) ? array_slice($report['ports'], 0, self::MAX_ROWS) : [] as $port) {
+            if (! is_array($port) || ! is_numeric($port['port'] ?? null) || ! is_string($port['proto'] ?? null)) {
+                continue;
+            }
+            $ports[] = [
+                'port' => (int) $port['port'],
+                'proto' => $port['proto'],
+                'exposure' => in_array($port['exposure'] ?? null, self::EXPOSURES, true) ? $port['exposure'] : 'unknown',
+                'because' => self::text($port['because'] ?? null),
+            ];
+        }
+
+        return [
+            'backend' => $report['backend'],
+            'installed' => ($report['installed'] ?? false) === true,
+            'active' => ($report['active'] ?? false) === true,
+            'default_incoming' => in_array($report['default_incoming'] ?? null, self::VERDICTS, true) ? $report['default_incoming'] : null,
+            'rules' => $rules,
+            'ports' => $ports,
+            'unreadable' => is_numeric($report['unreadable'] ?? null) ? max(0, (int) $report['unreadable']) : 0,
+            'notes' => self::texts($report['notes'] ?? null),
+        ];
     }
 
     /**
@@ -142,6 +203,29 @@ final class InventoryShape
         }
 
         return $clean;
+    }
+
+    /**
+     * Port ranges; one with no end is the one port.
+     *
+     * @return list<array{start: int, end: int}>
+     */
+    private static function ranges(mixed $ranges): array
+    {
+        $clean = [];
+        foreach (is_array($ranges) ? array_slice($ranges, 0, self::MAX_ROWS) : [] as $range) {
+            if (is_array($range) && is_numeric($range['start'] ?? null)) {
+                $start = (int) $range['start'];
+                $clean[] = ['start' => $start, 'end' => is_numeric($range['end'] ?? null) ? (int) $range['end'] : $start];
+            }
+        }
+
+        return $clean;
+    }
+
+    private static function text(mixed $value): ?string
+    {
+        return is_string($value) ? $value : null;
     }
 
     /** @return list<string> */

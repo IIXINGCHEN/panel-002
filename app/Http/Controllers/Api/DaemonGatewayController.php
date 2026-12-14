@@ -403,10 +403,10 @@ class DaemonGatewayController extends Controller
                         $changes['proxy'] = $payload['result']['proxy'];
                     }
 
-                    if ($state === 'succeeded' && $job->kind === 'firewall_rule' && is_array($payload['result']['firewall'] ?? null)) {
+                    if ($state === 'succeeded' && $job->kind === 'firewall_rule' && ($firewall = InventoryShape::firewall($payload['result']['firewall'] ?? null)) !== null) {
                         $inventory = $changes['inventory'] ?? $machine->inventory;
                         if (is_array($inventory)) {
-                            $changes['inventory'] = [...$inventory, 'firewall' => $payload['result']['firewall']];
+                            $changes['inventory'] = [...$inventory, 'firewall' => $firewall];
                         }
                     }
 

@@ -129,6 +129,67 @@ test('the daemon’s fresh read of the firewall replaces the old one when the ch
         ->and(collect(Firewall::exposedDatabases($machine->fresh()))->pluck('port')->all())->toBe([]);
 });
 
+/** @param  array<string, mixed>  $envelope */
+function firewallIngest(Machine $machine, array $envelope): void
+{
+    test()->withHeaders(['X-Gateway-Secret' => 'test-gateway-secret'])
+        ->postJson('/api/gateway/machines/'.$machine->uid.'/ingest', ['envelopes' => [['v' => 1, ...$envelope]]])
+        ->assertOk();
+}
+
+test('the firewall a scan reports is kept, so the machine page can open and close ports', function () {
+    [, $reported] = firewallMachine();
+    [$workspace, $machine, $url] = firewallMachine(false);
+    $inventory = [...$reported->inventory, 'scanned_at' => now()->getTimestamp() + 1];
+
+    firewallIngest($machine, ['kind' => 'inventory', 'payload' => $inventory]);
+
+    expect(Firewall::view($machine->refresh()))->toEqual(Firewall::view($reported))
+        ->and(Firewall::unavailable(Firewall::report($machine)))->toBeNull();
+    $view = $this->actingAs($workspace->owner)->get("{$url}/ports")->assertOk()->viewData('page')['props']['machine']['firewall'];
+    expect($view['supported'])->toBeTrue()
+        ->and($view['unavailable'])->toBeNull()
+        ->and(collect($view['ports'])->firstWhere('port', 6379)['exposure'])->toBe('blocked');
+});
+
+test('a firewall report is kept in the shape the protocol says, from a scan or a change', function () {
+    [, $machine] = firewallMachine(false);
+    $sent = [
+        'backend' => 'ufw', 'installed' => 'yes', 'active' => true, 'default_incoming' => 'maybe',
+        'rules' => [
+            'junk',
+            ['verdict' => 'accept', 'text' => 'not a verdict'],
+            ['verdict' => 'allow', 'ports' => [['start' => '5432'], ['end' => 9], 'x', ['start' => 8000, 'end' => 8010]], 'proto' => ['tcp'], 'source' => '10.0.0.0/8', 'ipv6' => 'yes', 'managed' => true, 'text' => 5, 'extra' => ['x']],
+        ],
+        'ports' => [['port' => '5432', 'proto' => 'tcp', 'exposure' => 'wide open', 'because' => ['x']], ['proto' => 'tcp'], ['port' => 80]],
+        'unreadable' => 'many',
+        'notes' => ['one', ['two']],
+        'extra' => 'kept out',
+    ];
+    $kept = [
+        'backend' => 'ufw', 'installed' => false, 'active' => true, 'default_incoming' => null,
+        'rules' => [['verdict' => 'allow', 'ports' => [['start' => 5432, 'end' => 5432], ['start' => 8000, 'end' => 8010]], 'proto' => null, 'source' => '10.0.0.0/8', 'ipv6' => false, 'managed' => true, 'opaque' => false, 'text' => '']],
+        'ports' => [['port' => 5432, 'proto' => 'tcp', 'exposure' => 'unknown', 'because' => null]],
+        'unreadable' => 0,
+        'notes' => ['one'],
+    ];
+
+    firewallIngest($machine, ['kind' => 'inventory', 'payload' => [...$machine->inventory, 'scanned_at' => now()->getTimestamp() + 1, 'firewall' => $sent]]);
+    expect($machine->refresh()->inventory['firewall'])->toBe($kept);
+
+    // Something that isn't a report at all isn't kept, and doesn't replace the one there is.
+    $job = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'firewall_rule', 'command' => [], 'state' => 'running', 'log' => []]);
+    firewallIngest($machine, ['kind' => 'job_update', 'payload' => ['job_id' => $job->id, 'state' => 'succeeded', 'result' => ['firewall' => ['backend' => ['ufw']]]]]);
+    expect($machine->refresh()->inventory['firewall'])->toBe($kept);
+
+    $job = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'firewall_rule', 'command' => [], 'state' => 'running', 'log' => []]);
+    firewallIngest($machine, ['kind' => 'job_update', 'payload' => ['job_id' => $job->id, 'state' => 'succeeded', 'result' => ['firewall' => [...$sent, 'installed' => true]]]]);
+    expect($machine->refresh()->inventory['firewall'])->toBe([...$kept, 'installed' => true]);
+
+    firewallIngest($machine, ['kind' => 'inventory', 'payload' => [...$machine->inventory, 'scanned_at' => now()->getTimestamp() + 2, 'firewall' => 'ufw']]);
+    expect($machine->refresh()->inventory)->not->toHaveKey('firewall');
+});
+
 test('SSH, Docker’s ports, and a firewall that’s off are refused before anything is sent', function () {
     [$workspace, , $url] = firewallMachine();
     $this->actingAs($workspace->owner);
