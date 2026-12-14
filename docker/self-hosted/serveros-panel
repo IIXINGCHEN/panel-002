@@ -8,7 +8,8 @@
 #   serveros-panel logs [service]       follow the logs (web, queue, scheduler, gateway, db, redis)
 #   serveros-panel upgrade [version]    back up, pull the new image and restart on it
 #   serveros-panel backup               the database, storage and .env, into backups/
-#   serveros-panel restore <backup>     put a backup back (replaces what's there now)
+#   serveros-panel restore <backup>     put a backup back (replaces what's there now); a <when>.tar.enc from a destination is opened first
+#   serveros-panel decrypt <file>       open a <when>.tar.enc from a destination into backups/, with the recovery key
 #   serveros-panel gateway-certificate  renew the gateway's certificate if it runs out within 30 days
 #   serveros-panel nightly              both of those, as the install's cron runs it (03:17 every night unless changed in Settings › General)
 #   serveros-panel updater              run an update asked for in Settings › General (cron, every minute)
@@ -27,10 +28,12 @@ fail() { printf 'serveros-panel: %s\n' "$*" >&2; exit 1; }
 
 # Help works before anything is installed.
 case "${1:-}" in
-    help|-h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    help|-h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 esac
 
 [ -f "$DIR/compose.yaml" ] || fail "no install in $DIR (set SERVEROS_DIR if it's elsewhere)."
+# Where it was run from, for a file named relative to it.
+HERE="$PWD"
 cd "$DIR"
 
 compose() { docker compose --project-directory "$DIR" "$@"; }
@@ -101,9 +104,59 @@ backup() {
     [ -n "$quiet" ] || say "Done: $(du -sh "$target" | cut -f1)"
 }
 
+decrypt() {
+    # A <when>.tar.enc fetched from the destination, opened into
+    # backups/<when>. The recovery key is asked for, or comes from
+    # SERVEROS_BACKUP_KEY; it goes to the panel on stdin, never on a
+    # command line. It's opened beside, and only moved into place whole.
+    local source="${1:-}" name out key="${SERVEROS_BACKUP_KEY:-}"
+    case "$source" in
+        /*|'') ;;
+        *) [ -f "$HERE/$source" ] && source="$HERE/$source" ;;
+    esac
+    [ -f "$source" ] || fail "say which file: serveros-panel decrypt /path/to/<when>.tar.enc"
+    name="$(basename "$source" .tar.enc)"
+    printf '%s' "$name" | grep -qE '^[0-9]{8}-[0-9]{6}$' || fail "$source isn't a backup from a destination (<when>.tar.enc)."
+    out="$DIR/backups/$name"
+    [ ! -e "$out" ] || fail "$out is already there: serveros-panel restore $name"
+    if [ -z "$key" ]; then
+        [ -t 0 ] || fail "set SERVEROS_BACKUP_KEY to the recovery key, or run this in a terminal."
+        read -r -s -p "Recovery key: " key
+        echo
+    fi
+    mkdir -p "$DIR/backups"
+    chmod 700 "$DIR/backups"
+    PARTIAL="$out.partial"
+    rm -rf "$PARTIAL"
+    mkdir -m 700 "$PARTIAL"
+    trap 'rm -rf "$PARTIAL"' EXIT
+    trap 'exit 130' INT TERM
+    # Every piece is checked before it's written; if any isn't, or the file
+    # is cut short, this fails. PHP's warnings go to stderr, not into the tar.
+    { printf '%s\n' "$key"; cat "$source"; } \
+        | compose exec -T web php -d display_errors=stderr artisan panel:backup-decrypt > "$PARTIAL/backup.tar" \
+        || fail "couldn't open $source (the line above says why). Nothing changed."
+    # Only the three files, each a plain file.
+    [ "$(tar tf "$PARTIAL/backup.tar" | sort | tr '\n' ' ')" = "database.dump env storage.tar.gz " ] \
+        && ! tar tvf "$PARTIAL/backup.tar" | grep -qv '^-' \
+        || fail "$source opened, but doesn't hold just database.dump, storage.tar.gz and env. Nothing changed."
+    tar xf "$PARTIAL/backup.tar" --no-same-owner -C "$PARTIAL" database.dump storage.tar.gz env
+    rm -f "$PARTIAL/backup.tar"
+    find "$PARTIAL" -type f -exec chmod 600 {} +
+    mv "$PARTIAL" "$out"
+    trap - EXIT INT TERM
+    say "Opened into $out"
+}
+
 restore() {
     local source="${1:-}"
     [ -n "$source" ] || fail "say which backup: serveros-panel restore $DIR/backups/<when>"
+    case "$source" in
+        *.tar.enc)
+            decrypt "$source"
+            source="$DIR/backups/$(basename "$source" .tar.enc)"
+            ;;
+    esac
     [ -d "$source" ] || source="$DIR/backups/$source"
     [ -f "$source/database.dump" ] && [ -f "$source/storage.tar.gz" ] || fail "$source isn't a backup (no database.dump and storage.tar.gz)."
     say "Restoring $source: this replaces the database and storage now in use."
@@ -289,6 +342,7 @@ case "$command" in
     upgrade) upgrade "$@" ;;
     backup) backup "${1:+quiet}" ;;
     restore) restore "$@" ;;
+    decrypt) decrypt "$@" ;;
     gateway-certificate) gateway_certificate ;;
     nightly) nightly ;;
     updater) updater ;;

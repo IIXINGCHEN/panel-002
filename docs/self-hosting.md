@@ -443,6 +443,25 @@ serveros-panel restore 20261109-031700
 
 If you move to a new server, install there first with the same domain, copy the backup's `env` over `/opt/serveros/.env`, run `docker compose up -d` in `/opt/serveros`, then restore.
 
+### Restoring a backup from a destination
+
+A backup sent to a destination is one encrypted file, `<when>.tar.enc`, which only its recovery key opens.
+
+1. On a new server, install first, with the same domain.
+2. Download the `<when>.tar.enc` you want, from your storage's dashboard or with a tool like `aws s3 cp` or `rclone`.
+3. Open it with the recovery key:
+
+    ```sh
+    serveros-panel decrypt /root/20261109-031700.tar.enc
+    ```
+
+    It asks for the key and opens the backup into `/opt/serveros/backups/20261109-031700`. The key goes to the panel on standard input, never on a command line. To run it without a prompt, set `SERVEROS_BACKUP_KEY`, but not on the command line itself, where it stays in the shell's history: `read -rs SERVEROS_BACKUP_KEY; export SERVEROS_BACKUP_KEY`. If the file was changed, is incomplete or holds anything but the three files, nothing is kept.
+
+4. On a new server, copy the backup's `env` over `/opt/serveros/.env` and run `docker compose up -d` in `/opt/serveros`, as when moving (above).
+5. `serveros-panel restore 20261109-031700`.
+
+On the server the backup came from, `serveros-panel restore /root/20261109-031700.tar.enc` does steps 3 and 5 together.
+
 On a plain server, back up the same three things yourself: the database (`pg_dump` or `mysqldump`, or the SQLite file), the panel's `storage` folder, and its `.env`.
 
 ## Day to day
