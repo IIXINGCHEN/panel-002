@@ -46,10 +46,10 @@ function sentJob(): array
     return json_decode($command->body(), true)['command']['job'];
 }
 
-test('the catalog has four hundred and fifty-three valid templates and every compose variable is provided', function () {
+test('the catalog has four hundred and fifty-four valid templates and every compose variable is provided', function () {
     $templates = app(ServiceTemplateCatalog::class)->all();
 
-    expect($templates)->toHaveCount(453);
+    expect($templates)->toHaveCount(454);
 
     foreach ($templates as $template) {
         expect(in_array($template->category, ServiceTemplate::CATEGORIES, true))->toBeTrue();
@@ -188,6 +188,28 @@ test('a typed Stalwart public URL is kept', function () {
     ])->assertAccepted();
 
     expect(sentJob()['env']['STALWART_PUBLIC_URL'])->toBe('https://mail.acme.io:8443');
+});
+
+test('ChainOS takes its https domain as its address, and the tunnel address when it has none', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'chainos',
+        'service' => 'flows',
+        'domain' => 'flows.acme.io',
+    ])->assertAccepted();
+
+    $job = sentJob();
+    $compose = $job['files']['compose.yaml'];
+
+    expect($job['env']['APP_URL'])->toBe('https://flows.acme.io')
+        ->and($job['env']['PORT'])->toBe('5690')
+        ->and($job['health']['path'])->toBe('/api/auth/ok')
+        ->and($compose)->toContain('image: ghcr.io/ahm0xc/chainos:latest')
+        ->and($compose)->toContain('BETTER_AUTH_URL: ${APP_URL}')
+        ->and($compose)->toContain('export BETTER_AUTH_URL="http://127.0.0.1:${PORT}"')
+        ->and($compose)->toContain('127.0.0.1:${PORT}:5690')
+        ->and($compose)->toContain('data:/data');
 });
 
 test('OpenBao keeps its data in raft on the 2.7 image, since OpenBao 2.7.0 has no file storage', function () {
