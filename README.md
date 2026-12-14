@@ -64,7 +64,9 @@ Then connect your servers from Machines › Connect machine. Each one runs [serv
 | Official image (`ghcr.io/serveroshq/panel`) | The panel plus `serveroshq/panel-ee`, off until you add a license key | AGPL-3.0, and panel-ee under its own terms |
 | [serveros.com](https://serveros.com)        | The panel, hosted for you                                             | A paid service                             |
 
-Without a key, the official image works exactly like the community edition. Single sign-on, SCIM and custom roles are free in both. A license turns on your own domains, your own log storage and one status page for all your machines, with nothing to reinstall. [LICENSING.md](.github/LICENSING.md) explains what that means for you. The daemon is [AGPL-3.0](https://github.com/serveroshq/daemon/blob/main/LICENSE) too.
+Without a key, the official image works exactly like the community edition. Single sign-on, SCIM and custom roles are free in both. A ServerOS license, from £199 a year, gets your team priority support and a private Slack channel with us, and turns on your own domains, your own log storage and one status page for all your machines, with nothing to reinstall. [LICENSING.md](.github/LICENSING.md) explains what that means for you. The daemon is [AGPL-3.0](https://github.com/serveroshq/daemon/blob/main/LICENSE) too.
+
+Companies making more than $500,000 a year that build ServerOS into their product, resell it or put their own brand on it: please read [Commercial use](.github/LICENSING.md#commercial-use). Smaller companies can get a commercial license free through our [startup programme](.github/LICENSING.md#startup-programme).
 
 ## Development
 
