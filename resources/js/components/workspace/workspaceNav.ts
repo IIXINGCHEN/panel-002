@@ -15,6 +15,7 @@ import fixes from '@/routes/workspace/fixes';
 import github from '@/routes/workspace/github';
 import logs from '@/routes/workspace/logs';
 import machines from '@/routes/workspace/machines';
+import marketplace from '@/routes/workspace/marketplace';
 import members from '@/routes/workspace/members';
 import monitors from '@/routes/workspace/monitors';
 import projects from '@/routes/workspace/projects';
@@ -203,6 +204,15 @@ export function useWorkspaceNav(): ComputedRef<WorkspaceNavItem[]> {
                     'workspace/Projects',
                     'workspace/ProjectShow',
                 ),
+            },
+            // Apps and automations to deploy or add here, and a place to share your own.
+            {
+                key: 'marketplace',
+                label: trans('Marketplace'),
+                icon: 'layout-grid',
+                href: url(onWorkspace(marketplace.index(slug))),
+                section: 'menu',
+                current: is(component, 'workspace/Marketplace'),
             },
             {
                 key: 'machines',

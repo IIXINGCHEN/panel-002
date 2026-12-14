@@ -12,7 +12,6 @@ import deployments from '@/routes/workspace/deployments';
 import fixes from '@/routes/workspace/fixes';
 import evidence from '@/routes/workspace/evidence';
 import logs from '@/routes/workspace/logs';
-import marketplace from '@/routes/workspace/marketplace';
 
 // The new dashboard's sidebar. The pages people use every day are always in view: Home and
 // Projects, then servers, deploys and what's watching them. Under them, Integrations and one
@@ -311,11 +310,18 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
         }
 
         const setup = own('setup');
+        const marketplaceFound = own('marketplace');
+        const marketplaceLeaf = marketplaceFound
+            ? { ...marketplaceFound, fresh: true }
+            : null;
 
         return {
             top: present([
                 own('home'),
                 own('projects'),
+                // Near the top, with a New badge until it's opened: most people never scrolled
+                // down to it at the bottom of the sidebar.
+                marketplaceLeaf,
                 ...extensions
                     .filter((item) => item.section === 'menu')
                     .map(leaf),
@@ -323,15 +329,6 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
             groups: groups.filter((group) => group.items.length > 0),
             more: present([
                 own('integrations'),
-                // Apps and automations to deploy or add here, and a place to share your own.
-                {
-                    key: 'marketplace',
-                    label: trans('Marketplace'),
-                    icon: 'layout-grid',
-                    href: onWorkspace(marketplace.index(slug)).url,
-                    current: is(component, 'workspace/Marketplace'),
-                    fresh: true,
-                },
                 ...extensions
                     .filter((item) => item.section === 'other')
                     .map(leaf),
