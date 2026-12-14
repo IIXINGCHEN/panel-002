@@ -14,19 +14,23 @@ const {
     badge = null,
     group = null,
     collapsed = false,
+    expanded = null,
 } = defineProps<{
     label: string;
     icon: FilledIconName | Component;
-    href: string;
+    /** Without one the row is a button that emits `select`. */
+    href?: string;
     external?: boolean;
     current?: boolean;
     bright?: boolean;
     badge?: number | null;
     group?: 'open' | 'closed' | null;
     collapsed?: boolean;
+    /** For a button that opens and closes something. */
+    expanded?: boolean | null;
 }>();
 
-const emit = defineEmits<{ toggle: [] }>();
+const emit = defineEmits<{ toggle: []; select: [] }>();
 </script>
 
 <template>
@@ -39,14 +43,20 @@ const emit = defineEmits<{ toggle: [] }>();
         "
     >
         <component
-            :is="external ? 'a' : Link"
+            :is="!href ? 'button' : external ? 'a' : Link"
+            :type="href ? undefined : 'button'"
             :href="href"
-            :prefetch="external ? undefined : true"
+            :prefetch="href && !external ? true : undefined"
             :target="external ? '_blank' : undefined"
             :rel="external ? 'noopener' : undefined"
             class="flex h-full min-w-0 flex-1 items-center gap-[11px] rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
-            :class="collapsed ? 'justify-center px-0' : 'px-2.5'"
-            :aria-current="current ? 'page' : undefined"
+            :class="[
+                collapsed ? 'justify-center px-0' : 'px-2.5',
+                { 'cursor-pointer text-left': !href },
+            ]"
+            :aria-current="href && current ? 'page' : undefined"
+            :aria-expanded="href ? undefined : (expanded ?? undefined)"
+            @click="!href && emit('select')"
             :aria-label="collapsed ? label : undefined"
             :title="collapsed ? label : undefined"
         >
