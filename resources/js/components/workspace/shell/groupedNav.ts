@@ -240,6 +240,7 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
         const builtIn = new Set([
             'home',
             'projects',
+            'marketplace',
             'machines',
             'monitors',
             'workflows',
