@@ -12,6 +12,10 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    licenseSettingsPath,
+    useSelfHosted,
+} from '@/composables/useSelfHosted';
 import { useUpgradeLink } from '@/composables/useUpgradeLink';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import activityRoutes from '@/routes/workspace/activity';
@@ -103,6 +107,7 @@ const props = defineProps<{
 }>();
 
 const upgrade = useUpgradeLink();
+const selfHosted = useSelfHosted();
 
 const period = ref<Period>(props.period);
 const framework = ref(props.framework);
@@ -291,7 +296,11 @@ function since(item: AccessItem): string {
             class="flex flex-col items-start gap-3 rounded-[14px] border-[0.5px] border-edge-card bg-surface-card px-6 py-6"
         >
             <p class="text-[14px]/5 font-medium text-fg-primary">
-                {{ $t('Evidence packs are part of paid workspaces') }}
+                {{
+                    selfHosted
+                        ? $t('Evidence packs need a ServerOS license')
+                        : $t('Evidence packs are part of paid workspaces')
+                }}
             </p>
             <p class="max-w-[560px] text-[13px]/5 text-fg-tertiary">
                 {{
@@ -301,7 +310,13 @@ function since(item: AccessItem): string {
                 }}
             </p>
             <DashButton
-                v-if="upgrade"
+                v-if="selfHosted"
+                variant="primary"
+                :label="$t('Add a license')"
+                :href="licenseSettingsPath()"
+            />
+            <DashButton
+                v-else-if="upgrade"
                 variant="primary"
                 :label="upgrade.label"
                 :href="upgrade.href"

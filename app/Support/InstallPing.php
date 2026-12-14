@@ -58,6 +58,12 @@ final class InstallPing
         return $version !== '' ? Str::limit($version, 40, '') : 'dev';
     }
 
+    // Every machine on the install, across its workspaces.
+    public static function machines(): int
+    {
+        return Machine::query()->count();
+    }
+
     /** @return array<string, string|int|bool> */
     public static function payload(): array
     {
@@ -68,7 +74,7 @@ final class InstallPing
             'licensed' => false,
             'workspaces' => Workspace::query()->count(),
             'users' => User::query()->count(),
-            'machines' => Machine::query()->count(),
+            'machines' => self::machines(),
             'active_machines' => Machine::query()->where('last_seen_at', '>=', now()->subDays(7))->count(),
             ...app(Extensions::class)->installStats(),
         ];

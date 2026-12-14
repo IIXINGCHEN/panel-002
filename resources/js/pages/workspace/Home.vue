@@ -39,7 +39,11 @@ type Props = {
     security: Security;
     backups: Backups;
     panelUpdate: { version: string; current: string } | null;
-    supportAsk: { donateUrl: string; licenseUrl: string } | null;
+    supportAsk: {
+        donateUrl: string;
+        licenseUrl: string;
+        licensePrice: string | null;
+    } | null;
     licenseMachines?: {
         allowed: number;
         connected: number;

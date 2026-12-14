@@ -261,12 +261,24 @@ final class Extensions
         $this->sharedProps[] = $props;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Two extensions can share the same prop. The later one's value is used, but
+     * when both give it lazily (a closure), one that comes to null leaves the
+     * earlier one's in place: a notice one of them has nothing to say for
+     * doesn't hide the other's.
+     *
+     * @return array<string, mixed>
+     */
     public function sharedPropsFor(Request $request): array
     {
         $props = [];
         foreach ($this->sharedProps as $add) {
-            $props = [...$props, ...$add($request)];
+            foreach ($add($request) as $key => $value) {
+                $earlier = $props[$key] ?? null;
+                $props[$key] = $earlier instanceof Closure && $value instanceof Closure
+                    ? fn () => app()->call($value) ?? app()->call($earlier)
+                    : $value;
+            }
         }
 
         return $props;

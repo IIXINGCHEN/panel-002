@@ -36,6 +36,12 @@ declare module '@inertiajs/core' {
                 action: string;
                 href: string;
                 image?: string | null;
+                /** Defaults to 'brand'. */
+                tone?: 'calm' | 'brand';
+                /** Open the link in a new tab. */
+                newTab?: boolean;
+                /** Hideable for `days`, remembered in this browser under `key`. */
+                dismiss?: { key: string; days: number } | null;
             } | null;
             upgrade?: { href: string; label: string } | null;
             auth: Auth;

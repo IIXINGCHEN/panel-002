@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
+import type { Component } from 'vue';
 import close from '@/components/dash/assets/close-small.svg?raw';
 import DashButton from '@/components/dash/DashButton.vue';
+import ExtensionSlot from '@/components/ExtensionSlot.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import { docsUrl } from '@/lib/docs';
 
 const emit = defineEmits<{ connect: [] }>();
+
+// What a package adds under the card's buttons.
+const slotParts = import.meta.glob<Component>(
+    '../../../../vendor/serveroshq/*/resources/js/slots/workspace/Home/start/*.vue',
+    { eager: true, import: 'default' },
+);
 
 const page = usePage<{ workspace?: { id: number }; docsUrl?: string | null }>();
 const docs = computed(() =>
@@ -232,6 +240,8 @@ const gridLines = [10.81, 98.17, 186.44, 265.7] as const;
                         :label="$t('Docs')"
                     />
                 </div>
+
+                <ExtensionSlot name="workspace/Home/start" :parts="slotParts" />
 
                 <button
                     type="button"

@@ -28,8 +28,12 @@ test('a self-hosted workspace’s admins are asked to donate or get a license af
     $this->actingAs($workspace->owner)->get($workspace->url().'/')
         ->assertInertia(fn (Assert $page) => $page->where('supportAsk', [
             'donateUrl' => 'https://serveros.com/donate',
-            'licenseUrl' => 'https://serveros.com/pricing',
+            'licenseUrl' => 'https://serveros.com/settings/licenses',
+            'licensePrice' => '£199',
         ]));
+
+    config()->set('serveros.license.prices', []);
+    expect(SupportAsk::for($workspace, $workspace->owner, 1)['licensePrice'])->toBeNull();
 
     expect(SupportAsk::for($workspace, $workspace->owner, 0))->toBeNull()
         ->and(SupportAsk::for(supportWorkspace(3), $workspace->owner, 1))->toBeNull();

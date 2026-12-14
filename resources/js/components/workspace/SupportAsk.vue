@@ -2,10 +2,9 @@
 import { X } from '@lucide/vue';
 import { ref } from 'vue';
 import { appButtonClasses } from '@/lib/appButton';
-import { SolarHeartPulse as Heart } from '@/lib/solarIcons';
 
 const props = defineProps<{
-    ask: { donateUrl: string; licenseUrl: string };
+    ask: { donateUrl: string; licenseUrl: string; licensePrice: string | null };
     workspaceId: number;
 }>();
 
@@ -41,40 +40,39 @@ function dismiss(): void {
         class="ds-tile relative flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center"
         :aria-label="$t('Support ServerOS')"
     >
-        <span
-            class="flex size-10 shrink-0 items-center justify-center rounded-lg border border-(--ds-border) bg-(--ds-field) text-(--ds-text-secondary)"
-            aria-hidden="true"
-        >
-            <Heart class="size-5" />
-        </span>
         <div class="min-w-0 flex-1 pr-6 sm:pr-0">
             <h2 class="text-[14px]/5 font-medium">
                 {{ $t('Enjoying ServerOS? Help keep it going.') }}
             </h2>
             <p class="mt-0.5 text-[13px]/5 text-(--ds-text-muted)">
                 {{
-                    $t(
-                        'Self-hosting is free and the code is open. A donation pays for the time that goes into it, and a Business license adds single sign-on, custom roles and a status page for every machine.',
-                    )
+                    ask.licensePrice
+                        ? $t(
+                              'Self-hosting is free and the code is open. A donation pays for the time that goes into it. A license gets your team priority email support and a private Slack channel with the team, from :price a year.',
+                              { price: ask.licensePrice },
+                          )
+                        : $t(
+                              'Self-hosting is free and the code is open. A donation pays for the time that goes into it. A license gets your team priority email support and a private Slack channel with the team.',
+                          )
                 }}
             </p>
         </div>
         <div class="flex shrink-0 flex-wrap items-center gap-2 sm:mr-6">
             <a
-                :href="ask.donateUrl"
+                :href="ask.licenseUrl"
                 target="_blank"
                 rel="noopener"
                 :class="appButtonClasses('primary', 'sm')"
                 @click="dismiss"
-                >{{ $t('Donate') }}</a
+                >{{ $t('Get a license') }}</a
             >
             <a
-                :href="ask.licenseUrl"
+                :href="ask.donateUrl"
                 target="_blank"
                 rel="noopener"
                 :class="appButtonClasses('secondary', 'sm')"
                 @click="dismiss"
-                >{{ $t('Get a license') }}</a
+                >{{ $t('Donate') }}</a
             >
             <button
                 type="button"

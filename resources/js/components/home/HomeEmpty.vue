@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { Plug, Plus } from '@lucide/vue';
+import type { Component } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import EmptyArt from '@/components/dash/EmptyArt.vue';
+import ExtensionSlot from '@/components/ExtensionSlot.vue';
 
 const { canManage } = defineProps<{ canManage: boolean }>();
 
 const emit = defineEmits<{ connect: []; create: [] }>();
+
+// What a package adds under the buttons of a workspace with no machines yet.
+const slotParts = import.meta.glob<Component>(
+    '../../../../vendor/serveroshq/*/resources/js/slots/workspace/Home/empty/*.vue',
+    { eager: true, import: 'default' },
+);
 </script>
 
 <template>
@@ -49,5 +57,6 @@ const emit = defineEmits<{ connect: []; create: [] }>();
                 />
             </div>
         </div>
+        <ExtensionSlot name="workspace/Home/empty" :parts="slotParts" />
     </section>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { Check, X } from '@lucide/vue';
+import { trans } from 'laravel-vue-i18n';
 import { SolarCopy as Copy } from '@/lib/solarIcons';
 import { computed, ref } from 'vue';
 import {
@@ -41,6 +42,12 @@ const billingHref = computed(() => {
         ? `${url}?choose=${message.value.choose}`
         : url;
 });
+
+const hideLabel = computed(
+    () =>
+        message.value?.dismissLabel ??
+        (message.value?.dismiss ? trans('Hide') : trans('Hide until tomorrow')),
+);
 
 const canManageBilling = computed(
     () =>
@@ -105,8 +112,10 @@ const canManageBilling = computed(
         <a
             v-if="message.external && message.href"
             :href="message.href"
+            :target="message.newTab ? '_blank' : undefined"
+            :rel="message.newTab ? 'noopener' : undefined"
             :class="
-                isNew
+                isNew || message.tone !== 'brand'
                     ? appButtonClasses('primary', 'sm')
                     : 'inline-flex h-7 items-center rounded-md bg-white px-2.5 text-[13px] font-medium text-[#1621D1] shadow-[0_1px_2px_rgb(0_0_0/.2)] transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
             "
@@ -134,10 +143,8 @@ const canManageBilling = computed(
             v-if="message.dismissible"
             type="button"
             class="flex size-6 cursor-pointer items-center justify-center rounded-md text-(--ds-text-faint) transition-colors hover:bg-(--ds-hover) hover:text-(--ds-text) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
-            :aria-label="
-                message.dismiss ? $t('Hide') : $t('Hide until tomorrow')
-            "
-            :title="message.dismiss ? $t('Hide') : $t('Hide until tomorrow')"
+            :aria-label="hideLabel"
+            :title="hideLabel"
             @click="
                 message.dismiss
                     ? message.dismiss()

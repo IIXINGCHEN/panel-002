@@ -56,11 +56,23 @@ return [
     ],
 
     // The card on a self-hosted install's home page asking its admins to
-    // donate or get a Business license. SERVEROS_SUPPORT_ASK=false hides it.
+    // donate or get a ServerOS license. SERVEROS_SUPPORT_ASK=false hides it.
     'support_ask' => [
         'enabled' => (bool) env('SERVEROS_SUPPORT_ASK', true),
         'donate_url' => env('SERVEROS_DONATE_URL', 'https://serveros.com/donate'),
-        'license_url' => env('SERVEROS_LICENSE_URL', 'https://serveros.com/pricing'),
+    ],
+
+    // Where a self-hosted install's admins buy a ServerOS license, and what it
+    // costs a year by the machines it covers (prices in pence). Every place
+    // the panel offers a license reads these.
+    'license' => [
+        'url' => env('SERVEROS_LICENSE_URL', 'https://serveros.com/settings/licenses'),
+        'currency' => env('SERVEROS_LICENSE_CURRENCY', 'GBP'),
+        'prices' => [
+            ['machines' => 10, 'price' => (int) env('SERVEROS_LICENSE_PRICE_10', 19_900)],
+            ['machines' => 50, 'price' => (int) env('SERVEROS_LICENSE_PRICE_50', 99_900)],
+            ['machines' => 250, 'price' => (int) env('SERVEROS_LICENSE_PRICE_250', 399_900)],
+        ],
     ],
 
     'telemetry' => [

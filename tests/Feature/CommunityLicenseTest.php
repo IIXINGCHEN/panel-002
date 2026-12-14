@@ -7,6 +7,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Extensions\Extensions;
 use App\Support\Extensions\SettingsItem;
 use App\Support\Licensing\CommunityLicense;
+use App\Support\Licensing\LicenseOffer;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -70,7 +71,16 @@ test('a self-hosted install built from source has its own License page, saying h
             ->component('workspace/settings/CommunityLicense')
             ->where('image', 'ghcr.io/serveroshq/panel:latest')
             ->where('docker', true)
-            ->where('paidFeatures', ['custom_domains', 'own_log_storage', 'fleet_status_page', 'evidence_packs']));
+            ->where('paidFeatures', ['custom_domains', 'own_log_storage', 'fleet_status_page', 'evidence_packs'])
+            ->where('machines', 0)
+            ->where('offer', [
+                'url' => 'https://serveros.com/settings/licenses',
+                'prices' => [
+                    ['machines' => 10, 'price' => 19_900, 'label' => '£199'],
+                    ['machines' => 50, 'price' => 99_900, 'label' => '£999'],
+                    ['machines' => 250, 'price' => 399_900, 'label' => '£3,999'],
+                ],
+            ]));
 
     $this->get(communityLicenseUrl($workspace, '/settings/members'))
         ->assertInertia(fn (Assert $page) => $page->where('extensions.settings.0.key', 'community-license')
@@ -83,6 +93,29 @@ test('a self-hosted install built from source has its own License page, saying h
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
     expect(communityLicenseSettingsKeys($workspace, $member))->toBe([]);
+});
+
+test('the license on offer comes from config: where to buy it and its prices, lowest first', function () {
+    config([
+        'serveros.license.url' => 'https://example.com/buy',
+        'serveros.license.prices' => [
+            ['machines' => 50, 'price' => 120_000],
+            ['machines' => 10, 'price' => 30_000],
+            ['machines' => 0, 'price' => 100],
+            'not a band',
+        ],
+    ]);
+
+    expect(LicenseOffer::props())->toBe([
+        'url' => 'https://example.com/buy',
+        'prices' => [
+            ['machines' => 10, 'price' => 30_000, 'label' => '£300'],
+            ['machines' => 50, 'price' => 120_000, 'label' => '£1,200'],
+        ],
+    ])->and(LicenseOffer::from())->toBe('£300');
+
+    config(['serveros.license.prices' => []]);
+    expect(LicenseOffer::from())->toBeNull();
 });
 
 test('serveros.com never shows it', function () {

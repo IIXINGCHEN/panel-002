@@ -14,6 +14,7 @@ import {
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Component } from 'vue';
+import ExtensionSlot from '@/components/ExtensionSlot.vue';
 import ShellCommand from '@/components/workspace/ShellCommand.vue';
 import WelcomeBand from '@/components/welcome/WelcomeBand.vue';
 import { updateTheme } from '@/composables/useAppearance';
@@ -40,6 +41,12 @@ type Switch = 'discovery' | 'logs' | 'security_watch' | 'error_reports';
 
 // The panel sends more than these (plans, prices) for older pages; they aren't attributes here.
 defineOptions({ inheritAttrs: false });
+
+// What a package adds to the connect step, under the command, until a server joins.
+const slotParts = import.meta.glob<Component>(
+    '../../../../vendor/serveroshq/*/resources/js/slots/welcome/Welcome/**/*.vue',
+    { eager: true, import: 'default' },
+);
 
 const props = defineProps<{
     workspace: Workspace;
@@ -1086,6 +1093,12 @@ onBeforeUnmount(() =>
                                     </button>
                                 </li>
                             </ol>
+
+                            <ExtensionSlot
+                                v-if="!connected"
+                                name="welcome/Welcome/connect"
+                                :parts="slotParts"
+                            />
                         </div>
 
                         <button

@@ -437,3 +437,17 @@ test('a package’s website pages get its root view and their own asset version;
     $request->setRouteResolver(fn () => $other);
     expect($middleware->rootView($request))->toBe('app');
 });
+
+test('two packages sharing a prop: the later one’s value, unless it lazily comes to nothing', function () {
+    $extensions = new Extensions;
+    $extensions->addSharedProps(fn (Request $request) => ['notice' => fn () => 'first', 'name' => 'first', 'only' => 'first']);
+    $extensions->addSharedProps(fn (Request $request) => ['notice' => fn () => null, 'name' => 'second']);
+
+    $props = $extensions->sharedPropsFor(Request::create('/'));
+    expect($props['notice']())->toBe('first')
+        ->and($props['name'])->toBe('second')
+        ->and($props['only'])->toBe('first');
+
+    $extensions->addSharedProps(fn (Request $request) => ['notice' => fn () => 'third']);
+    expect($extensions->sharedPropsFor(Request::create('/'))['notice']())->toBe('third');
+});

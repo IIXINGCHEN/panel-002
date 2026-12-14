@@ -111,9 +111,9 @@ $extensions->addSharedProps(fn (Request $request) => [
 ]);
 ```
 
-They come after the panel's own shared props, so they never move or replace one. Give a closure as a value to work it out only when it's sent.
+They come after the panel's own shared props, so they never move or replace one. Give a closure as a value to work it out only when it's sent. When two packages share the same prop, the later one's value is used; if both give closures and the later one's comes to null, the earlier one's stays.
 
-One shared prop the panel reads itself: `workspaceNotice` (`{text, action, href, image?}` or null; `image` is a background URL). When a package sends one, the bar at the top of the workspace shows it, in the brand colour with a link out, ahead of any billing notice.
+One shared prop the panel reads itself: `workspaceNotice` (`{text, action, href, image?, tone?, newTab?, dismiss?}` or null; `image` is a background URL). When a package sends one, the bar at the top of the workspace shows it with a link out, ahead of any billing notice. `tone` is `brand` (the default, the brand colour) or `calm` (the plain panel colour); `newTab: true` opens the link in a new tab; `dismiss: {key, days}` adds a close button that hides it for that many days, remembered in the browser under `key` (so every workspace on the same address shares it).
 
 ## What a token can be for: OAuth audiences
 
@@ -267,6 +267,15 @@ The page shows them through an `<ExtensionSlot name="..." :parts="slotParts">` (
 | `auth/Login`                  | `auth/Login/sign-in-options`                       | `lastUsed`                                                          |
 
 The Connect a machine dialog (`resources/js/components/workspace/ConnectMachineButton.vue`) has `workspace/ConnectMachine/footer`, at the bottom of the dialog. It gets nothing.
+
+The places that ask for a first server have one each too, and none of them gets anything:
+
+| Where                                                                | Slot                       | Shows                                                       |
+| -------------------------------------------------------------------- | -------------------------- | ----------------------------------------------------------- |
+| The welcome steps' connect step (`welcome/Welcome`)                  | `welcome/Welcome/connect`  | Under the command and its progress, until a server connects |
+| Home with no machines (`resources/js/components/home/HomeEmpty.vue`) | `workspace/Home/empty`     | Under the buttons                                           |
+| The start card on that Home (`HomeStartCard.vue`)                    | `workspace/Home/start`     | Under the card's buttons                                    |
+| Machines with none yet (`workspace/Machines`)                        | `workspace/Machines/empty` | Under the Connect button                                    |
 
 The sign-in layout (`resources/js/layouts/auth/AuthPanelLayout.vue`) has one too, `layouts/AuthPanelLayout/art`: what a package puts there shows beside the form on every sign-in page. With nothing in it, the form sits in the middle of the page.
 
