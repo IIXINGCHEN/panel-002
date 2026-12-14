@@ -204,6 +204,9 @@ function realPasskey(User $user, string $rawId): array
 {
     $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
     $ec = openssl_pkey_get_details($key)['ec'];
+    // OpenSSL drops leading zero bytes, and a P-256 coordinate is always 32.
+    $ec['x'] = str_pad($ec['x'], 32, "\0", STR_PAD_LEFT);
+    $ec['y'] = str_pad($ec['y'], 32, "\0", STR_PAD_LEFT);
     $cose = (string) MapObject::create()
         ->add(UnsignedIntegerObject::create(1), UnsignedIntegerObject::create(2))
         ->add(UnsignedIntegerObject::create(3), NegativeIntegerObject::create(-7))
