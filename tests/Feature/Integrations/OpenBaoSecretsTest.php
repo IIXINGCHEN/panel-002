@@ -323,7 +323,52 @@ test('a read for a copy on another machine, an import or another trigger says so
     'anything else' => ['something_new', 'after something new'],
 ]);
 
-test('a deploy notes each secret’s version, and the app keeps the ones its live deploy read', function () {
+test('an account still at an http address isn’t asked, and keeps what was seen before', function () {
+    $bao = secretsBao();
+    $bao->versions = ['secret/metadata/shop' => 3];
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    // AppRole: its sign-in is a request, which OpenBaoClient refuses at an http address.
+    $account = secretsAccount($workspace, ['role_id' => FakeOpenBao::ROLE_ID, 'secret' => FakeOpenBao::SECRET_ID, 'auth_mount' => 'approle']);
+    $machine = secretsMachine($workspace);
+    $job = secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']);
+    $job->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
+    SecretRotation::deployed($job);
+    $bao->versions['secret/metadata/shop'] = 4;
+    $this->artisan('secrets:check')->assertSuccessful();
+
+    // Saved at http:// before OpenBao was https only, and not moved yet: nothing can sign in to it.
+    $account->forceFill(['credentials' => [...$account->credentials, 'url' => 'http://bao.example.com:8200'], 'meta' => [...$account->meta, 'address' => 'http://bao.example.com:8200']])->save();
+    $bao->calls = [];
+    $bao->versions['secret/metadata/shop'] = 5;
+    $this->artisan('secrets:check')
+        ->expectsOutput('checked 1 OpenBao accounts, 1 apps with a newer secret')
+        ->doesntExpectOutputToContain('couldn’t check')
+        ->assertSuccessful();
+
+    expect($bao->calls)->toBe([])
+        ->and($account->refresh()->setting('apps')[$machine->id.':shop']['newer'])->toBe(['secret/shop' => 4])
+        ->and(Activity::query()->where('action', 'secret.changed')->count())->toBe(1);
+});
+
+test('a check that can’t sign in says why by its reason, never in OpenBao’s words', function () {
+    $bao = secretsBao();
+    $bao->versions = ['secret/metadata/shop' => 3];
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    secretsAccount($workspace, ['role_id' => FakeOpenBao::ROLE_ID, 'secret' => FakeOpenBao::SECRET_ID, 'auth_mount' => 'approle']);
+    $machine = secretsMachine($workspace);
+    $job = secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']);
+    $job->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
+    SecretRotation::deployed($job);
+
+    // A 400 with OpenBao's own words, which can echo back what it was sent.
+    $bao->loginRefused = 'source address not allowed for fake-secret-id-echo';
+    $this->artisan('secrets:check')
+        ->expectsOutputToContain('bao.example.com: couldn’t check its secrets (credentials)')
+        ->doesntExpectOutputToContain('fake-secret-id-echo')
+        ->assertSuccessful();
+});
+
+test('a secret that changes after a deploy is noticed once per new version, and deploying again clears it', function () {
     $bao = secretsBao();
     $bao->versions = ['secret/metadata/shop' => 3];
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
@@ -339,17 +384,45 @@ test('a deploy notes each secret’s version, and the app keeps the ones its liv
 
     $first = $deploy();
     expect(Activity::query()->where('action', 'secret.read')->sole()->meta['versions'])->toBe(['secret/shop' => 3])
-        ->and($account->refresh()->setting('apps'))->toBe([$machine->id.':shop' => ['machine' => $machine->id, 'service' => 'shop', 'job' => $first->id, 'versions' => ['secret/shop' => 3], 'newer' => []]])
+        ->and($account->refresh()->setting('apps'))->toBe([$machine->id.':shop' => ['machine' => $machine->id, 'service' => 'shop', 'job' => $first->id, 'versions' => ['secret/shop' => 3], 'newer' => []]]);
+
+    // Nothing changed: nothing to say.
+    $this->artisan('secrets:check')->assertSuccessful();
+    expect(Activity::query()->where('action', 'secret.changed')->exists())->toBeFalse()
+        ->and(SecretRotation::waiting($account->refresh()))->toBe([]);
+
+    // A new version in OpenBao: said once, however often it's checked.
+    $bao->versions['secret/metadata/shop'] = 4;
+    $this->artisan('secrets:check')->assertSuccessful();
+    $this->artisan('secrets:check')->assertSuccessful();
+    $changed = Activity::query()->where('action', 'secret.changed')->sole();
+    expect($changed)->subject->toBe('shop')->machine_id->toBe($machine->id)->user_id->toBeNull()
+        ->and($changed->meta)->toMatchArray(['integration' => $account->id, 'secrets' => ['secret/shop']])
+        ->and(ActivityLine::describe($changed, true))->toMatchArray([
+            'verb' => 'noticed a secret changed in OpenBao for',
+            'subject' => 'shop',
+            'after' => '(secret/shop). Deploy it again to pick it up.',
+            'tone' => 'warn',
+        ])
+        ->and($account->refresh()->setting('apps')[$machine->id.':shop']['newer'])->toBe(['secret/shop' => 4])
+        ->and(SecretRotation::waiting($account))->toBe([['service' => 'shop', 'machine' => 'web-1', 'secrets' => ['secret/shop']]])
+        ->and((new OpenBaoProvider)->usage($account)[0])->toBe('shop on web-1 was deployed with an older version of secret/shop. Deploy it again to pick up the change.')
         // Only version numbers were asked for: no read of the secret without a wrap.
         ->and(collect($bao->calls)->where('path', 'secret/data/shop')->pluck('wrap')->unique()->all())->toBe([(string) SecretReferences::WRAP_TTL])
         // The read is pinned to the version noted, and the token was made at the path without the query.
         ->and(collect($bao->calls)->where('path', 'secret/data/shop')->pluck('query')->all())->toBe(['version=3'])
         ->and($bao->wrapped[0]['path'])->toBe('secret/data/shop');
 
-    // A new version in OpenBao, deployed: the app runs with that one now.
-    $bao->versions['secret/metadata/shop'] = 4;
-    $second = $deploy();
-    expect($account->refresh()->setting('apps')[$machine->id.':shop'])->toMatchArray(['job' => $second->id, 'versions' => ['secret/shop' => 4]]);
+    // Another new version before it was deployed again: said again, once.
+    $bao->versions['secret/metadata/shop'] = 5;
+    $this->artisan('secrets:check')->assertSuccessful();
+    $this->artisan('secrets:check')->assertSuccessful();
+    expect(Activity::query()->where('action', 'secret.changed')->count())->toBe(2)
+        ->and($account->refresh()->setting('apps')[$machine->id.':shop']['newer'])->toBe(['secret/shop' => 5]);
+
+    $deploy();
+    expect(SecretRotation::waiting($account->refresh()))->toBe([])
+        ->and($account->setting('apps')[$machine->id.':shop']['versions'])->toBe(['secret/shop' => 5]);
 });
 
 test('a deploy that reports finished before the gateway has answered still keeps its versions', function () {
@@ -509,6 +582,17 @@ test('a secret named data/x is watched at its own metadata, not the one of the s
 
     // Kept as it's written, so it reads back as the secret data/x and not x.
     expect($account->refresh()->setting('apps')[$machine->id.':shop']['versions'])->toBe(['secret/data/data/x' => 7]);
+
+    // Only the secret x changed: nothing to say about data/x.
+    $bao->versions['secret/metadata/x'] = 2;
+    $this->artisan('secrets:check')->assertSuccessful();
+    expect(Activity::query()->where('action', 'secret.changed')->exists())->toBeFalse()
+        ->and(SecretRotation::waiting($account->refresh()))->toBe([]);
+
+    $bao->versions['secret/metadata/data/x'] = 8;
+    $this->artisan('secrets:check')->assertSuccessful();
+    expect(Activity::query()->where('action', 'secret.changed')->sole()->meta['secrets'])->toBe(['secret/data/data/x'])
+        ->and($account->refresh()->setting('apps')[$machine->id.':shop']['newer'])->toBe(['secret/data/data/x' => 8]);
 });
 
 test('a deploy that failed changes nothing, and a newer one without secrets takes the app off the list', function () {
@@ -529,8 +613,12 @@ test('a deploy that failed changes nothing, and a newer one without secrets take
     $plain = secretsDeploy($machine, ['DB_PASSWORD' => 'a-plain-value']);
     $plain->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save();
     SecretRotation::deployed($plain);
+    $bao->versions['secret/metadata/shop'] = 4;
+    $this->artisan('secrets:check')->assertSuccessful();
 
-    expect($account->refresh()->setting('apps'))->toBe([]);
+    expect($account->refresh()->setting('apps'))->toBe([])
+        ->and(SecretRotation::waiting($account))->toBe([])
+        ->and(Activity::query()->where('action', 'secret.changed')->exists())->toBeFalse();
 });
 
 test('a newer deploy that reads from another OpenBao takes the app off the first one’s list', function () {
@@ -547,8 +635,40 @@ test('a newer deploy that reads from another OpenBao takes the app off the first
         SecretRotation::deployed($job);
     }
 
+    $bao->versions['secret/metadata/shop'] = 4;
+    $this->artisan('secrets:check')->assertSuccessful();
+
     expect($first->refresh()->setting('apps'))->toBe([])
-        ->and($second->refresh()->setting('apps')[$machine->id.':shop'])->toMatchArray(['job' => $job->id, 'versions' => ['kv/shop' => 7], 'newer' => []]);
+        ->and($second->refresh()->setting('apps')[$machine->id.':shop'])->toMatchArray(['job' => $job->id, 'versions' => ['kv/shop' => 7], 'newer' => []])
+        ->and(Activity::query()->where('action', 'secret.changed')->exists())->toBeFalse();
+});
+
+test('a deploy that finishes while a check is asking OpenBao is kept', function () {
+    $bao = secretsBao();
+    $bao->versions = ['secret/metadata/shop' => 3];
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    $account = secretsAccount($workspace);
+    $machine = secretsMachine($workspace);
+    $deploy = fn (): DaemonJob => tap(secretsDeploy($machine, ['DB_PASSWORD' => 'bao://secret/shop#DB_PASSWORD']), fn (DaemonJob $job) => $job->forceFill(['state' => 'succeeded', 'finished_at' => now()])->save());
+    SecretRotation::deployed($deploy());
+
+    // The secret changes and the app is deployed with it, but that deploy reports back while the check is asking for versions.
+    $bao->versions['secret/metadata/shop'] = 4;
+    $newer = $deploy();
+    $newerId = $newer->id;
+    $bao->whileReadingVersion = function () use (&$newer) {
+        if ($newer !== null) {
+            SecretRotation::deployed($newer);
+            $newer = null;
+        }
+    };
+    $this->artisan('secrets:check')->assertSuccessful();
+
+    $kept = $account->refresh()->setting('apps')[$machine->id.':shop'];
+    expect($kept['versions'])->toBe(['secret/shop' => 4])
+        ->and($kept['job'])->toBe($newerId)
+        ->and($kept['newer'])->toBe([])
+        ->and(Activity::query()->where('action', 'secret.changed')->exists())->toBeFalse();
 });
 
 test('a newer deploy clears an entry an older one writes just after the newer one read the accounts', function () {

@@ -212,7 +212,12 @@ final class OpenBaoProvider extends Provider
             ->mapWithKeys(fn (AppRemote $copy) => [$copy->node_machine_id.'|'.$copy->service => $copy->machine_id]);
         $apps = $recent->map(fn (Activity $read) => ($entries[$read->machine_id.'|'.$read->subject] ?? $read->machine_id).'|'.$read->subject)->unique()->count();
 
+        $waiting = array_map(fn (array $app) => self::t(':app on :machine was deployed with an older version of :secrets. Deploy it again to pick up the change.', [
+            'app' => $app['service'], 'machine' => $app['machine'], 'secrets' => implode(', ', $app['secrets']),
+        ]), SecretRotation::waiting($integration));
+
         return [
+            ...$waiting,
             $apps === 1
                 ? self::t('1 app read its settings from it in the last 30 days.')
                 : self::t(':count apps read their settings from it in the last 30 days.', ['count' => $apps]),

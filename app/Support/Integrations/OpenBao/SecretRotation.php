@@ -5,12 +5,16 @@ namespace App\Support\Integrations\OpenBao;
 use App\Models\Activity;
 use App\Models\DaemonJob;
 use App\Models\Integration;
+use App\Models\Machine;
+use App\Support\Integrations\IntegrationFailed;
+use Throwable;
 
 /**
- * Which version of the secrets its settings point at an app runs with. A
- * deploy notes each secret's version as it's sent (the secret.read
- * activity entry), and a deploy that succeeds makes those the versions the
- * app runs with. Only version numbers are read, never values.
+ * Whether an app runs with the newest version of the secrets its settings
+ * point at. A deploy notes each secret's version as it's sent (the
+ * secret.read activity entry), a deploy that succeeds makes those the
+ * versions the app runs with, and a check every 15 minutes compares them
+ * with OpenBao's metadata. Only version numbers are read, never values.
  *
  * What an account's apps run with is kept in its settings under `apps`, by
  * machine and service: `job`, the deploy those came from, `versions`
@@ -80,6 +84,109 @@ final class SecretRotation
     {
         return DaemonJob::query()->where('machine_id', $job->machine_id)->where('service', $job->service)->whereIn('kind', ['deploy', 'rollback'])
             ->where('state', 'succeeded')->whereKeyNot($job->id)->where('finished_at', '>', $job->fromDateTime($job->finished_at ?? now()))->exists();
+    }
+
+    /**
+     * Compares what an account's apps run with to OpenBao now, and says so
+     * in the activity log each time a secret's version grows past the one
+     * last seen.
+     *
+     * @return int how many apps have a newer secret waiting
+     *
+     * @throws IntegrationFailed when OpenBao can't be signed in to
+     */
+    public static function check(Integration $integration): int
+    {
+        $apps = self::apps($integration);
+        if ($apps === []) {
+            return 0;
+        }
+        $mount = (string) ($integration->meta['mount'] ?? '');
+        $now = [];
+        // An account still saved at an http:// address can't be signed in to until it's moved to https: nothing is
+        // asked, so its secrets stay as they were instead of the check failing every time.
+        if (! OpenBaoProvider::plainHttp($integration)) {
+            [$client, $signedIn] = SecretReferences::signIn($integration);
+            try {
+                foreach ($apps as $app) {
+                    foreach (array_keys($app['versions']) as $path) {
+                        if (! array_key_exists($path, $now)) {
+                            $version = SecretReferences::metadataOf($client, $mount, $path)['version'] ?? 0;
+                            $now[$path] = $version > 0 ? $version : null;
+                        }
+                    }
+                }
+            } finally {
+                if ($signedIn) {
+                    $client->revokeSelf();
+                }
+            }
+        }
+
+        // What's kept now, not what was read before asking OpenBao: a deploy that finished meanwhile stays.
+        $changed = [];
+        $waiting = 0;
+        self::change($integration->id, function (array $apps) use ($integration, $now, &$changed, &$waiting): array {
+            foreach ($apps as $key => $app) {
+                $machine = Machine::query()->where('workspace_id', $integration->workspace_id)->find($app['machine']);
+                if ($machine === null) {
+                    unset($apps[$key]);
+
+                    continue;
+                }
+                $grown = [];
+                foreach ($app['versions'] as $path => $version) {
+                    // A secret not asked about, or whose version isn't known, stays as it was.
+                    $current = $now[$path] ?? null;
+                    if ($current === null) {
+                        continue;
+                    }
+                    if ($current <= $version) {
+                        unset($app['newer'][$path]);
+                    } elseif ($current !== ($app['newer'][$path] ?? null)) {
+                        if ($current > ($app['newer'][$path] ?? $version)) {
+                            $grown[] = $path;
+                        }
+                        $app['newer'][$path] = $current;
+                    }
+                }
+                $apps[$key] = $app;
+                if ($grown !== []) {
+                    $changed[] = [$machine, $app, $grown];
+                }
+                $waiting += $app['newer'] === [] ? 0 : 1;
+            }
+
+            return $apps;
+        });
+
+        // `newer` is kept already, so a change one app can't say is reported, never left to stop the others'.
+        foreach ($changed as [$machine, $app, $grown]) {
+            try {
+                Activity::system($integration->workspace_id, 'secret.changed', $app['service'], $machine, ['integration' => $integration->id, 'account' => $integration->label, 'secrets' => $grown]);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $waiting;
+    }
+
+    /**
+     * The apps with a newer secret waiting, for the account's page.
+     *
+     * @return list<array{service: string, machine: string, secrets: list<string>}>
+     */
+    public static function waiting(Integration $integration): array
+    {
+        $out = [];
+        foreach (self::apps($integration) as $app) {
+            if ($app['newer'] !== []) {
+                $out[] = ['service' => $app['service'], 'machine' => (string) (Machine::query()->find($app['machine'])->name ?? ''), 'secrets' => array_keys($app['newer'])];
+            }
+        }
+
+        return $out;
     }
 
     /**
