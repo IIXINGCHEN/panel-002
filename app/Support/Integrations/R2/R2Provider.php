@@ -146,7 +146,7 @@ final class R2Provider extends Provider implements HasAccountPage, StoresBackups
 
         return match (true) {
             count($usable) === 1 => $usable[0],
-            $usable === [] => throw ($last ?? new IntegrationFailed(self::t('Cloudflare says this token isn’t allowed to do that. Give it Account › Workers R2 Storage › Edit.'), IntegrationFailed::PERMISSION)),
+            $usable === [] => throw ($last ?? IntegrationFailed::hint(self::t('Cloudflare says this token isn’t allowed to do that. Give it Account › Workers R2 Storage › Edit.'), IntegrationFailed::PERMISSION)),
             default => throw new IntegrationFailed(self::t('This token reaches R2 in :accounts. Fill in the account ID to pick one.', ['accounts' => implode(', ', array_map(fn (string $id) => $accounts[$id], $usable))]), IntegrationFailed::INVALID, field: 'account_id'),
         };
     }

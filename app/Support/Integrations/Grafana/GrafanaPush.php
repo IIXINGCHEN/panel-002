@@ -148,8 +148,11 @@ final class GrafanaPush
         if ($response->status() === 404) {
             throw new IntegrationFailed(self::t('Nothing takes metrics at :url. Use the OTLP address from your stack’s OpenTelemetry page, ending in /otlp.', ['url' => $url]), IntegrationFailed::NOT_FOUND, 404, 'endpoint');
         }
+        // An endpoint can echo the request back. What it says is kept for the scheduled push's
+        // error with the token taken out as sent, URL-encoded and in the Basic auth value.
+        $hide = [$token, rawurlencode($token), base64_encode($instance.':'.$token)];
         if (! $response->successful()) {
-            $said = self::said($response);
+            $said = self::said($response, $hide);
 
             throw new IntegrationFailed($said === null
                 ? self::t('The OTLP endpoint answered :status.', ['status' => $response->status()])
@@ -158,20 +161,28 @@ final class GrafanaPush
 
         $rejected = (int) $response->json('partialSuccess.rejectedDataPoints', 0);
         if ($rejected > 0) {
-            throw new IntegrationFailed(self::t('The OTLP endpoint turned :count points away: :message', ['count' => $rejected, 'message' => (string) $response->json('partialSuccess.errorMessage', '')]), IntegrationFailed::INVALID, 200);
+            throw new IntegrationFailed(self::t('The OTLP endpoint turned :count points away: :message', ['count' => $rejected, 'message' => self::hide((string) $response->json('partialSuccess.errorMessage', ''), $hide)]), IntegrationFailed::INVALID, 200);
         }
 
         return WorkspaceMetrics::count($series);
     }
 
-    private static function said(Response $response): ?string
+    /** @param  list<string>  $hide */
+    private static function said(Response $response, array $hide): ?string
     {
         $message = $response->json('message');
         if (! is_string($message) || trim($message) === '') {
-            $message = mb_substr(trim($response->body()), 0, 200);
+            $message = mb_substr(trim(self::hide($response->body(), $hide)), 0, 200);
         }
+        $message = self::hide($message, $hide);
 
         return $message === '' ? null : rtrim($message, '.').'.';
+    }
+
+    /** @param  list<string>  $hide */
+    private static function hide(string $text, array $hide): string
+    {
+        return str_replace(array_values(array_filter($hide, fn (string $secret) => $secret !== '')), '…', $text);
     }
 
     /** @param  array<string, string|int>  $replace */

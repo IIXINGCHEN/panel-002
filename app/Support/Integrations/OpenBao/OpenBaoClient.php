@@ -109,9 +109,9 @@ final class OpenBaoClient extends ProviderClient
             $said = strtolower((string) $bare->said);
             throw match (true) {
                 $e->field !== null => $e,
-                in_array($e->status, [403, 404], true) || str_contains($said, 'missing client token') => new IntegrationFailed($this->t('OpenBao has no AppRole sign-in at auth/:path. Turn AppRole on there, or check the AppRole path and the namespace.', ['path' => $path]), IntegrationFailed::NOT_FOUND, $e->status, 'auth_mount'),
+                in_array($e->status, [403, 404], true) || str_contains($said, 'missing client token') => new IntegrationFailed($this->t('OpenBao has no AppRole sign-in at auth/:path. Turn AppRole on there, or check the AppRole path and the namespace.', ['path' => $path]), IntegrationFailed::NOT_FOUND, $e->status, 'auth_mount', $this->t('OpenBao has no AppRole sign-in at that path. Turn AppRole on there, or check the AppRole path and the namespace.')),
                 $e->status === 400 && $said !== '' && preg_match('/invalid (?:role|secret)/', $said) !== 1 => new IntegrationFailed($this->t('OpenBao turned the sign-in down: :reason', ['reason' => $e->getMessage()]), IntegrationFailed::CREDENTIALS, 400),
-                $e->status === 400 => new IntegrationFailed($this->t('OpenBao turned the role ID and secret ID down. Check both are copied in full and the secret ID hasn’t expired or run out of uses.'), IntegrationFailed::CREDENTIALS, 400),
+                $e->status === 400 => IntegrationFailed::hint($this->t('OpenBao turned the role ID and secret ID down. Check both are copied in full and the secret ID hasn’t expired or run out of uses.'), IntegrationFailed::CREDENTIALS, 400),
                 default => $e,
             };
         }
@@ -137,7 +137,7 @@ final class OpenBaoClient extends ProviderClient
             $data = $this->get('auth/token/lookup-self')['data'] ?? [];
         } catch (IntegrationFailed $e) {
             throw $e->status === 403
-                ? new IntegrationFailed($this->t('OpenBao turned the token down. Check it’s copied in full, hasn’t expired and has the default policy.'), IntegrationFailed::CREDENTIALS, 403)
+                ? IntegrationFailed::hint($this->t('OpenBao turned the token down. Check it’s copied in full, hasn’t expired and has the default policy.'), IntegrationFailed::CREDENTIALS, 403)
                 : $e;
         }
         $data = is_array($data) ? $data : [];
@@ -298,7 +298,7 @@ final class OpenBaoClient extends ProviderClient
     {
         $this->said = $this->providerMessage($response);
         if ($response->status() === 404 && $this->namespace !== null && str_contains(strtolower((string) $this->providerMessage($response)), 'namespace not found')) {
-            return new IntegrationFailed($this->t('OpenBao has no namespace :namespace. Check its path, or leave it empty for the root namespace.', ['namespace' => $this->namespace]), IntegrationFailed::NOT_FOUND, 404, 'namespace');
+            return new IntegrationFailed($this->t('OpenBao has no namespace :namespace. Check its path, or leave it empty for the root namespace.', ['namespace' => $this->namespace]), IntegrationFailed::NOT_FOUND, 404, 'namespace', $this->t('OpenBao has no namespace at that path. Check it, or leave it empty for the root namespace.'));
         }
 
         return null;
@@ -392,13 +392,13 @@ final class OpenBaoClient extends ProviderClient
     protected function send(string $method, string $path, array $options): array
     {
         if (strtolower((string) parse_url($this->address, PHP_URL_SCHEME)) !== 'https') {
-            throw new IntegrationFailed($this->t(self::HTTPS_ONLY), IntegrationFailed::INSECURE, null, 'url');
+            throw IntegrationFailed::hint($this->t(self::HTTPS_ONLY), IntegrationFailed::INSECURE, field: 'url');
         }
         try {
             return parent::send($method, $path, $options);
         } catch (IntegrationFailed $e) {
             throw match (true) {
-                $e->reason === IntegrationFailed::UNAVAILABLE && $e->status === null && $this->transportError !== null && self::untrusted($this->transportError) => new IntegrationFailed($this->t('ServerOS doesn’t trust the certificate at :host. Use an address whose certificate is from a public authority, like Let’s Encrypt, and names that host.', ['host' => PinnedAddress::host($this->address)]), IntegrationFailed::INVALID, null, 'url'),
+                $e->reason === IntegrationFailed::UNAVAILABLE && $e->status === null && $this->transportError !== null && self::untrusted($this->transportError) => new IntegrationFailed($this->t('ServerOS doesn’t trust the certificate at :host. Use an address whose certificate is from a public authority, like Let’s Encrypt, and names that host.', ['host' => PinnedAddress::host($this->address)]), IntegrationFailed::INVALID, null, 'url', $this->t('ServerOS doesn’t trust that address’s certificate. Use an address whose certificate is from a public authority, like Let’s Encrypt, and names that host.')),
                 // A call cut short by the deadline says so, not that OpenBao couldn't be reached.
                 $e->reason === IntegrationFailed::UNAVAILABLE && $e->status === null && $this->deadline !== null && self::now() >= $this->deadline => $this->late(),
                 default => $e,

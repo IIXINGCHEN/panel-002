@@ -134,7 +134,7 @@ test('a refused token, an unknown tailnet and an OAuth secret without its client
     $workspace = Workspace::factory()->create();
 
     $this->actingAs($workspace->owner)->post($workspace->url('/integrations/connect/tailscale'), ['credentials' => ['token' => 'not-the-right-token-at-all', 'tailnet' => '-']])
-        ->assertSessionHasErrors(['credentials.token' => 'Tailscale turned the token down. Check it’s copied in full and hasn’t been deleted.']);
+        ->assertSessionHasErrors(['credentials.token' => 'Tailscale turned these details down. Check they’re copied in full and still valid.']);
     $this->post($workspace->url('/integrations/connect/tailscale'), ['credentials' => ['token' => FakeTailscale::TOKEN, 'tailnet' => 'other.example']])
         ->assertSessionHasErrors('credentials.token');
     $this->post($workspace->url('/integrations/connect/tailscale'), ['credentials' => ['token' => 'tskey-client-fake-for-tests-only', 'tailnet' => '-']])

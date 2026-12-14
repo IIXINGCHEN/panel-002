@@ -110,10 +110,10 @@ final class OVHcloudClient extends ProviderClient
         $refused = in_array($status, [400, 401, 403], true);
 
         return match (true) {
-            $code === 'INVALID_SIGNATURE' || ($refused && str_contains($said, 'invalid signature')) => new IntegrationFailed($this->t('OVHcloud turned the application secret down. Check it’s copied in full.'), IntegrationFailed::CREDENTIALS, $status, 'application_secret'),
-            $code === 'INVALID_KEY' || ($refused && str_contains($said, 'application key')) => new IntegrationFailed($this->t('OVHcloud doesn’t know this application key. Check it’s copied in full and that the region is where you made it.'), IntegrationFailed::CREDENTIALS, $status, 'application_key'),
-            $code === 'INVALID_CREDENTIAL' || $code === 'NOT_CREDENTIAL' || ($refused && str_contains($said, 'credential')) => new IntegrationFailed($this->t('OVHcloud turned the consumer key down. It may have expired or been revoked. Make new keys and connect again.'), IntegrationFailed::CREDENTIALS, $status, 'consumer_key'),
-            $code === 'NOT_GRANTED_CALL' || ($refused && str_contains($said, 'not been granted')) => new IntegrationFailed($this->t('These keys aren’t allowed to do that. Make new keys from the link in the connect form, which asks for what ServerOS needs.'), IntegrationFailed::PERMISSION, $status),
+            $code === 'INVALID_SIGNATURE' || ($refused && str_contains($said, 'invalid signature')) => IntegrationFailed::hint($this->t('OVHcloud turned the application secret down. Check it’s copied in full.'), IntegrationFailed::CREDENTIALS, $status, 'application_secret'),
+            $code === 'INVALID_KEY' || ($refused && str_contains($said, 'application key')) => IntegrationFailed::hint($this->t('OVHcloud doesn’t know this application key. Check it’s copied in full and that the region is where you made it.'), IntegrationFailed::CREDENTIALS, $status, 'application_key'),
+            $code === 'INVALID_CREDENTIAL' || $code === 'NOT_CREDENTIAL' || ($refused && str_contains($said, 'credential')) => IntegrationFailed::hint($this->t('OVHcloud turned the consumer key down. It may have expired or been revoked. Make new keys and connect again.'), IntegrationFailed::CREDENTIALS, $status, 'consumer_key'),
+            $code === 'NOT_GRANTED_CALL' || ($refused && str_contains($said, 'not been granted')) => IntegrationFailed::hint($this->t('These keys aren’t allowed to do that. Make new keys from the link in the connect form, which asks for what ServerOS needs.'), IntegrationFailed::PERMISSION, $status),
             $status === 401 => new IntegrationFailed($this->t('OVHcloud turned the keys down. Check all three are copied in full.'), IntegrationFailed::CREDENTIALS, $status),
             default => null,
         };

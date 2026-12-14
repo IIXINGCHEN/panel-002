@@ -109,7 +109,7 @@ test('a token DigitalOcean turns down is never saved', function () {
     $workspace = Workspace::factory()->create();
 
     oceanConnect($workspace, 'wrong-digitalocean-token-for-tests')
-        ->assertSessionHasErrors(['credentials.token' => 'DigitalOcean turned the token down. Check it’s copied in full and hasn’t been deleted.']);
+        ->assertSessionHasErrors(['credentials.token' => 'DigitalOcean turned these details down. Check they’re copied in full and still valid.']);
 
     expect(Integration::query()->count())->toBe(0);
 });

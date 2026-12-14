@@ -138,7 +138,8 @@ final class LogStore
 
             return null;
         } catch (Throwable $e) {
-            Log::info('Log store test failed', ['workspace' => $store->workspace_id, 'error' => self::reason($e)]);
+            // Not the server's words: they can repeat the password. Only the kind of error and its SQLSTATE.
+            Log::info('Log store test failed', ['workspace' => $store->workspace_id, 'error' => class_basename($e), 'code' => (string) $e->getCode()]);
 
             return self::explain($e, $store);
         } finally {
@@ -208,7 +209,8 @@ final class LogStore
             str_contains($raw, 'ssl') => 'The server doesn’t accept encrypted (SSL) connections. ServerOS only connects over SSL, so turn it on in Postgres.',
             str_contains($raw, 'pg_hba.conf') => 'Postgres turned ServerOS away. Add ServerOS’s address to pg_hba.conf for this database and user.',
             str_contains($raw, 'permission denied') => 'The user doesn’t have permission. It needs CREATE on the public schema.',
-            default => 'Couldn’t connect: '.self::reason($e),
+            // Not the server's own words for anything else: they can repeat what it was sent.
+            default => "Couldn’t connect to {$where}. Check the host, port, user and password.",
         };
     }
 

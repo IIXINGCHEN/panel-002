@@ -164,18 +164,18 @@ final class OVHcloudProvider extends Provider implements LimitsServers, ManagesS
         if ($wanted !== '') {
             $project = collect($projects)->firstWhere('id', $wanted);
             if ($project === null || in_array($project['status'], ['deleted', 'deleting'], true)) {
-                throw new IntegrationFailed(self::t('These keys can’t see a Public Cloud project with that ID. Check it, or leave it empty when the account has one project.'), IntegrationFailed::NOT_FOUND, null, 'project');
+                throw IntegrationFailed::hint(self::t('These keys can’t see a Public Cloud project with that ID. Check it, or leave it empty when the account has one project.'), IntegrationFailed::NOT_FOUND, null, 'project');
             }
         } else {
             $usable = array_values(array_filter($projects, fn (array $p) => in_array($p['status'], ['ok', 'creating', 'suspended'], true)));
             if ($usable === []) {
-                throw new IntegrationFailed(self::t('This OVHcloud account has no Public Cloud project yet. Make one in the Control Panel, then connect again.'), IntegrationFailed::NOT_FOUND, null, 'project');
+                throw IntegrationFailed::hint(self::t('This OVHcloud account has no Public Cloud project yet. Make one in the Control Panel, then connect again.'), IntegrationFailed::NOT_FOUND, null, 'project');
             }
             if (count($usable) > 1) {
                 throw new IntegrationFailed(self::t('This account has :count Public Cloud projects: :projects. Paste the ID of the one to connect.', [
                     'count' => count($usable),
                     'projects' => implode(', ', array_map(fn (array $p) => ($p['name'] === '' ? $p['id'] : $p['name']).' ('.$p['id'].')', $usable)),
-                ]), IntegrationFailed::INVALID, null, 'project');
+                ]), IntegrationFailed::INVALID, null, 'project', self::t('This account has more than one Public Cloud project. Paste the ID of the one to connect.'));
             }
             $project = $usable[0];
         }

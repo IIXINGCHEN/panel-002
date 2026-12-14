@@ -117,11 +117,11 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
         $address = ProxmoxClient::normalise($credentials['url'] ?? null)
             ?? throw new IntegrationFailed(self::t('That isn’t a Proxmox address. Use the https:// address you open it at, like https://pve.example.com:8006.'), field: 'url');
         $token = ProxmoxClient::token($credentials['token'] ?? null)
-            ?? throw new IntegrationFailed(self::t('That isn’t a Proxmox API token. Paste it as user@realm!tokenid=secret.'), field: 'token');
+            ?? throw IntegrationFailed::hint(self::t('That isn’t a Proxmox API token. Paste it as user@realm!tokenid=secret.'), field: 'token');
         $fingerprint = null;
         if (trim((string) ($credentials['fingerprint'] ?? '')) !== '') {
             $fingerprint = ProxmoxClient::fingerprint($credentials['fingerprint'])
-                ?? throw new IntegrationFailed(self::t('That isn’t a SHA-256 fingerprint. It’s 64 hex digits, in pairs like AB:CD:EF.'), field: 'fingerprint');
+                ?? throw IntegrationFailed::hint(self::t('That isn’t a SHA-256 fingerprint. It’s 64 hex digits, in pairs like AB:CD:EF.'), field: 'fingerprint');
         }
 
         $client = new ProxmoxClient($address, $token, $fingerprint);
@@ -146,7 +146,7 @@ final class ProxmoxProvider extends Provider implements LimitsServers, ManagesSe
 
         $missing = $this->missingPrivileges($client, (string) $version['version']);
         if (in_array('VM.Audit', $missing, true)) {
-            throw new IntegrationFailed(self::t('This token can’t see any VMs. Give it the PVEVMAdmin role on /, or untick Privilege Separation.'), IntegrationFailed::PERMISSION, null, 'token');
+            throw IntegrationFailed::hint(self::t('This token can’t see any VMs. Give it the PVEVMAdmin role on /, or untick Privilege Separation.'), IntegrationFailed::PERMISSION, null, 'token');
         }
 
         $guests = array_values(array_filter((array) $client->read('cluster/resources', ['type' => 'vm']), 'is_array'));

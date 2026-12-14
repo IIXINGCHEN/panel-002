@@ -81,7 +81,7 @@ test('Sentry connects with a token and organization, through the organization’
 
     $this->actingAs($workspace->owner)->from($workspace->url('/integrations'))
         ->post($workspace->url('/integrations/connect/sentry'), ['credentials' => ['token' => 'sntryu_wrong0123456789abcdef', 'organization' => 'acme']])
-        ->assertSessionHasErrors(['credentials.token' => 'Sentry turned the token down. Check it’s copied in full and hasn’t been deleted.']);
+        ->assertSessionHasErrors(['credentials.token' => 'Sentry turned these details down. Check they’re copied in full and still valid.']);
     $this->actingAs($workspace->owner)->post($workspace->url('/integrations/connect/sentry'), ['credentials' => ['token' => FakeSentry::TOKEN, 'organization' => 'acme']])
         ->assertSessionHasNoErrors()->assertRedirect();
 

@@ -161,9 +161,9 @@ test('keys AWS turns down are never saved, and each reason lands on the field to
         ->assertSessionHasErrors(['credentials.secret_access_key' => 'AWS says the secret access key doesn’t match the access key ID. Copy the secret again.']);
     $aws->failNext('DescribeRegions', 403, 'UnauthorizedOperation', 'You are not authorized to perform this operation. User: '.FakeAws::ARN.' is not authorized to perform: ec2:DescribeRegions because no identity-based policy allows the ec2:DescribeRegions action.');
     awsConnect($workspace)
-        ->assertSessionHasErrors(['credentials.secret_access_key' => 'This access key isn’t allowed to use ec2:DescribeRegions. Add it to the key’s IAM policy.']);
+        ->assertSessionHasErrors(['credentials.secret_access_key' => 'AWS says these details aren’t allowed to do that. Check their permissions.']);
     awsConnect($workspace, ['region' => 'ap-southeast-2'])
-        ->assertSessionHasErrors(['credentials.region' => 'Sydney (ap-southeast-2) isn’t turned on for this AWS account. Pick another, or turn it on under Account › AWS Regions.']);
+        ->assertSessionHasErrors(['credentials.region' => 'AWS couldn’t use these details. Check them and try again.']);
     awsConnect($workspace, ['region' => 'mars-north-1'])->assertSessionHasErrors('credentials.region');
 
     expect(Integration::query()->count())->toBe(0)

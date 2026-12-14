@@ -146,9 +146,10 @@ test('the mount has to be a key-value mount the sign-in can see', function () {
     $bao->mounts['pki'] = ['type' => 'pki', 'options' => null];
     $workspace = Workspace::factory()->create();
 
-    openBaoConnect($workspace, ['mount' => 'other'])->assertSessionHasErrors(['credentials.mount' => 'That sign-in can’t see other. Give its policy read on that mount, or check the mount’s path.']);
-    openBaoConnect($workspace, ['mount' => 'pki'])->assertSessionHasErrors(['credentials.mount' => 'pki isn’t a key-value mount. Use the mount your secrets are in.']);
-    openBaoConnect($workspace, ['mount' => 'secret/data'])->assertSessionHasErrors(['credentials.mount' => 'secret/data is inside the mount secret. Use secret.']);
+    openBaoConnect($workspace, ['mount' => 'other'])->assertSessionHasErrors(['credentials.mount' => 'That sign-in can’t see that mount. Give its policy read on it, or check the mount’s path.']);
+    openBaoConnect($workspace, ['mount' => 'pki'])->assertSessionHasErrors(['credentials.mount' => 'That isn’t a key-value mount. Use the mount your secrets are in.']);
+    openBaoConnect($workspace, ['mount' => 'secret/data'])->assertSessionHasErrors(['credentials.mount' => 'That path is inside another mount. Use the mount’s own path.']);
+    expect(serialize(session('errors')))->not->toContain('secret/data');
     openBaoConnect($workspace, ['mount' => '../sys'])->assertSessionHasErrors(['credentials.mount' => 'Use the mount’s path, like secret or apps/kv.']);
     openBaoConnect($workspace, ['namespace' => 'team a'])->assertSessionHasErrors(['credentials.namespace' => 'Use the namespace’s path, like team-a or team-a/prod.']);
 
@@ -403,8 +404,9 @@ test('an OpenBao with no AppRole at the path says so on the AppRole path, not th
     $workspace = Workspace::factory()->create();
 
     openBaoConnect($workspace, ['role_id' => FakeOpenBao::ROLE_ID, 'secret' => FakeOpenBao::SECRET_ID])
-        ->assertSessionHasErrors(['credentials.auth_mount' => "OpenBao has no AppRole sign-in at auth/{$path}. Turn AppRole on there, or check the AppRole path and the namespace."])
+        ->assertSessionHasErrors(['credentials.auth_mount' => 'OpenBao has no AppRole sign-in at that path. Turn AppRole on there, or check the AppRole path and the namespace.'])
         ->assertSessionDoesntHaveErrors('credentials.secret');
+    expect(serialize(session('errors')))->not->toContain('auth/'.$path);
 
     expect(Integration::query()->count())->toBe(0)
         ->and(end($bao->calls))->toMatchArray(['path' => 'auth/approle/login', 'token' => null]);
@@ -418,8 +420,9 @@ test('a namespace OpenBao doesn’t have is said on the namespace, for an AppRol
     $workspace = Workspace::factory()->create();
 
     openBaoConnect($workspace, [...$credentials, 'namespace' => 'team-b'])
-        ->assertSessionHasErrors(['credentials.namespace' => 'OpenBao has no namespace team-b. Check its path, or leave it empty for the root namespace.'])
+        ->assertSessionHasErrors(['credentials.namespace' => 'OpenBao has no namespace at that path. Check it, or leave it empty for the root namespace.'])
         ->assertSessionDoesntHaveErrors(['credentials.secret', 'credentials.role_id', 'credentials.auth_mount']);
+    expect(serialize(session('errors')))->not->toContain('team-b');
 
     expect(Integration::query()->count())->toBe(0)
         ->and(end($bao->calls))->toMatchArray(['path' => $call, 'namespace' => 'team-b']);
@@ -453,8 +456,8 @@ test('the token an AppRole signed in for is given back when the mount check fail
         ->and($bao->called())->toBe(['GET sys/health', 'POST auth/approle/login', 'GET sys/internal/ui/mounts/'.$mount, 'POST auth/token/revoke-self'])
         ->and(end($bao->calls)['token'])->toBe(FakeOpenBao::LOGIN_TOKEN);
 })->with([
-    'a mount it can’t see' => ['other', 'That sign-in can’t see other. Give its policy read on that mount, or check the mount’s path.'],
-    'a mount that isn’t key-value' => ['pki', 'pki isn’t a key-value mount. Use the mount your secrets are in.'],
+    'a mount it can’t see' => ['other', 'That sign-in can’t see that mount. Give its policy read on it, or check the mount’s path.'],
+    'a mount that isn’t key-value' => ['pki', 'That isn’t a key-value mount. Use the mount your secrets are in.'],
 ]);
 
 test('a token is never given back, even when the mount check fails', function () {
@@ -466,13 +469,14 @@ test('a token is never given back, even when the mount check fails', function ()
     expect($bao->called())->not->toContain('POST auth/token/revoke-self');
 });
 
-test('OpenBao’s own words show when it refuses a login for another reason than the IDs', function () {
+test('a login refused for another reason than the IDs says so in the panel’s words, never OpenBao’s, which can repeat the secret ID', function () {
     $bao = FakeOpenBao::install();
-    $bao->loginRefused = 'source address "203.0.113.9" unauthorized through CIDR restrictions on the secret ID';
+    $bao->loginRefused = 'secret ID '.FakeOpenBao::SECRET_ID.' is bound to CIDR 198.51.100.0/24';
     $workspace = Workspace::factory()->create();
 
     openBaoConnect($workspace, ['role_id' => FakeOpenBao::ROLE_ID, 'secret' => FakeOpenBao::SECRET_ID])
-        ->assertSessionHasErrors(['credentials.secret' => 'OpenBao turned the sign-in down: Source address "203.0.113.9" unauthorized through CIDR restrictions on the secret ID.']);
+        ->assertSessionHasErrors(['credentials.secret' => 'OpenBao turned these details down. Check they’re copied in full and still valid.']);
+    expect(serialize(session()->all()))->not->toContain(FakeOpenBao::SECRET_ID)->not->toContain('198.51.100.0');
 });
 
 test('a secret ID with a use limit stops working on a later check, and one without keeps working', function (?int $uses, bool $failing) {
@@ -516,7 +520,8 @@ test('a certificate ServerOS doesn’t trust is said in words about the certific
     $bao->untrusted = true;
     $workspace = Workspace::factory()->create();
 
-    openBaoConnect($workspace)->assertSessionHasErrors(['credentials.url' => 'ServerOS doesn’t trust the certificate at bao.example.com. Use an address whose certificate is from a public authority, like Let’s Encrypt, and names that host.']);
+    openBaoConnect($workspace)->assertSessionHasErrors(['credentials.url' => 'ServerOS doesn’t trust that address’s certificate. Use an address whose certificate is from a public authority, like Let’s Encrypt, and names that host.']);
+    expect(serialize(session('errors')))->not->toContain('bao.example.com');
 
     expect($bao->called())->toBe(['GET sys/health']);
 });
@@ -542,7 +547,7 @@ test('OpenBao’s errors are said in the person’s language', function () {
     $workspace->owner->forceFill(['locale' => 'de'])->save();
 
     openBaoConnect($workspace, ['namespace' => 'team-b'])
-        ->assertSessionHasErrors(['credentials.namespace' => 'OpenBao hat keinen Namespace team-b. Prüfen Sie den Pfad, oder lassen Sie ihn für den Root-Namespace leer.']);
+        ->assertSessionHasErrors(['credentials.namespace' => 'OpenBao hat unter diesem Pfad keinen Namespace. Prüfen Sie ihn, oder lassen Sie ihn für den Root-Namespace leer.']);
 });
 
 test('a 400 with no words from OpenBao is about the IDs, not OpenBao’s words twice', function () {

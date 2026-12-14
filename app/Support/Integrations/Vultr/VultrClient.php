@@ -46,7 +46,7 @@ final class VultrClient extends ProviderClient
         $said = strtolower((string) $this->providerMessage($response));
 
         return match (true) {
-            $response->status() === 401 && preg_match('/\bip\b/', $said) === 1 => new IntegrationFailed($this->t('Vultr won’t take this key from this panel’s address. Allow it under Access control in Vultr’s API settings.'), IntegrationFailed::PERMISSION, 401),
+            $response->status() === 401 && preg_match('/\bip\b/', $said) === 1 => IntegrationFailed::hint($this->t('Vultr won’t take this key from this panel’s address. Allow it under Access control in Vultr’s API settings.'), IntegrationFailed::PERMISSION, 401),
             $response->status() === 401 => new IntegrationFailed($this->t('Vultr turned the API key down. Check it’s copied in full and hasn’t been deleted.'), IntegrationFailed::CREDENTIALS, 401),
             $response->status() < 500 && str_contains($said, 'locked') => new IntegrationFailed($this->t('Vultr is busy with something else on this server. Try again in a minute.'), IntegrationFailed::CONFLICT, $response->status()),
             default => null,

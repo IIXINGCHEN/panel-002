@@ -205,7 +205,8 @@ test('keys OVHcloud turns down are never saved, and each refusal lands on the fi
     $ovh->projects['b2c3d4e5f60718293a4b5c6d7e8f9001'] = ['description' => 'Staging', 'status' => 'ok'];
     $ovh->projects['c3d4e5f60718293a4b5c6d7e8f900112'] = ['description' => 'Old', 'status' => 'deleted'];
     ovhConnect($workspace)
-        ->assertSessionHasErrors(['credentials.project' => 'This account has 2 Public Cloud projects: Acme production ('.FakeOVHcloud::PROJECT.'), Staging (b2c3d4e5f60718293a4b5c6d7e8f9001). Paste the ID of the one to connect.']);
+        ->assertSessionHasErrors(['credentials.project' => 'This account has more than one Public Cloud project. Paste the ID of the one to connect.']);
+    expect(serialize(session('errors')))->not->toContain('Acme production')->not->toContain('b2c3d4e5f60718293a4b5c6d7e8f9001');
     ovhConnect($workspace, ['project' => 'ffffffffffffffffffffffffffffffff'])
         ->assertSessionHasErrors(['credentials.project' => 'These keys can’t see a Public Cloud project with that ID. Check it, or leave it empty when the account has one project.']);
 

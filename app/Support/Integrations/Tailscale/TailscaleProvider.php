@@ -68,7 +68,7 @@ final class TailscaleProvider extends Provider
         $token = (string) ($credentials['token'] ?? '');
         $clientId = trim((string) ($credentials['client_id'] ?? ''));
         if ($clientId === '' && str_starts_with($token, 'tskey-client-')) {
-            throw new IntegrationFailed(self::t('That’s an OAuth client secret. Add the client’s ID too.'), IntegrationFailed::INVALID, field: 'client_id');
+            throw IntegrationFailed::hint(self::t('That’s an OAuth client secret. Add the client’s ID too.'), IntegrationFailed::INVALID, field: 'client_id');
         }
         $tailnet = self::tailnetOf($credentials);
         $devices = (new TailscaleClient($token, $tailnet, $clientId === '' ? null : $clientId))->devices();

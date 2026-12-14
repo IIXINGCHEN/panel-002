@@ -34,7 +34,7 @@ class GrafanaController extends Controller
         try {
             $push->configure($integration, $data['endpoint'], $data['instance'], $data['token'] ?? null);
         } catch (IntegrationFailed $e) {
-            throw ValidationException::withMessages([$e->field ?? 'endpoint' => $e->getMessage()]);
+            throw ValidationException::withMessages([$e->field ?? 'endpoint' => $e->formMessage('Grafana')]);
         }
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Sent the metrics. ServerOS sends them every minute from now on.')]);
 

@@ -81,7 +81,7 @@ test('a token Hetzner turns down is never saved, and the form says why', functio
     $workspace = Workspace::factory()->create();
 
     hzConnect($workspace, 'wrong-token-0123456789abcdef')
-        ->assertSessionHasErrors(['credentials.token' => 'Hetzner turned the token down. Check it’s copied in full and hasn’t been deleted.']);
+        ->assertSessionHasErrors(['credentials.token' => 'Hetzner Cloud turned these details down. Check they’re copied in full and still valid.']);
     hzConnect($workspace, '')->assertSessionHasErrors('credentials.token');
 
     expect(Integration::query()->count())->toBe(0)

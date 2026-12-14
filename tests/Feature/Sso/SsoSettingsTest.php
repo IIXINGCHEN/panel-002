@@ -12,6 +12,7 @@ use App\Sso\SsoSession;
 use App\Support\Activity\ActivityGroups;
 use App\Support\Activity\ActivityLine;
 use App\Support\Auth\GoogleTeamAccess;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Socialite\Contracts\Factory;
@@ -264,6 +265,22 @@ test('a failed test sign-in says why', function () {
             ->where('sso.test.ok', false)
             ->where('sso.test.detail', 'aud doesn’t include the client ID.'));
     expect(ssoConnection($workspace)->tested_at)->toBeNull();
+});
+
+test('a test sign-in the token endpoint turns down shows its error code, not its description, which can repeat the client secret', function () {
+    $workspace = ssoWorkspace(connection: ['tested_at' => null, 'client_secret' => 'fake-oidc-client-secret-for-tests']);
+    $this->actingAs($workspace->owner);
+    $start = $this->get(ssoRoot('/sso/'.$workspace->slug.'?test=1'));
+    parse_str((string) parse_url((string) $start->headers->get('Location'), PHP_URL_QUERY), $params);
+    Http::swap(new HttpFactory);
+    Http::fake([SSO_ISSUER.'/token' => Http::response(['error' => 'invalid_client', 'error_description' => 'client secret fake-oidc-client-secret-for-tests is wrong'], 401)]);
+
+    $result = $this->get($params['redirect_uri'].'?'.http_build_query(['state' => $params['state'], 'code' => 'the-code']));
+
+    $this->withSession(['auth.password_confirmed_at' => time()])->get(ssoHost($workspace, '/settings/security?'.parse_url((string) $result->headers->get('Location'), PHP_URL_QUERY)))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('sso.test.ok', false)
+            ->where('sso.test.detail', 'Token endpoint answered 401: invalid_client.'));
 });
 
 test('only people who manage settings can run a test', function () {

@@ -283,8 +283,8 @@ final class AwsClient extends ProviderClient
         $region = $this->call['region'];
 
         return match (true) {
-            in_array($code, self::UNKNOWN_KEY, true) => new IntegrationFailed($this->t('AWS doesn’t know this access key. Check the access key ID is copied in full and the key is still active in IAM.'), IntegrationFailed::CREDENTIALS, $status, 'access_key_id'),
-            $code === 'SignatureDoesNotMatch' => new IntegrationFailed($this->t('AWS says the secret access key doesn’t match the access key ID. Copy the secret again.'), IntegrationFailed::CREDENTIALS, $status, 'secret_access_key'),
+            in_array($code, self::UNKNOWN_KEY, true) => IntegrationFailed::hint($this->t('AWS doesn’t know this access key. Check the access key ID is copied in full and the key is still active in IAM.'), IntegrationFailed::CREDENTIALS, $status, 'access_key_id'),
+            $code === 'SignatureDoesNotMatch' => IntegrationFailed::hint($this->t('AWS says the secret access key doesn’t match the access key ID. Copy the secret again.'), IntegrationFailed::CREDENTIALS, $status, 'secret_access_key'),
             in_array($code, ['RequestExpired', 'RequestTimeTooSkewed'], true) || str_contains(strtolower($said), 'signature expired') => new IntegrationFailed($this->t('AWS turned the request down because this panel’s clock is off. Check the server’s time is kept in sync.'), IntegrationFailed::UNAVAILABLE, $status),
             in_array($code, self::NOT_ALLOWED, true) => new IntegrationFailed(preg_match('/perform: ([a-z0-9-]+:[A-Za-z0-9]+)/', $said, $m) === 1
                 ? $this->t('This access key isn’t allowed to use :action. Add it to the key’s IAM policy.', ['action' => $m[1]])

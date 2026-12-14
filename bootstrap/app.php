@@ -85,6 +85,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(AuthenticatesRequests::class, BindCustomDomainSession::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // The Grafana token, AI keys, a GitHub App's secrets and monitor alerts' Telegram token and webhook link
+        // stay out of the session when a form is turned down, like the credentials below.
+        $exceptions->dontFlash(['token', 'key', 'client_secret', 'private_key', 'webhook_secret', 'telegram_token', 'webhook']);
         Integration::handles($exceptions);
         // Import, storage and integration credentials stay out of the session when a form is turned down.
         $exceptions->dontFlash(['api_key', 'passphrase', 'access_key', 'secret_key', 'secret', 'credentials']);

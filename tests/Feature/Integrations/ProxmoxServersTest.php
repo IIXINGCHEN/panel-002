@@ -184,8 +184,9 @@ test('a pinned certificate fingerprint is checked in the handshake, against the 
     $workspace = Workspace::factory()->create();
     $shown = strtoupper(implode(':', str_split(FakeProxmox::FINGERPRINT, 2)));
 
-    pveConnect($workspace)->assertSessionHasErrors(['credentials.fingerprint' => 'ServerOS doesn’t trust the certificate at pve.example.com. Proxmox makes its own, so pin it: paste its SHA-256 fingerprint from the node’s System › Certificates.']);
-    pveConnect($workspace, ['fingerprint' => str_repeat('0f', 32)])->assertSessionHasErrors(['credentials.fingerprint' => 'The certificate at pve.example.com doesn’t match the fingerprint you pinned. If you renewed it, connect again with the new fingerprint.']);
+    pveConnect($workspace)->assertSessionHasErrors(['credentials.fingerprint' => 'ServerOS doesn’t trust that address’s certificate. Proxmox makes its own, so pin it: paste its SHA-256 fingerprint from the node’s System › Certificates.']);
+    pveConnect($workspace, ['fingerprint' => str_repeat('0f', 32)])->assertSessionHasErrors(['credentials.fingerprint' => 'The certificate there doesn’t match the fingerprint you pinned. If you renewed it, connect again with the new fingerprint.']);
+    expect(serialize(session('errors')))->not->toContain('pve.example.com');
     expect(collect($pve->calls)->pluck('path')->unique()->values()->all())->toBe(['version'])
         ->and(collect($pve->calls)->where('pin', '!=', null)->count())->toBe(1);
     $pve->calls = [];
@@ -235,7 +236,7 @@ test('a self-hosted panel reaches Proxmox on its own network once private addres
     config()->set(['serveros.edition' => 'self-hosted', 'monitors.allow_private' => false]);
     $workspace = Workspace::factory()->create();
 
-    pveConnect($workspace, ['url' => 'pve.lan'])->assertSessionHasErrors(['credentials.url' => 'ServerOS can’t reach pve.lan, or it points into a private network. To use a private address, set MONITORS_ALLOW_PRIVATE=true.']);
+    pveConnect($workspace, ['url' => 'pve.lan'])->assertSessionHasErrors(['credentials.url' => 'Proxmox couldn’t use these details. Check them and try again.']);
     Http::assertNothingSent();
 
     config()->set('monitors.allow_private', true);
@@ -252,7 +253,7 @@ test('a token Proxmox turns down, or one that can’t see VMs, is never saved, a
     $workspace = Workspace::factory()->create();
 
     pveConnect($workspace, ['token' => 'serveros@pve!panel=wrong-secret-for-tests'])
-        ->assertSessionHasErrors(['credentials.token' => 'Proxmox turned the token down. Check it’s copied in full and hasn’t been deleted.']);
+        ->assertSessionHasErrors(['credentials.token' => 'Proxmox turned these details down. Check they’re copied in full and still valid.']);
     pveConnect($workspace, ['token' => 'just-a-secret'])
         ->assertSessionHasErrors(['credentials.token' => 'That isn’t a Proxmox API token. Paste it as user@realm!tokenid=secret.']);
     $pve->permissions = ['/' => ['Sys.Audit' => 1]];

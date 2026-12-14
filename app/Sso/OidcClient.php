@@ -18,6 +18,9 @@ final class OidcClient
 
     private const int CACHE_SECONDS = 86400;
 
+    /** OAuth's token endpoint error codes (RFC 6749, 5.2): the only part of a refusal that's shown. */
+    private const array TOKEN_ERRORS = ['invalid_request', 'invalid_client', 'invalid_grant', 'unauthorized_client', 'unsupported_grant_type', 'invalid_scope'];
+
     private const int KEY_REFRESH_SECONDS = 60;
 
     private const int LOGOUT_TOKEN_MAX_AGE = 600;
@@ -350,7 +353,8 @@ final class OidcClient
 
         $body = $response->json();
         if (! $response->successful() || ! is_array($body)) {
-            $error = is_array($body) ? trim(($body['error'] ?? '').' '.($body['error_description'] ?? '')) : '';
+            // Only a standard error code: the provider's own description can repeat the client secret it was sent.
+            $error = is_array($body) && in_array($body['error'] ?? null, self::TOKEN_ERRORS, true) ? $body['error'] : '';
 
             throw new SsoException('The provider turned down the sign-in. Check the client ID and secret.', 'Token endpoint answered '.$response->status().($error !== '' ? ': '.$error : '').'.');
         }

@@ -197,7 +197,7 @@ test('a token GitLab turns down, or one that can’t read code, is never saved',
     $gitlab = FakeGitLab::install();
     $workspace = Workspace::factory()->create();
 
-    glConnect($workspace, 'glpat-wrong-token-0123456789abcdef')->assertSessionHasErrors(['credentials.token' => 'GitLab turned the token down. Check it’s copied in full and hasn’t been deleted.']);
+    glConnect($workspace, 'glpat-wrong-token-0123456789abcdef')->assertSessionHasErrors(['credentials.token' => 'GitLab turned these details down. Check they’re copied in full and still valid.']);
 
     $gitlab->scopes = ['read_api'];
     glConnect($workspace)->assertSessionHasErrors(['credentials.token' => 'This token can’t read code. Make one with the read_api and read_repository scopes.']);

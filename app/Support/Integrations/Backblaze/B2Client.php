@@ -53,8 +53,8 @@ final class B2Client extends ProviderClient
         $status = $response->status();
 
         return match (true) {
-            $this->auth === null && $status === 401 => new IntegrationFailed($this->t('Backblaze turned the key down. Check the key ID and the application key are copied in full and the key hasn’t been deleted.'), IntegrationFailed::CREDENTIALS, $status),
-            in_array($code, ['bad_auth_token', 'expired_auth_token'], true) => new IntegrationFailed($this->t('Backblaze turned the key down. Check it hasn’t been deleted.'), IntegrationFailed::CREDENTIALS, $status),
+            $this->auth === null && $status === 401 => IntegrationFailed::hint($this->t('Backblaze turned the key down. Check the key ID and the application key are copied in full and the key hasn’t been deleted.'), IntegrationFailed::CREDENTIALS, $status),
+            in_array($code, ['bad_auth_token', 'expired_auth_token'], true) => IntegrationFailed::hint($this->t('Backblaze turned the key down. Check it hasn’t been deleted.'), IntegrationFailed::CREDENTIALS, $status),
             $code === 'unauthorized' => new IntegrationFailed($this->t('Backblaze says this key isn’t allowed to do that. Use the master key, or a key for all buckets with listBuckets, writeBuckets, writeKeys, deleteKeys and listFiles.'), IntegrationFailed::PERMISSION, $status),
             $code === 'duplicate_bucket_name' => new IntegrationFailed($this->t('That bucket name is taken at Backblaze.'), IntegrationFailed::CONFLICT, $status),
             $code === 'too_many_buckets' => new IntegrationFailed($this->t('This Backblaze account already has the most buckets it can (100). Delete one there first.'), IntegrationFailed::INVALID, $status),

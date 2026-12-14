@@ -108,15 +108,15 @@ final class OpenBaoProvider extends Provider
         $address = OpenBaoClient::normalise($credentials['url'] ?? null)
             ?? throw new IntegrationFailed(self::t('That isn’t an OpenBao address. Use the https:// address its API answers at.'), field: 'url');
         $mount = self::path($credentials['mount'] ?? null, self::DEFAULT_MOUNT)
-            ?? throw new IntegrationFailed(self::t('Use the mount’s path, like secret or apps/kv.'), field: 'mount');
+            ?? throw IntegrationFailed::hint(self::t('Use the mount’s path, like secret or apps/kv.'), field: 'mount');
         $namespace = self::path($credentials['namespace'] ?? null, '');
         // No longer than machines take (the daemon's valid_namespace), since they send it too.
         if ($namespace === null || strlen($namespace) > 256) {
-            throw new IntegrationFailed(self::t('Use the namespace’s path, like team-a or team-a/prod.'), field: 'namespace');
+            throw IntegrationFailed::hint(self::t('Use the namespace’s path, like team-a or team-a/prod.'), field: 'namespace');
         }
         // Taken as it is, never with a leading auth/ dropped: Check again reads back what was saved, so dropping one would turn a path saved as auth/team-login into team-login.
         $authMount = self::path($credentials['auth_mount'] ?? null, self::DEFAULT_AUTH_MOUNT)
-            ?? throw new IntegrationFailed(self::t('Use the AppRole’s path, like approle or apps-approle.'), field: 'auth_mount');
+            ?? throw IntegrationFailed::hint(self::t('Use the AppRole’s path, like approle or apps-approle.'), field: 'auth_mount');
         $roleId = trim((string) ($credentials['role_id'] ?? ''));
         $secret = (string) ($credentials['secret'] ?? '');
 
@@ -125,18 +125,18 @@ final class OpenBaoProvider extends Provider
             $health = $client->health();
         } catch (IntegrationFailed $e) {
             throw $e->status !== null && $e->status < 500
-                ? new IntegrationFailed(self::t('That address answered, but not the way OpenBao does. Check it’s your OpenBao’s API address.'), IntegrationFailed::INVALID, $e->status, 'url')
-                : new IntegrationFailed($e->getMessage(), $e->reason, $e->status, 'url');
+                ? IntegrationFailed::hint(self::t('That address answered, but not the way OpenBao does. Check it’s your OpenBao’s API address.'), IntegrationFailed::INVALID, $e->status, 'url')
+                : new IntegrationFailed($e->getMessage(), $e->reason, $e->status, 'url', $e->hint);
         }
         $version = $health['version'] ?? null;
         if (! is_string($version) || $version === '') {
             throw new IntegrationFailed(self::t('That address answered, but not the way OpenBao does. Check it’s your OpenBao’s API address.'), field: 'url');
         }
         if (($health['initialized'] ?? true) === false) {
-            throw new IntegrationFailed(self::t('That OpenBao isn’t set up yet. Initialize it, then try again.'), IntegrationFailed::UNAVAILABLE, field: 'url');
+            throw IntegrationFailed::hint(self::t('That OpenBao isn’t set up yet. Initialize it, then try again.'), IntegrationFailed::UNAVAILABLE, field: 'url');
         }
         if (($health['sealed'] ?? false) === true) {
-            throw new IntegrationFailed(self::t('That OpenBao is sealed. Unseal it, then try again.'), IntegrationFailed::UNAVAILABLE, field: 'url');
+            throw IntegrationFailed::hint(self::t('That OpenBao is sealed. Unseal it, then try again.'), IntegrationFailed::UNAVAILABLE, field: 'url');
         }
 
         $expires = null;
@@ -151,7 +151,7 @@ final class OpenBaoProvider extends Provider
 
         try {
             if (in_array('root', $policies, true)) {
-                throw new IntegrationFailed(self::t('That signs in as root. Use an AppRole or token with a policy that only reads your secrets mount.'), IntegrationFailed::PERMISSION, field: 'secret');
+                throw IntegrationFailed::hint(self::t('That signs in as root. Use an AppRole or token with a policy that only reads your secrets mount.'), IntegrationFailed::PERMISSION, field: 'secret');
             }
             $kv = $this->keyValue($client, $mount);
         } finally {
@@ -276,16 +276,16 @@ final class OpenBaoProvider extends Provider
                 throw $e; // the namespace or the address, said already
             }
             throw match ($e->status) {
-                403 => new IntegrationFailed(self::t('That sign-in can’t see :mount. Give its policy read on that mount, or check the mount’s path.', ['mount' => $mount]), IntegrationFailed::PERMISSION, 403, 'mount'),
-                400, 404 => new IntegrationFailed(self::t('OpenBao has no mount at :mount.', ['mount' => $mount]), IntegrationFailed::NOT_FOUND, $e->status, 'mount'),
+                403 => new IntegrationFailed(self::t('That sign-in can’t see :mount. Give its policy read on that mount, or check the mount’s path.', ['mount' => $mount]), IntegrationFailed::PERMISSION, 403, 'mount', self::t('That sign-in can’t see that mount. Give its policy read on it, or check the mount’s path.')),
+                400, 404 => new IntegrationFailed(self::t('OpenBao has no mount at :mount.', ['mount' => $mount]), IntegrationFailed::NOT_FOUND, $e->status, 'mount', self::t('OpenBao has no mount at that path.')),
                 default => $e,
             };
         }
         if ($found['path'] !== '' && $found['path'] !== $mount) {
-            throw new IntegrationFailed(self::t(':mount is inside the mount :path. Use :path.', ['mount' => $mount, 'path' => $found['path']]), field: 'mount');
+            throw new IntegrationFailed(self::t(':mount is inside the mount :path. Use :path.', ['mount' => $mount, 'path' => $found['path']]), field: 'mount', hint: self::t('That path is inside another mount. Use the mount’s own path.'));
         }
         if ($found['type'] !== 'kv') {
-            throw new IntegrationFailed(self::t(':mount isn’t a key-value mount. Use the mount your secrets are in.', ['mount' => $mount]), field: 'mount');
+            throw new IntegrationFailed(self::t(':mount isn’t a key-value mount. Use the mount your secrets are in.', ['mount' => $mount]), field: 'mount', hint: self::t('That isn’t a key-value mount. Use the mount your secrets are in.'));
         }
 
         return $found['version'];

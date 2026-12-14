@@ -262,10 +262,11 @@ final class ProxmoxClient extends ProviderClient
         $host = self::host($this->address);
 
         return match ($tls) {
-            'fingerprint' => new IntegrationFailed($this->t('The certificate at :host doesn’t match the fingerprint you pinned. If you renewed it, connect again with the new fingerprint.', ['host' => $host]), IntegrationFailed::INVALID, null, 'fingerprint'),
+            'fingerprint' => new IntegrationFailed($this->t('The certificate at :host doesn’t match the fingerprint you pinned. If you renewed it, connect again with the new fingerprint.', ['host' => $host]), IntegrationFailed::INVALID, null, 'fingerprint', $this->t('The certificate there doesn’t match the fingerprint you pinned. If you renewed it, connect again with the new fingerprint.')),
             'untrusted' => new IntegrationFailed($this->fingerprint === null
                 ? $this->t('ServerOS doesn’t trust the certificate at :host. Proxmox makes its own, so pin it: paste its SHA-256 fingerprint from the node’s System › Certificates.', ['host' => $host])
-                : $this->t('The connection to :host couldn’t be secured. Check the address and port.', ['host' => $host]), IntegrationFailed::INVALID, null, 'fingerprint'),
+                : $this->t('The connection to :host couldn’t be secured. Check the address and port.', ['host' => $host]), IntegrationFailed::INVALID, null, 'fingerprint', $this->fingerprint === null
+                ? $this->t('ServerOS doesn’t trust that address’s certificate. Proxmox makes its own, so pin it: paste its SHA-256 fingerprint from the node’s System › Certificates.') : null),
             default => null,
         };
     }

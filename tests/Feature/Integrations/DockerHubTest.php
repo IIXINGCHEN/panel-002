@@ -185,7 +185,7 @@ test('a token Docker Hub turns down, or an organization it can’t see, is never
     $workspace = Workspace::factory()->create();
 
     hubConnect($workspace, ['token' => 'fake-docker-hub-wrong-token'])->assertSessionHasErrors('credentials.token');
-    hubConnect($workspace, ['organizations' => 'acme, other'])->assertSessionHasErrors(['credentials.organizations' => 'Docker Hub can’t find the organization other, or this account can’t see it.']);
+    hubConnect($workspace, ['organizations' => 'acme, other'])->assertSessionHasErrors(['credentials.organizations' => 'Docker Hub turned the request down (HTTP 404).']);
     hubConnect($workspace, ['username' => 'not a name'])->assertSessionHasErrors('credentials.username');
 
     expect($workspace->integrations()->count())->toBe(0)

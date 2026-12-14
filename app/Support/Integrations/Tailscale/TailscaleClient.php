@@ -188,7 +188,7 @@ final class TailscaleClient extends ProviderClient
         if (! $response->successful() || ! is_string($token) || $token === '') {
             throw match (true) {
                 $response->status() >= 500 => new IntegrationFailed($this->t(':provider isn’t answering properly right now. Try again in a few minutes.'), IntegrationFailed::UNAVAILABLE, $response->status()),
-                default => new IntegrationFailed($this->t('Tailscale turned the OAuth client down. Check the client ID and secret are copied in full and the client hasn’t been deleted.'), IntegrationFailed::CREDENTIALS, $response->status()),
+                default => IntegrationFailed::hint($this->t('Tailscale turned the OAuth client down. Check the client ID and secret are copied in full and the client hasn’t been deleted.'), IntegrationFailed::CREDENTIALS, $response->status()),
             };
         }
 

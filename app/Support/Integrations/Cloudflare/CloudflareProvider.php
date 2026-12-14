@@ -54,7 +54,7 @@ final class CloudflareProvider extends Provider
         $token = (array) ($client->get('user/tokens/verify')['result'] ?? []);
         $status = $token['status'] ?? 'active';
         if ($status !== 'active') {
-            throw new IntegrationFailed($status === 'expired'
+            throw IntegrationFailed::hint($status === 'expired'
                 ? self::t('This token has expired. Make a new one in Cloudflare and connect it.')
                 : self::t('This token is turned off in Cloudflare. Turn it on there, or make a new one.'), IntegrationFailed::CREDENTIALS);
         }

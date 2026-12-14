@@ -40,6 +40,7 @@ use App\Support\Integrations\Tailscale\TailscaleProvider;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -143,7 +144,10 @@ class IntegrationAccountController extends Controller
         try {
             $account = $built->verify($credentials);
         } catch (IntegrationFailed $e) {
-            throw ValidationException::withMessages([$e->field === null ? $first : 'credentials.'.$e->field => $e->getMessage()]);
+            // The details were just sent: the form gets one of the panel's fixed messages, and the log
+            // only the kind of failure. Neither gets the provider's words, which can repeat what was typed.
+            Log::info('Connecting an integration failed', ['provider' => $provider, 'reason' => $e->reason, 'status' => $e->status]);
+            throw ValidationException::withMessages([$e->field === null ? $first : 'credentials.'.$e->field => $e->formMessage($built->name())]);
         }
         if ($account->credentials !== []) {
             $credentials = [...$credentials, ...$account->credentials];

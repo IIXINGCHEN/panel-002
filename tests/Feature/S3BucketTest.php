@@ -90,7 +90,7 @@ test('the storage’s errors come back in words, a 200 with an error included', 
         : ($r->method() === 'PUT' ? Http::response('<Error><Code>AccessDenied</Code></Error>', 403) : null);
 
     expect(fn () => $bucket->put('team/x', 'x'))->toThrow(RuntimeException::class, 'The keys can\'t write to panel-test.')
-        ->and(fn () => $bucket->finishUpload('team/x', 'upload-9', [1 => '"e"']))->toThrow(RuntimeException::class, 'The storage answered HTTP 200 (InternalError).');
+        ->and(fn () => $bucket->finishUpload('team/x', 'upload-9', [1 => '"e"']))->toThrow(RuntimeException::class, 'The storage answered HTTP 200.');
 
     // An abort that fails doesn't hide what went wrong first.
     $fake->fail = fn () => Http::response('', 500);

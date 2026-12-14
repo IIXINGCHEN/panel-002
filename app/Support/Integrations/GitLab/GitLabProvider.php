@@ -76,7 +76,7 @@ final class GitLabProvider extends Provider implements HostsRepositories
             }
         }
         if ($scopes !== null && array_intersect($scopes, self::READS_CODE) === []) {
-            throw new IntegrationFailed(self::t('This token can’t read code. Make one with the read_api and read_repository scopes.'), IntegrationFailed::PERMISSION);
+            throw IntegrationFailed::hint(self::t('This token can’t read code. Make one with the read_api and read_repository scopes.'), IntegrationFailed::PERMISSION);
         }
 
         $host = GitLabClient::host($instance);

@@ -113,11 +113,11 @@ test('a wrong key, a key for one bucket and a key without writeKeys are turned d
     $this->b2->bucket('photos');
     $one = $this->b2->accountKey('fakeb2onebucket', ['listBuckets', 'writeFiles'], [array_key_first($this->b2->buckets)]);
     b2Connect($workspace, ['key_id' => 'fakeb2onebucket', 'application_key' => $one])
-        ->assertSessionHasErrors(['credentials.application_key' => 'This key only reaches photos. Use the master key or a key for all buckets, so ServerOS can make a bucket for backups.']);
+        ->assertSessionHasErrors(['credentials.application_key' => 'Backblaze B2 says these details aren’t allowed to do that. Check their permissions.']);
 
     $read = $this->b2->accountKey('fakeb2readonly', ['listBuckets', 'listFiles', 'readFiles']);
     b2Connect($workspace, ['key_id' => 'fakeb2readonly', 'application_key' => $read])
-        ->assertSessionHasErrors(['credentials.application_key' => 'This key can’t writeBuckets, writeKeys. Use the master key, or a key with Read and Write for all buckets.']);
+        ->assertSessionHasErrors(['credentials.application_key' => 'Backblaze B2 says these details aren’t allowed to do that. Check their permissions.']);
 
     expect(Integration::query()->count())->toBe(0);
 });

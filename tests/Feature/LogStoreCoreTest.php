@@ -46,5 +46,5 @@ test('a failed connection is explained in plain words', function (string $driver
     ['SQLSTATE[08006] [7] FATAL: database "logs" does not exist', 'There’s no database called logs'],
     ['SQLSTATE[08006] [7] server does not support SSL, but SSL was required', 'doesn’t accept encrypted (SSL) connections'],
     ['SQLSTATE[08006] [7] FATAL: no pg_hba.conf entry for host "1.2.3.4"', 'pg_hba.conf'],
-    ['something nobody planned for', 'Couldn’t connect: something nobody planned for'],
+    ['something nobody planned for, with the password hunter2-fake', 'Couldn’t connect to db.example.com:5432. Check the host, port, user and password.'],
 ]);

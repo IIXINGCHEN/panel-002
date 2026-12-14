@@ -362,7 +362,7 @@ test('Linear connects with a personal API key it checks with Linear', function (
 
     $this->actingAs($workspace->owner)->from($workspace->url('/integrations'))
         ->post($workspace->url('/integrations/connect/linear'), ['credentials' => ['api_key' => 'lin_api_wrong0123456789abcdefghijkl']])
-        ->assertSessionHasErrors(['credentials.api_key' => 'Linear turned the API key down. Check it’s copied in full and hasn’t been revoked.']);
+        ->assertSessionHasErrors(['credentials.api_key' => 'Linear turned these details down. Check they’re copied in full and still valid.']);
     $this->actingAs($workspace->owner)->post($workspace->url('/integrations/connect/linear'), ['credentials' => ['api_key' => FakeLinear::KEY]])
         ->assertSessionHasNoErrors();
 

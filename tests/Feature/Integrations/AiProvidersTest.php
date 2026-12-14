@@ -112,7 +112,7 @@ test('a refused key isn’t kept, and connecting AI keys needs the settings perm
     $workspace = Workspace::factory()->onPlan(Plan::Business)->create();
 
     aipConnect($workspace, 'openai', ['key' => 'fake-wrong-key-for-tests-0000'])
-        ->assertSessionHasErrors(['credentials.key' => 'OpenAI didn’t accept that key.']);
+        ->assertSessionHasErrors(['credentials.key' => 'OpenAI turned these details down. Check they’re copied in full and still valid.']);
     expect(WorkspaceAiKey::query()->count())->toBe(0)->and(Integration::query()->count())->toBe(0);
 
     $member = User::factory()->create();
@@ -168,7 +168,7 @@ test('Ollama takes an address and an optional token, lists its own models and ke
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
 
     aipConnect($workspace, 'ollama', ['url' => FakeAiProviders::OLLAMA.'/v1/', 'token' => ''])
-        ->assertSessionHasErrors(['credentials.token' => 'ollama.acme.dev didn’t accept that token.']);
+        ->assertSessionHasErrors(['credentials.token' => 'Ollama turned these details down. Check they’re copied in full and still valid.']);
     expect(WorkspaceAiKey::query()->count())->toBe(0);
 
     aipConnect($workspace, 'ollama', ['url' => FakeAiProviders::OLLAMA.'/v1/', 'token' => FakeAiProviders::OLLAMA_TOKEN])->assertSessionHasNoErrors();
@@ -204,11 +204,11 @@ test('Ollama on ServerOS cloud must be https and public, like GitLab and Proxmox
 
     expect(WorkspaceAiKey::query()->count())->toBe(0)->and($fake->calls)->toBe([]);
 })->with([
-    'plain http' => ['http://ollama.acme.dev:11434', 'The address has to start with https://.'],
-    'a private name' => ['https://ollama.internal:11434', 'Couldn’t find ollama.internal, or it points into a private network.'],
-    'a private address' => ['https://192.168.1.20:11434', 'Couldn’t find 192.168.1.20, or it points into a private network.'],
-    'the metadata service' => ['https://169.254.169.254', 'Couldn’t find 169.254.169.254, or it points into a private network.'],
-    'not an address' => ['ollama please', 'That isn’t a web address.'],
+    'plain http' => ['http://ollama.acme.dev:11434', 'Ollama couldn’t use these details. Check them and try again.'],
+    'a private name' => ['https://ollama.internal:11434', 'Ollama couldn’t use these details. Check them and try again.'],
+    'a private address' => ['https://192.168.1.20:11434', 'Ollama couldn’t use these details. Check them and try again.'],
+    'the metadata service' => ['https://169.254.169.254', 'Ollama couldn’t use these details. Check them and try again.'],
+    'not an address' => ['ollama please', 'Ollama couldn’t use these details. Check them and try again.'],
 ]);
 
 test('a self-hosted panel can reach an Ollama on its own network once private addresses are allowed, but never link-local', function () {
@@ -217,11 +217,11 @@ test('a self-hosted panel can reach an Ollama on its own network once private ad
     $workspace = Workspace::factory()->create();
 
     aipConnect($workspace, 'ollama', ['url' => 'http://ollama.internal:11434'])
-        ->assertSessionHasErrors(['credentials.url' => 'Couldn’t find ollama.internal, or it points into a private network. To use one, set MONITORS_ALLOW_PRIVATE=true.']);
+        ->assertSessionHasErrors(['credentials.url' => 'Ollama couldn’t use these details. Check them and try again.']);
 
     config()->set('monitors.allow_private', true);
     aipConnect($workspace, 'ollama', ['url' => 'http://169.254.169.254'])
-        ->assertSessionHasErrors(['credentials.url' => 'Couldn’t find 169.254.169.254, or it points into a private network. To use one, set MONITORS_ALLOW_PRIVATE=true.']);
+        ->assertSessionHasErrors(['credentials.url' => 'Ollama couldn’t use these details. Check them and try again.']);
     aipConnect($workspace, 'ollama', ['url' => 'http://ollama.internal:11434'])->assertSessionHasNoErrors();
 
     expect(WorkspaceAiKey::query()->sole()->base_url)->toBe('http://ollama.internal:11434');

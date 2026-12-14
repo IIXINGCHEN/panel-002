@@ -55,7 +55,7 @@ final class R2Client extends ProviderClient
             array_intersect($codes, [1000, 6003, 6111, 9106]) !== [] => new IntegrationFailed($this->t(':provider turned the token down. Check it’s copied in full and hasn’t been deleted.'), IntegrationFailed::CREDENTIALS, $status),
             array_intersect($codes, [10042]) !== [] => new IntegrationFailed($this->t('R2 isn’t turned on for this Cloudflare account yet. Open R2 in the Cloudflare dashboard and turn it on first.'), IntegrationFailed::PERMISSION, $status),
             array_intersect($codes, [10004]) !== [] || $status === 409 => new IntegrationFailed($this->t('That bucket name is taken in this account.'), IntegrationFailed::CONFLICT, $status),
-            array_intersect($codes, [9109, 10000]) !== [] || $status === 403 => new IntegrationFailed($this->t('Cloudflare says this token isn’t allowed to do that. Give it Account › Workers R2 Storage › Edit.'), IntegrationFailed::PERMISSION, $status),
+            array_intersect($codes, [9109, 10000]) !== [] || $status === 403 => IntegrationFailed::hint($this->t('Cloudflare says this token isn’t allowed to do that. Give it Account › Workers R2 Storage › Edit.'), IntegrationFailed::PERMISSION, $status),
             default => null,
         };
     }

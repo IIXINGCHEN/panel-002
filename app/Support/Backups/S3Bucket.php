@@ -153,7 +153,8 @@ final class S3Bucket
             'InvalidAccessKeyId', 'SignatureDoesNotMatch' => 'Those keys were turned down. Check the access key and secret.',
             'AccessDenied' => "The keys can't write to {$bucket}.",
             'AuthorizationHeaderMalformed', 'IllegalLocationConstraintException' => 'The region looks wrong for this bucket.',
-            default => "The storage answered HTTP {$response->status()}".($code ? " ({$code})" : '').'.',
+            // Only codes it knows: the storage's own words can repeat the access key it was sent.
+            default => "The storage answered HTTP {$response->status()}.",
         };
     }
 
