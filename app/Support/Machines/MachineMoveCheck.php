@@ -16,17 +16,23 @@ use App\Support\Projects\Placement;
 
 /**
  * What moving a machine's apps onto another machine would take, checked
- * before anything is touched: what stops it, and what to know first.
- * Read-only; it sends nothing to either machine.
+ * before anything is touched: what stops it, and what to know first. And
+ * whether the whole machine can move instead (MachineCloneCheck), which
+ * is the move it starts when it can. Read-only; it sends nothing to
+ * either machine.
  *
  * @phpstan-import-type App from MachineFile
  */
 final class MachineMoveCheck
 {
-    public function __construct(private readonly DaemonJobQueue $queue) {}
+    public function __construct(private readonly DaemonJobQueue $queue, private readonly MachineCloneCheck $whole) {}
 
     /**
-     * @return array{ready: bool, apps: list<array{name: string, source: string, domains: list<string>, data: list<string>}>, blocking: list<string>, warnings: list<string>}
+     * What a move of only the apps would take (ready, apps, blocking,
+     * warnings), what one of the whole machine would (machine), and which
+     * of the two a move starts as unless it's told (mode).
+     *
+     * @return array{ready: bool, apps: list<array{name: string, source: string, domains: list<string>, data: list<string>}>, blocking: list<string>, warnings: list<string>, machine: array{ready: bool, blocking: list<string>, warnings: list<string>}, mode: string}
      */
     public function run(Machine $from, Machine $to): array
     {
@@ -126,6 +132,8 @@ final class MachineMoveCheck
             $warnings[] = trans_choice(':count scheduled task on :from won’t move. Set it up on :to yourself.|:count scheduled tasks on :from won’t move. Set them up on :to yourself.', $count, ['from' => $from->name, 'to' => $to->name]);
         }
 
+        $machine = $this->whole->run($from, $to);
+
         return [
             'ready' => $blocking === [],
             'apps' => array_map(fn (array $app) => [
@@ -136,6 +144,8 @@ final class MachineMoveCheck
             ], $apps),
             'blocking' => array_values(array_unique($blocking)),
             'warnings' => array_values(array_unique($warnings)),
+            'machine' => $machine,
+            'mode' => $machine['ready'] ? 'machine' : 'apps',
         ];
     }
 

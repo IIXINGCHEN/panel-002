@@ -113,6 +113,12 @@ return [
     // a move of apps without data. Set empty, every move with data is
     // blocked.
     'move_since' => env('DAEMON_MOVE_SINCE', '0.1.1-pre.60'),
+    // Moving a whole machine, everything on it copied as it is: the first
+    // daemon release with the clone_receiver, clone_send, clone_apply,
+    // clone_stop, clone_start and clone_cleanup jobs, v0.1.1-pre.62, on
+    // both machines. Older ones can still move only their apps. Set empty,
+    // no machine moves whole. (clone_since above is for cloning a service.)
+    'machine_clone_since' => env('DAEMON_MACHINE_CLONE_SINCE', '0.1.1-pre.62'),
     'install_url' => env('DAEMON_INSTALL_URL', rtrim((string) env('APP_URL', ''), '/').'/install.sh'),
     'install_script' => null,
     'releases_url' => env('DAEMON_RELEASES_URL', 'https://releases.serveros.com'),

@@ -961,6 +961,17 @@ class DaemonJobQueue
         return is_string($since) && $since !== '' && self::atLeast($machine, $since);
     }
 
+    /**
+     * Whether the daemon copies a whole machine to another (the clone_*
+     * jobs): daemon.machine_clone_since and later. Set empty, none does.
+     */
+    public static function canCloneMachine(Machine $machine): bool
+    {
+        $since = config('daemon.machine_clone_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
     public static function canQueryHostDatabases(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.host_database_since'));

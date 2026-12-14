@@ -32,7 +32,9 @@ use RuntimeException;
 /**
  * Moves a machine's apps onto another machine, as a record that survives
  * restarts and moves on as the machines report jobs finished (and once a
- * minute from moves:tick):
+ * minute from moves:tick). This is a move's "apps" mode; one of the whole
+ * machine ("machine" mode) is MachineClones', which every public step here
+ * hands it:
  *
  *   copying       each app is deployed on the destination from its last
  *                 deploy, without its domains, and its data is sent over (a
@@ -87,6 +89,7 @@ final class MachineMoves
         private readonly MachineMoveCheck $check,
         private readonly ReceiverKey $keys,
         private readonly CloudflareDns $dns,
+        private readonly MachineClones $clones,
     ) {}
 
     /**
@@ -124,12 +127,15 @@ final class MachineMoves
         }
         $move = $moves->first();
 
+        $receiver = $move !== null && $move->to_machine_id === $from->id ? $from->name : $to->name;
+
         return match (true) {
             $move === null => null,
-            $move->from_machine_id === $to->id => self::say(':to is moving its apps to :other. Finish that move first.', ['to' => $to->name, 'other' => $move->to->name]),
-            default => self::say(':from is receiving apps from :other. Finish that move first.', [
-                'from' => $move->to_machine_id === $from->id ? $from->name : $to->name, 'other' => $move->from->name,
-            ]),
+            $move->from_machine_id === $to->id => $move->whole()
+                ? self::say(':to is moving to :other. Finish that move first.', ['to' => $to->name, 'other' => $move->to->name])
+                : self::say(':to is moving its apps to :other. Finish that move first.', ['to' => $to->name, 'other' => $move->to->name]),
+            $move->whole() => self::say(':from is taking everything on :other. Finish that move first.', ['from' => $receiver, 'other' => $move->from->name]),
+            default => self::say(':from is receiving apps from :other. Finish that move first.', ['from' => $receiver, 'other' => $move->from->name]),
         };
     }
 
@@ -144,7 +150,10 @@ final class MachineMoves
         if ($app === null) {
             return null;
         }
-        $move = MachineMove::query()->where('from_machine_id', $machine->id)
+        if (($reason = self::wholeMoveRefusal($machine)) !== null) {
+            return $reason;
+        }
+        $move = MachineMove::query()->where('mode', 'apps')->where('from_machine_id', $machine->id)
             ->where(fn ($q) => $q->where(fn ($q) => $q->where('round', 1)->whereIn('state', ['copying', 'ready', 'failed']))
                 ->orWhere(fn ($q) => $q->where('round', 2)->whereIn('state', ['switching', 'switched', 'failed'])))
             ->whereHas('apps', fn ($q) => $q->where('name', $app))
@@ -170,7 +179,10 @@ final class MachineMoves
         if ($app === null) {
             return null;
         }
-        $move = MachineMove::query()->where('round', 2)->whereIn('state', ['switching', 'switched', 'rolling_back', 'failed'])
+        if (($reason = self::wholeMoveRefusal($machine)) !== null) {
+            return $reason;
+        }
+        $move = MachineMove::query()->where('mode', 'apps')->where('round', 2)->whereIn('state', ['switching', 'switched', 'rolling_back', 'failed'])
             ->where(fn ($q) => $q->where('from_machine_id', $machine->id)->orWhere('to_machine_id', $machine->id))
             ->whereHas('apps', fn ($q) => $q->where('name', $app))
             ->with(['from:id,name', 'to:id,name'])->first();
@@ -178,6 +190,31 @@ final class MachineMoves
         return $move === null ? null : self::say(':app is moving from :from to :to. Its copies can change once the move is finished or rolled back.', [
             'app' => $app, 'from' => $move->from->name, 'to' => $move->to->name,
         ]);
+    }
+
+    /**
+     * Why nothing deploys to, or scales on, a machine a whole-machine move
+     * is under way to or from: everything on the destination is replaced by
+     * the copy (and once switched over, it's the old machine, kept to roll
+     * back to), and the source has stopped what writes while it switches
+     * over or rolls back. Once switched over, the source is the new machine.
+     */
+    private static function wholeMoveRefusal(Machine $machine): ?string
+    {
+        $move = MachineMove::query()->where('mode', 'machine')->whereIn('state', MachineMove::ACTIVE)
+            ->where(fn ($q) => $q->where('from_machine_id', $machine->id)->orWhere('to_machine_id', $machine->id))
+            ->with(['from:id,name', 'to:id,name'])->latest('id')->first();
+        if ($move === null) {
+            return null;
+        }
+        $names = ['from' => $move->from->name, 'to' => $move->to->name];
+        if ($move->to_machine_id === $machine->id) {
+            return self::say(':to is taking everything on :from in a move. Deploy on it once the move is finished, rolled back or cancelled.', $names);
+        }
+
+        return $move->round === 2 && in_array($move->state, ['switching', 'rolling_back', 'failed'], true)
+            ? self::say(':from is switching over to :to in a move. Try again once it has switched over or rolled back.', $names)
+            : null;
     }
 
     /** Why the machine can't be removed now: a move to or from it is under way, and removing it would lose the move. */
@@ -228,8 +265,14 @@ final class MachineMoves
             ->with(['from:id,name', 'to:id,name'])->first();
     }
 
-    /** @throws RuntimeException */
-    public function start(Machine $from, Machine $to, User $user): MachineMove
+    /**
+     * Starts a move of the whole machine ("machine") or only its apps
+     * ("apps"). Without a mode, it's the whole machine when the check says
+     * it can be, and only the apps otherwise.
+     *
+     * @throws RuntimeException
+     */
+    public function start(Machine $from, Machine $to, User $user, ?string $mode = null): MachineMove
     {
         if (! self::enabled($user)) {
             throw new RuntimeException(self::say('Moving apps isn’t turned on for this panel.'));
@@ -238,6 +281,16 @@ final class MachineMoves
             throw new RuntimeException($reason);
         }
         $check = $this->check->run($from, $to);
+        if (($mode ?? $check['mode']) === 'machine') {
+            if (! $check['machine']['ready']) {
+                throw new RuntimeException($check['machine']['blocking'][0] ?? self::say('This move can’t start yet.'));
+            }
+            try {
+                return $this->clones->start($from, $to, $user)->refresh();
+            } catch (UniqueConstraintViolationException) {
+                throw new RuntimeException(self::say('A move from :from is already under way.', ['from' => $from->name]));
+            }
+        }
         if (! $check['ready']) {
             throw new RuntimeException($check['blocking'][0] ?? self::say('This move can’t start yet.'));
         }
@@ -300,6 +353,11 @@ final class MachineMoves
      */
     public function switchOver(MachineMove $move, User $user, ?string $tunnelToken = null): void
     {
+        if ($move->whole()) {
+            $this->clones->switchOver($move, $user);
+
+            return;
+        }
         // What's stopped is recorded in the same transaction as the stops,
         // which go out only once it commits: a failure part way sends none.
         $this->step(function () use ($move, $user, $tunnelToken) {
@@ -405,6 +463,11 @@ final class MachineMoves
      */
     public function rollBack(MachineMove $move, User $user): void
     {
+        if ($move->whole()) {
+            $this->clones->rollBack($move, $user);
+
+            return;
+        }
         $this->step(function () use ($move, $user) {
             $locked = self::lock($move);
             if (! in_array($locked->state, ['switching', 'switched', 'failed'], true) || $locked->round !== 2) {
@@ -428,6 +491,11 @@ final class MachineMoves
     /** @throws RuntimeException */
     public function finish(MachineMove $move, User $user): void
     {
+        if ($move->whole()) {
+            $this->clones->finish($move, $user);
+
+            return;
+        }
         $this->step(function () use ($move, $user) {
             $locked = self::lock($move);
             if ($locked->state !== 'switched') {
@@ -449,6 +517,11 @@ final class MachineMoves
      */
     public function cancel(MachineMove $move, User $user): void
     {
+        if ($move->whole()) {
+            $this->clones->cancel($move, $user);
+
+            return;
+        }
         $this->step(function () use ($move, $user) {
             $locked = self::lock($move);
             if (! in_array($locked->state, ['copying', 'ready', 'failed'], true) || $locked->round !== 1) {
@@ -470,6 +543,11 @@ final class MachineMoves
     /** @throws RuntimeException */
     public function retry(MachineMove $move, User $user): void
     {
+        if ($move->whole()) {
+            $this->clones->retry($move, $user);
+
+            return;
+        }
         $this->step(function () use ($move, $user) {
             $locked = self::lock($move);
             if ($locked->state !== 'failed') {
@@ -516,6 +594,11 @@ final class MachineMoves
     public function jobFinished(DaemonJob $job): void
     {
         if ($job->isActive()) {
+            return;
+        }
+        if (in_array($job->kind, MachineClones::KINDS, true)) {
+            $this->clones->jobFinished($job);
+
             return;
         }
         $ok = $job->state === 'succeeded';
@@ -568,14 +651,14 @@ final class MachineMoves
             }
         }
         if ($job->kind === 'firewall_rule') {
-            $closing = MachineMove::query()->where('state', 'cancelled')->where('to_machine_id', $job->machine_id)
+            $closing = MachineMove::query()->where('mode', 'apps')->where('state', 'cancelled')->where('to_machine_id', $job->machine_id)
                 ->whereNotNull('firewall')->where('finished_at', '>=', now()->subDay())->get();
             foreach ($closing as $move) {
                 $cleanUps[$move->id] = $move;
             }
         }
         if ($job->kind === 'service_remove') {
-            $removing = MachineMove::query()->where('state', 'cancelled')->where('to_machine_id', $job->machine_id)
+            $removing = MachineMove::query()->where('mode', 'apps')->where('state', 'cancelled')->where('to_machine_id', $job->machine_id)
                 ->whereHas('apps', fn ($q) => $q->where('state', 'removing'))->get();
             foreach ($removing as $move) {
                 $cleanUps[$move->id] = $move;
@@ -583,7 +666,7 @@ final class MachineMoves
         }
         if (in_array($job->kind, ['service_action', 'firewall_rule', CloudflareTunnel::KIND], true)) {
             // The source's apps stopping or starting, ports opening, or the tunnel moving.
-            $waiting = MachineMove::query()->whereIn('state', self::WORKING)
+            $waiting = MachineMove::query()->where('mode', 'apps')->whereIn('state', self::WORKING)
                 ->where(fn ($q) => $q->where('from_machine_id', $job->machine_id)->orWhere('to_machine_id', $job->machine_id))->get();
             foreach ($waiting as $move) {
                 $moves[$move->id] = $move;
@@ -598,9 +681,21 @@ final class MachineMoves
         }
     }
 
+    /**
+     * A machine's daemon said hello. A whole-machine move waiting for its
+     * destination to come back from its restart moves on: the destination
+     * takes the source's row, which is returned as the row the daemon is.
+     */
+    public function saidHello(Machine $machine): Machine
+    {
+        return $this->clones->saidHello($machine);
+    }
+
     public function tick(CarbonImmutable $now): void
     {
-        foreach (MachineMove::query()->whereIn('state', self::WORKING)->get() as $move) {
+        $this->clones->tick($now);
+
+        foreach (MachineMove::query()->where('mode', 'apps')->whereIn('state', self::WORKING)->get() as $move) {
             foreach ($this->inFlight($move) as [$id, $timeout]) {
                 $job = DaemonJob::query()->find($id);
                 if ($job === null) {
@@ -616,7 +711,7 @@ final class MachineMoves
 
         // What a cancelled move deployed, removed once the destination can,
         // and the ports it opened there, closed.
-        $cancelled = MachineMove::query()->where('state', 'cancelled')
+        $cancelled = MachineMove::query()->where('mode', 'apps')->where('state', 'cancelled')
             ->where(fn ($q) => $q->whereHas('apps', fn ($q) => $q->where('state', 'removing'))
                 ->orWhere(fn ($q) => $q->whereNotNull('firewall')->where('finished_at', '>=', $now->subDay())))->get();
         foreach ($cancelled as $move) {
@@ -625,7 +720,7 @@ final class MachineMoves
 
         // Keys a move no longer needs that are still allowed in: the
         // destination was offline, or its removal failed or never finished.
-        $revoking = MachineMove::query()->whereNotIn('state', self::NEEDS_KEY)
+        $revoking = MachineMove::query()->where('mode', 'apps')->whereNotIn('state', self::NEEDS_KEY)
             ->whereIn('receiver_state', ['setting_up', 'ready', 'failed', 'revoking'])->get();
         foreach ($revoking as $move) {
             $owner = $move->user ?? $move->workspace->owner;
@@ -645,8 +740,14 @@ final class MachineMoves
             $domains = [...$domains, ...array_map('strval', (array) ($spec['domains'] ?? []))];
         }
 
+        $whole = $move->whole() ? MachineClones::present($move) : null;
+        if ($whole !== null && is_array($whole['domains'])) {
+            $domains = [...$whole['domains']['cloudflare'], ...$whole['domains']['manual']];
+        }
+
         return [
             'id' => $move->id,
+            'mode' => $move->mode,
             'state' => $move->state,
             'round' => $move->round,
             'error' => $move->error,
@@ -657,7 +758,9 @@ final class MachineMoves
             'firewall' => array_map(fn (array $e) => ['rule' => $e['rule'], 'state' => $e['state'], 'error' => $e['error']], $move->firewall ?? []),
             'tunnel' => $move->tunnel['state'] ?? null,
             // The switch-over moves the source's tunnel, with a token pasted for it.
-            'asksTunnelToken' => $move->state === 'ready' && CloudflareTunnel::active($move->from),
+            'asksTunnelToken' => $whole === null && $move->state === 'ready' && CloudflareTunnel::active($move->from),
+            // A whole machine's copy, switch-over and swap.
+            'clone' => $whole,
             'startedAt' => $move->created_at?->toIso8601String(),
             'switchedAt' => $move->switched_at?->toIso8601String(),
             'finishedAt' => $move->finished_at?->toIso8601String(),
@@ -742,7 +845,7 @@ final class MachineMoves
     {
         $this->step(function () use ($move) {
             $move = MachineMove::query()->lockForUpdate()->find($move->id);
-            if ($move === null || ! in_array($move->state, self::WORKING, true)) {
+            if ($move === null || $move->whole() || ! in_array($move->state, self::WORKING, true)) {
                 return;
             }
             $user = $move->user ?? $move->workspace->owner;
@@ -1194,7 +1297,7 @@ final class MachineMoves
     {
         $this->step(function () use ($move) {
             $move = MachineMove::query()->lockForUpdate()->find($move->id);
-            if ($move === null || $move->state !== 'cancelled') {
+            if ($move === null || $move->whole() || $move->state !== 'cancelled') {
                 return;
             }
             $user = $move->user ?? $move->workspace->owner;

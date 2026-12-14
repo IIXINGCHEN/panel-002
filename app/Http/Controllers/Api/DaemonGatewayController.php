@@ -37,6 +37,7 @@ use App\Support\Logs\LogSkipRules;
 use App\Support\Machines\CloudflareTunnel;
 use App\Support\Machines\DaemonUpdateNotices;
 use App\Support\Machines\InventoryShape;
+use App\Support\Machines\MachineClones;
 use App\Support\Machines\MachineDisks;
 use App\Support\Machines\MachineMetadata;
 use App\Support\Machines\MachineMoves;
@@ -133,6 +134,14 @@ class DaemonGatewayController extends Controller
 
         if (is_string($versionBefore) && $versionBefore !== $machine->daemon_version) {
             app(DaemonUpdateNotices::class)->updated($machine, $versionBefore, $machine->daemon_version);
+        }
+
+        // A machine back from restarting with another's copy takes that machine's row now,
+        // before it reports anything, so its reports land there.
+        try {
+            $machine = app(MachineMoves::class)->saidHello($machine);
+        } catch (Throwable $e) {
+            report($e);
         }
 
         $reported = array_filter(
@@ -695,7 +704,7 @@ class DaemonGatewayController extends Controller
                 app(DokployData::class)->jobFinished($job);
             }
             // A move moves on, and its trouble never stops what follows either.
-            if (in_array($job->kind, ['backup_receiver', 'deploy', 'backup_to', 'restore', 'service_action', 'service_remove', 'firewall_rule', 'tunnel'], true)) {
+            if (in_array($job->kind, ['backup_receiver', 'deploy', 'backup_to', 'restore', 'service_action', 'service_remove', 'firewall_rule', 'tunnel', ...MachineClones::KINDS], true)) {
                 try {
                     app(MachineMoves::class)->jobFinished($job);
                 } catch (Throwable $e) {
