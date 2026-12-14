@@ -2804,6 +2804,8 @@
     "Fetch submodules": "拉取子模块",
     "Fetch the repository’s submodules too.": "同时拉取仓库的子模块。",
     "Fetching": "正在获取",
+    "Fetching from GitHub…": "正在从 GitHub 获取…",
+    "Fetching from GitLab…": "正在从 GitLab 获取…",
     "Fetching logs…": "正在获取日志…",
     "Fetching…": "正在获取…",
     "Fewest and most copies": "最少和最多副本数",

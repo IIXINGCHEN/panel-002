@@ -4161,3 +4161,19 @@ html.dark {
 .dash-new :is([data-slot='input'], [data-slot='select-trigger'], .ds-select) {
     height: 32px;
 }
+
+/* The admin's pages are built from the classic tile. In the admin's new frame a tile is drawn as the
+   new dashboard draws its cards: a hairline edge on the panel's own colour, with rows ruled in the
+   table's ink. */
+.admin-shell .ds-tile,
+.admin-shell.dark .ds-tile,
+.dark .admin-shell .ds-tile {
+    --tile-bg: var(--dash-bg-card);
+    --tile-head: var(--dash-bg-card);
+    --tile-inner: var(--dash-bg-canvas);
+    --tile-edge: var(--dash-edge-card);
+    --tile-rule: var(--dash-edge-row);
+
+    border-radius: 12px;
+    box-shadow: var(--tile-edge) 0 0 0 0.5px;
+}

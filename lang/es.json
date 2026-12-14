@@ -2804,6 +2804,8 @@
     "Fetch submodules": "Descargar submódulos",
     "Fetch the repository’s submodules too.": "Descargar también los submódulos del repositorio.",
     "Fetching": "Obteniendo",
+    "Fetching from GitHub…": "Obteniendo de GitHub…",
+    "Fetching from GitLab…": "Obteniendo de GitLab…",
     "Fetching logs…": "Obteniendo registros…",
     "Fetching…": "Obteniendo…",
     "Fewest and most copies": "Mínimo y máximo de copias",

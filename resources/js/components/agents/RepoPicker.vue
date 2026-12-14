@@ -8,6 +8,7 @@ import {
     PopoverTrigger,
 } from 'reka-ui';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import BootLoader from '@/components/dash/BootLoader.vue';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import githubRoutes from '@/routes/workspace/github';
 import GitHubMark from './GitHubMark.vue';
@@ -170,14 +171,12 @@ const row =
                         }}</span>
                     </button>
 
-                    <template v-if="loading">
-                        <div
-                            v-for="i in 4"
-                            :key="i"
-                            class="mx-2.5 my-2.5 h-4 animate-pulse rounded bg-(--ds-subtle)"
-                            :style="{ width: `${50 + ((i * 17) % 40)}%` }"
-                        />
-                    </template>
+                    <BootLoader
+                        v-if="loading"
+                        size="sm"
+                        class="py-8"
+                        :label="$t('Fetching from GitHub…')"
+                    />
 
                     <template v-else-if="github?.connected">
                         <p

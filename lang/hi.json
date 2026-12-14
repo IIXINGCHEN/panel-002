@@ -2804,6 +2804,8 @@
     "Fetch submodules": "सबमॉड्यूल लाएँ",
     "Fetch the repository’s submodules too.": "रिपॉज़िटरी के सबमॉड्यूल भी लाएँ।",
     "Fetching": "लाया जा रहा है",
+    "Fetching from GitHub…": "GitHub से लाया जा रहा है…",
+    "Fetching from GitLab…": "GitLab से लाया जा रहा है…",
     "Fetching logs…": "लॉग लाए जा रहे हैं…",
     "Fetching…": "लाया जा रहा है…",
     "Fewest and most copies": "कम से कम और ज़्यादा से ज़्यादा कॉपी",

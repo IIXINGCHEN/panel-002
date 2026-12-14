@@ -2804,6 +2804,8 @@
     "Fetch submodules": "Submodule abrufen",
     "Fetch the repository’s submodules too.": "Auch die Submodule des Repositorys abrufen.",
     "Fetching": "Wird abgerufen",
+    "Fetching from GitHub…": "Wird von GitHub abgerufen…",
+    "Fetching from GitLab…": "Wird von GitLab abgerufen…",
     "Fetching logs…": "Logs werden geladen…",
     "Fetching…": "Wird abgerufen…",
     "Fewest and most copies": "Wenigste und meiste Kopien",

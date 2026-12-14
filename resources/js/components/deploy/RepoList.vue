@@ -3,6 +3,7 @@ import { Check } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import { computed, ref, watch } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
+import BootLoader from '@/components/dash/BootLoader.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import {
     DropdownMenu,
@@ -336,9 +337,17 @@ function submit(): void {
 
         <div
             v-if="(available && github === null) || gitlab === null"
-            class="h-[121px] animate-pulse rounded-[8px] bg-[#f2f2f2] dark:bg-[#1c1c1c]"
-            :aria-label="$t('Loading your repositories')"
-        />
+            class="flex h-[168px] items-center justify-center rounded-[8px] border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06)] dark:border-[#2a2a2a] dark:bg-[#1c1c1c] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_3px_6px_-2px_rgb(0_0_0/0.3),0_1px_1.5px_rgb(0_0_0/0.5)]"
+        >
+            <BootLoader
+                size="sm"
+                :label="
+                    available && github === null
+                        ? $t('Fetching from GitHub…')
+                        : $t('Fetching from GitLab…')
+                "
+            />
+        </div>
 
         <ul
             v-else-if="
