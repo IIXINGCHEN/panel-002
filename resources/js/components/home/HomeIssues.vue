@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { Sparkles } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import { computed, ref } from 'vue';
@@ -26,7 +26,6 @@ const expanded = ref(false);
 const shown = computed(() =>
     expanded.value ? issues : issues.slice(0, SHOWN),
 );
-const opened = ref<string | null>(null);
 const dismissing = ref<string[]>([]);
 
 function href(path: string): string {
@@ -101,7 +100,7 @@ function since(iso: string | null): string | null {
             <li
                 v-for="issue in shown"
                 :key="issue.id"
-                class="flex items-center gap-3 border-t-[0.5px] border-edge-tabs px-[18px] py-3"
+                class="relative flex items-center gap-3 border-t-[0.5px] border-edge-tabs px-[18px] py-3 transition-colors hover:bg-surface-hover"
             >
                 <span
                     class="flex size-5 shrink-0 items-center justify-center"
@@ -112,11 +111,9 @@ function since(iso: string | null): string | null {
                         :class="tone[issue.severity]"
                     />
                 </span>
-                <button
-                    type="button"
-                    class="flex min-w-0 grow cursor-pointer flex-col items-start text-left focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
-                    :aria-expanded="opened === issue.id"
-                    @click="opened = opened === issue.id ? null : issue.id"
+                <Link
+                    :href="href(issue.href)"
+                    class="flex min-w-0 grow flex-col items-start text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-(--ds-ring)"
                 >
                     <span
                         class="max-w-full truncate text-[13px]/5 font-medium text-fg-primary"
@@ -130,12 +127,11 @@ function since(iso: string | null): string | null {
                     </span>
                     <span
                         class="max-w-full text-[12px]/4 text-pretty text-fg-tertiary"
-                        :class="{ truncate: opened !== issue.id }"
                     >
                         {{ issue.detail }}
                     </span>
-                </button>
-                <div class="flex shrink-0 items-center gap-1.5">
+                </Link>
+                <div class="relative flex shrink-0 items-center gap-1.5">
                     <DashButton
                         v-if="issue.ask"
                         size="sm"
