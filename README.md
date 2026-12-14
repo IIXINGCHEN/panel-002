@@ -21,7 +21,12 @@
 </p>
 
 <p align="center">
-  <a href="https://serveros.com"><img alt="The ServerOS dashboard: machines, services, uptime and average CPU, what needs a look, the busiest machines, security and backups" src=".github/assets/dashboard.png" width="900"></a>
+  <a href="https://serveros.com">
+    <picture>
+      <source media="(prefers-color-scheme: light)" srcset=".github/assets/dashboard-light.png">
+      <img alt="The ServerOS dashboard: machines, services, uptime and average CPU, what needs attention, and each machine's load, services, updates and backups" src=".github/assets/dashboard.png" width="900">
+    </picture>
+  </a>
 </p>
 
 ServerOS runs the Linux servers you already own from one place. Connect a VPS from any provider with one command, then deploy apps, sites and databases, watch them, back them up and fix them, without living in a terminal. Your servers stay with your provider, on your account.
