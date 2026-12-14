@@ -39,6 +39,8 @@ image() {
     # The image the install runs, from .env (or compose.yaml's default).
     local value
     value="$(grep -E '^SERVEROS_IMAGE=' .env 2>/dev/null | tail -n1 | cut -d= -f2- || true)"
+    # Compose takes a quoted value too; an image's name has no quotes of its own.
+    value="${value//[\"\']/}"
     printf '%s' "${value:-ghcr.io/serveroshq/panel:latest}"
 }
 
@@ -203,22 +205,44 @@ updater() {
         finish_update "$id"
         return 0
     fi
-    if [ "$#" -eq 2 ] && ! docker image inspect "${current%:*}:${version#v}" >/dev/null 2>&1; then
-        set_env SERVEROS_IMAGE "$current"
-    fi
     finish_update "$id" --failed="The update stopped partway. See /var/log/serveros-panel-update.log on the server."
 }
 
+pull_images() {
+    # pull_images IMAGE: what the install runs, with IMAGE as the panel's.
+    # The shell's SERVEROS_IMAGE comes before .env's, so .env needn't change yet.
+    local target="$1" status=0 here
+    say "Pulling $target"
+    SERVEROS_IMAGE="$target" compose pull || status=$?
+    [ "$status" -ne 0 ] || return 0
+    # Stopped by Ctrl-C or a signal, not a pull that failed.
+    [ "$status" -lt 128 ] || exit "$status"
+    # As in the install script: an image built on this server (docker build)
+    # has nowhere to come from, so the one already here will do.
+    status=0
+    docker pull -q "$target" >/dev/null 2>&1 || status=$?
+    [ "$status" -lt 128 ] || exit "$status"
+    [ "$status" -ne 0 ] || fail "couldn't pull every image. Nothing changed: try again."
+    here="$(docker image inspect -f '{{.Id}}' "$target" 2>/dev/null)" \
+        || fail "couldn't pull $target, and there's no image by that name here. Nothing changed: .env still names $(image)."
+    # Unless it's what runs now: a registry that's down mustn't look like an upgrade.
+    [ "$here" != "$(docker inspect -f '{{.Image}}' "$(compose ps -q web)" 2>/dev/null)" ] \
+        || fail "couldn't pull $target, and the one here is already running, so there's nothing to upgrade to. Nothing changed."
+    say "couldn't pull $target: using the one already here."
+    # The others (the database, Redis) too, as far as they can be: starting
+    # the panel pulls any that's missing.
+    SERVEROS_IMAGE="$target" compose pull --ignore-pull-failures
+}
+
 upgrade() {
-    local version="${1:-}" current
-    if [ -n "$version" ]; then
-        current="$(image)"
-        set_env SERVEROS_IMAGE "${current%:*}:${version#v}"
-    fi
+    local version="${1:-}" target
+    target="$(image)"
+    [ -z "$version" ] || target="${target%:*}:${version#v}"
     say "Backing up first"
     backup quiet
-    say "Pulling $(image)"
-    compose pull
+    pull_images "$target"
+    # Only now that the image is here, so a failed upgrade leaves .env as it was.
+    [ -z "$version" ] || set_env SERVEROS_IMAGE "$target"
     # The compose file and this script come with the image, so they match it.
     docker run --rm --entrypoint cat "$(image)" /app/docker/self-hosted/compose.yaml > compose.yaml.new && mv compose.yaml.new compose.yaml
     docker run --rm --entrypoint cat "$(image)" /app/docker/self-hosted/serveros-panel > /usr/local/bin/serveros-panel.new \
