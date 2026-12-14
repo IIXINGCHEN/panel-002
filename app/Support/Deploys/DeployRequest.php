@@ -164,7 +164,7 @@ final class DeployRequest
      *
      * @return array<string, string>
      */
-    private static function domainOwners(Machine $machine, string $except): array
+    public static function domainOwners(Machine $machine, string $except): array
     {
         $jobs = DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')
             ->where('service', '!=', $except)->whereNotNull('service')
@@ -312,9 +312,30 @@ final class DeployRequest
      */
     private static function assertPortsFree(Machine $machine, string $proxy, string $current): void
     {
+        $held = self::portsHeld($machine, $proxy, $current);
+        if ($held === []) {
+            return;
+        }
+
+        $who = collect($held)->map(fn (string $name, int $port) => "{$name} is using port {$port}")->implode(' and ');
+        $next = DaemonJobQueue::canUseExternalProxy($machine)
+            ? 'Choose None as the reverse proxy and point your tunnel or proxy at the app’s port, or free ports 80 and 443.'
+            : 'Free ports 80 and 443, or update this machine’s daemon and choose None. It updates itself, or run “sudo serverosd update” on the server.';
+
+        throw ValidationException::withMessages(['proxy' => $who.'. ServerOS will not stop it. '.$next]);
+    }
+
+    /**
+     * What listens on 80 and 443, by port, other than the proxy asked for
+     * and the one the machine has.
+     *
+     * @return array<int, string>
+     */
+    public static function portsHeld(Machine $machine, string $proxy, string $current): array
+    {
         $listeners = $machine->inventory['listeners'] ?? null;
         if (! is_array($listeners)) {
-            return;
+            return [];
         }
 
         $held = [];
@@ -328,16 +349,8 @@ final class DeployRequest
             }
             $held[(int) $listener['port']] = $name;
         }
-        if ($held === []) {
-            return;
-        }
 
-        $who = collect($held)->map(fn (string $name, int $port) => "{$name} is using port {$port}")->implode(' and ');
-        $next = DaemonJobQueue::canUseExternalProxy($machine)
-            ? 'Choose None as the reverse proxy and point your tunnel or proxy at the app’s port, or free ports 80 and 443.'
-            : 'Free ports 80 and 443, or update this machine’s daemon and choose None. It updates itself, or run “sudo serverosd update” on the server.';
-
-        throw ValidationException::withMessages(['proxy' => $who.'. ServerOS will not stop it. '.$next]);
+        return $held;
     }
 
     /** @param  array<string, mixed>  $listener */

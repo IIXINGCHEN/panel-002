@@ -14,6 +14,41 @@ final class ScheduledTasks
 
     private const CALENDAR_DAYS = ['Sun' => 0, 'Mon' => 1, 'Tue' => 2, 'Wed' => 3, 'Thu' => 4, 'Fri' => 5, 'Sat' => 6];
 
+    /** A system crontab line that only runs a periodic folder, as Debian, Ubuntu and RHEL ship them. */
+    private const RUN_PARTS = '#^(?:test\s+-x\s+/usr/sbin/anacron\s*\|\|\s*)?[({]?\s*(?:cd\s+/\s*&&\s*)?run-parts\s+(?:--report\s+)?/etc/cron\.(?:hourly|daily|weekly|monthly)/?\s*;?\s*[)}]?$#';
+
+    /** Scripts distro packages put in /etc/cron.{hourly,daily,weekly,monthly}. */
+    private const SYSTEM_SCRIPTS = [
+        '0anacron', '0yum-daily.cron', '0yum-hourly.cron', 'apache2', 'apport', 'apt-compat', 'aptitude', 'bsdmainutils',
+        'cracklib-runtime', 'dpkg', 'exim4-base', 'fstrim', 'locate', 'logrotate', 'man-db', 'man-db.cron', 'mlocate',
+        'passwd', 'plocate', 'popularity-contest', 'raid-check', 'rhsmd', 'standard', 'sysstat', 'tmpwatch',
+        'ubuntu-advantage-tools', 'update-notifier-common',
+    ];
+
+    /** Files distro packages put in /etc/cron.d, with what their lines run. */
+    private const SYSTEM_CRON_D = [
+        'anacron' => '#\banacron\b#',
+        'certbot' => '#\bcertbot\b#',
+        'e2scrub_all' => '#\be2scrub_all#',
+        'mdadm' => '#/checkarray\b#',
+        'php' => '#/usr/lib/php/sessionclean\b#',
+        'popularity-contest' => '#\bpopularity-contest\b#',
+        'raid-check' => '#\braid-check\b#',
+        'sysstat' => '#\bsa[12]\b#',
+    ];
+
+    /** Timers distro packages install. The daemon already leaves out systemd's own (systemd-*). */
+    private const SYSTEM_TIMERS = [
+        'anacron.timer', 'apport-autoreport.timer', 'apt-daily-upgrade.timer', 'apt-daily.timer', 'atop-rotate.timer',
+        'certbot.timer', 'dnf-makecache.timer', 'dpkg-db-backup.timer', 'e2scrub_all.timer', 'exim4-base.timer',
+        'fstrim.timer', 'fwupd-refresh.timer', 'google-oslogin-cache.timer', 'logrotate.timer', 'man-db.timer',
+        'mdcheck_continue.timer', 'mdcheck_start.timer', 'mdmonitor-oneshot.timer', 'mlocate-updatedb.timer',
+        'motd-news.timer', 'phpsessionclean.timer', 'plocate-updatedb.timer', 'raid-check.timer',
+        'snap.certbot.renew.timer', 'snapd.snap-repair.timer', 'sysstat-collect.timer', 'sysstat-rotate.timer',
+        'sysstat-summary.timer', 'ua-timer.timer', 'unbound-anchor.timer', 'update-notifier-download.timer',
+        'update-notifier-motd.timer', 'xfs_scrub_all.timer',
+    ];
+
     /**
      * @return list<array{command: string, schedule: string, when: string|null, user: string|null, kind: string, source: string, description: string|null, nextRun: string|null, lastRun: string|null, service: array{key: string, name: string}|null, ours: bool}>
      */
@@ -49,6 +84,36 @@ final class ScheduledTasks
         usort($rows, fn (array $a, array $b) => [$a['kind'], $a['command']] <=> [$b['kind'], $b['command']]);
 
         return $rows;
+    }
+
+    /**
+     * Whether the machine's OS or one of its packages put the task there,
+     * so any machine has its own: a system crontab line that only runs a
+     * periodic folder, a script a package put in one of those folders or
+     * in /etc/cron.d, or a timer a package installs. A task that isn't
+     * known to be one of these counts as someone's own.
+     *
+     * @param  array{kind: string, source: string, command: string, user: string|null}  $task  a row of for()
+     */
+    public static function fromSystem(array $task): bool
+    {
+        if ($task['kind'] === 'timer') {
+            return in_array($task['source'], self::SYSTEM_TIMERS, true);
+        }
+        if ($task['user'] !== 'root') {
+            return false;
+        }
+
+        [$source, $command] = [$task['source'], trim($task['command'])];
+        $cronD = str_starts_with($source, '/etc/cron.d/') ? substr($source, strlen('/etc/cron.d/')) : null;
+        if (($source === '/etc/crontab' || $cronD !== null) && preg_match(self::RUN_PARTS, $command) === 1) {
+            return true;
+        }
+        if (preg_match('#^/etc/cron\.(hourly|daily|weekly|monthly)$#', $source) === 1) {
+            return $command === $source.'/'.basename($command) && in_array(basename($command), self::SYSTEM_SCRIPTS, true);
+        }
+
+        return $cronD !== null && isset(self::SYSTEM_CRON_D[$cronD]) && preg_match(self::SYSTEM_CRON_D[$cronD], $command) === 1;
     }
 
     public static function describeCron(string $schedule): ?string

@@ -8,6 +8,7 @@ use App\Models\Integration;
 use App\Models\IntegrationOperation;
 use App\Models\IntegrationServer;
 use App\Models\Machine;
+use App\Models\MachineMove;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Activity\ActivityLine;
@@ -321,6 +322,23 @@ test('deleting the server needs the machine’s name typed, and removes the mach
         ->and(IntegrationServer::query()->count())->toBe(0)
         ->and(ActivityLine::sentence(Activity::query()->where('action', 'machine.server_delete')->sole()))->toBe($workspace->owner->name.' deleted the server of web-1 at Hetzner Cloud, and kept the machine');
 
+});
+
+test('a server a move is under way from or to can’t be deleted, even keeping the machine', function () {
+    [$workspace, $machine, $integration, $hetzner] = hzLinkedMachine();
+    $other = Machine::factory()->for($workspace)->create(['name' => 'web-2']);
+    $move = MachineMove::query()->create(['workspace_id' => $workspace->id, 'from_machine_id' => $other->id, 'to_machine_id' => $machine->id, 'state' => 'copying']);
+
+    foreach ([['confirm' => 'web-1', 'keep' => true], ['confirm' => 'web-1']] as $body) {
+        $this->actingAs($workspace->owner)->delete(hzMachineUrl($machine, ''), $body)
+            ->assertSessionHasErrors(['confirm' => 'A move from web-2 to web-1 is under way. Finish, roll back or cancel it before removing web-1.']);
+    }
+    expect($hetzner->called('DELETE'))->toBe([])
+        ->and($machine->fresh())->not->toBeNull();
+
+    $move->forceFill(['state' => 'cancelled'])->save();
+    $this->actingAs($workspace->owner)->delete(hzMachineUrl($machine, ''), ['confirm' => 'web-1', 'keep' => true])->assertRedirect();
+    expect($hetzner->called('DELETE'))->toBe(['DELETE servers/42']);
 });
 
 test('deleting the server removes its machine too, by default', function () {

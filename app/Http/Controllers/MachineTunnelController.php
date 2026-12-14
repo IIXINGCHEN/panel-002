@@ -28,12 +28,7 @@ class MachineTunnelController extends Controller
         $this->authorizeFor($workspace, $machine);
         $data = $request->validate(['token' => ['required', 'string', 'max:4096']]);
 
-        $token = preg_replace('/\s+/', '', $data['token']) ?? '';
-        // Pasted the whole install command: the token is its last word.
-        if (str_contains($data['token'], 'cloudflared')) {
-            $words = preg_split('/\s+/', trim($data['token'])) ?: [];
-            $token = (string) end($words);
-        }
+        $token = CloudflareTunnel::tokenFrom($data['token']);
         if (CloudflareTunnel::tunnelId($token) === null) {
             throw ValidationException::withMessages(['token' => __('That isn’t a Cloudflare Tunnel token. Copy it from the tunnel’s install command in Cloudflare (Networking › Tunnels).')]);
         }

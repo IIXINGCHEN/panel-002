@@ -28,6 +28,18 @@ class CloudflareTunnel
         return DaemonJobQueue::canRunTunnel($machine);
     }
 
+    /** The token from what was pasted: the token itself, or the whole install command, whose last word it is. */
+    public static function tokenFrom(string $pasted): string
+    {
+        if (str_contains($pasted, 'cloudflared')) {
+            $words = preg_split('/\s+/', trim($pasted)) ?: [];
+
+            return (string) end($words);
+        }
+
+        return preg_replace('/\s+/', '', $pasted) ?? '';
+    }
+
     /**
      * The tunnel's id from its token, or null when it isn't one. A token is
      * base64 JSON with the account (a), the tunnel (t) and its secret (s).

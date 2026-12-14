@@ -106,6 +106,13 @@ return [
     // machine whose hello says deploy_secrets. Set empty, the refusal names
     // both.
     'deploy_secrets_since' => env('DAEMON_DEPLOY_SECRETS_SINCE', '0.1.1-pre.59'),
+    // Restoring a snapshot another machine sent it (moving apps with their
+    // data between machines): the first daemon release with
+    // serveroshq/daemon#33 (restore with `received`, and the receiver's
+    // keys as an exact list), v0.1.1-pre.60. Older daemons can still take
+    // a move of apps without data. Set empty, every move with data is
+    // blocked.
+    'move_since' => env('DAEMON_MOVE_SINCE', '0.1.1-pre.60'),
     'install_url' => env('DAEMON_INSTALL_URL', rtrim((string) env('APP_URL', ''), '/').'/install.sh'),
     'install_script' => null,
     'releases_url' => env('DAEMON_RELEASES_URL', 'https://releases.serveros.com'),

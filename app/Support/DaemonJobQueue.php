@@ -28,6 +28,7 @@ use App\Support\Integrations\GitLab\GitLabRepositories;
 use App\Support\Integrations\OpenBao\SecretReferences;
 use App\Support\Integrations\OpenBao\SecretRotation;
 use App\Support\Integrations\Sentry\SentryReleases;
+use App\Support\Machines\MachineMoves;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -84,16 +85,30 @@ class DaemonJobQueue
     /** @param  array<string, mixed>  $job */
     public function unavailable(Machine $machine, ?string $kind = null, array $job = []): ?string
     {
+        $reason = $this->unavailableReason($machine, $kind, $job);
+
+        return $reason === null ? null : strtr($reason[0], [':machine' => $machine->name]);
+    }
+
+    /**
+     * What unavailable() says, as the sentence and its values (:machine), so
+     * a caller can put it in the reader's language.
+     *
+     * @param  array<string, mixed>  $job
+     * @return array{0: string, 1: array<string, string>}|null
+     */
+    public function unavailableReason(Machine $machine, ?string $kind = null, array $job = []): ?array
+    {
         if (! config('daemon.commands_enabled')) {
-            return 'Sending work to machines isn’t turned on for this panel.';
+            return ['Sending work to machines isn’t turned on for this panel.', []];
         }
 
         if ($kind !== null && ($reason = self::needsPlan($machine, $kind, $job)) !== null) {
-            return $reason;
+            return [$reason, []];
         }
 
         if ($machine->uid === null || $machine->disconnected_at !== null || $machine->last_seen_at === null || $machine->last_seen_at->lt(now()->subSeconds(60))) {
-            return "{$machine->name} is offline, so it can’t take work right now. Check the machine is on and the ServerOS daemon is running.";
+            return [':machine is offline, so it can’t take work right now. Check the machine is on and the ServerOS daemon is running.', ['machine' => $machine->name]];
         }
 
         return null;
@@ -161,7 +176,9 @@ class DaemonJobQueue
         }
         $record->forceFill(['held' => false, 'phase' => null, 'log' => [...($record->log ?? []), 'The deploy before it finished: starting now.']])->save();
 
-        if (($reason = self::needsPlan($record->machine, $record->kind)) !== null) {
+        $reason = self::needsPlan($record->machine, $record->kind)
+            ?? ($record->kind === 'deploy' ? MachineMoves::deployRefusal($record->machine, $record->service) : null);
+        if ($reason !== null) {
             $record->forceFill(['state' => 'refused', 'error' => ['phase' => 'queue', 'message' => $reason], 'finished_at' => now()])->save();
 
             return;
@@ -197,6 +214,15 @@ class DaemonJobQueue
         // Copies of another machine's app change only with that app.
         if ($trigger !== AppNodes::TRIGGER && (($reason = AppNodes::copyRefusal($machine, $kind, $job, $service)) !== null
             || ($then !== null && ($reason = AppNodes::copyRefusal($machine, $then['kind'], $then['job'], $then['service'])) !== null))) {
+            throw new RuntimeException($reason);
+        }
+        // An app a move is switching over from here would start again: pushes,
+        // deploy hooks and Docker Hub redeploys all come through here.
+        if ($kind === 'deploy' && ($reason = MachineMoves::deployRefusal($machine, $service)) !== null) {
+            throw new RuntimeException($reason);
+        }
+        // Nor are its copies changed while a move switches it over, on either machine.
+        if ($kind === 'scale' && ($reason = MachineMoves::scalingRefusal($machine, $service)) !== null) {
             throw new RuntimeException($reason);
         }
         if ($hold && $secretEnv !== []) {
@@ -921,6 +947,18 @@ class DaemonJobQueue
     public static function canAddPackages(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.package_add_since'));
+    }
+
+    /**
+     * Whether the daemon restores a snapshot another machine sent to its
+     * receiver, and takes the receiver's keys as an exact list: v0.1.1-pre.60
+     * and later (daemon.move_since). Set empty, no move with data starts.
+     */
+    public static function canReceiveMoves(Machine $machine): bool
+    {
+        $since = config('daemon.move_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
     }
 
     public static function canQueryHostDatabases(Machine $machine): bool

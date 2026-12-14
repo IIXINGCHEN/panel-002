@@ -18,6 +18,7 @@ Schedule::call(fn () => Cache::forever(SchedulerHeartbeat::KEY, now()->timestamp
 
 Schedule::command('backups:run-due')->hourly()->withoutOverlapping();
 Schedule::command('projects:tick')->everyMinute()->withoutOverlapping(5);
+Schedule::command('moves:tick')->everyMinute()->withoutOverlapping(5);
 Schedule::command('logs:prune')->hourly()->withoutOverlapping();
 Schedule::command('traffic:roll-up')->everyTenMinutes()->withoutOverlapping(10);
 Schedule::command('logs:flush-buffers')->everyMinute()->withoutOverlapping(5);

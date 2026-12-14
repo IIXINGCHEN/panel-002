@@ -20,6 +20,12 @@ return [
     // unless SERVEROS_AGENTS is set.
     'agents' => (bool) env('SERVEROS_AGENTS', false),
 
+    // Moving a machine's apps onto another machine. Off unless SERVEROS_MOVES
+    // is set; the machine file and the move check work either way, and a
+    // move already under way can always be finished, rolled back or cancelled.
+    // true, false, or "staff": only the panel's admins, to try moves on real machines first.
+    'moves' => env('SERVEROS_MOVES', false),
+
     // Self-hosted behind a Cloudflare Tunnel (SERVEROS_TUNNEL=cloudflare):
     // cloudflared hands the panel plain HTTP from inside the server, so the
     // visitor's address comes from Cloudflare's headers.

@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\LoadBalancing\AppLoadBalancing;
 use App\Support\Deploys\LoadBalancing\LoadBalancerProviders;
+use App\Support\Machines\MachineMoves;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 use Throwable;
@@ -356,6 +357,10 @@ final class Autoscaler
         if (($reason = AppScaling::unavailableReason($machine, $app, AppDeploys::spec($machine, $app))) !== null) {
             return ['action' => 'refused', 'from' => $from, 'to' => $from, 'reason' => $reason, 'metrics' => null];
         }
+        // A move starts and stops it on its machines until it's over.
+        if (MachineMoves::scalingRefusal($machine, $app) !== null) {
+            return $hold(ScalingReason::of('Holding steady: a move is taking the app to another machine.'));
+        }
         // Stopped by hand: it stays stopped, below its minimum too.
         if (AppScaling::stoppedByHand($machine, $app)) {
             return $hold(ScalingReason::of('Holding steady: the app was stopped. Start it again to scale it.'));
@@ -647,7 +652,7 @@ final class Autoscaler
     {
         // Never back over a limit lowered since.
         $from = min(AppScaling::running($machine, $app), AppScaling::most($machine));
-        if (($from < 2 && AppNodes::rows($machine, $app)->isEmpty()) || AppScaling::stoppedByHand($machine, $app) || AppScaling::changing($machine, $app) || ! $machine->isReporting() || AppScaling::unavailable($machine, $app, AppDeploys::spec($machine, $app)) !== null
+        if (($from < 2 && AppNodes::rows($machine, $app)->isEmpty()) || AppScaling::stoppedByHand($machine, $app) || MachineMoves::scalingRefusal($machine, $app) !== null || AppScaling::changing($machine, $app) || ! $machine->isReporting() || AppScaling::unavailable($machine, $app, AppDeploys::spec($machine, $app)) !== null
             || $this->queue->unavailable($machine, 'scale') !== null || AppDeploys::busy($machine, $app) !== null || AppScaling::pending($machine, $app) !== null) {
             return null;
         }

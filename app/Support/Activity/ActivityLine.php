@@ -112,6 +112,13 @@ final class ActivityLine
             'machine.ssh_access.failed' => $set('didn’t get SSH access', null, 'bad'),
             'machine.ssh_access.end' => $set('lost SSH access'),
             'machine.remove' => $set('removed the machine', null, 'bad'),
+            'machine.file' => $set('downloaded the machine file of'),
+            'machine.move_start' => $set('started moving the apps of', isset($meta['to']) ? $t('to :name', ['name' => $meta['to']]) : null),
+            'machine.move_switch' => $set('switched over the apps of', isset($meta['to']) ? $t('to :name', ['name' => $meta['to']]) : null, 'warn'),
+            'machine.move_rollback' => $set('rolled back the move of', isset($meta['to']) ? $t('from :name', ['name' => $meta['to']]) : null, 'warn'),
+            'machine.move_finish' => $set('finished moving the apps of', isset($meta['to']) ? $t('to :name', ['name' => $meta['to']]) : null, 'good'),
+            'machine.move_cancel' => $set('cancelled the move of', isset($meta['to']) ? $t('to :name', ['name' => $meta['to']]) : null),
+            'machine.move_retry' => $set('tried the move of', isset($meta['to']) ? $t('to :name again', ['name' => $meta['to']]) : null),
             'machine.readme_write' => $set('asked ServerOS to write the readme again for'),
             'machine.server_create' => $set('made the server', trim(implode(' ', array_filter([
                 isset($meta['provider']) ? $t('at :provider', ['provider' => (string) $meta['provider']]) : null,

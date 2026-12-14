@@ -18,6 +18,7 @@ use App\Support\Integrations\Servers\ServerSize;
 use App\Support\Integrations\Servers\ServerType;
 use App\Support\Integrations\Servers\SizesFreely;
 use App\Support\Integrations\Servers\Snapshot;
+use App\Support\Machines\MachineMoves;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -225,6 +226,10 @@ class MachineServerController extends Controller
         }
         if (ServerOperations::busy($machine)) {
             throw ValidationException::withMessages(['confirm' => __('Something else is changing this server. Wait for it to finish.')]);
+        }
+        // Keeping the panel's record still deletes the server itself.
+        if (($moving = MachineMoves::blocksRemoval($machine)) !== null) {
+            throw ValidationException::withMessages(['confirm' => $moving]);
         }
 
         $provider = $row->integration->provider()->name();

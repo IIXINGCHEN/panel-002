@@ -12,6 +12,7 @@ use App\Support\Deploys\DeployRequest;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Integrations\IntegrationProviders;
 use App\Support\Machines\CloudflareTunnel;
+use App\Support\Machines\MachineMoves;
 use App\Support\Projects\Placement;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Collection;
@@ -87,12 +88,17 @@ final class CloudflareDns
 
     /**
      * Where an app's records point: the machine's public address, or its
-     * Cloudflare Tunnel (a CNAME that has to be proxied).
+     * Cloudflare Tunnel (a CNAME that has to be proxied), or the tunnel a
+     * move is taking to or from it.
      *
      * @return array{0: string, 1: string, 2: bool}|null type, content, and whether it must be proxied
      */
     public static function target(Machine $machine): ?array
     {
+        // A move taking a tunnel from one machine to another keeps both on it until it's over.
+        if (($moving = MachineMoves::tunnelThrough($machine)) !== null) {
+            return ['CNAME', "{$moving}.cfargotunnel.com", true];
+        }
         if (CloudflareTunnel::active($machine) && ($tunnel = CloudflareTunnel::target($machine)) !== null) {
             return ['CNAME', $tunnel, true];
         }

@@ -39,6 +39,7 @@ use App\Support\Machines\DaemonUpdateNotices;
 use App\Support\Machines\InventoryShape;
 use App\Support\Machines\MachineDisks;
 use App\Support\Machines\MachineMetadata;
+use App\Support\Machines\MachineMoves;
 use App\Support\Machines\MachineVitals;
 use App\Support\Machines\PackageUpdates;
 use App\Support\Machines\Readme\MachineReadmes;
@@ -692,6 +693,14 @@ class DaemonGatewayController extends Controller
             }
             if (in_array($job->kind, ['service_exec', 'adopt', 'unadopt'], true)) {
                 app(DokployData::class)->jobFinished($job);
+            }
+            // A move moves on, and its trouble never stops what follows either.
+            if (in_array($job->kind, ['backup_receiver', 'deploy', 'backup_to', 'restore', 'service_action', 'service_remove', 'firewall_rule', 'tunnel'], true)) {
+                try {
+                    app(MachineMoves::class)->jobFinished($job);
+                } catch (Throwable $e) {
+                    report($e);
+                }
             }
             PointCloudflareDomains::afterJob($job);
             app(SentryReleases::class)->jobFinished($job);

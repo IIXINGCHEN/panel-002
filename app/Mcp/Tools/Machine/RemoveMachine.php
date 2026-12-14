@@ -6,8 +6,10 @@ use App\Mcp\McpContext;
 use App\Mcp\Schema;
 use App\Mcp\Scopes;
 use App\Mcp\Tool;
+use App\Mcp\ToolError;
 use App\Models\BackupDestination;
 use App\Models\Machine;
+use App\Support\Machines\MachineMoves;
 
 final class RemoveMachine extends Tool
 {
@@ -52,6 +54,9 @@ final class RemoveMachine extends Tool
             'confirm' => ['nullable', 'string', 'max:200'],
         ]);
         $machine = $context->machine($data['machine']);
+        if (($moving = MachineMoves::blocksRemoval($machine)) !== null) {
+            throw new ToolError($moving.' Nothing was changed.');
+        }
 
         $destinations = BackupDestination::query()->where('workspace_id', $context->workspace->id)->where('machine_id', $machine->id)->get();
         $senders = $destinations->isEmpty() ? collect() : $context->workspace->machines()

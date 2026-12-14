@@ -13,6 +13,7 @@ use App\Models\ProjectNode;
 use App\Models\ServiceGroup;
 use App\Models\Workspace;
 use App\Support\Admin\Impersonation;
+use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\ConsoleLock;
 use App\Support\Files\FileJobs;
@@ -21,6 +22,7 @@ use App\Support\Health\WorkspaceHealth;
 use App\Support\Imports\Dokploy\DokployInstalls;
 use App\Support\Integrations\Servers\CloudServers;
 use App\Support\Integrations\Tailscale\TailscaleDevices;
+use App\Support\Machines\MachineMoves;
 use App\Support\Machines\PackageUpdates;
 use App\Support\Machines\Readme\MachineReadmes;
 use App\Support\Machines\SshAccess;
@@ -226,6 +228,12 @@ class MachineController extends Controller
     {
         abort_unless($machine->workspace_id === $workspace->id, 404);
         Gate::authorize('manageMachines', $workspace);
+        if (($moving = MachineMoves::blocksRemoval($machine)) !== null) {
+            AuditContext::nothingChanged();
+            Inertia::flash('toast', ['type' => 'error', 'message' => $moving]);
+
+            return back();
+        }
 
         $name = $machine->name;
         Activity::record($workspace, 'machine.remove', $name);

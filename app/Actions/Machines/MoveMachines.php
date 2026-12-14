@@ -21,10 +21,12 @@ use App\Models\WorkspaceStatusPage;
 use App\Support\Backups\BackupReceivers;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppNodes;
+use App\Support\Machines\MachineMoves;
 use App\Support\Machines\MachinePolicies;
 use App\Support\Projects\ProjectNetwork;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class MoveMachines
@@ -51,6 +53,15 @@ class MoveMachines
 
         DB::transaction(function () use ($machines, $to, $by, &$notes, &$networks, &$projects, &$rotate) {
             $movingIds = array_values($machines->map(fn (Machine $machine) => $machine->id)->all());
+            // A move of apps between machines stays with the workspace it was
+            // started in. The rows are locked first, as starting a move locks
+            // them, so one can't start while this checks.
+            Machine::query()->whereKey($movingIds)->orderBy('id')->lockForUpdate()->get();
+            foreach ($machines as $machine) {
+                if (($moving = MachineMoves::blocksWorkspaceMove($machine)) !== null) {
+                    throw ValidationException::withMessages(['machines' => $moving]);
+                }
+            }
             /** @var array<int, int> $copies */
             $copies = [];
             $notes = $this->moveReceivers($to, $movingIds, $rotate);
