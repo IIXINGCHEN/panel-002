@@ -758,6 +758,7 @@
     ":to couldn’t put the copy in place: :error Try again, or roll back to start :from’s services again.": ":to कॉपी को उसकी जगह नहीं रख सका: :error फिर से कोशिश करें, या :from की services फिर से शुरू करने के लिए रोलबैक करें।",
     ":to couldn’t stop everything the copy started on it: :error Stop it there yourself, or remove the machine.": ":to वह सब नहीं रोक सका जो कॉपी ने उस पर शुरू किया: :error उसे वहाँ खुद रोकें, या मशीन हटा दें।",
     ":to didn’t come back within :minutes minutes of restarting. Check it at your provider. Once it’s back, try again, or roll back to start :from’s services again.": "Restart के :minutes मिनट के अंदर :to वापस नहीं आया। अपने provider पर उसे जाँचें। वापस आने पर फिर से कोशिश करें, या :from की services फिर से शुरू करने के लिए रोलबैक करें।",
+    ":to didn’t say which account to send the copy to.": ":to ने नहीं बताया कि कॉपी किस account को भेजनी है।",
     ":to didn’t say which host key it answers with.": ":to ने नहीं बताया कि वह किस host key से जवाब देता है।",
     ":to has :free free, and everything on :from takes :used. Pick a machine with more disk.": ":to पर :free खाली है, और :from पर सब कुछ :used लेता है। ज़्यादा डिस्क वाली मशीन चुनें।",
     ":to has less free disk than :from uses now.": ":to में उतनी डिस्क खाली नहीं है जितनी :from अभी इस्तेमाल कर रहा है।",

@@ -758,6 +758,7 @@
     ":to couldn’t put the copy in place: :error Try again, or roll back to start :from’s services again.": ":to no pudo poner la copia en su sitio: :error Vuelve a intentarlo o revierte para arrancar de nuevo los servicios de :from.",
     ":to couldn’t stop everything the copy started on it: :error Stop it there yourself, or remove the machine.": ":to no pudo parar todo lo que la copia arrancó en ella: :error Páralo tú allí o elimina la máquina.",
     ":to didn’t come back within :minutes minutes of restarting. Check it at your provider. Once it’s back, try again, or roll back to start :from’s services again.": ":to no volvió en los :minutes minutos posteriores al reinicio. Revísala en tu proveedor. Cuando vuelva, inténtalo de nuevo o revierte para arrancar de nuevo los servicios de :from.",
+    ":to didn’t say which account to send the copy to.": ":to no dijo a qué cuenta enviar la copia.",
     ":to didn’t say which host key it answers with.": ":to no dijo con qué clave de host responde.",
     ":to has :free free, and everything on :from takes :used. Pick a machine with more disk.": ":to tiene :free libres, y todo lo que hay en :from ocupa :used. Elige una máquina con más disco.",
     ":to has less free disk than :from uses now.": ":to tiene menos disco libre del que usa :from ahora.",

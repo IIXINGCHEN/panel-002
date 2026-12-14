@@ -30,16 +30,18 @@ use RuntimeException;
  *                 folder (clone_receiver), and the source copies itself
  *                 there while everything runs (clone_send)
  *   ready         the copy is there; the source hasn't changed
- *   switching     the source stops what writes and sends what changed
- *                 (clone_send, final), the destination puts the copy in
- *                 place and restarts (clone_apply), and once it's back the
- *                 two machine rows swap their hardware (MachineIdentity):
+ *   switching     the source stops and disables what writes and sends
+ *                 what changed (clone_send, final), the destination puts
+ *                 the copy in place and restarts (clone_apply), and once
+ *                 it's back the two machine rows swap their hardware
+ *                 (MachineIdentity):
  *                 the source's row, with its name, apps and settings, is
  *                 the new machine, and the destination's row is the old
  *                 one, "<name> (old)". Cloudflare records follow the address
- *   switched      done; the old machine stays stopped to roll back to
- *   rolling_back  the rows swap back, the old machine starts what the last
- *                 copy stopped, and the new one stops it all
+ *   switched      done; the old machine stays stopped, its writers kept
+ *                 from starting on a reboot, to roll back to
+ *   rolling_back  the rows swap back, the old machine enables and starts
+ *                 what the last copy stopped, and the new one stops it all
  *   completed, rolled_back, cancelled (the copy is cleared off the
  *   destination) or failed (tried again, or cancelled or rolled back)
  *
@@ -58,13 +60,18 @@ final class MachineClones
     /** How long the destination has to say hello again after it restarts with the copy. */
     public const int RESTART_WAIT_MINUTES = 10;
 
-    private const int RECEIVER_TIMEOUT = 900;
+    /**
+     * How long the daemon gives each job. A copy (either round) can take
+     * hours on a big machine; putting it in place is hard links, so minutes;
+     * the rest are quick. Setting up the receiver may install rsync first.
+     */
+    private const int RECEIVER_TIMEOUT = 600;
 
-    private const int SEND_TIMEOUT = 24 * 3600;
+    private const int SEND_TIMEOUT = 6 * 3600;
 
-    private const int APPLY_TIMEOUT = 3600;
+    private const int APPLY_TIMEOUT = 30 * 60;
 
-    private const int UNITS_TIMEOUT = 900;
+    private const int UNITS_TIMEOUT = 300;
 
     /** Times clearing the copy off the destination is tried before it's left to the user. */
     private const int TRIES = 3;
@@ -145,9 +152,9 @@ final class MachineClones
 
     /**
      * Puts everything back on the old machine: the rows swap back if they
-     * had, the old machine starts what the last copy stopped (tried again
-     * until it has, if it's offline), and the new one stops everything the
-     * copy brought, now or once it's back.
+     * had, the old machine enables and starts what the last copy stopped and
+     * disabled (tried again until it has, if it's offline), and the new one
+     * stops everything the copy brought, now or once it's back.
      *
      * @throws RuntimeException
      */
@@ -402,6 +409,13 @@ final class MachineClones
     private function sendStep(MachineMove $move, User $user, string $step): void
     {
         $clone = self::clone($move);
+        // The account the receiver said to send as.
+        $account = $clone['receiver']['user'] ?? null;
+        if (in_array($step, ['sending', 'final'], true) && $account === null) {
+            $this->fail($move, self::say(':to didn’t say which account to send the copy to.', ['to' => $move->to->name]));
+
+            return;
+        }
         try {
             $job = match ($step) {
                 'receiver' => $this->send($move->to, $user, 'clone_receiver', ['type' => 'clone_receiver', 'public_key' => (string) $move->public_key], self::RECEIVER_TIMEOUT),
@@ -409,7 +423,7 @@ final class MachineClones
                     'type' => 'clone_send',
                     'host' => (string) $move->to->ip_address,
                     'port' => 22,
-                    'user' => $clone['receiver']['user'] ?? 'serveros-backups',
+                    'user' => (string) $account,
                     'private_key' => (string) $move->private_key,
                     'host_key' => (string) $move->host_key,
                     'final' => $step === 'final',
@@ -451,7 +465,7 @@ final class MachineClones
             $move->forceFill([
                 'host_key' => mb_substr((string) $result['host_key'], 0, 1000),
                 'clone' => ['step' => 'sending', 'job' => null, 'receiver' => [
-                    'user' => is_string($result['user'] ?? null) && $result['user'] !== '' ? mb_substr($result['user'], 0, 64) : 'serveros-backups',
+                    'user' => mb_substr((string) $result['user'], 0, 64),
                     'staging' => is_string($result['staging'] ?? null) ? mb_substr($result['staging'], 0, 255) : null,
                     'free_bytes' => $int('free_bytes'),
                 ]] + $clone,
@@ -482,7 +496,8 @@ final class MachineClones
 
     /**
      * What the destination said it is, checked again: the same OS and
-     * architecture as the source, room for everything, and a host key.
+     * architecture as the source, room for everything, a host key, and the
+     * account the copy is sent as (the receiver's own, whatever it's called).
      *
      * @param  array<string, mixed>  $result
      */
@@ -490,6 +505,9 @@ final class MachineClones
     {
         if (! is_string($result['host_key'] ?? null) || $result['host_key'] === '') {
             return self::say(':to didn’t say which host key it answers with.', ['to' => $move->to->name]);
+        }
+        if (! is_string($result['user'] ?? null) || trim($result['user']) === '') {
+            return self::say(':to didn’t say which account to send the copy to.', ['to' => $move->to->name]);
         }
         $os = MachineCloneCheck::os($move->from);
         $theirs = is_array($result['os'] ?? null) && is_string($result['os']['id'] ?? null) && is_string($result['os']['version_id'] ?? null) && is_string($result['arch'] ?? null)
@@ -598,7 +616,7 @@ final class MachineClones
         $problems = [];
         $back = $clone['back'] ?? ['start' => null, 'dest' => null];
 
-        // The old machine starts what the last copy stopped.
+        // The old machine enables and starts what the last copy stopped and disabled.
         $units = self::stopped($clone);
         $start = $back['start'];
         if ($units !== [] && ($start['state'] ?? null) !== 'done') {
@@ -827,7 +845,8 @@ final class MachineClones
     }
 
     /**
-     * What the last copies stopped on the source, to start on a rollback.
+     * What the last copies stopped and disabled on the source, exactly as
+     * they said, to enable and start on a rollback.
      *
      * @param  Clone  $clone
      * @return list<string>

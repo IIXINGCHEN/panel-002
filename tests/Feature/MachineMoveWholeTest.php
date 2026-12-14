@@ -141,7 +141,7 @@ function wholeReady(?Closure $before = null): array
     test()->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted()->assertJsonPath('mode', 'machine');
     $move = MachineMove::query()->sole();
     wholeFinish(wholeJobs($to, 'clone_receiver')[0], result: [
-        'user' => 'serveros-backups', 'host_key' => WHOLE_HOST_KEY, 'staging' => '/var/lib/serveros/clone/root',
+        'user' => 'serveros-clone', 'host_key' => WHOLE_HOST_KEY, 'staging' => '/var/lib/serveros/clone/root',
         'free_bytes' => 157 << 30, 'os' => ['id' => 'ubuntu', 'version_id' => '24.04'], 'arch' => 'x86_64',
     ]);
     wholeFinish(wholeJobs($from, 'clone_send')[0], result: ['stopped' => [], 'bytes' => 31 << 30, 'files' => 412_000, 'seconds' => 1800]);
@@ -245,6 +245,17 @@ test('a destination that isn’t fresh, has another OS or too little disk, or an
         'ServerOS doesn’t know what move-test-b runs yet.'],
     'too little disk' => [fn (Machine $from, Machine $to) => $to->forceFill(['disks' => [['mount' => '/', 'used' => 2 << 30, 'total' => 34 << 30]]])->save(),
         'move-test-b has 32 GB free, and everything on move-test-a takes 30 GB. Pick a machine with more disk.'],
+    // Every real filesystem comes along, a data disk under /mnt too; a separate /boot stays behind.
+    'a data disk on the source' => [fn (Machine $from, Machine $to) => $from->forceFill(['disks' => [
+        ['mount' => '/', 'used' => 30 << 30, 'total' => 80 << 30],
+        ['mount' => '/boot', 'used' => 1 << 30, 'total' => 2 << 30],
+        ['mount' => '/mnt/data', 'used' => 120 << 30, 'total' => 200 << 30],
+    ]])->save(), 'move-test-b has 157 GB free, and everything on move-test-a takes 150 GB.'],
+    // The copy lands where the receiver keeps it: room on another disk doesn't count.
+    'room only on another disk' => [fn (Machine $from, Machine $to) => $to->forceFill(['disks' => [
+        ['mount' => '/', 'used' => 3 << 30, 'total' => 20 << 30],
+        ['mount' => '/mnt/volume', 'used' => 0, 'total' => 500 << 30],
+    ]])->save(), 'move-test-b has 17 GB free, and everything on move-test-a takes 30 GB.'],
     'an older daemon' => [fn (Machine $from, Machine $to) => $from->forceFill(['daemon_version' => 'v0.1.1-pre.61'])->save(),
         'move-test-a’s daemon is too old to copy a whole machine.'],
     'an offline destination' => [fn (Machine $from, Machine $to) => $to->forceFill(['last_seen_at' => now()->subMinutes(5)])->save(),
@@ -276,9 +287,10 @@ test('a whole machine is copied while it runs, then switched over: last copy, pu
 
     $receiver = wholeJobs($to, 'clone_receiver');
     expect($receiver)->toHaveCount(1)
-        ->and($receiver[0]->command['job'])->toBe(['type' => 'clone_receiver', 'public_key' => WHOLE_PUBLIC_KEY]);
+        ->and($receiver[0]->command['job'])->toBe(['type' => 'clone_receiver', 'public_key' => WHOLE_PUBLIC_KEY])
+        ->and($receiver[0]->command['timeout_secs'])->toBe(600);
     wholeFinish($receiver[0], result: [
-        'user' => 'serveros-backups', 'host_key' => WHOLE_HOST_KEY, 'staging' => '/var/lib/serveros/clone/root',
+        'user' => 'serveros-clone', 'host_key' => WHOLE_HOST_KEY, 'staging' => '/var/lib/serveros/clone/root',
         'free_bytes' => 157 << 30, 'os' => ['id' => 'ubuntu', 'version_id' => '24.04'], 'arch' => 'x86_64',
     ]);
 
@@ -286,10 +298,12 @@ test('a whole machine is copied while it runs, then switched over: last copy, pu
     $send = wholeJobs($from, 'clone_send');
     expect($send)->toHaveCount(1)
         ->and($send[0]->command['job'])->toMatchArray([
-            'type' => 'clone_send', 'host' => '203.0.113.20', 'port' => 22, 'user' => 'serveros-backups',
+            'type' => 'clone_send', 'host' => '203.0.113.20', 'port' => 22, 'user' => 'serveros-clone',
             'host_key' => WHOLE_HOST_KEY, 'final' => false,
         ])
-        ->and($send[0]->command['job']['private_key'])->toContain('whole-private');
+        ->and($send[0]->command['job']['private_key'])->toContain('whole-private')
+        // A copy can take hours.
+        ->and($send[0]->command['timeout_secs'])->toBe(6 * 3600);
     $send[0]->forceFill(['state' => 'running', 'progress' => 42, 'phase' => 'copying'])->save();
     $shown = $this->actingAs($workspace->owner)->getJson($url.'/moves/'.MachineMove::query()->sole()->id)->json();
     expect($shown['clone'])->toMatchArray(['step' => 'sending', 'progress' => 42]);
@@ -306,13 +320,15 @@ test('a whole machine is copied while it runs, then switched over: last copy, pu
     $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/switch')->assertOk()->assertJsonPath('state', 'switching');
     $final = wholeJobs($from, 'clone_send')[1];
     expect($final->command['job']['final'])->toBeTrue()
+        ->and($final->command['timeout_secs'])->toBe(6 * 3600)
         ->and(ActivityLine::describe(Activity::query()->where('action', 'machine.move_switch')->sole(), false)['verb'])->toBe('switched over');
     wholeFinish($final, result: ['stopped' => ['docker.service', 'nginx.service', 'cron.service'], 'bytes' => 2 << 30, 'files' => 900, 'seconds' => 40]);
 
     // Then the destination puts it in place and restarts.
     $apply = wholeJobs($to, 'clone_apply');
     expect($apply)->toHaveCount(1)
-        ->and($apply[0]->command['job'])->toBe(['type' => 'clone_apply', 'reboot' => true]);
+        ->and($apply[0]->command['job'])->toBe(['type' => 'clone_apply', 'reboot' => true])
+        ->and($apply[0]->command['timeout_secs'])->toBe(30 * 60);
     wholeFinish($apply[0], result: ['files' => 412_100, 'stopped' => ['docker.service'], 'rebooting' => true]);
     $shown = $this->actingAs($workspace->owner)->getJson($url.'/moves/'.$move->id)->json();
     expect($shown['clone'])->toMatchArray(['step' => 'rebooting', 'stopped' => 3, 'lastCopy' => ['bytes' => 2 << 30, 'files' => 900]])
@@ -479,7 +495,8 @@ test('rolling back before the swap starts what the last copy stopped and stops t
         ->and($start[0]->command['job'])->toBe(['type' => 'clone_start', 'units' => ['docker.service', 'nginx.service', 'cron.service']])
         ->and($stop)->toHaveCount(1)
         ->and($stop[0]->command['job'])->toBe(['type' => 'clone_stop', 'disable' => true])
-        ->and(wholeJobs($to, 'clone_cleanup'))->toHaveCount(1);
+        ->and(wholeJobs($to, 'clone_cleanup'))->toHaveCount(1)
+        ->and(array_map(fn (DaemonJob $job) => $job->command['timeout_secs'], [$start[0], $stop[0], wholeJobs($to, 'clone_cleanup')[0]]))->toBe([300, 300, 300]);
 
     wholeFinish($start[0], result: ['started' => ['docker.service', 'nginx.service'], 'failed' => [['unit' => 'cron.service', 'error' => 'Unit cron.service not found.']]]);
     expect($move->refresh()->state)->toBe('rolling_back');
@@ -543,7 +560,7 @@ test('cancelling stops a copy on its way and clears the copy off the destination
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
     $move = MachineMove::query()->sole();
     wholeFinish(wholeJobs($to, 'clone_receiver')[0], result: [
-        'user' => 'serveros-backups', 'host_key' => WHOLE_HOST_KEY, 'free_bytes' => 157 << 30, 'os' => ['id' => 'ubuntu', 'version_id' => '24.04'], 'arch' => 'x86_64',
+        'user' => 'serveros-clone', 'host_key' => WHOLE_HOST_KEY, 'free_bytes' => 157 << 30, 'os' => ['id' => 'ubuntu', 'version_id' => '24.04'], 'arch' => 'x86_64',
     ]);
     $send = wholeJobs($from, 'clone_send')[0];
     $send->forceFill(['state' => 'running', 'acknowledged_at' => now()])->save();
@@ -574,7 +591,7 @@ test('a receiver on another OS release or with too little room stops the move be
     $move = MachineMove::query()->sole();
 
     wholeFinish(wholeJobs($to, 'clone_receiver')[0], result: [
-        'user' => 'serveros-backups', 'host_key' => WHOLE_HOST_KEY, 'free_bytes' => 10 << 30, 'os' => ['id' => 'ubuntu', 'version_id' => '24.04'], 'arch' => 'x86_64',
+        'user' => 'serveros-clone', 'host_key' => WHOLE_HOST_KEY, 'free_bytes' => 10 << 30, 'os' => ['id' => 'ubuntu', 'version_id' => '24.04'], 'arch' => 'x86_64',
     ]);
 
     expect($move->refresh())->state->toBe('failed')
@@ -619,21 +636,50 @@ test('a whole-machine move refuses to start when the destination doesn’t quali
     expect(MachineMove::query()->exists())->toBeFalse();
 });
 
-test('a send the source never finishes fails the move instead of waiting for ever', function () {
+test('a long copy isn’t given up on while it’s quiet, only once its own time is up', function () {
     [$workspace, $from, $to, $url] = wholeSetup();
     $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
     $move = MachineMove::query()->sole();
     wholeFinish(wholeJobs($to, 'clone_receiver')[0], result: [
-        'user' => 'serveros-backups', 'host_key' => WHOLE_HOST_KEY, 'free_bytes' => 157 << 30, 'os' => ['id' => 'ubuntu', 'version_id' => '24.04'], 'arch' => 'x86_64',
+        'user' => 'serveros-clone', 'host_key' => WHOLE_HOST_KEY, 'free_bytes' => 157 << 30, 'os' => ['id' => 'ubuntu', 'version_id' => '24.04'], 'arch' => 'x86_64',
     ]);
-    wholeJobs($from, 'clone_send')[0]->forceFill(['state' => 'running'])->save();
+    $send = wholeJobs($from, 'clone_send')[0];
+    $send->forceFill(['state' => 'running'])->save();
 
-    $this->travel(25)->hours();
+    // An hour without a word, and the source missed its last poll: still copying.
+    $this->travel(1)->hours();
+    Machine::query()->whereKey($to->id)->update(['last_seen_at' => now()]);
+    app(MachineMoves::class)->tick(CarbonImmutable::now());
+    expect($move->refresh()->state)->toBe('copying')
+        ->and($send->refresh()->isStale())->toBeFalse();
+
+    // Past its six hours and a margin: the move stops waiting.
+    $this->travel(5)->hours();
+    $this->travel(16)->minutes();
     Machine::query()->whereKey([$from->id, $to->id])->update(['last_seen_at' => now()]);
     app(MachineMoves::class)->tick(CarbonImmutable::now());
 
     expect($move->refresh())->state->toBe('failed')
         ->and($move->error)->toContain('move-test-a stopped reporting on the job');
+});
+
+test('the copy is sent as the account the receiver names, and a receiver that names none stops the move', function () {
+    [$workspace, $from, $to, $url] = wholeSetup();
+    $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
+    $move = MachineMove::query()->sole();
+    $said = ['host_key' => WHOLE_HOST_KEY, 'free_bytes' => 157 << 30, 'os' => ['id' => 'ubuntu', 'version_id' => '24.04'], 'arch' => 'x86_64'];
+
+    wholeFinish(wholeJobs($to, 'clone_receiver')[0], result: ['user' => 'copy-in', ...$said]);
+    expect(wholeJobs($from, 'clone_send')[0]->command['job']['user'])->toBe('copy-in');
+
+    $this->actingAs($workspace->owner)->postJson($url.'/moves/'.$move->id.'/cancel')->assertOk();
+    $this->actingAs($workspace->owner)->postJson($url.'/moves', ['to' => $to->id])->assertAccepted();
+    $again = MachineMove::query()->latest('id')->first();
+    wholeFinish(wholeJobs($to, 'clone_receiver')[1], result: $said);
+
+    expect($again->refresh())->state->toBe('failed')
+        ->and($again->error)->toBe('move-test-b didn’t say which account to send the copy to.')
+        ->and(wholeJobs($from, 'clone_send'))->toHaveCount(1);
 });
 
 test('what a whole-machine move says comes in the person’s language', function () {

@@ -15,9 +15,13 @@ use RuntimeException;
 
 /**
  * A machine has another daemon now (a move of a whole machine swapped the
- * hardware its row describes), which runs with its own settings: the
- * machine's policy and the logs it keeps to itself are sent to it. A
- * policy that can't reach it yet is sent when it next says hello.
+ * hardware its row describes): the machine's policy and the logs it keeps
+ * to itself are sent to it. The copy brings the source's daemon.toml, so
+ * the new machine's daemon mostly has them already; this covers the old
+ * machine, which now follows the "(old)" row's settings, and anything
+ * changed after the last copy. Traffic settings aren't sent: they come with
+ * the copy (the daemon's state and the web server's own config). A policy
+ * that can't reach it yet is sent when it next says hello.
  */
 class ResendMachineSettings implements ShouldQueue
 {

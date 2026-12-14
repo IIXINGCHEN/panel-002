@@ -58,6 +58,11 @@ class DaemonJob extends Model
     // there, so they're only stale once their own time is up.
     public const array LONG_KINDS = ['deploy', 'rollback', 'serverless_build'];
 
+    // Copying a whole machine (for hours, with a big file going quietly)
+    // and putting the copy in place: also stale only once their own time is
+    // up, not after the ten quiet minutes other jobs get.
+    public const array QUIET_KINDS = ['clone_send', 'clone_apply'];
+
     /** Jobs whose output is a console's: shown only to people who see the console. */
     public const array CONSOLE_KINDS = ['service_exec', 'agent_run'];
 
@@ -92,7 +97,7 @@ class DaemonJob extends Model
         if (! $this->isActive() || $this->held || $this->updated_at === null) {
             return false;
         }
-        $quiet = in_array($this->kind, self::LONG_KINDS, true)
+        $quiet = in_array($this->kind, [...self::LONG_KINDS, ...self::QUIET_KINDS], true)
             ? max(self::STALE_AFTER_MINUTES * 60, $this->timeoutSecs() + 120)
             : self::STALE_AFTER_MINUTES * 60;
 

@@ -758,6 +758,7 @@
     ":to couldn’t put the copy in place: :error Try again, or roll back to start :from’s services again.": ":to 无法将副本放到位：:error 请重试，或回滚以重新启动 :from 的服务。",
     ":to couldn’t stop everything the copy started on it: :error Stop it there yourself, or remove the machine.": ":to 无法停止副本在其上启动的所有内容：:error 请在那里自行停止，或删除这台机器。",
     ":to didn’t come back within :minutes minutes of restarting. Check it at your provider. Once it’s back, try again, or roll back to start :from’s services again.": ":to 在重启后 :minutes 分钟内没有恢复。请在你的服务商处检查它。恢复后请重试，或回滚以重新启动 :from 的服务。",
+    ":to didn’t say which account to send the copy to.": ":to 没有告知应将副本发送到哪个账户。",
     ":to didn’t say which host key it answers with.": ":to 没有告知它使用哪个主机密钥应答。",
     ":to has :free free, and everything on :from takes :used. Pick a machine with more disk.": ":to 有 :free 可用空间，而 :from 上的所有内容占用 :used。请选择磁盘更大的机器。",
     ":to has less free disk than :from uses now.": ":to 的可用磁盘空间少于 :from 当前使用的空间。",

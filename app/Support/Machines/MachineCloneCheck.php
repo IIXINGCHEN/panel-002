@@ -23,6 +23,9 @@ final class MachineCloneCheck
     /** The destination needs this much more room than the source uses. */
     public const float HEADROOM = 1.1;
 
+    /** Where the destination's receiver keeps the copy until it's put in place. */
+    private const string STAGING = '/var/lib/serveros/clone';
+
     public function __construct(private readonly DaemonJobQueue $queue) {}
 
     /**
@@ -188,20 +191,40 @@ final class MachineCloneCheck
             ? [strtolower($id), $version, strtolower($arch)] : null;
     }
 
-    /** What everything on the machine takes, across its filesystems. */
+    /**
+     * What the copy takes: the used bytes of every real filesystem on the
+     * machine, a data disk under /mnt or /media too, as all of them come
+     * along. `disks` has one entry per local filesystem and leaves out
+     * network, FUSE and pseudo mounts, which the copy leaves out as well;
+     * a separate /boot stays behind with the destination's own kernel.
+     */
     public static function used(Machine $machine): ?int
     {
         $disks = $machine->disks ?? [];
+        if ($disks === []) {
+            return null;
+        }
 
-        return $disks === [] ? null : (int) array_sum(array_column($disks, 'used'));
+        return (int) array_sum(array_map(fn (array $d) => preg_match('#^/boot(/|$)#', $d['mount']) === 1 ? 0 : $d['used'], $disks));
     }
 
-    /** What's free on the machine, across its filesystems. */
+    /**
+     * The room for the copy on the destination: what's free on the
+     * filesystem that holds its staging folder, where everything lands,
+     * whichever filesystems it came from. Other disks there don't count.
+     */
     public static function free(Machine $machine): ?int
     {
-        $disks = $machine->disks ?? [];
+        $holding = null;
+        foreach ($machine->disks ?? [] as $disk) {
+            $mount = rtrim($disk['mount'], '/');
+            if (($mount === '' || str_starts_with(self::STAGING.'/', $mount.'/'))
+                && ($holding === null || strlen($disk['mount']) > strlen($holding['mount']))) {
+                $holding = $disk;
+            }
+        }
 
-        return $disks === [] ? null : (int) array_sum(array_map(fn (array $d) => max(0, $d['total'] - $d['used']), $disks));
+        return $holding === null ? null : max(0, $holding['total'] - $holding['used']);
     }
 
     /** @param  array<string, string>  $replace */
