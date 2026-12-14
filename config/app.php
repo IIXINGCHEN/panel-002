@@ -23,6 +23,7 @@ return [
         'es' => 'Español',
         'de' => 'Deutsch',
         'hi' => 'हिन्दी',
+        'ko' => '한국어',
         'zh-CN' => '简体中文',
     ],
 

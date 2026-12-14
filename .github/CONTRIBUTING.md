@@ -90,7 +90,7 @@ Migrations have to run on SQLite, PostgreSQL and MySQL. Tests never touch your o
 
 ## Translations
 
-The panel speaks English, Spanish, German, Hindi and Simplified Chinese. Every other language lives in `lang/{code}.json`, keyed by the English text, and [lang/README.md](../lang/README.md) says how to add a string. Run `composer lang:sort` after adding one, and `composer lang:merge` if those files conflict when you merge `main`. Fixes to the translations are welcome as small pull requests.
+The panel speaks English, Spanish, German, Hindi, Korean and Simplified Chinese. Every other language lives in `lang/{code}.json`, keyed by the English text, and [lang/README.md](../lang/README.md) says how to add a string. Run `composer lang:sort` after adding one, and `composer lang:merge` if those files conflict when you merge `main`. Fixes to the translations are welcome as small pull requests.
 
 ## The daemon
 
