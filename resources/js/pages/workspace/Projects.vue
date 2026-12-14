@@ -1010,7 +1010,14 @@ const countLabel = computed(() => {
                     </DashTd>
                     <DashTd>
                         <template v-if="row.env.stack.length">
-                            <LogoStack :names="stackLogos(row.env)" />
+                            <LogoStack
+                                :names="stackLogos(row.env)"
+                                :titles="
+                                    row.env.stack.map(
+                                        (item) => item.label || item.name,
+                                    )
+                                "
+                            />
                             <span
                                 class="truncate font-medium tracking-[-0.01em]"
                                 >{{ stackText(row.env) }}</span

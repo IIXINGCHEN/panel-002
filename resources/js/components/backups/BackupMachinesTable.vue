@@ -507,7 +507,13 @@ const machineHref = (id: number) => workspacePath(`/machines/${id}`);
                 </DashTd>
 
                 <DashTd class="[&>div]:max-w-[140px]">
-                    <LogoStack :names="serviceNames(machine)" :max="2" />
+                    <LogoStack
+                        :names="serviceNames(machine)"
+                        :titles="
+                            machine.serviceList.map((service) => service.name)
+                        "
+                        :max="2"
+                    />
                     <span
                         class="font-medium tracking-[-0.01em]"
                         :class="{ 'text-fg-faint': !machine.services }"

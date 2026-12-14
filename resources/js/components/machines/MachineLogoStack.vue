@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
+import IconTip from '@/components/workspace/IconTip.vue';
 
-type Logo = { key: string; name: string; src?: string | null };
+/** `name` is what picks the logo; `title` is the service's own name, shown on hover. */
+type Logo = { key: string; name: string; title?: string; src?: string | null };
 
 const { logos, max = 2 } = defineProps<{ logos: Logo[]; max?: number }>();
 
@@ -13,15 +15,24 @@ const more = computed(() => Math.max(0, logos.length - max));
 <template>
     <span v-if="logos.length" class="flex items-center gap-1.5">
         <span class="flex shrink-0 items-center">
-            <span
+            <IconTip
                 v-for="(logo, index) in shown"
                 :key="logo.key"
-                class="flex size-5 shrink-0 items-center justify-center overflow-clip rounded-full border-[1.5px] border-surface-main bg-[#f0f0f0] not-last:-mr-[5px] dark:bg-[#202020]"
-                :style="{ zIndex: shown.length - index }"
-                :title="logo.name"
+                :label="logo.title ?? logo.name"
+                side="top"
             >
-                <BrandLogo :name="logo.name" :src="logo.src" :size="12" />
-            </span>
+                <span
+                    class="flex size-5 shrink-0 items-center justify-center overflow-clip rounded-full border-[1.5px] border-surface-main bg-[#f0f0f0] not-last:-mr-[5px] dark:bg-[#202020]"
+                    :style="{ zIndex: shown.length - index }"
+                >
+                    <BrandLogo
+                        :name="logo.name"
+                        :src="logo.src"
+                        :size="12"
+                        :titled="false"
+                    />
+                </span>
+            </IconTip>
         </span>
         <span v-if="more" class="text-[12px]/4 text-fg-muted tabular-nums"
             >+{{ more }}</span

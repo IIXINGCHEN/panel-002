@@ -608,6 +608,9 @@ function logosOf(machine: Machine) {
             name: [service.label, service.app, service.name, service.found]
                 .filter(Boolean)
                 .join(' '),
+            // As the home page names it: what someone called it, the app, what was found, then the unit.
+            title:
+                service.label || service.app || service.found || service.name,
             src: service.icon,
         }));
 }

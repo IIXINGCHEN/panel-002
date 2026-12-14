@@ -8,11 +8,14 @@ const {
     src,
     size = 16,
     fallback = true,
+    titled = true,
 } = defineProps<{
     name?: string | null;
     src?: string | null;
     size?: number;
     fallback?: boolean;
+    /** Off where what's around the logo names it (a service's own name), so the brand's title doesn't cover that on hover. */
+    titled?: boolean;
 }>();
 
 const logo = computed(() => (src ? null : brandMark(name)));
@@ -30,7 +33,7 @@ const logo = computed(() => (src ? null : brandMark(name)));
         v-else-if="logo?.kind === 'svg'"
         class="inline-flex shrink-0 [&>svg]:size-full"
         :style="{ width: `${size}px`, height: `${size}px` }"
-        :title="logo.title"
+        :title="titled ? logo.title : undefined"
         aria-hidden="true"
         v-html="logo.svg"
     />
@@ -47,7 +50,7 @@ const logo = computed(() => (src ? null : brandMark(name)));
         }"
         aria-hidden="true"
     >
-        <title>{{ logo.title }}</title>
+        <title v-if="titled">{{ logo.title }}</title>
         <path :d="logo.path" />
     </svg>
     <FilledIcon

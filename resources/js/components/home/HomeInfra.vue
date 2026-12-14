@@ -3,6 +3,7 @@ import { Link, router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
+import IconTip from '@/components/workspace/IconTip.vue';
 import { timeAgo } from '@/lib/timeAgo';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import machinesRoutes from '@/routes/workspace/machines';
@@ -202,19 +203,26 @@ const grid =
                         v-if="machine.services.length"
                         class="flex shrink-0 items-center"
                     >
-                        <span
+                        <IconTip
                             v-for="(service, index) in machine.services"
                             :key="service.key"
-                            class="flex size-6 shrink-0 items-center justify-center overflow-clip rounded-full border-[1.5px] border-surface-card bg-surface-tile not-last:-mr-1.5"
-                            :style="{ zIndex: machine.services.length - index }"
-                            :title="service.name"
+                            :label="service.name"
+                            side="top"
                         >
-                            <BrandLogo
-                                :name="service.logo"
-                                :src="service.icon"
-                                :size="13"
-                            />
-                        </span>
+                            <span
+                                class="flex size-6 shrink-0 items-center justify-center overflow-clip rounded-full border-[1.5px] border-surface-card bg-surface-tile not-last:-mr-1.5"
+                                :style="{
+                                    zIndex: machine.services.length - index,
+                                }"
+                            >
+                                <BrandLogo
+                                    :name="service.logo"
+                                    :src="service.icon"
+                                    :size="13"
+                                    :titled="false"
+                                />
+                            </span>
+                        </IconTip>
                     </span>
                     <span class="min-w-0 truncate text-[12.5px]/4">
                         <span
