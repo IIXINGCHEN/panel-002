@@ -12,6 +12,9 @@ use App\Models\Workspace;
 use App\Support\Deploys\DeployFailure;
 use App\Support\Integrations\Aws\AwsRegions;
 use App\Support\Integrations\Capability;
+use App\Support\Integrations\Cloudflare\CloudflareDns;
+use App\Support\Integrations\Cloudflare\CloudflareProvider;
+use App\Support\Integrations\IntegrationFailed;
 use App\Support\Serverless\Targets\AwsTarget;
 
 /** Serverless apps, their deploys and domains, as the pages show them. */
@@ -115,9 +118,49 @@ final class ServerlessProps
             'hostname' => $domain->hostname,
             'state' => $domain->state,
             'records' => $domain->records ?? [],
+            // What ServerOS did about each record in a connected Cloudflare zone.
+            'dns' => array_map(fn (array $entry) => [
+                'type' => $entry['type'], 'name' => $entry['name'], 'zone' => $entry['zone'],
+                'status' => $entry['status'], 'created' => $entry['created'], 'error' => $entry['error'],
+            ], $domain->dns ?? []),
             'error' => $domain->error,
             'checkedAt' => $domain->checked_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * The Cloudflare domains a custom domain can be picked from: the zones in
+     * the app's own account for a Worker (a Workers custom domain has to be in
+     * one), or in every connected Cloudflare account for an app on AWS. Only
+     * zones that are live. Null when there's no Cloudflare account to ask.
+     *
+     * @return array{zones: list<array{name: string, account: string}>, error: string|null}|null
+     */
+    public static function zones(ServerlessApp $app): ?array
+    {
+        $accounts = $app->provider === ServerlessApp::CLOUDFLARE
+            ? collect([$app->integration])->filter(fn (?Integration $i) => $i?->provider === CloudflareDns::PROVIDER)
+            : app(CloudflareDns::class)->accounts($app->workspace_id);
+        if ($accounts->isEmpty()) {
+            return null;
+        }
+
+        $zones = [];
+        $error = null;
+        foreach ($accounts as $integration) {
+            try {
+                foreach (app(CloudflareProvider::class)->zones($integration) as $zone) {
+                    if ($zone['status'] === 'active') {
+                        $zones[$zone['name']] ??= ['name' => $zone['name'], 'account' => $integration->label];
+                    }
+                }
+            } catch (IntegrationFailed $e) {
+                $error ??= $e->getMessage();
+            }
+        }
+        ksort($zones);
+
+        return ['zones' => array_values($zones), 'error' => $zones === [] ? $error : null];
     }
 
     /**

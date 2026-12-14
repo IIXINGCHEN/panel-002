@@ -4,7 +4,9 @@ namespace App\Jobs\Serverless;
 
 use App\Models\Activity;
 use App\Models\ServerlessApp;
+use App\Models\ServerlessDomain;
 use App\Support\Serverless\ServerlessDeploys;
+use App\Support\Serverless\ServerlessDns;
 use App\Support\Serverless\ServerlessFailed;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -58,6 +60,10 @@ class RemoveServerlessApp implements ShouldQueue
 
                 return;
             }
+        }
+        if ($this->atProvider) {
+            // The DNS records ServerOS put in Cloudflare for its domains point at what's just gone.
+            $app->domains()->get()->each(fn (ServerlessDomain $domain) => app(ServerlessDns::class)->forget($domain));
         }
         Activity::system($app->workspace_id, 'serverless.removed', $app->name, null, ['app' => $app->slug]);
         $app->delete();

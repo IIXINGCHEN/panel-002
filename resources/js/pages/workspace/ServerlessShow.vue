@@ -41,6 +41,7 @@ import type {
     Deployment,
     Domain,
     ServerlessApp,
+    ZoneChoices,
 } from '@/components/serverless/serverless';
 import {
     Dialog,
@@ -66,6 +67,8 @@ const props = defineProps<{
     app: ServerlessApp;
     deployments: Deployment[];
     domains: Domain[];
+    /** Asked for by the Domains tab. */
+    zones?: ZoneChoices | null;
     canManage: boolean;
     accounts: Account[];
     builders: Builder[];
@@ -729,6 +732,7 @@ onBeforeUnmount(() => {
                 :workspace-slug="workspace.slug"
                 :app="app"
                 :domains="domains"
+                :zones="zones"
                 :can-manage="canManage"
                 :now="now"
             />
@@ -819,6 +823,29 @@ onBeforeUnmount(() => {
                             )
                         }}
                     </p>
+                </DashTray>
+
+                <DashTray
+                    v-if="canManage"
+                    icon="box"
+                    :title="$t('Remove app')"
+                    panel-class="flex flex-col items-start gap-3 px-[18px] py-3"
+                >
+                    <p class="text-[12.5px]/[18px] text-fg-tertiary">
+                        {{
+                            $t(
+                                'Takes it out of ServerOS, with its deploys and domains. You choose whether what it made at :provider goes too.',
+                                { provider: providerName(app.provider) },
+                            )
+                        }}
+                    </p>
+                    <DashButton
+                        variant="danger"
+                        size="sm"
+                        :label="$t('Remove app')"
+                        :disabled="app.removing && !app.error"
+                        @click="removeOpen = true"
+                    />
                 </DashTray>
 
                 <DashTray

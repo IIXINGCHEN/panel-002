@@ -87,13 +87,30 @@ export type DnsRecord = {
     purpose: string;
 };
 
+/** What ServerOS did about one of a domain's records in a connected Cloudflare zone. */
+export type DomainDns = {
+    type: string;
+    name: string;
+    zone: string;
+    status: 'set' | 'clash' | 'failed';
+    created: boolean;
+    error: string | null;
+};
+
 export type Domain = {
     id: number;
     hostname: string;
     state: 'pending' | 'active' | 'failed';
     records: DnsRecord[];
+    dns: DomainDns[];
     error: string | null;
     checkedAt: string | null;
+};
+
+/** The Cloudflare domains a custom domain can be picked from (ServerlessProps::zones). */
+export type ZoneChoices = {
+    zones: { name: string; account: string }[];
+    error: string | null;
 };
 
 export type Account = {

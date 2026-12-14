@@ -9,6 +9,7 @@ use App\Support\Integrations\Aws\AwsRegions;
 use App\Support\Serverless\Aws\AwsApi;
 use App\Support\Serverless\Aws\CloudFrontConfig;
 use App\Support\Serverless\Aws\S3PostPolicy;
+use App\Support\Serverless\ServerlessDns;
 use App\Support\Serverless\ServerlessFailed;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
@@ -88,6 +89,8 @@ abstract class AwsTarget implements Target
                 ]));
             }
             $each->forceFill(['records' => $records, 'checked_at' => now()])->save();
+            // A name in a connected Cloudflare zone gets its records put in for it.
+            app(ServerlessDns::class)->sync($each, $app->workspace_id);
         }
 
         if (in_array($status, ['FAILED', 'VALIDATION_TIMED_OUT', 'REVOKED', 'EXPIRED'], true)) {
@@ -121,6 +124,8 @@ abstract class AwsTarget implements Target
 
     public function removeDomain(ServerlessApp $app, ServerlessDomain $domain): void
     {
+        app(ServerlessDns::class)->forget($domain);
+
         $left = $app->domains()->whereKeyNot($domain->id)->where('state', '!=', ServerlessDomain::FAILED)->orderBy('id')->get();
         $active = self::hostnames($left->where('state', ServerlessDomain::ACTIVE));
         $api = $this->api($app);

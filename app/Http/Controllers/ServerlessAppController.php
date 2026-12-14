@@ -72,6 +72,8 @@ class ServerlessAppController extends Controller
             'deployments' => $app->deployments()->with('user:id,name')->latest('id')->limit(30)->get()
                 ->map(fn (ServerlessDeployment $d) => ServerlessProps::deployment($d, $app))->values(),
             'domains' => $app->domains()->orderBy('id')->get()->map(fn (ServerlessDomain $d) => ServerlessProps::domain($d))->values(),
+            // Asked for by the Domains tab: listing the zones calls Cloudflare.
+            'zones' => Inertia::optional(fn () => $canManage ? ServerlessProps::zones($app) : null),
             'canManage' => $canManage,
             ...ServerlessProps::choices($workspace),
         ]);
