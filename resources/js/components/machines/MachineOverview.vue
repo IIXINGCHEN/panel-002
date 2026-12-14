@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
-import { Link, router } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import { Check } from '@lucide/vue';
 import { computed } from 'vue';
 import type {
@@ -44,9 +44,7 @@ import type { MachineTailnet } from '@/components/integrations/tailscale';
 import OperationSteps from '@/components/integrations/OperationSteps.vue';
 import { operationActive } from '@/components/integrations/useOperation';
 import type { ServerAction } from '@/components/machines/server/MachineServerActions.vue';
-import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
-import workspaceRoutes from '@/routes/workspace';
 import integrationRoutes from '@/routes/workspace/integrations';
 import activityRoutes from '@/routes/workspace/activity';
 import logsRoutes from '@/routes/workspace/logs';
@@ -656,39 +654,6 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
         ? [{ key: 'snapshots' as const, label: trans('Snapshots') }]
         : []),
 ]);
-
-function resize(): void {
-    if (props.cloudServer?.can.includes('resize')) {
-        emit('server', 'resize');
-
-        return;
-    }
-    if (props.cloudServer) {
-        toast.info(
-            trans('ServerOS can’t resize this :provider server.', {
-                provider: props.cloudServer.integration.name,
-            }),
-        );
-
-        return;
-    }
-    toast.info(
-        trans(
-            'Connect its cloud account in Integrations to resize it from here.',
-        ),
-        {
-            action: {
-                label: trans('Open Integrations'),
-                onClick: () =>
-                    router.visit(
-                        onWorkspace(
-                            workspaceRoutes.integrations(props.workspaceSlug),
-                        ).url,
-                    ),
-            },
-        },
-    );
-}
 </script>
 
 <template>
@@ -1158,9 +1123,10 @@ function resize(): void {
                         {{ $t('Usage') }}
                     </h2>
                     <button
+                        v-if="cloudServer?.can.includes('resize')"
                         type="button"
                         class="flex h-[26px] cursor-pointer items-center gap-1 rounded-[7px] border-[0.5px] border-edge-control bg-surface-control pr-[7px] pl-[9px] text-[12px]/4 font-medium text-fg-secondary hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
-                        @click="resize"
+                        @click="emit('server', 'resize')"
                     >
                         {{ $t('Resize') }}
                         <FilledIcon
