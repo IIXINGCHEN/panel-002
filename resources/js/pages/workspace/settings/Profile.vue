@@ -32,6 +32,8 @@ import { send } from '@/routes/verification';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
 import SettingsRow from '@/components/workspace/SettingsRow.vue';
 import Tile from '@/components/workspace/Tile.vue';
+import PhoneNotificationTest from '@/components/workspace/settings/PhoneNotificationTest.vue';
+import type { PhoneNotification } from '@/native/bridge';
 import ToggleSwitch from '@/components/workspace/ToggleSwitch.vue';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import settingsRoutes from '@/routes/workspace/settings';
@@ -45,6 +47,8 @@ const props = defineProps<{
         weeklySummary: boolean;
         getsAlerts: boolean;
     };
+    /** Sample phone alerts, with the phone layout on (SERVEROS_MOBILE). */
+    pushTests?: { key: string; message: PhoneNotification }[] | null;
     deleteAccount: {
         hasPassword: boolean;
         email: string;
@@ -301,6 +305,8 @@ function saveBlurIps(on: boolean): void {
             </div>
         </div>
     </Tile>
+
+    <PhoneNotificationTest v-if="pushTests?.length" :tests="pushTests" />
 
     <Tile
         id="delete-account"

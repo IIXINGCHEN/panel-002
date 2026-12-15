@@ -1,0 +1,10 @@
+// Copy to Local.xcconfig (not committed) and fill in.
+//
+// SERVEROS_TEAM: your team id. A free Apple ID works for your own phone: sign in under
+// Xcode > Settings > Accounts, and the id shows under the Personal Team.
+// SERVEROS_BUNDLE_ID: keep a preview id of your own, so a free team doesn't claim the store's.
+// SERVEROS_DEFAULT_PANEL: the panel the first-run screen suggests.
+
+SERVEROS_TEAM = ABCDE12345
+SERVEROS_BUNDLE_ID = com.serveros.app.preview
+SERVEROS_DEFAULT_PANEL = http:/$()/192.168.0.10:8077

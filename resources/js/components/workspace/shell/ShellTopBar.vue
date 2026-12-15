@@ -10,6 +10,7 @@ import AccountMenu from '@/components/workspace/AccountMenu.vue';
 import IconTip from '@/components/workspace/IconTip.vue';
 import WorkspaceMenu from '@/components/workspace/WorkspaceMenu.vue';
 import { useCommandPalette } from '@/composables/useCommandPalette';
+import { useMobileLayout } from '@/composables/useMobileLayout';
 import { useShellRail } from '@/composables/useShellRail';
 
 const { collapsed = false } = defineProps<{ collapsed?: boolean }>();
@@ -19,6 +20,8 @@ const emit = defineEmits<{ menu: []; toggle: [] }>();
 const page = usePage();
 const palette = useCommandPalette();
 const rail = useShellRail();
+// In the phone layout the tab bar replaces the menu button, and the bar pads itself clear of the notch.
+const phone = useMobileLayout();
 const discord = computed(
     () =>
         (page.props.brand as { discord?: string | null } | undefined)
@@ -36,12 +39,16 @@ const iconButton =
 <template>
     <header
         class="relative z-10 grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 pr-2 pl-3 font-ui max-md:grid-cols-[1fr_auto]"
+        :class="{
+            'max-md:h-[calc(3rem+env(safe-area-inset-top))] max-md:pt-[env(safe-area-inset-top)]':
+                phone,
+        }"
     >
         <div class="flex min-w-0 items-center gap-1">
             <button
                 type="button"
                 class="lg:hidden"
-                :class="iconButton"
+                :class="[iconButton, { 'max-md:hidden': phone }]"
                 :aria-label="$t('Open navigation')"
                 @click="emit('menu')"
             >

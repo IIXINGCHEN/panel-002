@@ -26,6 +26,11 @@ return [
     // true, false, or "staff": only the panel's admins, to try moves on real machines first.
     'moves' => env('SERVEROS_MOVES', false),
 
+    // The new dashboard's phone layout (tab bar, phone header, pull to refresh, the offline
+    // bar), the groundwork for the iOS and Android apps. Off unless SERVEROS_MOBILE is set:
+    // true, false, or "staff" for the panel's admins only, to try it on real phones first.
+    'mobile' => env('SERVEROS_MOBILE', false),
+
     // Self-hosted behind a Cloudflare Tunnel (SERVEROS_TUNNEL=cloudflare):
     // cloudflared hands the panel plain HTTP from inside the server, so the
     // visitor's address comes from Cloudflare's headers.

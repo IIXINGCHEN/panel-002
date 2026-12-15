@@ -1,0 +1,232 @@
+import SwiftUI
+import WebKit
+
+/// Load state for the panel's web view: whether the first page is in, and why it failed if it did.
+@MainActor
+final class PanelWebState: ObservableObject {
+    let panel: URL
+    @Published var loaded = false
+    @Published var failure: String?
+    weak var webView: WKWebView?
+
+    init(panel: URL) {
+        self.panel = panel
+    }
+
+    func open(_ page: URL) {
+        webView?.load(URLRequest(url: page))
+    }
+
+    func retry() {
+        failure = nil
+        guard let web = webView else {
+            return
+        }
+        if web.url == nil {
+            web.load(URLRequest(url: panel))
+        } else {
+            web.reload()
+        }
+    }
+}
+
+/// The panel in a WKWebView, edge to edge: the panel's phone layout pads itself for the notch
+/// and the home indicator. Swipe from the edge to go back, as in Safari.
+struct PanelWebView: UIViewRepresentable {
+    @ObservedObject var state: PanelWebState
+    var onPage: (URL) -> Void
+
+    func makeCoordinator() -> PanelWebCoordinator {
+        PanelWebCoordinator(state: state, onPage: onPage)
+    }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        config.applicationNameForUserAgent = "ServerOSApp/\(Bundle.main.shortVersion)"
+        config.allowsInlineMediaPlayback = true
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.userContentController.add(context.coordinator, contentWorld: .page, name: Bridge.name)
+
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.isOpaque = false
+        web.backgroundColor = Brand.uiNavy
+        web.scrollView.backgroundColor = .clear
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        // The panel's pages scroll inside themselves; the page as a whole shouldn't rubber-band.
+        web.scrollView.bounces = false
+        web.allowsBackForwardNavigationGestures = true
+        web.allowsLinkPreview = false
+        #if DEBUG
+        // Safari > Develop on the Mac can inspect it.
+        web.isInspectable = true
+        #endif
+        web.navigationDelegate = context.coordinator
+        web.uiDelegate = context.coordinator
+        context.coordinator.watch(web)
+
+        state.webView = web
+        web.load(URLRequest(url: state.panel))
+
+        return web
+    }
+
+    func updateUIView(_ web: WKWebView, context: Context) {}
+
+    static func dismantleUIView(_ web: WKWebView, coordinator: PanelWebCoordinator) {
+        web.configuration.userContentController.removeScriptMessageHandler(forName: Bridge.name, contentWorld: .page)
+    }
+}
+
+@MainActor
+final class PanelWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
+    private let state: PanelWebState
+    private let onPage: (URL) -> Void
+    private var urlWatch: NSKeyValueObservation?
+    private var downloads: [ObjectIdentifier: URL] = [:]
+
+    init(state: PanelWebState, onPage: @escaping (URL) -> Void) {
+        self.state = state
+        self.onPage = onPage
+    }
+
+    /// Inertia changes pages without a reload, so the URL is watched rather than page loads.
+    func watch(_ web: WKWebView) {
+        urlWatch = web.observe(\.url, options: [.new]) { [weak self] web, _ in
+            Task { @MainActor in
+                if let url = web.url {
+                    self?.onPage(url)
+                }
+            }
+        }
+    }
+
+    // MARK: The bridge
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard Bridge.accepts(message, from: state.panel) else {
+            return
+        }
+        Bridge.handle(message, panel: state.panel)
+    }
+
+    // MARK: Where pages may go
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        if action.shouldPerformDownload {
+            return .download
+        }
+        guard let url = action.request.url, let scheme = url.scheme?.lowercased() else {
+            return .cancel
+        }
+        if ["about", "blob", "data"].contains(scheme) {
+            return .allow
+        }
+
+        // Frames inside the panel load as they would in a browser; they never get the bridge.
+        if let frame = action.targetFrame, !frame.isMainFrame {
+            return .allow
+        }
+
+        if PanelAddress.sameOrigin(url, state.panel) {
+            if action.targetFrame == nil {
+                // A link meant for a new tab, on the panel itself: open it here.
+                webView.load(action.request)
+                return .cancel
+            }
+            return .allow
+        }
+
+        // Anywhere else opens outside the panel, without the bridge.
+        Outside.open(url)
+        return .cancel
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        response.canShowMIMEType ? .allow : .download
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url {
+            if PanelAddress.sameOrigin(url, state.panel) {
+                webView.load(action.request)
+            } else {
+                Outside.open(url)
+            }
+        }
+
+        return nil
+    }
+
+    // MARK: Loading
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        state.loaded = true
+        state.failure = nil
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        failed(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        failed(error)
+    }
+
+    private func failed(_ error: Error) {
+        let error = error as NSError
+        // A load we cancelled ourselves (a link sent outside) or one that became a download.
+        if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled {
+            return
+        }
+        if error.domain == "WebKitErrorDomain" && error.code == 102 {
+            return
+        }
+        state.failure = error.localizedDescription
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // iOS reclaimed the page's memory in the background: load it again behind the scenes.
+        webView.reload()
+    }
+
+    // MARK: The panel's alert and confirm dialogs, as native alerts
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
+        await Outside.alert(message)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
+        await Outside.confirm(message)
+    }
+
+    // MARK: Downloads, handed to the share sheet
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent(suggestedFilename.isEmpty ? "download" : suggestedFilename)
+        downloads[ObjectIdentifier(download)] = file
+
+        return file
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let file = downloads.removeValue(forKey: ObjectIdentifier(download)) else {
+            return
+        }
+        Outside.share(file)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        downloads.removeValue(forKey: ObjectIdentifier(download))
+    }
+}

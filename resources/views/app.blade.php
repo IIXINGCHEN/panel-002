@@ -1,10 +1,26 @@
 <!DOCTYPE html>
 @php($themeAppearance = preg_match('/--theme-appearance\s*:\s*(dark|light)\b/i', (string) ($page['props']['workspaceTheme']['css'] ?? ''), $themeMode) ? strtolower($themeMode[1]) : null)
 @php($dashNew = str_starts_with($page['component'] ?? '', 'workspace/') && data_get($page, 'props.auth.user.dashboard_design') === 'new')
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => $themeAppearance !== null ? $themeAppearance === 'dark' : ($appearance ?? 'system') == 'dark', 'dash-new' => $dashNew]) @if ($themeAppearance) data-theme-appearance="{{ $themeAppearance }}" @endif>
+@php($mobileLayout = $dashNew && data_get($page, 'props.mobileLayout') === true)
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => $themeAppearance !== null ? $themeAppearance === 'dark' : ($appearance ?? 'system') == 'dark', 'dash-new' => $dashNew, 'mobile-ui' => $mobileLayout]) @if ($themeAppearance) data-theme-appearance="{{ $themeAppearance }}" @endif>
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        {{-- The phone layout draws under the notch and the home indicator and pads itself with the
+             safe-area insets, which iOS only reports with viewport-fit=cover. --}}
+        <meta name="viewport" content="width=device-width, initial-scale=1{{ $mobileLayout ? ', viewport-fit=cover' : '' }}">
+        @if ($mobileLayout)
+            {{-- Added to the Home Screen, it opens full screen like an app, under the system status bar. --}}
+            <meta name="mobile-web-app-capable" content="yes">
+            <meta name="apple-mobile-web-app-capable" content="yes">
+            <meta name="apple-mobile-web-app-title" content="{{ config('app.name') }}">
+            @php($groundMode = $themeAppearance ?? (in_array($appearance ?? 'system', ['light', 'dark'], true) ? $appearance : null))
+            @if ($groundMode !== null)
+                <meta name="theme-color" content="{{ $groundMode === 'dark' ? '#0e0d14' : '#f4f4f8' }}">
+            @else
+                <meta name="theme-color" content="#f4f4f8" media="(prefers-color-scheme: light)">
+                <meta name="theme-color" content="#0e0d14" media="(prefers-color-scheme: dark)">
+            @endif
+        @endif
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <script>

@@ -49,6 +49,8 @@ declare module '@inertiajs/core' {
             workspaceAccess: WorkspaceAccess | null;
             workspaceBase?: string | null;
             sidebarOpen: boolean;
+            /** The new dashboard's phone layout (SERVEROS_MOBILE). */
+            mobileLayout?: boolean;
             [key: string]: unknown;
         };
     }

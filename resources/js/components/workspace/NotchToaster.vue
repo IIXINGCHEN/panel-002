@@ -294,7 +294,10 @@ onBeforeUnmount(() => {
     .notch-dock {
         top: auto;
         bottom: 0;
-        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+        /* --mobile-tabbar: the phone layout's tab bar, when it's showing. */
+        padding-bottom: calc(
+            env(safe-area-inset-bottom, 0px) + 16px + var(--mobile-tabbar, 0px)
+        );
     }
 
     .notch {

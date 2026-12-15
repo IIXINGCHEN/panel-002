@@ -30,10 +30,17 @@ import PaneledSidebar from '@/components/workspace/shell/PaneledSidebar.vue';
 import ShellPixels from '@/components/workspace/shell/ShellPixels.vue';
 import ShellRail from '@/components/workspace/shell/ShellRail.vue';
 import ShellTopBar from '@/components/workspace/shell/ShellTopBar.vue';
+import ConnectionBar from '@/components/workspace/shell/mobile/ConnectionBar.vue';
+import MobileMoreSheet from '@/components/workspace/shell/mobile/MobileMoreSheet.vue';
+import MobileTabBar from '@/components/workspace/shell/mobile/MobileTabBar.vue';
+import PullIndicator from '@/components/workspace/shell/mobile/PullIndicator.vue';
+import { usePullToRefresh } from '@/components/workspace/shell/mobile/usePullToRefresh';
 import ThemeDraftBar from '@/components/workspace/ThemeDraftBar.vue';
 import { useAssistant } from '@/composables/useAssistant';
 import { useCommandPalette } from '@/composables/useCommandPalette';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
+import { useKeyboardInset } from '@/composables/useKeyboardInset';
+import { useMobileLayout } from '@/composables/useMobileLayout';
 import { useShellRail } from '@/composables/useShellRail';
 import { useDashShell } from '@/composables/useDashShell';
 import { useWorkspaceSwitch } from '@/composables/useWorkspaceSwitch';
@@ -75,6 +82,25 @@ const { switchingTo } = useWorkspaceSwitch();
 const { loading: pageLoading, shape: pageShape } = usePageLoading();
 const { open: searching } = useCommandPalette();
 const mobileOpen = ref(false);
+
+// The phone layout (SERVEROS_MOBILE), under 768px: a tab bar with More for the rest of the
+// sidebar, pull to refresh on the page, and a line when the panel can't be reached.
+const phone = useMobileLayout();
+const moreOpen = ref(false);
+const scroller = useTemplateRef<HTMLElement>('scroller');
+const {
+    distance: pullDistance,
+    refreshing: pullRefreshing,
+    dragging: pullDragging,
+} = usePullToRefresh(scroller, phone);
+useKeyboardInset(phone);
+
+// On <html>, so dialogs, which open outside the layout, turn into bottom sheets too (app.css).
+watch(
+    phone,
+    (on) => document.documentElement.classList.toggle('mobile-ui', on),
+    { immediate: true },
+);
 
 // A task's own page keeps the agents sidebar (its other tasks, like threads). The Agents
 // overview is a page of the workspace like any other, on the workspace's sidebar.
@@ -153,6 +179,7 @@ watch(assistantOpen, (open) => {
     if (open) {
         assistantLoaded.value = true;
         mobileOpen.value = false;
+        moreOpen.value = false;
         cancelAssistantFocus = focusWhenReady(
             () => assistantPanel.value ?? assistantSheet.value,
             220,
@@ -164,6 +191,7 @@ watch(searching, (open) => {
     if (open) {
         paletteLoaded.value = true;
         mobileOpen.value = false;
+        moreOpen.value = false;
     }
 });
 
@@ -190,6 +218,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
     cancelAssistantFocus?.();
     markDesign(false);
+    document.documentElement.classList.remove('mobile-ui');
     window.removeEventListener('keydown', onShortcut);
     desktopQuery?.removeEventListener('change', syncDesktop);
 });
@@ -198,6 +227,7 @@ watch(
     () => page.url,
     () => {
         mobileOpen.value = false;
+        moreOpen.value = false;
     },
 );
 </script>
@@ -205,6 +235,15 @@ watch(
 <template>
     <div
         class="ds-root flex h-dvh flex-col overflow-hidden"
+        :style="
+            phone
+                ? {
+                      paddingLeft: 'env(safe-area-inset-left)',
+                      paddingRight: 'env(safe-area-inset-right)',
+                      '--mobile-tabbar': '56px',
+                  }
+                : undefined
+        "
         :class="
             paneled
                 ? 'bg-surface-ground'
@@ -321,6 +360,12 @@ watch(
                         data-theme-part="main"
                         class="relative isolate flex min-h-0 min-w-0 grow flex-col overflow-hidden"
                     >
+                        <ConnectionBar v-if="phone" />
+                        <PullIndicator
+                            v-if="phone"
+                            :distance="pullDistance"
+                            :refreshing="pullRefreshing"
+                        />
                         <div
                             class="assistant-page-glow pointer-events-none absolute inset-0 z-20 rounded-[inherit]"
                             :class="{
@@ -337,7 +382,19 @@ watch(
                             aria-hidden="true"
                         />
                         <div
+                            ref="scroller"
                             class="min-h-0 grow overflow-y-auto overscroll-contain"
+                            :class="{
+                                'transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none':
+                                    !pullDragging,
+                            }"
+                            :style="
+                                pullDistance
+                                    ? {
+                                          transform: `translateY(${pullDistance}px)`,
+                                      }
+                                    : undefined
+                            "
                         >
                             <WorkspacePageSkeleton v-if="switchingTo" />
                             <slot v-else />
@@ -404,6 +461,13 @@ watch(
                     class="max-lg:hidden"
                 />
             </div>
+
+            <MobileTabBar
+                v-if="phone"
+                :more-open="moreOpen"
+                @more="moreOpen = true"
+            />
+            <MobileMoreSheet v-if="phone" v-model:open="moreOpen" />
 
             <Sheet v-model:open="mobileOpen">
                 <SheetContent

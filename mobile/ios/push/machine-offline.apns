@@ -1,0 +1,14 @@
+{
+    "Simulator Target Bundle": "com.serveros.app.preview",
+    "aps": {
+        "alert": {
+            "title": "Machine offline",
+            "body": "web-01 in Acme stopped reporting 5 minutes ago."
+        },
+        "sound": "default",
+        "badge": 1,
+        "thread-id": "machine:1",
+        "category": "alert"
+    },
+    "path": "/acme/machines/1"
+}

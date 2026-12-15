@@ -1,0 +1,7 @@
+// Settings every build shares. Your own signing team, bundle id and dev panel go in
+// Local.xcconfig, which isn't committed (copy Local.example.xcconfig to start).
+// In xcconfig files "//" starts a comment, so URLs are written as http:/$()/host.
+
+SERVEROS_BUNDLE_ID = com.serveros.app
+SERVEROS_TEAM =
+SERVEROS_DEFAULT_PANEL = https:/$()/cloud.serveros.com

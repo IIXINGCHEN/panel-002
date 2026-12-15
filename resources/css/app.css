@@ -4378,3 +4378,75 @@ html:has(.au) body {
     font-weight: 400;
     color: var(--au-soft);
 }
+
+/* The phone layout (html.mobile-ui, SERVEROS_MOBILE). Under 768px every dialog is a bottom sheet:
+   full width, rising from the bottom edge, sitting on the keyboard when one is open
+   (--keyboard-inset, set by useKeyboardInset), with a handle to drag it closed (DialogContent.vue).
+   The handle stays at the top while a long sheet scrolls under it. */
+[data-slot='dialog-grab'] {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    html.mobile-ui [data-slot='dialog-content'] {
+        top: auto !important;
+        bottom: var(--keyboard-inset, 0px) !important;
+        left: 0 !important;
+        right: 0 !important;
+        translate: none !important;
+        width: 100% !important;
+        max-width: none !important;
+        max-height: calc(
+            var(--visual-height, 100dvh) - env(safe-area-inset-top, 0px) - 12px
+        ) !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        border-width: 0.5px 0 0 !important;
+        border-radius: 18px 18px 0 0 !important;
+        box-shadow: 0 -12px 40px rgb(0 0 0 / 0.18) !important;
+        --tw-enter-scale: 1 !important;
+        --tw-exit-scale: 1 !important;
+        --tw-enter-opacity: 1 !important;
+        --tw-exit-opacity: 1 !important;
+        --tw-enter-translate-y: 100% !important;
+        --tw-exit-translate-y: 100% !important;
+        animation-duration: 340ms !important;
+        animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1) !important;
+    }
+
+    html.mobile-ui [data-slot='dialog-content'][data-state='closed'] {
+        animation-duration: 220ms !important;
+        animation-timing-function: cubic-bezier(0.4, 0, 1, 1) !important;
+    }
+
+    /* Clear of the home indicator, unless the keyboard is already covering it. */
+    html.mobile-ui [data-slot='dialog-content']::after {
+        content: '';
+        display: block;
+        flex-shrink: 0;
+        height: max(
+            0px,
+            env(safe-area-inset-bottom, 0px) - var(--keyboard-inset, 0px)
+        );
+    }
+
+    html.mobile-ui [data-slot='dialog-grab'] {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        justify-content: center;
+        height: 20px;
+        padding-top: 7px;
+        /* No background, as iOS draws its own: the handle floats over a sheet that scrolls under it. */
+        touch-action: none;
+        cursor: grab;
+    }
+
+    html.mobile-ui [data-slot='dialog-grab'] > span {
+        width: 36px;
+        height: 5px;
+        border-radius: 999px;
+        background: var(--color-edge-strong);
+    }
+}

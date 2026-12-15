@@ -1,0 +1,14 @@
+{
+    "Simulator Target Bundle": "com.serveros.app.preview",
+    "aps": {
+        "alert": {
+            "title": "Deploy failed",
+            "body": "api on web-01: the build step failed."
+        },
+        "sound": "default",
+        "badge": 2,
+        "thread-id": "machine:1",
+        "category": "alert"
+    },
+    "path": "/acme/machines/1"
+}
