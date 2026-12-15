@@ -236,6 +236,8 @@ final class ActivityLine
             'workspace.delete' => $set('deleted the workspace', null, 'bad'),
             'panel.update' => $set('started updating ServerOS to', null),
             'panel.backups' => $set('changed the backup schedule of'),
+            'panel.backup_key_made' => $set('made a recovery key for the backups of', '(not used until it’s confirmed)'),
+            'panel.backup_key' => $set($meta['replaced'] ?? false ? 'switched to a new recovery key for the backups of' : 'confirmed a recovery key for the backups of', null, $meta['replaced'] ?? false ? 'warn' : 'neutral'),
             'panel.updated' => $set('is on', $t(':to, updated from :from', ['to' => $meta['to'] ?? '', 'from' => $meta['from'] ?? '']), 'good'),
             'panel.mail_test' => ($meta['failed'] ?? false) ? $set('couldn’t send a test email to', null, 'bad') : $set('sent a test email to'),
             'panel.update_failed' => $set('couldn’t update', $t('to :version', ['version' => $meta['version'] ?? '']), 'bad'),

@@ -648,6 +648,8 @@ Route::domain(Dashboard::host())
         Route::post('settings/panel-update/check', [PanelUpdateController::class, 'check'])->middleware('throttle:10,1')->name('workspace.panel-update.check');
         Route::post('settings/mail/test', [MailDiagnosticsController::class, 'test'])->middleware('throttle:5,1')->name('workspace.mail.test');
         Route::put('settings/panel-backups', [PanelBackupController::class, 'update'])->middleware('throttle:10,1')->name('workspace.panel-backups.update');
+        Route::post('settings/panel-backups/key', [PanelBackupController::class, 'key'])->middleware('throttle:5,1')->name('workspace.panel-backups.key');
+        Route::post('settings/panel-backups/key/confirm', [PanelBackupController::class, 'confirmKey'])->middleware('throttle:10,1')->name('workspace.panel-backups.confirm-key');
         Route::get('settings/support-bundle', SupportBundleController::class)->middleware('throttle:5,1')->name('workspace.support-bundle');
         Route::delete('settings/github/{installation}', [GitHubConnectionController::class, 'destroy'])->withoutScopedBindings()->name('workspace.github.destroy');
         Route::post('settings/registries', [WorkspaceRegistryController::class, 'store'])->middleware('throttle:20,1')->name('workspace.registries.store');
