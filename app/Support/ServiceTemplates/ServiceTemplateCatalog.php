@@ -35,7 +35,7 @@ class ServiceTemplateCatalog
         return $this->templates = $templates;
     }
 
-    /** @return list<array{slug: string, name: string, icon: string, category: string, description: string, fromRepo: bool}> */
+    /** @return list<array{slug: string, name: string, icon: string, category: string, description: string, fromRepo: bool, cloudflareUrl: string|null}> */
     public function forMarketing(): array
     {
         return array_values(array_map(fn (ServiceTemplate $template) => [
@@ -45,6 +45,7 @@ class ServiceTemplateCatalog
             'category' => $template->category,
             'description' => $template->description,
             'fromRepo' => $template->kind === ServiceTemplate::KIND_APP,
+            'cloudflareUrl' => $template->cloudflareUrl,
         ], $this->all()));
     }
 
@@ -58,7 +59,7 @@ class ServiceTemplateCatalog
         'excalidraw', 'ntfy', 'matomo',
     ];
 
-    /** @return list<array{slug: string, name: string, icon: string, category: string, description: string, fromRepo: bool}> */
+    /** @return list<array{slug: string, name: string, icon: string, category: string, description: string, fromRepo: bool, cloudflareUrl: string|null}> */
     public function search(string $query, int $limit = 5): array
     {
         $query = mb_strtolower(trim($query));

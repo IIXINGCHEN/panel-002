@@ -36,6 +36,7 @@ type App = {
     category: string;
     description: string;
     fromRepo: boolean;
+    cloudflareUrl: string | null;
 };
 type Step = { kind: string; title: string };
 type Automation = {
@@ -425,6 +426,17 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
                                 class="shrink-0 text-[12px]/4 text-fg-muted max-sm:hidden"
                                 >{{ $t(app.category) }}</span
                             >
+                            <DashButton
+                                v-if="canDeploy && app.cloudflareUrl"
+                                label="Cloudflare"
+                                :aria-label="
+                                    $t('Deploy :name to Cloudflare', {
+                                        name: app.name,
+                                    })
+                                "
+                                :href="app.cloudflareUrl"
+                                external
+                            />
                             <IconTip
                                 v-if="deployBlocked"
                                 :label="deployBlocked"
@@ -496,6 +508,17 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
                                 class="shrink-0 text-[12px]/4 text-fg-muted max-sm:hidden"
                                 >{{ $t('From your repo') }}</span
                             >
+                            <DashButton
+                                v-if="canDeploy && app.cloudflareUrl"
+                                label="Cloudflare"
+                                :aria-label="
+                                    $t('Deploy :name to Cloudflare', {
+                                        name: app.name,
+                                    })
+                                "
+                                :href="app.cloudflareUrl"
+                                external
+                            />
                             <IconTip
                                 v-if="deployBlocked"
                                 :label="deployBlocked"
@@ -547,6 +570,17 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
                                     : $t(app.category)
                             }}</span
                         >
+                        <DashButton
+                            v-if="canDeploy && app.cloudflareUrl"
+                            label="Cloudflare"
+                            :aria-label="
+                                $t('Deploy :name to Cloudflare', {
+                                    name: app.name,
+                                })
+                            "
+                            :href="app.cloudflareUrl"
+                            external
+                        />
                         <IconTip v-if="deployBlocked" :label="deployBlocked">
                             <span>
                                 <DashButton :label="$t('Deploy')" disabled />

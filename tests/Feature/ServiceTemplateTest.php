@@ -1,6 +1,7 @@
 <?php
 
 use App\Mcp\ToolError;
+use App\Mcp\Tools\Deploy\ListTemplates;
 use App\Mcp\Tools\Deploy\RefResolver;
 use App\Models\AppInstall;
 use App\Models\Machine;
@@ -46,10 +47,10 @@ function sentJob(): array
     return json_decode($command->body(), true)['command']['job'];
 }
 
-test('the catalog has four hundred and fifty-four valid templates and every compose variable is provided', function () {
+test('the catalog has four hundred and fifty-five valid templates and every compose variable is provided', function () {
     $templates = app(ServiceTemplateCatalog::class)->all();
 
-    expect($templates)->toHaveCount(454);
+    expect($templates)->toHaveCount(455);
 
     foreach ($templates as $template) {
         expect(in_array($template->category, ServiceTemplate::CATEGORIES, true))->toBeTrue();
@@ -132,6 +133,49 @@ test('a database template runs another tag of its image when one is asked for, a
         ->toContain("image: postgres:18\n")->toContain("- data:/var/lib/postgresql\n")->not->toContain('/var/lib/postgresql/data')
         // Not a tag Docker takes.
         ->and($sent(new TemplateDeployment($template, $machine, ['service' => 'db', 'tag' => '16 && rm']))['files']['compose.yaml'])->toBe($template->files['compose.yaml']);
+});
+
+test('OrangePost offers Cloudflare setup and deploys a persistent local SMTP installation', function () {
+    [$workspace, , $url] = templateMachine();
+    $template = app(ServiceTemplateCatalog::class)->find('orangepost');
+
+    expect($template->toPageProps()['cloudflareUrl'])
+        ->toBe('https://deploy.workers.cloudflare.com/?url=https://github.com/0xpratzyy/orangepost/tree/60ce0d9d5a2f8b56d92c9594efed2cffd8364480')
+        ->and($template->toPageProps()['cloudflareNotes'])->toContain('OrangePost', 'D1')
+        ->and(implode(' ', $template->toPageProps()['setupWarnings']))->toContain('No published image', '1 to 2 GB', 'public HTTPS domain', 'email links will not work')
+        ->and(app(ServiceTemplateCatalog::class)->search('orangepost')[0]['slug'])->toBe('orangepost');
+
+    $response = $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'orangepost',
+        'service' => 'email',
+        'domain' => 'email.example.com',
+        'port' => 8788,
+        'env' => ['SMTP_HOST' => 'smtp.example.com', 'SMTP_USER' => 'mailer', 'SMTP_PASSWORD' => 'smtp-secret'],
+    ])->assertAccepted();
+
+    $job = sentJob();
+
+    expect($job['env']['ADMIN_TOKEN'])->toHaveLength(64)
+        ->and($job['env']['PUBLIC_URL'])->toBe('https://email.example.com')
+        ->and($job['env']['SMTP_HOST'])->toBe('smtp.example.com')
+        ->and($job['env']['SMTP_PASSWORD'])->toBe('smtp-secret')
+        ->and($job['env']['SMTP_REQUIRE_TLS'])->toBe('true')
+        ->and($job['env']['PORT'])->toBe('8788')
+        ->and($job['health']['path'])->toBe('/health')
+        ->and($job['files']['compose.yaml'])->toContain('build: .', 'data:/data', '127.0.0.1:${PORT}:8787')
+        ->and($job['files']['Dockerfile'])->toContain('60ce0d9d5a2f8b56d92c9594efed2cffd8364480', 'USER node')
+        ->and($job['files'])->toHaveKeys(['runtime/server.mjs', 'runtime/database.mjs', 'runtime/queue.mjs', 'runtime/smtp.mjs', 'runtime/package-lock.json'])
+        ->and($response->json('generated.0.value'))->toBe($job['env']['ADMIN_TOKEN']);
+});
+
+test('OrangePost requires an SMTP host before queuing a local installation', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'orangepost', 'service' => 'email',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['env.SMTP_HOST']);
+
+    Http::assertNothingSent();
 });
 
 test('Stalwart 1 keeps its config and publishes the domain as its public URL', function () {
@@ -699,4 +743,27 @@ test('Laravel Rust and Laravel Go apps are told apart from plain Rust and Go', f
             ->and(array_column($template->env, 'key'))->toContain('APP_KEY', 'APP_URL', 'DATABASE_URL')
             ->and($template->files['.serveros/Dockerfile'])->toContain('SERVER_HOST=0.0.0.0', 'migrate --force');
     }
+});
+
+test('Cloudflare setup copy belongs to its template and is optional for other apps', function () {
+    $data = require resource_path('service-templates/orangepost.php');
+    $data['name'] = 'Another app';
+    $data['cloudflare_notes'] = 'Deploy Another app with its own bindings.';
+    $data['setup_warnings'] = ['This app needs its own public domain.'];
+    $template = ServiceTemplate::fromArray('another-app', $data);
+    expect($template->toPageProps())
+        ->cloudflareNotes->toBe('Deploy Another app with its own bindings.')
+        ->setupWarnings->toBe(['This app needs its own public domain.']);
+    expect(ListTemplates::full($template))
+        ->cloudflareNotes->toBe($template->cloudflareNotes)
+        ->setupWarnings->toBe($template->setupWarnings);
+    unset($data['cloudflare_notes'], $data['setup_warnings']);
+    expect(ServiceTemplate::fromArray('plain-app', $data)->toPageProps())
+        ->cloudflareNotes->toBeNull()->setupWarnings->toBe([]);
+});
+
+test('both OrangePost deployment destinations use the same immutable upstream revision', function () {
+    $data = require resource_path('service-templates/orangepost.php');
+    preg_match('#orangepost/tar.gz/([a-f0-9]{40})#', $data['files']['Dockerfile'], $revision);
+    expect($data['cloudflare_url'])->toEndWith('/tree/'.$revision[1]);
 });

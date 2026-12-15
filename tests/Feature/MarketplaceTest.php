@@ -96,3 +96,19 @@ test('what’s been approved shows to every workspace', function () {
             ->where('shared.0.state', null)
             ->where('submissions', []));
 });
+
+test('OrangePost keeps its Cloudflare option on its catalogue entry without local deployment support', function () {
+    config()->set('daemon.commands_enabled', false);
+    $workspace = Workspace::factory()->create();
+    $this->actingAs($workspace->owner)->get($workspace->url('/marketplace'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('machines', 0)
+            ->where('apps', function ($apps) {
+                $cloudflare = collect($apps)->filter(fn ($app) => $app['cloudflareUrl'] !== null);
+
+                return $cloudflare->count() === 1
+                    && $cloudflare->first()['slug'] === 'orangepost'
+                    && str_ends_with($cloudflare->first()['cloudflareUrl'], '/tree/60ce0d9d5a2f8b56d92c9594efed2cffd8364480');
+            }));
+});

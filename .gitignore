@@ -6,6 +6,7 @@
 !.env.example
 /vendor/
 /node_modules/
+/resources/service-templates/orangepost/node_modules/
 
 # The panel's own (from its development repository).
 /.phpunit.cache

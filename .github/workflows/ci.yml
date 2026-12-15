@@ -15,6 +15,54 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: OrangePost changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      orangepost: ${{ steps.filter.outputs.orangepost }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Filter OrangePost paths
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "orangepost=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed_paths="$RUNNER_TEMP/orangepost-changed-paths"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)' > "$changed_paths"
+            # The API caps this list at 3,000 files; run conservatively at its limit.
+            if [ "$(wc -l < "$changed_paths")" -ge 3000 ]; then
+              echo "orangepost=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif [ -z "$BASE_SHA" ] || [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            git ls-tree -r --name-only HEAD > "$changed_paths"
+          else
+            git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
+            git diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" > "$changed_paths"
+          fi
+          if grep -Eq '^(resources/service-templates/orangepost(/|\.php$)|\.github/workflows/ci\.yml$)' "$changed_paths"; then
+            echo "orangepost=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "orangepost=false" >> "$GITHUB_OUTPUT"
+          fi
+
   actionlint:
     name: actionlint
     runs-on: ubuntu-24.04
@@ -157,12 +205,47 @@ jobs:
           php artisan config:clear --ansi
           php artisan test --parallel
 
+  orangepost:
+    needs: changes
+    if: needs.changes.outputs.orangepost == 'true' || github.event_name == 'workflow_dispatch'
+    name: OrangePost local runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Check the pinned upstream release
+        env:
+          ORANGEPOST_SOURCE: ${{ runner.temp }}/orangepost
+        run: |
+          orangepost_revision=$(node -e "const fs = require('node:fs'); console.log(fs.readFileSync('resources/service-templates/orangepost/Dockerfile', 'utf8').match(/orangepost\\/tar.gz\\/([a-f0-9]{40})/)[1])")
+          mkdir -p "$ORANGEPOST_SOURCE"
+          curl --fail --silent --show-error --location "https://codeload.github.com/0xpratzyy/orangepost/tar.gz/$orangepost_revision" | tar -xz --strip-components=1 -C "$ORANGEPOST_SOURCE"
+          npm ci --omit=dev --ignore-scripts --prefix "$ORANGEPOST_SOURCE"
+          cd resources/service-templates/orangepost
+          npm ci
+          npx esbuild "$ORANGEPOST_SOURCE/src/worker/index.ts" --bundle --platform=node --format=esm --outfile="$ORANGEPOST_SOURCE/worker.mjs"
+          node --test runtime.test.mjs
+      - name: Smoke test the shipped image
+        working-directory: resources/service-templates/orangepost
+        run: node --test image-smoke.test.mjs
+
   # The one check the main branch ruleset requires. Add new jobs to `needs`
   # instead of adding them to the ruleset.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [actionlint, zizmor, dependency-review, tests]
+    needs: [changes, actionlint, zizmor, dependency-review, tests, orangepost]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

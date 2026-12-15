@@ -25,6 +25,7 @@ final readonly class ServiceTemplate
     /**
      * @param  list<array{key: string, label: string, default?: string, secret?: bool, hint?: string, required?: bool, accept?: bool}>  $env
      * @param  array<string, string>  $files
+     * @param  list<string>  $setupWarnings
      */
     public function __construct(
         public string $slug,
@@ -44,6 +45,9 @@ final readonly class ServiceTemplate
         public ?int $healthRetries = null,
         public ?string $compose = null,
         public ?string $build = null,
+        public ?string $cloudflareUrl = null,
+        public ?string $cloudflareNotes = null,
+        public array $setupWarnings = [],
     ) {}
 
     /**
@@ -88,6 +92,9 @@ final readonly class ServiceTemplate
             healthRetries: isset($data['health_retries']) ? (int) $data['health_retries'] : null,
             compose: $kind === self::KIND_APP && isset($data['compose']) ? (string) $data['compose'] : null,
             build: $kind === self::KIND_APP && ($data['build'] ?? null) === self::BUILD_RAILPACK ? self::BUILD_RAILPACK : null,
+            cloudflareUrl: isset($data['cloudflare_url']) ? (string) $data['cloudflare_url'] : null,
+            cloudflareNotes: isset($data['cloudflare_notes']) ? (string) $data['cloudflare_notes'] : null,
+            setupWarnings: array_values($data['setup_warnings'] ?? []),
         );
     }
 
@@ -149,6 +156,9 @@ final readonly class ServiceTemplate
             'description' => $this->description,
             'icon' => $this->icon,
             'kind' => $this->kind,
+            'cloudflareUrl' => $this->cloudflareUrl,
+            'cloudflareNotes' => $this->cloudflareNotes,
+            'setupWarnings' => $this->setupWarnings,
             'port' => $this->port,
             'web' => $this->web,
             'portEditable' => $this->portEditable,
