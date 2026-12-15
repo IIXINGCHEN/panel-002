@@ -38,7 +38,7 @@ class PanelReleases
             }
 
             $tag = $response->json('tag_name');
-            if (! $response->successful() || ! is_string($tag) || ! preg_match('/^v?(\d+\.\d+\.\d+)$/', $tag, $m)) {
+            if (! $response->successful() || ! is_string($tag) || ! preg_match('/^v?(\d+\.\d+\.\d+(?:\.\d+)?)$/', $tag, $m)) {
                 return false;
             }
 

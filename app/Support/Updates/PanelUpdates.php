@@ -223,7 +223,7 @@ final class PanelUpdates
         }
 
         $tag = $response->json('tag_name');
-        if (! is_string($tag) || preg_match('/^v?\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/', $tag) !== 1 || $response->json('draft') === true || $response->json('prerelease') === true) {
+        if (! is_string($tag) || preg_match('/^v?\d+\.\d+\.\d+(\.\d+)?(-[0-9A-Za-z.]+)?$/', $tag) !== 1 || $response->json('draft') === true || $response->json('prerelease') === true) {
             return null;
         }
         $url = $response->json('html_url');

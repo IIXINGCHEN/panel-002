@@ -154,6 +154,30 @@ test('checking finds a newer release on GitHub, and an unreachable GitHub keeps 
     expect(PanelUpdates::available())->toBeNull();
 });
 
+test('releases named for their day come after the numbered ones, and a second one that day after the first', function () {
+    selfHostedPanel();
+    file_put_contents($this->versionFile, "4.1.0\n");
+
+    panelReleases('v2026.12.15');
+    $this->artisan('panel:check-updates')->assertSuccessful();
+    expect(PanelUpdates::available()['version'] ?? null)->toBe('2026.12.15');
+
+    file_put_contents($this->versionFile, "2026.12.15\n");
+    panelReleases('v2026.12.15.1');
+    $this->artisan('panel:check-updates')->assertSuccessful();
+    expect(PanelUpdates::available()['version'] ?? null)->toBe('2026.12.15.1');
+
+    file_put_contents($this->versionFile, "2026.12.15.1\n");
+    panelReleases('v2027.1.5');
+    $this->artisan('panel:check-updates')->assertSuccessful();
+    expect(PanelUpdates::available()['version'] ?? null)->toBe('2027.1.5');
+
+    file_put_contents($this->versionFile, "2027.1.5\n");
+    panelReleases('v2026.12.15.1');
+    $this->artisan('panel:check-updates')->assertSuccessful();
+    expect(PanelUpdates::available())->toBeNull();
+});
+
 test('the release check runs every hour on self-hosted installs only', function () {
     $scheduled = fn () => collect(app(Schedule::class)->events())
         ->contains(fn ($event) => str_contains((string) $event->command, 'panel:check-updates'));

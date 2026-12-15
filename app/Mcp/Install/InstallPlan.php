@@ -251,7 +251,7 @@ class InstallPlan
 
     private static function version(mixed $value): ?string
     {
-        return is_string($value) && preg_match('/^v?(\d+\.\d+\.\d+)$/', trim($value), $m) ? $m[1] : null;
+        return is_string($value) && preg_match('/^v?(\d+\.\d+\.\d+(?:\.\d+)?)$/', trim($value), $m) ? $m[1] : null;
     }
 
     /** @return array{display: string, args: string}|null */

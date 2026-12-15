@@ -23,7 +23,7 @@ People whose work the maintainers know well are listed in [TRUSTED](TRUSTED). Th
 
 ## Releases
 
-Self-hosted panels update from the latest release. The Release workflow cuts one every day that main has changes a panel would run and its CI has passed: it tags the commit, builds the image, then publishes the release with notes made from the commit subjects. A maintainer can run it by hand for a fix that shouldn't wait, choose a patch or major version there, and edit the notes afterwards.
+Self-hosted panels update from the latest release. The Release workflow cuts one every day that main has changes a panel would run and its CI has passed: it tags the commit, builds the image, then publishes the release with notes made from the commit subjects. Each release is named for the day it's cut, in UTC: 2026.12.15, and 2026.12.15.1 for a second one that day. Releases before 15 December 2026 were numbered 1.0.0 to 4.1.0. A maintainer can run the workflow by hand for a fix that shouldn't wait, and edit the notes afterwards.
 
 ## Becoming a maintainer
 

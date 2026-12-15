@@ -2,8 +2,11 @@
 # Decides whether main is worth a release, which version it is, and writes its
 # notes. Used by .github/workflows/release.yml.
 #
+# A release is named for the day it's cut, in UTC and without leading zeros:
+# 2026.12.15. Another one the same day adds a count: 2026.12.15.1, 2026.12.15.2.
+# Older releases were numbered 1.0.0 to 4.1.0; a date sorts after all of them.
+#
 #   REPO      owner/name
-#   BUMP      major, minor or patch
 #   REF_NAME  the branch the workflow runs on
 #   GH_TOKEN  a token that can read the repository and its checks
 set -euo pipefail
@@ -24,7 +27,7 @@ if [ "${REF_NAME:-main}" != "main" ]; then
     exit 1
 fi
 
-tags="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)"
+tags="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$' || true)"
 previous="$(sed -n 1p <<< "$tags")"
 if [ -z "$previous" ]; then
     echo "::error::No release tag to count up from."
@@ -58,13 +61,12 @@ if [ "$ci" != "success" ]; then
 fi
 
 if [ -z "$version" ]; then
-    IFS=. read -r major minor patch <<< "${previous#v}"
-    case "$BUMP" in
-        major) version="$((major + 1)).0.0" ;;
-        minor) version="$major.$((minor + 1)).0" ;;
-        patch) version="$major.$minor.$((patch + 1))" ;;
-        *) echo "::error::Unknown bump: $BUMP"; exit 1 ;;
-    esac
+    today="$(date -u '+%Y.%-m.%-d')"
+    version="$today"
+    if git rev-parse -q --verify "refs/tags/v$today" > /dev/null; then
+        count="$(git tag --list "v$today.*" | sed "s/^v$today\.//" | { grep -E '^[0-9]+$' || true; } | sort -n | tail -n 1)"
+        version="$today.$(( ${count:-0} + 1 ))"
+    fi
 fi
 
 changes=""

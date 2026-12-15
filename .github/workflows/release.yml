@@ -3,17 +3,15 @@ name: Release
 # Self-hosted panels update from the latest release. This cuts one every
 # day that main has changes a panel would run, so they are never far behind.
 # It can also be run by hand, for a fix that shouldn't wait.
+#
+# A release is named for the day it's cut (UTC): 2026.12.15. Another release
+# the same day adds a count: 2026.12.15.1, then 2026.12.15.2.
 
 on:
     schedule:
         - cron: '17 6 * * *' # every day, 06:17 UTC
     workflow_dispatch:
         inputs:
-            bump:
-                description: 'Which part of the version goes up'
-                type: choice
-                options: [minor, patch, major]
-                default: minor
             dry_run:
                 description: 'Only say what would be released'
                 type: boolean
@@ -49,7 +47,6 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
                   REPO: ${{ github.repository }}
-                  BUMP: ${{ inputs.bump || 'minor' }}
                   REF_NAME: ${{ github.ref_name }}
               run: .github/scripts/release-plan.sh
 
