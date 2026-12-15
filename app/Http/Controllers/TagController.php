@@ -56,7 +56,7 @@ class TagController extends Controller
         abort_unless($tag->workspace_id === $workspace->id, 404);
         Gate::authorize('manageMachines', $workspace);
         $data = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:'.Tags::MAX_NAME],
+            'name' => [Rule::excludeIf($request->input('name') === $tag->name), 'sometimes', 'required', 'string', 'max:'.Tags::MAX_NAME],
             'color' => ['sometimes', 'required', Rule::in(Tags::COLORS)],
             'description' => ['sometimes', 'nullable', 'string', 'max:'.Tags::MAX_DESCRIPTION],
         ]);

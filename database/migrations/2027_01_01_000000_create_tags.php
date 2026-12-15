@@ -15,7 +15,8 @@ return new class extends Migration
 {
     private const COLORS = ['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
 
-    private const MAX_NAME = 100;
+    // A legacy label allows a 40-character key, a colon, and a 100-character value.
+    private const MAX_NAME = 141;
 
     /** @var array<string, int> tag ids by "workspace|key" */
     private array $tags = [];
