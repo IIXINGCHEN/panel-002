@@ -204,6 +204,7 @@ function via(entry: Entry): string | null {
                 :label="$t('Export CSV')"
                 icon="download"
                 :href="exportUrl"
+                download
             />
         </div>
 

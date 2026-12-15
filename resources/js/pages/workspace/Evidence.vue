@@ -267,6 +267,7 @@ function since(item: AccessItem): string {
                 icon="download"
                 :label="$t('Download pack')"
                 :href="downloadUrl"
+                download
             />
         </template>
     </DashHeader>
