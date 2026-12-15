@@ -954,16 +954,16 @@ onBeforeUnmount(() => {
             @changed="refresh"
         />
 
-        <div v-else-if="current === 'firewall' && machine.id" class="px-6 py-4">
-            <FirewallPanel
-                :machine-id="machine.id"
-                :machine-name="machine.name"
-                :firewall="machine.firewall ?? null"
-                :warnings="machine.inventory?.warnings ?? []"
-                :can-manage="canManage"
-                :online="online"
-            />
-        </div>
+        <FirewallPanel
+            v-else-if="current === 'firewall' && machine.id"
+            class="grow"
+            :machine-id="machine.id"
+            :machine-name="machine.name"
+            :firewall="machine.firewall ?? null"
+            :warnings="machine.inventory?.warnings ?? []"
+            :can-manage="canManage"
+            :online="online"
+        />
 
         <MachineAccessTab
             v-else-if="current === 'access' && machine.id && access"
