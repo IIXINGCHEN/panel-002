@@ -293,7 +293,22 @@ The panel and the daemon go together. Each server you manage runs `serverosd`, t
 
 To connect a server, open Machines › Connect machine and run the command it gives you on that server. The command downloads the daemon from releases.serveros.com, checks it against the release's checksum and ServerOS's signature before installing it, and connects it to your panel at `panel.example.com:8443`. Each machine needs to reach that port, and your panel's domain on 443. Nothing has to be open on the machine itself: the daemon connects out.
 
-The key the signature is checked with is `DAEMON_RELEASE_PUBKEY`, which the install script sets for you. If you build and publish your own daemon releases, set `DAEMON_RELEASES_URL` and `DAEMON_RELEASE_PUBKEY` to your own. Every hour your panel fetches the newest daemon releases (see [What your install sends](#what-your-install-sends)) so it can offer your machines updates. The [daemon's repository](https://github.com/serveroshq/daemon) has its source, how to build it and how it updates itself.
+The key the signature is checked with is `DAEMON_RELEASE_PUBKEY`, which the install script sets for you.
+
+Every hour your panel fetches the newest daemon releases (see [What your install sends](#what-your-install-sends)) so it can offer your machines updates. The [daemon's repository](https://github.com/serveroshq/daemon) has its source, how to build it and how it updates itself.
+
+If you build and sign your own daemon releases, three things have to match your key and your mirror:
+
+- **The daemon.** Build it with `SERVEROS_RELEASE_PUBKEY` set to your public key. An installed daemon checks every update against the key compiled into it, not the panel's setting, and one built without a key installs no updates.
+- **The panel.** Set `DAEMON_RELEASE_PUBKEY` to the same key (the join command checks that one) and `DAEMON_RELEASES_URL` to where you publish `stable/VERSION`, the binaries and their `SHA256SUMS`. Register each release's signed manifests with `serveros-panel artisan daemon:release manifest-amd64.json manifest-arm64.json` (with the files where the panel's container can read them), which is how your machines get the signatures, and set `DAEMON_RELEASE_FEED_URL` empty so the panel stops copying ServerOS's releases, which your key can't verify.
+- **The address.** The join command downloads from that address as it is, but a machine's later self-updates only download from an `https://` address on your panel's own domain, or on `serveros.com` or a subdomain of it, and refuse any other (`http://`, or another host) with "is not a URL" or "is not a release host this daemon will download from" in its actions log. So publish your releases over HTTPS on your panel's domain, like `https://panel.example.com/releases/daemon`, or add your mirror's host to `allowed_hosts` under `[updates]` in `/etc/serveros/daemon.toml` on each machine (`"mirror.example.com"` for one host, `".example.com"` for a domain and its subdomains). That list replaces the default `".serveros.com"`, so keep that in it if you still want official releases. The address has to be `https://` either way.
+
+Emptying the feed only stops new copies. Releases the panel already has stay until you remove them, and the highest version is offered whoever signed it, so on a panel that has been running, one of ServerOS's can still win over yours and your machines would refuse it. After emptying the feed and running `docker compose up -d` in `/opt/serveros`, remove the stored releases, then register yours:
+
+```sh
+# Removes every stored release, yours too.
+serveros-panel artisan tinker --execute='App\Models\DaemonRelease::query()->delete();'
+```
 
 The panel signs each machine's certificate with its own key, made the first time it starts and kept in storage. **Keep backups of it**: without it, your machines can't reconnect, and have to be connected again.
 
@@ -370,8 +385,8 @@ Three other requests aren't part of the ping, and `SERVEROS_TELEMETRY=false` doe
 - Every hour the panel asks `https://api.github.com/repos/serveroshq/panel/releases/latest` for the newest ServerOS release, so Settings › General can say when there's one to update to. `SERVEROS_UPDATE_FEED_URL` points it somewhere else; set it empty to stop it.
 - Every hour the panel connects to its own address over HTTPS to read when its certificate expires, for Settings › General. With fewer than 14 days left it adds a warning to Activity once a day. Behind a Cloudflare Tunnel it skips this, since Cloudflare serves the certificate.
 
-- Every hour the panel asks `https://serveros.com/api/daemon/releases/latest` for the newest daemon release, so it can offer your machines updates. It's a plain GET with the channel and CPU type in the query. `DAEMON_RELEASE_FEED_URL` points it somewhere else; set it empty to stop it, and your machines won't be offered daemon updates.
-- Your machines download the daemon from `https://releases.serveros.com` when they connect and when they update. `DAEMON_RELEASES_URL` changes where from.
+- Every hour the panel asks `https://serveros.com/api/daemon/releases/latest` for the newest daemon release, so it can offer your machines updates. It's a plain GET with the channel and CPU type in the query. `DAEMON_RELEASE_FEED_URL` points it somewhere else; set it empty to stop it. Releases already copied stay until removed (see [Connecting machines](#connecting-machines)).
+- Your machines download the daemon from `https://releases.serveros.com` when they connect and when they update. `DAEMON_RELEASES_URL` changes where from (see [Connecting machines](#connecting-machines) for the hosts a machine will update from).
 
 ## Upgrading
 
