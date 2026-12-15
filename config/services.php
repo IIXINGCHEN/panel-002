@@ -132,4 +132,11 @@ return [
         'price_per_gb_month' => (float) env('R2_PRICE_PER_GB_MONTH', 0.015),
     ],
 
+    // Databuddy MCP analytics: which tools AI apps call, how long they take and why they fail.
+    // Never their arguments or results. Off without a key.
+    'databuddy' => [
+        'api_key' => env('DATABUDDY_API_KEY'),
+        'website_id' => env('VITE_DATABUDDY_CLIENT_ID') ?: env('DATABUDDY_WEBSITE_ID'),
+    ],
+
 ];

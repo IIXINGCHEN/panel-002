@@ -3,6 +3,7 @@
 namespace App\Mcp\Install;
 
 use App\Mcp\McpServer;
+use App\Support\Mcp\McpAnalytics;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\RateLimiter;
 final class InstallMcpServer
 {
     public const NAME = 'serveros';
+
+    public const ANALYTICS_NAME = 'serveros-install';
 
     public const TITLE = 'ServerOS';
 
@@ -177,7 +180,7 @@ final class InstallMcpServer
             'initialize' => McpServer::result($id, $this->initialize($params)),
             'ping' => McpServer::result($id, new \stdClass),
             'tools/list' => McpServer::result($id, ['tools' => self::tools()]),
-            'tools/call' => $this->call($id, $params, $ip),
+            'tools/call' => McpAnalytics::track(self::ANALYTICS_NAME, $params, fn () => $this->call($id, $params, $ip)),
             'prompts/list' => McpServer::result($id, ['prompts' => self::prompts()]),
             'prompts/get' => $this->prompt($id, $params),
             'resources/list' => McpServer::result($id, ['resources' => []]),

@@ -6,6 +6,7 @@ use App\Models\McpToolCall;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\AuditCoverage;
 use App\Support\Extensions\Extensions;
+use App\Support\Mcp\McpAnalytics;
 use App\Support\Mcp\McpUsage;
 use App\Support\Stats\Visits;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -108,21 +109,28 @@ final class McpServer
      */
     private function call(mixed $id, array $params, McpContext $context): array
     {
+        $started = hrtime(true);
+        $client = $context->token?->kind === 'oauth' ? $context->token->label() : null;
         $name = is_string($params['name'] ?? null) ? $params['name'] : '';
         $arguments = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
         $tool = $this->tools->find($name);
         if ($tool === null) {
-            return self::error($id, -32602, "Unknown tool: {$name}");
+            $answer = self::error($id, -32602, "Unknown tool: {$name}");
+            McpAnalytics::record(self::NAME, $params, $answer, $started, client: $client);
+
+            return $answer;
         }
 
-        [$ok, $data] = $this->execute($tool, $arguments, $context);
+        [$ok, $data, $code] = $this->execute($tool, $arguments, $context);
+        $answer = self::result($id, self::content($ok ? $data : ['error' => $data], ! $ok));
+        McpAnalytics::record(self::NAME, $params, $answer, $started, $code, $client);
 
-        return self::result($id, self::content($ok ? $data : ['error' => $data], ! $ok));
+        return $answer;
     }
 
     /**
      * @param  array<string, mixed>  $arguments
-     * @return array{0: true, 1: array<string, mixed>|list<mixed>|string}|array{0: false, 1: string}
+     * @return array{0: true, 1: array<string, mixed>|list<mixed>|string, 2: null}|array{0: false, 1: string, 2: string}
      */
     public function execute(Tool $tool, array $arguments, McpContext $context): array
     {
@@ -131,36 +139,47 @@ final class McpServer
         $context->startCall($name);
         $denied = $this->tools->denial($tool, $context);
         $claimed = null;
+        $code = null;
         try {
             if ($denied !== null) {
+                $code = 'forbidden';
                 throw new ToolError($denied);
             }
             if (! ($context->via === 'assistant' && $tool->scope() === Scopes::READ)) {
-                $claimed = McpUsage::claim($context->workspace) ?? throw new ToolError(self::outOfCalls($context));
+                $claimed = McpUsage::claim($context->workspace);
+                if ($claimed === null) {
+                    $code = 'limit_reached';
+                    throw new ToolError(self::outOfCalls($context));
+                }
             }
             AuditContext::forgetRecorded();
             $data = $context->within(fn () => $tool->handle($context, $arguments));
             AuditCoverage::afterTool($tool);
             $this->log($context, $name, $arguments, true, null, $started);
 
-            return [true, $data];
+            return [true, $data, null];
         } catch (ToolError $e) {
             $message = $e->getMessage();
+            $code ??= 'tool_error';
         } catch (ValidationException $e) {
             $message = 'Invalid arguments: '.implode(' ', Arr::flatten($e->errors()));
+            $code = 'invalid_arguments';
         } catch (ModelNotFoundException) {
             $message = 'That doesn’t exist in this workspace.';
+            $code = 'not_found';
         } catch (AuthorizationException $e) {
             $message = 'Your role doesn’t allow that.';
+            $code = 'forbidden';
         } catch (HttpExceptionInterface $e) {
-            $message = match ($e->getStatusCode()) {
-                404 => 'That doesn’t exist in this workspace.',
-                403 => 'Your role doesn’t allow that.',
-                default => $e->getMessage() ?: 'That didn’t work.',
+            [$message, $code] = match ($e->getStatusCode()) {
+                404 => ['That doesn’t exist in this workspace.', 'not_found'],
+                403 => ['Your role doesn’t allow that.', 'forbidden'],
+                default => [$e->getMessage() ?: 'That didn’t work.', 'tool_error'],
             };
         } catch (Throwable $e) {
             report($e);
             $message = 'Something went wrong running this tool. It’s been logged; try again, or do it in the ServerOS dashboard.';
+            $code = 'internal_error';
         }
 
         if ($claimed !== null) {
@@ -168,7 +187,7 @@ final class McpServer
         }
         $this->log($context, $name, $arguments, false, $message, $started);
 
-        return [false, $message];
+        return [false, $message, $code];
     }
 
     private static function outOfCalls(McpContext $context): string

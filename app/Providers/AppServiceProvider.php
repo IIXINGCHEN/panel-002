@@ -35,6 +35,7 @@ use App\Support\GitHub\StoredGitHubApp;
 use App\Support\Licensing\CommunityLicense;
 use App\Support\Mail\BrandMail;
 use App\Support\Mail\MailHealth;
+use App\Support\Mcp\McpAnalytics;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\CurrentDeviceLogout;
 use Illuminate\Auth\Events\Login;
@@ -76,6 +77,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(Extensions::class);
         $this->app->singleton(LoadBalancerProviders::class);
         $this->app->scoped(StoredGitHubApp::class);
+        $this->app->scoped(McpAnalytics::class);
         $this->app->singletonIf(TrialCards::class, NoTrialCards::class);
         $this->app->singletonIf(Billing::class, NoBilling::class);
         $this->app->singletonIf(AgentHosting::class, NoAgentHosting::class);
