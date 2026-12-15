@@ -37,6 +37,23 @@ test('Help works with nothing added by a package', function () {
             ->has('docsUrl'));
 });
 
+test('Settings › Appearance hands a package’s props to the page, so it can add a section', function () {
+    app(Extensions::class)->addPageProps('workspace/settings/Appearance', fn (Request $request, ?Workspace $workspace) => [
+        'addedHere' => "{$workspace?->slug} for {$request->user()?->name}",
+    ]);
+    $workspace = Workspace::factory()->create(['slug' => 'northwind']);
+    $member = User::factory()->create(['name' => 'Ana Souza']);
+    $workspace->members()->attach($member, ['role' => 'viewer']);
+
+    $this->actingAs($member)
+        ->get(route('workspace.settings.appearance', $workspace))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('workspace/settings/Appearance')
+            ->where('workspace.slug', 'northwind')
+            ->where('addedHere', 'northwind for Ana Souza'));
+});
+
 test('a settings item can say what its page is for', function () {
     $extensions = app(Extensions::class);
     $extensions->addSettingsItem(new SettingsItem(

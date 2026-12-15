@@ -258,13 +258,14 @@ $extensions->addMemberProps(fn (Workspace $workspace, array $userIds) => [/* id 
 
 The page shows them through an `<ExtensionSlot name="..." :parts="slotParts">` (`resources/js/components/ExtensionSlot.vue`): every package component in `resources/js/slots/{name}/*.vue` renders there, in file name order, with the slot's attributes as props. Read the page's props, including the ones you added, with `usePage()`. The page finds the parts itself, with an eager `import.meta.glob` of `vendor/serveroshq/*/resources/js/slots/{page}/**/*.vue`, so they're in the page's own chunk and render with it. Slots so far:
 
-| Page                          | Slot                                               | Gets                                                                |
-| ----------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
-| `workspace/settings/Members`  | `workspace/settings/Members/after-invitations`     | `workspaceName`, `roleOptions` (the roles people can be given here) |
-| `workspace/settings/Security` | `workspace/settings/Security/after-google-sign-in` | `workspaceName`                                                     |
-| `settings/Appearance`         | `settings/Appearance/end`                          | nothing                                                             |
-| `auth/Login`                  | `auth/Login/notices`                               | nothing                                                             |
-| `auth/Login`                  | `auth/Login/sign-in-options`                       | `lastUsed`                                                          |
+| Page                            | Slot                                               | Gets                                                                |
+| ------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
+| `workspace/settings/Members`    | `workspace/settings/Members/after-invitations`     | `workspaceName`, `roleOptions` (the roles people can be given here) |
+| `workspace/settings/Security`   | `workspace/settings/Security/after-google-sign-in` | `workspaceName`                                                     |
+| `settings/Appearance`           | `settings/Appearance/end`                          | nothing                                                             |
+| `workspace/settings/Appearance` | `workspace/settings/Appearance/end`                | nothing                                                             |
+| `auth/Login`                    | `auth/Login/notices`                               | nothing                                                             |
+| `auth/Login`                    | `auth/Login/sign-in-options`                       | `lastUsed`                                                          |
 
 The Connect a machine dialog (`resources/js/components/workspace/ConnectMachineButton.vue`) has `workspace/ConnectMachine/footer`, at the bottom of the dialog. It gets nothing.
 

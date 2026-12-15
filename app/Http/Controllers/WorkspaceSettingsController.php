@@ -203,10 +203,12 @@ class WorkspaceSettingsController extends Controller
         return back();
     }
 
-    public function appearance(Workspace $workspace): Response
+    /** Settings › Appearance. A package can add to the page through its `workspace/settings/Appearance/end` slot. */
+    public function appearance(Request $request, Workspace $workspace): Response
     {
         return Inertia::render('workspace/settings/Appearance', [
             'workspace' => $workspace->toPageProps(),
+            ...app(Extensions::class)->pagePropsFor('workspace/settings/Appearance', $request, $workspace),
         ]);
     }
 

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Head, usePage } from '@inertiajs/vue3';
+import type { Component } from 'vue';
 import { computed } from 'vue';
 import {
     SolarLayoutDashboard as LayoutDashboard,
     SolarPalette as Palette,
 } from '@/lib/solarIcons';
+import ExtensionSlot from '@/components/ExtensionSlot.vue';
 import Tile from '@/components/workspace/Tile.vue';
 import { useAppearance } from '@/composables/useAppearance';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
@@ -16,6 +18,12 @@ const { design, setDesign } = useDashboardDesign();
 const page = usePage<{ workspaceTheme?: WorkspaceTheme | null }>();
 const forced = computed(() =>
     forcedAppearance(page.props.workspaceTheme?.css ?? null),
+);
+
+// Sections a package adds at the end of the page, with props it adds through pagePropsFor.
+const slotParts = import.meta.glob<Component>(
+    '../../../../../vendor/serveroshq/*/resources/js/slots/workspace/settings/Appearance/**/*.vue',
+    { eager: true, import: 'default' },
 );
 </script>
 
@@ -101,5 +109,10 @@ const forced = computed(() =>
                 </div>
             </div>
         </Tile>
+
+        <ExtensionSlot
+            name="workspace/settings/Appearance/end"
+            :parts="slotParts"
+        />
     </div>
 </template>
