@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
-import { Form, Head } from '@inertiajs/vue3';
-import TextLink from '@/components/TextLink.vue';
-import { appButtonClasses } from '@/lib/appButton';
-import { Spinner } from '@/components/ui/spinner';
+import { Form, Head, Link } from '@inertiajs/vue3';
+import { LoaderCircle } from '@lucide/vue';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
 defineOptions({
     layout: {
-        title: trans('Email verification'),
+        title: trans('Check your email'),
         description: trans(
-            'Please verify your email address by clicking on the link we just emailed to you.',
+            'We sent you a link to confirm your email address. Open it to carry on.',
         ),
     },
 });
@@ -22,33 +20,31 @@ defineProps<{
 </script>
 
 <template>
-    <Head :title="$t('Email verification')" />
+    <Head :title="$t('Check your email')" />
 
-    <div
+    <p
         v-if="status === 'verification-link-sent'"
-        class="mb-4 rounded-lg bg-(--ds-green)/10 px-3 py-2 text-center text-[13px] font-medium text-(--ds-green)"
+        role="status"
+        class="au-notice mt-0! mb-6"
     >
-        {{
-            ' ' +
-            $t(
-                'A new verification link has been sent to the email address you provided during registration.',
-            ) +
-            ' '
-        }}
-    </div>
+        {{ $t('We sent a new link. Check your inbox.') }}
+    </p>
 
-    <Form
-        v-bind="send.form()"
-        class="space-y-6 text-center"
-        v-slot="{ processing }"
-    >
-        <button :class="appButtonClasses('secondary')" :disabled="processing">
-            <Spinner v-if="processing" />
-            {{ $t('Resend verification email') + ' ' }}
+    <Form v-bind="send.form()" v-slot="{ processing }">
+        <button
+            type="submit"
+            class="au-btn au-btn-secondary"
+            :disabled="processing"
+        >
+            <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+            {{ $t('Resend the link') }}
         </button>
-
-        <TextLink :href="logout()" as="button" class="mx-auto block text-sm">
-            {{ ' ' + $t('Log out') + ' ' }}
-        </TextLink>
     </Form>
+
+    <p class="au-foot">
+        {{ $t('Not you?') + ' ' }}
+        <Link :href="logout()" as="button" class="au-link">{{
+            $t('Sign out')
+        }}</Link>
+    </p>
 </template>

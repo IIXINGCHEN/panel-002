@@ -1,13 +1,12 @@
 <script setup lang="ts">
+import { LoaderCircle } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, setLayoutProps, Link } from '@inertiajs/vue3';
 import { usePasskeyVerify } from '@laravel/passkeys/vue';
 import { ref } from 'vue';
 import { SolarKeyRound as KeyRound } from '@/lib/solarIcons';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
-import { appButtonClasses } from '@/lib/appButton';
 import { Input } from '@/components/ui/input';
 import {
     InputOTP,
@@ -15,20 +14,25 @@ import {
     InputOTPSlot,
 } from '@/components/ui/input-otp';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 
-defineProps<{
+const props = defineProps<{
     email: string;
     workspace: string;
     connection: string;
     stage: 'password' | 'code';
 }>();
 
-defineOptions({
-    layout: {
-        title: trans('Link your ServerOS account'),
-    },
+setLayoutProps({
+    title: trans('Link your ServerOS account'),
+    description: trans(
+        ':email already has a ServerOS account. Sign in to it once to link it to :connection at :workspace. After that, SSO signs you straight in.',
+        {
+            email: props.email,
+            connection: props.connection,
+            workspace: props.workspace,
+        },
+    ),
 });
 
 const code = ref('');
@@ -54,21 +58,12 @@ const {
 <template>
     <Head :title="$t('Link your ServerOS account')" />
 
-    <div class="flex flex-col gap-5">
-        <p class="text-center text-[13px]/5 text-(--ds-text-muted)">
-            {{
-                $t(
-                    ':email already has a ServerOS account. Sign in to it once to link it to :connection at :workspace. After that, SSO signs you straight in.',
-                    { email, connection, workspace },
-                )
-            }}
-        </p>
-
+    <div class="flex flex-col gap-6">
         <template v-if="stage === 'password'">
             <div v-if="passkeySupported" class="grid gap-2">
                 <button
                     type="button"
-                    :class="appButtonClasses('secondary', 'md', 'w-full')"
+                    class="au-btn au-btn-secondary"
                     :disabled="passkeyLoading"
                     @click="verify"
                 >
@@ -81,16 +76,7 @@ const {
                     class="text-center"
                     :message="passkeyError"
                 />
-                <div class="relative my-3">
-                    <div class="absolute inset-0 flex items-center">
-                        <Separator class="w-full" />
-                    </div>
-                    <div class="relative flex justify-center text-xs uppercase">
-                        <span class="bg-background px-2 text-muted-foreground">
-                            {{ $t('Or use your password') }}
-                        </span>
-                    </div>
-                </div>
+                <p class="au-or mb-1!">{{ $t('or') }}</p>
             </div>
 
             <Form
@@ -112,20 +98,23 @@ const {
                         <InputError :message="errors.password" />
                     </div>
                     <button
-                        :class="appButtonClasses('primary', 'md', 'w-full')"
+                        class="au-btn au-btn-primary"
                         :disabled="processing"
                     >
-                        <Spinner v-if="processing" />
+                        <LoaderCircle
+                            v-if="processing"
+                            class="size-4 animate-spin"
+                        />
                         {{ $t('Link account') }}
                     </button>
                 </div>
             </Form>
 
-            <p class="text-center text-[12.5px]/5 text-(--ds-text-muted)">
+            <p class="text-center text-[14px]/5 text-(--ds-text-muted)">
                 {{ $t('No password yet?') + ' ' }}
-                <TextLink href="/forgot-password">{{
+                <Link href="/forgot-password" class="au-link">{{
                     $t('Set one by email')
-                }}</TextLink>
+                }}</Link>
             </p>
         </template>
 
@@ -139,7 +128,7 @@ const {
             v-slot="{ errors, processing }"
         >
             <template v-if="!recovery">
-                <p class="text-center text-[13px]/5 text-(--ds-text)">
+                <p class="text-center text-[14px]/5 text-(--ds-text)">
                     {{ $t('Enter the code from your authenticator app.') }}
                 </p>
                 <input type="hidden" name="code" :value="code" />
@@ -172,16 +161,16 @@ const {
                 <InputError :message="errors.recovery_code" />
             </template>
             <button
-                :class="appButtonClasses('primary', 'md', 'w-full')"
+                class="au-btn au-btn-primary"
                 type="submit"
                 :disabled="processing"
             >
-                <Spinner v-if="processing" />
+                <LoaderCircle v-if="processing" class="size-4 animate-spin" />
                 {{ $t('Link account') }}
             </button>
             <button
                 type="button"
-                class="text-center text-[12.5px]/5 text-(--ds-text-muted) underline underline-offset-4"
+                class="cursor-pointer text-center text-[14px]/5 text-(--ds-text-muted) underline underline-offset-4"
                 @click="recovery = !recovery"
             >
                 {{
@@ -192,9 +181,11 @@ const {
             </button>
         </Form>
 
-        <p class="text-center text-[12.5px]/5 text-(--ds-text-muted)">
+        <p class="text-center text-[14px]/5 text-(--ds-text-muted)">
             {{ $t('Not your account?') + ' ' }}
-            <TextLink href="/login">{{ $t('Sign in another way') }}</TextLink>
+            <Link href="/login" class="au-link">{{
+                $t('Sign in another way')
+            }}</Link>
         </p>
     </div>
 </template>

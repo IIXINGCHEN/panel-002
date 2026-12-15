@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
-import { Form, Head } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Form, Head, Link, router, usePage } from '@inertiajs/vue3';
+import { usePasskeyVerify } from '@laravel/passkeys/vue';
+import { Eye, EyeOff, KeyRound, LoaderCircle, ScanFace } from '@lucide/vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
+import type { Component } from 'vue';
 import { shake } from '@/lib/shake';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
-import { appButtonClasses } from '@/lib/appButton';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
@@ -18,14 +13,14 @@ import {
     login as passkeyLogin,
     loginOptions as passkeyLoginOptions,
 } from '@/routes/passkey';
-import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import OAuthButtons from '@/components/OAuthButtons.vue';
-import AuthDivider from '@/components/AuthDivider.vue';
 import ExtensionSlot from '@/components/ExtensionSlot.vue';
-import type { Component } from 'vue';
-import LastUsedPill from '@/components/LastUsedPill.vue';
 import ContinueWithSso from '@/components/ContinueWithSso.vue';
 import SsoSteer from '@/components/SsoSteer.vue';
+
+// Sign in, as serveros.com's own sign-in page works: the email first, then "Continue with email" opens
+// the password under it. A passkey signs in from the button in the email field (or its own button when
+// it was used last time), and Google, GitHub and SSO sit under "or".
 
 const slotParts = import.meta.glob<Component>(
     '../../../../vendor/serveroshq/*/resources/js/slots/auth/Login/**/*.vue',
@@ -34,13 +29,13 @@ const slotParts = import.meta.glob<Component>(
 
 defineOptions({
     layout: {
-        title: trans('Sign in'),
-        description: trans('Welcome back. Sign in to continue.'),
+        title: trans('Sign in to ServerOS'),
+        terms: true,
     },
     inheritAttrs: false,
 });
 
-defineProps<{
+const props = defineProps<{
     status?: string;
     error?: string;
     canResetPassword: boolean;
@@ -49,34 +44,74 @@ defineProps<{
     lastUsed?: 'password' | 'passkey' | 'google' | 'github' | 'sso' | null;
 }>();
 
+const emailField = useTemplateRef<HTMLInputElement>('emailField');
+const passwordField = useTemplateRef<HTMLInputElement>('passwordField');
+const passwordOpen = ref(false);
+const showPassword = ref(false);
 const local = ref<{ email?: string; password?: string }>({});
 
+const {
+    verify: verifyPasskey,
+    isLoading: passkeyBusy,
+    error: passkeyError,
+    isSupported: passkeySupported,
+} = usePasskeyVerify({
+    routes: {
+        options: passkeyLoginOptions().url,
+        submit: passkeyLogin({ query: { remember: 1 } }).url,
+    },
+    onSuccess: (response) => router.visit(response.redirect ?? '/dashboard'),
+});
+
+// No "or" when there's nothing under it.
+const page = usePage<{
+    ssoSteer?: { workspace: string; url: string } | null;
+    ssoSignIn?: boolean;
+}>();
+const hasOtherWays = computed(
+    () =>
+        props.oauthProviders.length > 0 ||
+        (page.props.ssoSignIn !== false && !page.props.ssoSteer) ||
+        (passkeySupported.value && props.lastUsed === 'passkey'),
+);
+
+function openPassword(): void {
+    passwordOpen.value = true;
+    void nextTick(() => passwordField.value?.focus());
+}
+
 function check(event: Event): void {
-    const email = document.getElementById('email') as HTMLInputElement | null;
-    const password = document.getElementById(
-        'password',
-    ) as HTMLInputElement | null;
+    const email = emailField.value;
     const errors: { email?: string; password?: string } = {};
 
     if (!email?.value.trim())
         errors.email = trans('We need your email address.');
     else if (!email.validity.valid)
         errors.email = trans('That doesn’t look like an email address.');
-    if (!password?.value) errors.password = trans('Enter your password.');
 
     local.value = errors;
-    if (errors.email || errors.password) {
+    if (errors.email) {
         event.preventDefault();
-        shake(errors.email ? email : password);
+        shake(email);
+        email?.focus();
+        return;
+    }
+    if (!passwordOpen.value) {
+        event.preventDefault();
+        openPassword();
+        return;
+    }
+    if (!passwordField.value?.value) {
+        event.preventDefault();
+        local.value = { password: trans('Enter your password.') };
+        shake(passwordField.value);
+        passwordField.value?.focus();
     }
 }
 
 function onError(errors: Record<string, string>): void {
-    shake(
-        document.getElementById(
-            errors.email ? 'email' : 'password',
-        ) as HTMLInputElement | null,
-    );
+    openPassword();
+    shake(errors.email ? emailField.value : passwordField.value);
 }
 
 function clear(field: 'email' | 'password'): void {
@@ -88,44 +123,17 @@ function clear(field: 'email' | 'password'): void {
 <template>
     <Head :title="$t('Sign in')" />
 
-    <div
-        v-if="status"
-        class="mb-4 rounded-lg bg-(--ds-green)/10 px-3 py-2 text-center text-[13px] font-medium text-(--ds-green)"
-    >
+    <p v-if="status" role="status" class="au-notice mt-0! mb-6">
         {{ status }}
-    </div>
-    <div
-        v-if="error"
-        role="alert"
-        class="mb-4 rounded-lg bg-(--ds-red)/10 px-3 py-2 text-center text-[13px] font-medium text-(--ds-red)"
-    >
+    </p>
+    <p v-if="error" role="alert" class="au-alert mt-0! mb-6">
         {{ error }}
-    </div>
+    </p>
+    <p v-if="passkeyError" role="alert" class="au-alert mt-0! mb-6">
+        {{ passkeyError }}
+    </p>
     <SsoSteer />
     <ExtensionSlot name="auth/Login/notices" :parts="slotParts" />
-
-    <div class="grid gap-2">
-        <OAuthButtons
-            :providers="oauthProviders"
-            :google-client-id="googleClientId"
-            :last-used="lastUsed"
-        />
-        <PasskeyVerify
-            :routes="{
-                options: passkeyLoginOptions(),
-                submit: passkeyLogin({ query: { remember: 1 } }),
-            }"
-            hide-separator
-            :last-used="lastUsed === 'passkey'"
-        />
-        <ContinueWithSso :last-used="lastUsed" />
-        <ExtensionSlot
-            :parts="slotParts"
-            name="auth/Login/sign-in-options"
-            :last-used="lastUsed"
-        />
-    </div>
-    <AuthDivider />
 
     <Form
         v-bind="store.form()"
@@ -133,82 +141,155 @@ function clear(field: 'email' | 'password'): void {
         novalidate
         @error="onError"
         v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
     >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <div class="flex items-center gap-2">
-                    <Label for="email">{{ $t('Email address') }}</Label>
-                    <LastUsedPill
-                        v-if="lastUsed === 'password'"
-                        class="-my-0.5"
-                    />
-                </div>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    required
-                    v-focus
-                    :tabindex="1"
-                    autocomplete="email"
-                    :placeholder="$t('email@example.com')"
-                    :aria-invalid="!!(local.email || errors.email)"
-                    @input="clear('email')"
-                />
-                <InputError :message="local.email ?? errors.email" />
-            </div>
+        <input type="hidden" name="remember" value="1" />
 
-            <div class="grid gap-2">
-                <div class="flex items-center justify-between">
-                    <Label for="password">{{ $t('Password') }}</Label>
-                    <TextLink
-                        v-if="canResetPassword"
-                        :href="request()"
-                        class="text-[12px] text-(--ds-text-muted) hover:text-(--ds-text)"
-                        :tabindex="5"
-                    >
-                        {{ ' ' + $t('Forgot your password?') + ' ' }}
-                    </TextLink>
-                </div>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    required
-                    :tabindex="2"
-                    autocomplete="current-password"
-                    :placeholder="$t('Password')"
-                    :aria-invalid="!!(local.password || errors.password)"
-                    @input="clear('password')"
-                />
-                <InputError :message="local.password ?? errors.password" />
-            </div>
-
-            <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" :tabindex="3" />
-                    <span>{{ $t('Remember me') }}</span>
-                </Label>
-            </div>
-
+        <label for="email" class="sr-only">{{ $t('Email address') }}</label>
+        <div class="relative">
+            <input
+                id="email"
+                ref="emailField"
+                name="email"
+                type="email"
+                class="au-field"
+                :class="passkeySupported ? 'pr-11' : ''"
+                :placeholder="$t('you@company.com')"
+                autocomplete="email webauthn"
+                autocapitalize="off"
+                spellcheck="false"
+                required
+                :aria-invalid="!!(local.email || errors.email)"
+                aria-describedby="email-error"
+                @input="clear('email')"
+            />
             <button
-                :class="appButtonClasses('primary', 'md', 'mt-4 w-full')"
-                type="submit"
-                :tabindex="4"
-                :disabled="processing"
-                data-test="login-button"
-                @click="check"
+                v-if="passkeySupported"
+                type="button"
+                class="au-icon-btn"
+                :aria-label="$t('Sign in with a passkey')"
+                :disabled="passkeyBusy"
+                @click="verifyPasskey"
             >
-                <Spinner v-if="processing" />
-                {{ $t('Sign in') + ' ' }}
+                <LoaderCircle v-if="passkeyBusy" class="size-4 animate-spin" />
+                <ScanFace v-else class="size-[18px]" />
             </button>
         </div>
+        <p v-if="local.email ?? errors.email" id="email-error" class="au-error">
+            {{ local.email ?? errors.email }}
+        </p>
 
-        <div class="text-center text-[14px]/5 text-(--ds-text-muted)">
-            {{ ' ' + $t('New to ServerOS?') }}
-            <TextLink :href="register()" :tabindex="5">{{
-                $t('Create an account')
-            }}</TextLink>
+        <!-- Opens after "Continue with email"; inert until then so Tab skips it -->
+        <div
+            class="grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none"
+            :class="
+                passwordOpen
+                    ? 'grid-rows-[1fr] opacity-100'
+                    : 'grid-rows-[0fr] opacity-0'
+            "
+            :inert="!passwordOpen"
+        >
+            <div class="-m-1 min-h-0 overflow-hidden p-1">
+                <div class="pt-3">
+                    <label for="password" class="sr-only">{{
+                        $t('Password')
+                    }}</label>
+                    <div class="relative">
+                        <input
+                            id="password"
+                            ref="passwordField"
+                            name="password"
+                            :type="showPassword ? 'text' : 'password'"
+                            class="au-field pr-11"
+                            :placeholder="$t('Password')"
+                            autocomplete="current-password"
+                            :aria-invalid="
+                                !!(local.password || errors.password)
+                            "
+                            aria-describedby="password-error"
+                            @input="clear('password')"
+                        />
+                        <button
+                            type="button"
+                            class="au-icon-btn"
+                            :aria-label="
+                                showPassword
+                                    ? $t('Hide password')
+                                    : $t('Show password')
+                            "
+                            @click="showPassword = !showPassword"
+                        >
+                            <EyeOff v-if="showPassword" class="size-4" />
+                            <Eye v-else class="size-4" />
+                        </button>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-3">
+                        <p
+                            id="password-error"
+                            class="flex-1 text-[12px]/5 text-(--au-danger)"
+                        >
+                            {{ local.password ?? errors.password }}
+                        </p>
+                        <Link
+                            v-if="canResetPassword"
+                            :href="request()"
+                            class="au-quiet ml-auto shrink-0"
+                        >
+                            {{ $t('Forgot your password?') }}
+                        </Link>
+                    </div>
+                </div>
+            </div>
         </div>
+
+        <button
+            type="submit"
+            class="au-btn au-btn-primary mt-3"
+            :disabled="processing"
+            data-test="login-button"
+            @click="check"
+        >
+            <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+            {{ passwordOpen ? $t('Sign in') : $t('Continue with email') }}
+            <span
+                v-if="lastUsed === 'password' && !passwordOpen"
+                class="au-pill"
+                >{{ $t('Last used') }}</span
+            >
+        </button>
     </Form>
+
+    <p v-if="hasOtherWays" class="au-or">{{ $t('or') }}</p>
+
+    <div class="flex flex-col gap-3" :class="hasOtherWays ? '' : 'hidden'">
+        <OAuthButtons
+            :providers="oauthProviders"
+            :google-client-id="googleClientId"
+            :last-used="lastUsed"
+        />
+        <button
+            v-if="passkeySupported && lastUsed === 'passkey'"
+            type="button"
+            class="au-btn au-btn-secondary"
+            :disabled="passkeyBusy"
+            @click="verifyPasskey"
+        >
+            <LoaderCircle v-if="passkeyBusy" class="size-4 animate-spin" />
+            <KeyRound v-else class="size-4" />
+            {{ $t('Sign in with a passkey') }}
+            <span class="au-pill">{{ $t('Last used') }}</span>
+        </button>
+        <ContinueWithSso :last-used="lastUsed" />
+        <ExtensionSlot
+            :parts="slotParts"
+            name="auth/Login/sign-in-options"
+            :last-used="lastUsed"
+        />
+    </div>
+
+    <p class="au-foot">
+        {{ $t('New to ServerOS?') + ' ' }}
+        <Link :href="register()" class="au-link">{{
+            $t('Create an account')
+        }}</Link>
+    </p>
 </template>

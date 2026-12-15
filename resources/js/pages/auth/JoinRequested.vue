@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
-import { computed } from 'vue';
-import { appButtonClasses } from '@/lib/appButton';
+import { computed, watchEffect } from 'vue';
 import { dashboard } from '@/routes';
 
 const props = defineProps<{
@@ -17,37 +16,22 @@ const title = computed(() =>
         : trans('Nothing waiting'),
 );
 
-defineOptions({
-    layout: {
-        title: '',
-    },
-});
+watchEffect(() =>
+    setLayoutProps({
+        title: title.value,
+        description: props.workspaces.length
+            ? trans(
+                  'An admin will let you in. Once they do, it shows up in your workspaces.',
+              )
+            : trans('You’re not waiting to join any workspace.'),
+    }),
+);
 </script>
 
 <template>
     <Head :title="title" />
 
-    <div class="flex flex-col gap-5 text-center">
-        <div class="flex flex-col gap-1.5">
-            <h2 class="text-[15px]/5 font-medium text-(--ds-text)">
-                {{ title }}
-            </h2>
-            <p class="text-[13px]/5 text-(--ds-text-muted)">
-                {{
-                    workspaces.length
-                        ? $t(
-                              'An admin will let you in. Once they do, it shows up in your workspaces.',
-                          )
-                        : $t('You’re not waiting to join any workspace.')
-                }}
-            </p>
-        </div>
-
-        <Link
-            :href="dashboard()"
-            :class="appButtonClasses('secondary', 'md', 'w-full')"
-        >
-            {{ $t('Go to your dashboard') }}
-        </Link>
-    </div>
+    <Link :href="dashboard()" class="au-btn au-btn-secondary">
+        {{ $t('Go to your dashboard') }}
+    </Link>
 </template>

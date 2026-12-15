@@ -1,20 +1,13 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
 import PasswordStrength from '@/components/PasswordStrength.vue';
-import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { ArrowLeft, LoaderCircle } from '@lucide/vue';
 import { ref, useTemplateRef } from 'vue';
-import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
 import OAuthButtons from '@/components/OAuthButtons.vue';
-import AuthDivider from '@/components/AuthDivider.vue';
 import { track } from '@/lib/analytics';
-import { appButtonClasses } from '@/lib/appButton';
 import { shake } from '@/lib/shake';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import TurnstileWidget from '@/components/TurnstileWidget.vue';
 import WorkspaceSlugInput from '@/components/WorkspaceSlugInput.vue';
 import { login } from '@/routes';
@@ -34,6 +27,7 @@ defineOptions({
     layout: {
         title: trans('Create your account'),
         description: trans('Run every server from one place.'),
+        terms: true,
     },
 });
 
@@ -45,6 +39,7 @@ if (props.selfHosted) {
                   'This panel is invite only. Use the email your invite went to.',
               )
             : trans('Your own ServerOS panel. No card, no trial.'),
+        terms: true,
     });
 }
 
@@ -97,29 +92,6 @@ function onPassword(event: Event): void {
 <template>
     <Head :title="$t('Create account')" />
 
-    <div class="mb-6 flex items-center gap-3">
-        <div class="flex grow gap-1.5" aria-hidden="true">
-            <span class="h-1 flex-1 rounded-full bg-[#3B7BFF]" />
-            <span
-                class="h-1 flex-1 rounded-full transition-colors duration-500"
-                :class="step === 2 ? 'bg-[#3B7BFF]' : 'bg-(--ds-border-strong)'"
-            />
-        </div>
-        <span class="shrink-0 text-[12px]/4 font-medium text-(--ds-text-muted)">
-            {{
-                ' ' + $t('Step :step of 2', { step: String(step ?? '') }) + ' '
-            }}
-        </span>
-    </div>
-
-    <template v-if="step === 1 && oauthProviders.length">
-        <OAuthButtons
-            :providers="oauthProviders"
-            :google-client-id="googleClientId"
-        />
-        <AuthDivider />
-    </template>
-
     <Form
         v-bind="store.form()"
         :reset-on-success="['password', 'password_confirmation']"
@@ -127,54 +99,60 @@ function onPassword(event: Event): void {
         @start="track('signup_submitted')"
         novalidate
         v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
     >
-        <div v-show="step === 1" ref="firstStep" class="grid gap-5">
-            <div class="grid gap-2">
-                <Label for="name">{{ $t('Name') }}</Label>
-                <Input
+        <div v-show="step === 1" ref="firstStep" class="flex flex-col gap-3">
+            <div>
+                <label for="name" class="sr-only">{{ $t('Your name') }}</label>
+                <input
                     id="name"
                     type="text"
-                    required
-                    v-focus
-                    autocomplete="name"
                     name="name"
-                    :placeholder="$t('Full name')"
+                    class="au-field"
+                    required
+                    autocomplete="name"
+                    :placeholder="$t('Your name')"
                     :aria-invalid="!!(local.name || errors.name)"
                     @input="clear('name')"
                     @keydown.enter.prevent="next"
                 />
-                <InputError :message="local.name ?? errors.name" />
+                <p v-if="local.name ?? errors.name" class="au-error">
+                    {{ local.name ?? errors.name }}
+                </p>
             </div>
 
-            <div class="grid gap-2">
-                <Label for="email">{{ $t('Email address') }}</Label>
-                <Input
+            <div>
+                <label for="email" class="sr-only">{{
+                    $t('Email address')
+                }}</label>
+                <input
                     id="email"
                     type="email"
+                    name="email"
+                    class="au-field"
                     required
                     autocomplete="email"
-                    name="email"
-                    :placeholder="$t('email@example.com')"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    :placeholder="$t('you@company.com')"
                     :aria-invalid="!!(local.email || errors.email)"
                     @input="clear('email')"
                     @keydown.enter.prevent="next"
                 />
-                <InputError :message="local.email ?? errors.email" />
+                <p v-if="local.email ?? errors.email" class="au-error">
+                    {{ local.email ?? errors.email }}
+                </p>
             </div>
 
-            <button
-                type="button"
-                :class="appButtonClasses('primary', 'md', 'mt-1 w-full')"
-                @click="next"
-            >
-                {{ ' ' + $t('Continue') + ' ' }}
+            <button type="button" class="au-btn au-btn-primary" @click="next">
+                {{ $t('Continue with email') }}
             </button>
         </div>
 
-        <div v-show="step === 2" class="cs-rise grid gap-5">
-            <div class="grid gap-2">
-                <Label for="password">{{ $t('Password') }}</Label>
+        <div v-show="step === 2" class="cs-rise flex flex-col gap-3">
+            <div>
+                <label for="password" class="sr-only">{{
+                    $t('Password')
+                }}</label>
                 <PasswordInput
                     id="password"
                     required
@@ -183,15 +161,22 @@ function onPassword(event: Event): void {
                     @input="onPassword"
                     :placeholder="$t('Password')"
                     :passwordrules="passwordRules"
+                    :aria-invalid="!!errors.password"
                 />
-                <InputError :message="errors.password" />
-                <PasswordStrength :password="password" :rules="passwordRules" />
+                <p v-if="errors.password" class="au-error">
+                    {{ errors.password }}
+                </p>
+                <PasswordStrength
+                    class="mt-2"
+                    :password="password"
+                    :rules="passwordRules"
+                />
             </div>
 
-            <div class="grid gap-2">
-                <Label for="password_confirmation">{{
+            <div>
+                <label for="password_confirmation" class="sr-only">{{
                     $t('Confirm password')
-                }}</Label>
+                }}</label>
                 <PasswordInput
                     id="password_confirmation"
                     required
@@ -199,48 +184,58 @@ function onPassword(event: Event): void {
                     name="password_confirmation"
                     :placeholder="$t('Confirm password')"
                     :passwordrules="passwordRules"
+                    :aria-invalid="!!errors.password_confirmation"
                 />
-                <InputError :message="errors.password_confirmation" />
+                <p v-if="errors.password_confirmation" class="au-error">
+                    {{ errors.password_confirmation }}
+                </p>
             </div>
 
             <WorkspaceSlugInput
+                class="mt-2"
                 :domain="workspaceDomain"
                 :error="errors.workspace"
             />
 
-            <div v-if="turnstileSiteKey" class="grid gap-2">
+            <div v-if="turnstileSiteKey">
                 <TurnstileWidget ref="turnstile" :site-key="turnstileSiteKey" />
-                <InputError :message="errors.turnstile" />
+                <p v-if="errors.turnstile" class="au-error">
+                    {{ errors.turnstile }}
+                </p>
             </div>
 
-            <div class="mt-1 flex gap-2">
+            <button
+                type="submit"
+                class="au-btn au-btn-primary mt-1"
+                :disabled="processing"
+                data-test="register-user-button"
+            >
+                <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+                {{ $t('Create account') }}
+            </button>
+            <p class="text-center">
                 <button
                     type="button"
-                    :class="
-                        appButtonClasses('secondary', 'md', 'shrink-0 px-3')
-                    "
-                    :aria-label="$t('Back to name and email')"
+                    class="au-quiet inline-flex items-center gap-1.5"
                     @click="step = 1"
                 >
-                    <ArrowLeft class="size-4" :stroke-width="2" />
+                    <ArrowLeft class="size-3.5" />
+                    {{ $t('Back to name and email') }}
                 </button>
-                <button
-                    :class="appButtonClasses('primary', 'md', 'grow')"
-                    type="submit"
-                    :disabled="processing"
-                    data-test="register-user-button"
-                >
-                    <Spinner v-if="processing" />
-                    {{ $t('Create account') + ' ' }}
-                </button>
-            </div>
-        </div>
-
-        <div class="text-center text-[14px]/5 text-(--ds-text-muted)">
-            {{ ' ' + $t('Already have an account?') }}
-            <TextLink :href="login()" class="underline underline-offset-4">{{
-                $t('Sign in')
-            }}</TextLink>
+            </p>
         </div>
     </Form>
+
+    <template v-if="step === 1 && oauthProviders.length">
+        <p class="au-or">{{ $t('or') }}</p>
+        <OAuthButtons
+            :providers="oauthProviders"
+            :google-client-id="googleClientId"
+        />
+    </template>
+
+    <p class="au-foot">
+        {{ $t('Already have an account?') + ' ' }}
+        <Link :href="login()" class="au-link">{{ $t('Sign in') }}</Link>
+    </p>
 </template>

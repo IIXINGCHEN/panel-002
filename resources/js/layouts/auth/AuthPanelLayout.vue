@@ -1,110 +1,106 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import type { Component } from 'vue';
-import ExtensionSlot from '@/components/ExtensionSlot.vue';
+import { onBeforeUnmount, onMounted } from 'vue';
+import WelcomeBand from '@/components/welcome/WelcomeBand.vue';
+import { getStoredAppearance, updateTheme } from '@/composables/useAppearance';
 import { home } from '@/routes';
 
-const slotParts = import.meta.glob<Component>(
-    '../../../../vendor/serveroshq/*/resources/js/slots/layouts/AuthPanelLayout/**/*.vue',
-    { eager: true, import: 'default' },
-);
-
+// Every sign-in page (sign in, sign up, two-factor, confirm password, reset, verify, invites, SSO), laid out
+// as serveros.com's own sign-in pages are (the site's ColourAuth): the form on the navy, with the title at
+// the top of its column, and on wide screens the pixel band with the real dashboard set into it. Below
+// 1024px the band goes and the form has the page to itself. It's the same on cloud and self-hosted.
+//
+// terms: the "By continuing you agree" line, for the pages that sign someone in or up. Steps taken once
+// signed in (confirm password, two-factor, verify email) leave it out.
 defineProps<{
     title?: string;
     description?: string;
+    terms?: boolean;
 }>();
 
 const brand = usePage().props.brand;
-const mark = 'url(/images/landing/serveros-logo.svg)';
+
+// Drawn on the navy, whatever the dashboard's theme; the theme comes back on the way out.
+onMounted(() => updateTheme('dark'));
+onBeforeUnmount(() => updateTheme(getStoredAppearance() || 'system'));
 </script>
 
 <template>
-    <div
-        class="auth-page marketing-page ds-root flex min-h-svh bg-(--auth-ground) p-1.5 font-ui text-(--ds-text) antialiased"
-    >
+    <div class="au flex min-h-svh font-ui antialiased">
         <div
-            class="flex min-w-0 flex-1 flex-col items-center justify-between gap-10 py-10 lg:py-14"
+            class="flex min-w-0 flex-1 flex-col px-5 pt-6 pb-8 sm:px-8 sm:pt-7"
         >
-            <Link
-                :href="home()"
-                :aria-label="$t('Back to ServerOS')"
-                class="flex items-center gap-2 text-(--auth-ink) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--ds-ring)"
-            >
-                <span
-                    aria-hidden="true"
-                    class="inline-block h-[17px] w-[15px] bg-current"
-                    :style="{
-                        maskImage: mark,
-                        WebkitMaskImage: mark,
-                        maskSize: '100% 100%',
-                        WebkitMaskSize: '100% 100%',
-                    }"
-                />
-                <span class="text-[16px]/5 font-semibold tracking-[-0.03em]"
-                    >ServerOS</span
+            <header class="flex items-center justify-between gap-4">
+                <Link
+                    :href="home()"
+                    :aria-label="$t('Back to ServerOS')"
+                    class="inline-flex items-center gap-[9px] text-(--au-ink) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--au-muted)"
                 >
-            </Link>
+                    <img
+                        src="/images/landing/serveros-logo.svg"
+                        alt=""
+                        class="size-[20px] object-contain"
+                    />
+                    <span
+                        class="text-[19px]/[22px] font-semibold tracking-[-0.03em]"
+                        >ServerOS</span
+                    >
+                </Link>
+            </header>
 
-            <main class="w-full max-w-[392px] px-6">
-                <div
-                    v-if="title || description"
-                    class="mb-6 flex flex-col items-center gap-2 text-center"
-                >
-                    <h1
-                        v-if="title"
-                        class="text-[20px]/7 font-semibold tracking-[-0.01em] text-(--auth-ink)"
-                    >
-                        {{ title }}
-                    </h1>
+            <main
+                id="main"
+                class="flex flex-1 flex-col items-center justify-center py-14"
+            >
+                <div class="w-full max-w-[360px]">
+                    <template v-if="title">
+                        <h1 class="au-title">{{ title }}</h1>
+                        <p v-if="description" class="au-lede">
+                            {{ description }}
+                        </p>
+                    </template>
+
+                    <div :class="title ? 'mt-8' : ''">
+                        <slot />
+                    </div>
+
                     <p
-                        v-if="description"
-                        class="text-[14px]/[21px] text-pretty text-(--auth-muted)"
+                        v-if="terms && (brand.terms || brand.privacy)"
+                        class="mt-10 text-center text-[12px]/[18px] text-balance text-(--au-muted)"
                     >
-                        {{ description }}
+                        {{ $t('By continuing you agree to our') + ' ' }}
+                        <template v-if="brand.terms">
+                            <a :href="brand.terms" class="au-link">{{
+                                $t('terms')
+                            }}</a>
+                        </template>
+                        <template v-if="brand.terms && brand.privacy">
+                            {{ ' ' + $t('and') + ' ' }}
+                        </template>
+                        <template v-if="brand.privacy">
+                            <a :href="brand.privacy" class="au-link">{{
+                                $t('privacy policy')
+                            }}</a> </template
+                        >.
                     </p>
                 </div>
-                <div class="auth-form auth-compact">
-                    <slot />
-                </div>
-                <p
-                    v-if="brand.terms && brand.privacy"
-                    class="mt-6 text-center text-[12px]/[18px] text-balance text-(--auth-faint)"
-                >
-                    {{ ' ' + $t('By continuing you agree to our') }}
-                    <a
-                        :href="brand.terms"
-                        class="text-(--auth-link) underline decoration-(--auth-link-line) underline-offset-2 hover:text-(--auth-ink)"
-                        >{{ $t('Terms') }}</a
-                    >
-                    {{ $t('and') }}
-                    <a
-                        :href="brand.privacy"
-                        class="text-(--auth-link) underline decoration-(--auth-link-line) underline-offset-2 hover:text-(--auth-ink)"
-                        >{{ $t('Privacy policy') }}</a
-                    >.
-                </p>
-                <p
-                    v-else-if="brand.terms || brand.privacy"
-                    class="mt-6 text-center text-[12px]/[18px] text-balance text-(--auth-faint)"
-                >
-                    {{ ' ' + $t('By continuing you agree to our') }}
-                    <a
-                        :href="brand.terms ?? brand.privacy ?? undefined"
-                        class="text-(--auth-link) underline decoration-(--auth-link-line) underline-offset-2 hover:text-(--auth-ink)"
-                        >{{
-                            brand.terms ? $t('Terms') : $t('Privacy policy')
-                        }}</a
-                    >.
-                </p>
             </main>
-
-            <footer class="text-[12px]/[14px] text-(--auth-faint)">
-                <template v-if="brand.company">{{
-                    `© ${new Date().getFullYear()} ${brand.company}`
-                }}</template>
-            </footer>
         </div>
 
-        <ExtensionSlot name="layouts/AuthPanelLayout/art" :parts="slotParts" />
+        <WelcomeBand class="hidden lg:block">
+            <div
+                class="absolute top-[24%] left-[10%] w-[1200px] overflow-hidden border border-r-0 border-white/[0.16] bg-[#181818] shadow-[0_1px_2px_rgb(20_19_30/0.5),0_32px_80px_-24px_rgb(20_19_30/0.85)]"
+            >
+                <img
+                    src="/images/welcome/dashboard.webp"
+                    alt=""
+                    width="1920"
+                    height="1200"
+                    loading="lazy"
+                    decoding="async"
+                    class="block h-auto w-full select-none"
+                />
+            </div>
+        </WelcomeBand>
     </div>
 </template>

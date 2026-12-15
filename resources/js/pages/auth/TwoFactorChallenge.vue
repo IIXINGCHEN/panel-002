@@ -1,144 +1,136 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
-import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
-import { computed, ref, watchEffect } from 'vue';
-import InputError from '@/components/InputError.vue';
-import { appButtonClasses } from '@/lib/appButton';
-import { Input } from '@/components/ui/input';
-import {
-    InputOTP,
-    InputOTPGroup,
-    InputOTPSlot,
-} from '@/components/ui/input-otp';
+import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { LoaderCircle } from '@lucide/vue';
+import { nextTick, ref, watchEffect } from 'vue';
+import { login } from '@/routes';
 import { store } from '@/routes/two-factor/login';
-import type { TwoFactorConfigContent } from '@/types';
 
-const showRecoveryInput = ref<boolean>(false);
-const code = ref<string>('');
-
-const authConfigContent = computed<TwoFactorConfigContent>(() => {
-    if (showRecoveryInput.value) {
-        return {
-            title: trans('Recovery code'),
-            description: trans(
-                'Please confirm access to your account by entering one of your emergency recovery codes.',
-            ),
-            buttonText: trans('login using an authentication code'),
-        };
-    }
-
-    return {
-        title: trans('Authentication code'),
-        description: trans(
-            'Enter the authentication code provided by your authenticator application.',
-        ),
-        buttonText: trans('login using a recovery code'),
-    };
-});
+// The code step of signing in, worded as serveros.com's own sign-in words it.
+const useRecovery = ref(false);
+const code = ref('');
 
 watchEffect(() => {
-    setLayoutProps({
-        title: authConfigContent.value.title,
-        description: authConfigContent.value.description,
-    });
+    setLayoutProps(
+        useRecovery.value
+            ? {
+                  title: trans('Use a recovery code'),
+                  description: trans(
+                      'Enter one of the recovery codes you saved when you turned on two-factor authentication.',
+                  ),
+              }
+            : {
+                  title: trans('Enter your code'),
+                  description: trans(
+                      'Open your authenticator app and enter the 6-digit code for ServerOS.',
+                  ),
+              },
+    );
 });
 
-const toggleRecoveryMode = (clearErrors: () => void): void => {
-    showRecoveryInput.value = !showRecoveryInput.value;
-    clearErrors();
+function toggle(clearErrors: () => void): void {
+    useRecovery.value = !useRecovery.value;
     code.value = '';
-};
+    clearErrors();
+    void nextTick(() =>
+        document
+            .getElementById(useRecovery.value ? 'recovery_code' : 'code')
+            ?.focus(),
+    );
+}
+
+// A pasted or autofilled code is cut down to its six digits.
+function onCode(event: Event): void {
+    code.value = (event.target as HTMLInputElement).value
+        .replace(/\D/g, '')
+        .slice(0, 6);
+}
 </script>
 
 <template>
     <Head :title="$t('Two-factor authentication')" />
 
-    <div class="space-y-6">
-        <template v-if="!showRecoveryInput">
-            <Form
-                v-bind="store.form()"
-                class="space-y-4"
-                reset-on-error
-                @error="code = ''"
-                #default="{ errors, processing, clearErrors }"
+    <Form
+        v-bind="store.form()"
+        reset-on-error
+        novalidate
+        @error="code = ''"
+        #default="{ errors, processing, clearErrors }"
+    >
+        <div v-if="!useRecovery">
+            <label for="code" class="sr-only">{{
+                $t('Authentication code')
+            }}</label>
+            <input
+                id="code"
+                name="code"
+                class="au-field au-code"
+                :value="code"
+                :placeholder="$t('6-digit code')"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                pattern="[0-9]*"
+                maxlength="6"
+                autofocus
+                :aria-invalid="!!errors.code"
+                aria-describedby="code-error"
+                @input="onCode"
+            />
+            <p v-if="errors.code" id="code-error" class="au-error">
+                {{ errors.code }}
+            </p>
+        </div>
+        <div v-else>
+            <label for="recovery_code" class="sr-only">{{
+                $t('Recovery code')
+            }}</label>
+            <input
+                id="recovery_code"
+                name="recovery_code"
+                class="au-field font-mono placeholder:font-sans"
+                :placeholder="$t('Recovery code')"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                :aria-invalid="!!errors.recovery_code"
+                aria-describedby="recovery-code-error"
+            />
+            <p
+                v-if="errors.recovery_code"
+                id="recovery-code-error"
+                class="au-error"
             >
-                <input type="hidden" name="code" :value="code" />
-                <div
-                    class="flex flex-col items-center justify-center space-y-3 text-center"
-                >
-                    <div class="flex w-full items-center justify-center">
-                        <InputOTP
-                            id="otp"
-                            v-model="code"
-                            :maxlength="6"
-                            :disabled="processing"
-                            autofocus
-                        >
-                            <InputOTPGroup>
-                                <InputOTPSlot
-                                    v-for="index in 6"
-                                    :key="index"
-                                    :index="index - 1"
-                                />
-                            </InputOTPGroup>
-                        </InputOTP>
-                    </div>
-                    <InputError :message="errors.code" />
-                </div>
-                <button
-                    :class="appButtonClasses('primary', 'md', 'w-full')"
-                    type="submit"
-                    :disabled="processing"
-                >
-                    {{ ' ' + $t('Continue') + ' ' }}
-                </button>
-                <div class="text-center text-sm text-muted-foreground">
-                    <span>{{ $t('or you can') + ' ' }} </span>
-                    <button
-                        type="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                        @click="() => toggleRecoveryMode(clearErrors)"
-                    >
-                        {{ authConfigContent.buttonText }}
-                    </button>
-                </div>
-            </Form>
-        </template>
+                {{ errors.recovery_code }}
+            </p>
+        </div>
 
-        <template v-else>
-            <Form
-                v-bind="store.form()"
-                class="space-y-4"
-                reset-on-error
-                #default="{ errors, processing, clearErrors }"
+        <button
+            type="submit"
+            class="au-btn au-btn-primary mt-3"
+            :disabled="processing"
+        >
+            <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+            {{ $t('Verify') }}
+        </button>
+
+        <p class="au-foot">
+            <button
+                type="button"
+                class="au-link"
+                @click="() => toggle(clearErrors)"
             >
-                <Input
-                    name="recovery_code"
-                    type="text"
-                    :placeholder="$t('Enter recovery code')"
-                    v-focus
-                    required
-                />
-                <InputError :message="errors.recovery_code" />
-                <button
-                    :class="appButtonClasses('primary', 'md', 'w-full')"
-                    type="submit"
-                    :disabled="processing"
-                >
-                    {{ ' ' + $t('Continue') + ' ' }}
-                </button>
+                {{
+                    useRecovery
+                        ? $t('Use your authenticator app instead')
+                        : $t('Use a recovery code instead')
+                }}
+            </button>
+        </p>
+    </Form>
 
-                <div class="text-center text-sm text-muted-foreground">
-                    <span>{{ $t('or you can') + ' ' }} </span>
-                    <button
-                        type="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                        @click="() => toggleRecoveryMode(clearErrors)"
-                    >
-                        {{ authConfigContent.buttonText }}
-                    </button>
-                </div>
-            </Form>
-        </template>
-    </div>
+    <p class="mt-3 text-center">
+        <Link :href="login()" class="au-quiet">{{
+            $t('Back to sign in')
+        }}</Link>
+    </p>
 </template>

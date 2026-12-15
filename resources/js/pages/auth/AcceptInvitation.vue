@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { LoaderCircle } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
-import { Form, Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
-import { Spinner } from '@/components/ui/spinner';
-import { appButtonClasses } from '@/lib/appButton';
+import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { computed, watchEffect } from 'vue';
 import { dashboard, logout } from '@/routes';
 import { accept } from '@/routes/invitations';
 
@@ -36,95 +35,61 @@ const title = computed(() => {
     }
 });
 
-defineOptions({
-    layout: {
-        title: '',
-    },
+const description = computed(() => {
+    const invitation = props.invitation;
+    switch (props.status) {
+        case 'valid':
+            return invitation
+                ? `${trans(':value invited you to', { value: invitation.invitedBy ?? trans('Someone') })} ${invitation.host} ${trans('as :value :role.', { value: invitation.role === 'Admin' ? 'an' : 'a', role: invitation.role })}`
+                : '';
+        case 'wrong-account':
+            return invitation
+                ? `${trans('It was sent to')} ${invitation.email}${trans('. Sign in with that email to accept it.')}`
+                : '';
+        case 'expired':
+            return trans('Ask someone in :value to send a new one.', {
+                value: invitation?.workspace ?? trans('the workspace'),
+            });
+        default:
+            return trans('It may have been revoked or already used.');
+    }
 });
+
+watchEffect(() =>
+    setLayoutProps({ title: title.value, description: description.value }),
+);
 </script>
 
 <template>
     <Head :title="title" />
 
-    <div class="flex flex-col gap-5 text-center">
-        <div class="flex flex-col gap-1.5">
-            <h2 class="text-[15px]/5 font-medium text-(--ds-text)">
-                {{ title }}
-            </h2>
-
-            <p
-                v-if="status === 'valid' && invitation"
-                class="text-[13px]/5 text-(--ds-text-muted)"
-            >
-                {{
-                    $t(':value invited you to', {
-                        value: invitation.invitedBy ?? $t('Someone'),
-                    })
-                }}
-                <span class="text-(--ds-text)">{{ invitation.host }}</span>
-                {{
-                    $t('as :value :role.', {
-                        value: invitation.role === 'Admin' ? 'an' : 'a',
-                        role: invitation.role,
-                    }) + ' '
-                }}
-            </p>
-            <p
-                v-else-if="status === 'wrong-account' && invitation"
-                class="text-[13px]/5 text-(--ds-text-muted)"
-            >
-                {{ ' ' + $t('It was sent to') }}
-                <span class="text-(--ds-text)">{{ invitation.email }}</span
-                >{{ $t('. Sign in with that email to accept it.') + ' ' }}
-            </p>
-            <p
-                v-else-if="status === 'expired'"
-                class="text-[13px]/5 text-(--ds-text-muted)"
-            >
-                {{
-                    ' ' +
-                    $t('Ask someone in :value to send a new one.', {
-                        value: invitation?.workspace ?? $t('the workspace'),
-                    }) +
-                    ' '
-                }}
-            </p>
-            <p v-else class="text-[13px]/5 text-(--ds-text-muted)">
-                {{
-                    ' ' + $t('It may have been revoked or already used.') + ' '
-                }}
-            </p>
-        </div>
-
-        <Form
-            v-if="status === 'valid'"
-            v-bind="accept.form(token)"
-            v-slot="{ processing }"
+    <Form
+        v-if="status === 'valid'"
+        v-bind="accept.form(token)"
+        v-slot="{ processing }"
+    >
+        <button
+            type="submit"
+            class="au-btn au-btn-primary"
+            :disabled="processing"
         >
-            <button
-                type="submit"
-                :class="appButtonClasses('primary', 'md', 'w-full')"
-                :disabled="processing"
-            >
-                <Spinner v-if="processing" />
-                {{ $t('Accept invite') + ' ' }}
-            </button>
-        </Form>
+            <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+            {{ $t('Accept invite') + ' ' }}
+        </button>
+    </Form>
 
-        <Link
-            v-else-if="status === 'wrong-account'"
-            :href="logout()"
-            as="button"
-            :class="appButtonClasses('secondary', 'md', 'w-full')"
-        >
-            {{ ' ' + $t('Sign out') + ' ' }}
-        </Link>
+    <Link
+        v-else-if="status === 'wrong-account'"
+        :href="logout()"
+        as="button"
+        class="au-btn au-btn-secondary"
+    >
+        {{ $t('Sign out') }}
+    </Link>
 
-        <Link
-            :href="dashboard()"
-            class="text-[13px]/4 text-(--ds-text-muted) underline-offset-4 hover:underline"
-        >
-            {{ ' ' + $t('Go to your workspace') + ' ' }}
-        </Link>
-    </div>
+    <p class="au-foot">
+        <Link :href="dashboard()" class="au-link">{{
+            $t('Go to your workspace')
+        }}</Link>
+    </p>
 </template>

@@ -1,20 +1,16 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
-import PasswordStrength from '@/components/PasswordStrength.vue';
 import { Form, Head } from '@inertiajs/vue3';
+import { LoaderCircle } from '@lucide/vue';
 import { ref } from 'vue';
-import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
-import { appButtonClasses } from '@/lib/appButton';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import PasswordStrength from '@/components/PasswordStrength.vue';
 import { update } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: trans('Reset password'),
-        description: trans('Please enter your new password below'),
+        title: trans('Choose a new password'),
+        description: trans('Once it’s saved, you’ll sign in with it.'),
     },
 });
 
@@ -33,69 +29,78 @@ function onPassword(event: Event): void {
 </script>
 
 <template>
-    <Head :title="$t('Reset password')" />
+    <Head :title="$t('Choose a new password')" />
 
     <Form
         v-bind="update.form()"
         :transform="(data) => ({ ...data, token, email })"
         :reset-on-success="['password', 'password_confirmation']"
+        novalidate
         v-slot="{ errors, processing }"
+        class="flex flex-col gap-3"
     >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">{{ $t('Email') }}</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    autocomplete="email"
-                    v-model="inputEmail"
-                    class="mt-1 block w-full"
-                    readonly
-                />
-                <InputError :message="errors.email" class="mt-2" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="password">{{ $t('Password') }}</Label>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    @input="onPassword"
-                    autocomplete="new-password"
-                    class="mt-1 block w-full"
-                    autofocus
-                    :placeholder="$t('Password')"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password" />
-                <PasswordStrength :password="password" :rules="passwordRules" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="password_confirmation">
-                    {{ ' ' + $t('Confirm password') + ' ' }}
-                </Label>
-                <PasswordInput
-                    id="password_confirmation"
-                    name="password_confirmation"
-                    autocomplete="new-password"
-                    class="mt-1 block w-full"
-                    :placeholder="$t('Confirm password')"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password_confirmation" />
-            </div>
-
-            <button
-                :class="appButtonClasses('primary', 'md', 'mt-4 w-full')"
-                type="submit"
-                :disabled="processing"
-                data-test="reset-password-button"
-            >
-                <Spinner v-if="processing" />
-                {{ $t('Reset password') + ' ' }}
-            </button>
+        <div>
+            <label for="email" class="sr-only">{{ $t('Email address') }}</label>
+            <input
+                id="email"
+                type="email"
+                name="email"
+                class="au-field"
+                autocomplete="email"
+                v-model="inputEmail"
+                readonly
+                :aria-invalid="!!errors.email"
+            />
+            <p v-if="errors.email" class="au-error">{{ errors.email }}</p>
         </div>
+
+        <div>
+            <label for="password" class="sr-only">{{ $t('Password') }}</label>
+            <PasswordInput
+                id="password"
+                name="password"
+                @input="onPassword"
+                autocomplete="new-password"
+                autofocus
+                :placeholder="$t('Password')"
+                :passwordrules="passwordRules"
+                :aria-invalid="!!errors.password"
+            />
+            <p v-if="errors.password" class="au-error">
+                {{ errors.password }}
+            </p>
+            <PasswordStrength
+                class="mt-2"
+                :password="password"
+                :rules="passwordRules"
+            />
+        </div>
+
+        <div>
+            <label for="password_confirmation" class="sr-only">{{
+                $t('Confirm password')
+            }}</label>
+            <PasswordInput
+                id="password_confirmation"
+                name="password_confirmation"
+                autocomplete="new-password"
+                :placeholder="$t('Confirm password')"
+                :passwordrules="passwordRules"
+                :aria-invalid="!!errors.password_confirmation"
+            />
+            <p v-if="errors.password_confirmation" class="au-error">
+                {{ errors.password_confirmation }}
+            </p>
+        </div>
+
+        <button
+            type="submit"
+            class="au-btn au-btn-primary mt-1"
+            :disabled="processing"
+            data-test="reset-password-button"
+        >
+            <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+            {{ $t('Save password') }}
+        </button>
     </Form>
 </template>

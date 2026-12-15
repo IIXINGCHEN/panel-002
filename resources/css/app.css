@@ -168,160 +168,6 @@
     --sidebar: #141414;
 }
 
-.auth-form {
-    & [data-slot='input'] {
-        @apply h-9 rounded-lg border-(--ds-border-strong) bg-(--ds-field) text-[14px] text-(--ds-text) shadow-none placeholder:text-(--ds-text-faint) focus-visible:border-[#14130E] focus-visible:ring-[#14130E]/10 md:text-[14px];
-    }
-
-    & [data-slot='label'] {
-        @apply text-[13px] font-medium text-(--ds-text-secondary);
-    }
-
-    & [data-slot='checkbox'] {
-        @apply rounded-[4px] border-(--ds-border-hover) bg-(--ds-field);
-    }
-
-    & [data-slot='checkbox'][data-state='checked'] {
-        @apply border-[#14130E] bg-[#14130E] text-white;
-    }
-
-    & [data-slot='slug-input'] {
-        @apply h-9 rounded-lg text-[14px];
-    }
-
-    & [data-slot='input'][aria-invalid='true'] {
-        @apply border-(--ds-red) ring-3 ring-(--ds-red)/15 focus-visible:border-(--ds-red) focus-visible:ring-(--ds-red)/20;
-    }
-}
-
-.auth-compact {
-    & [data-slot='input'],
-    & [data-slot='slug-input'] {
-        @apply h-9 rounded-lg px-3 text-[14px] md:text-[14px];
-    }
-
-    & [data-slot='label'] {
-        @apply text-[13px]/4;
-    }
-
-    & .grid.gap-2 {
-        @apply gap-1.5;
-    }
-
-    & .grid.gap-6,
-    & .flex.gap-6 {
-        @apply gap-5;
-    }
-
-    & button:not([data-slot='checkbox']),
-    & a[class*='inline-flex'] {
-        @apply h-9 min-h-9 rounded-lg text-[14px];
-    }
-}
-
-html .auth-page.auth-page.ds-root {
-    color-scheme: light;
-    --auth-ground: #fafafa;
-    --auth-ink: #151515;
-    --auth-muted: #6b6b66;
-    --auth-faint: #8e8e88;
-    --auth-link: #3f3f3c;
-    --auth-link-line: #d4d4d0;
-    --ds-frame: #ffffff;
-    --ds-panel: #ffffff;
-    --ds-subtle: #f7f7f7;
-    --ds-field: #ffffff;
-    --ds-hover: #f4f4f4;
-    --ds-divider: #e6e6e6;
-    --ds-border: #e6e6e6;
-    --ds-border-strong: #dadada;
-    --ds-border-stronger: #cccccc;
-    --ds-border-hover: #cccccc;
-    --ds-text: #000000;
-    --ds-text-secondary: #4d4d4d;
-    --ds-text-muted: #666666;
-    --ds-text-faint: #999999;
-    --ds-ring: #1c4bb0;
-    --ds-amber: #b45309;
-    --ds-amber-bg: #fef6e0;
-    --ds-green: #15803d;
-    --ds-green-bg: #e9f8ee;
-    --ds-red: #b42318;
-    --ds-red-bg: #feeceb;
-
-    & [class*='bg-[#3B7BFF]'] {
-        background: #14130e;
-    }
-
-    & :is(a, button)[class*='bg-[#1C4BB0]'] {
-        border-color: #14130e;
-        background: #14130e;
-        font-weight: 400;
-
-        &:hover {
-            border-color: #2a2924;
-            background: #2a2924;
-        }
-    }
-}
-
-html.dark .auth-page.auth-page.ds-root {
-    color-scheme: dark;
-    --auth-ground: #161616;
-    --auth-ink: #ededed;
-    --auth-muted: #aaaaa7;
-    --auth-faint: #8d8d8a;
-    --auth-link: #c8c8c5;
-    --auth-link-line: #454545;
-    --ds-frame: #161616;
-    --ds-panel: #161616;
-    --ds-subtle: #1d1d1d;
-    --ds-field: #1f1f1f;
-    --ds-hover: #242424;
-    --ds-divider: #2b2b2b;
-    --ds-border: #2b2b2b;
-    --ds-border-strong: #323232;
-    --ds-border-stronger: #3b3b3b;
-    --ds-border-hover: #454545;
-    --ds-text: #ededed;
-    --ds-text-secondary: #c8c8c5;
-    --ds-text-muted: #aaaaa7;
-    --ds-text-faint: #8d8d8a;
-    --ds-ring: #8ab4ff;
-    --ds-amber: #fbbf24;
-    --ds-amber-bg: #33260b;
-    --ds-green: #4ade80;
-    --ds-green-bg: #12291c;
-    --ds-red: #f87171;
-    --ds-red-bg: #331c1c;
-
-    & [class*='bg-[#3B7BFF]'] {
-        background: #ededed;
-    }
-
-    & :is(a, button)[class*='bg-[#1C4BB0]'] {
-        border-color: #ededed;
-        background: #ededed;
-        color: #161616;
-
-        &:hover {
-            border-color: #d4d4d4;
-            background: #d4d4d4;
-        }
-    }
-
-    & .auth-form [data-slot='input']:focus-visible {
-        border-color: #8d8d8a;
-        --tw-ring-color: rgb(255 255 255 / 0.1);
-    }
-
-    & .auth-form [data-slot='checkbox'][data-state='checked'] {
-        border-color: #ededed;
-        background: #ededed;
-        color: #161616;
-    }
-}
-
 html:has(.marketing-page) {
     background-color: var(--ds-frame);
     scrollbar-color: var(--ds-border-stronger) var(--ds-frame);
@@ -4198,4 +4044,337 @@ html.dark {
 
 [data-blur-ips] [data-blur-ip]:is(.dark *):not(:focus) {
     text-shadow: 0 0 7px rgb(255 255 255 / 0.75) !important;
+}
+
+/* ---------- Sign-in pages (AuthPanelLayout), as serveros.com draws them ----------
+   The navy split from the site's ColourAuth: the form on #14131e, the pixel band and the dashboard beside it.
+   Pages use the au-* classes; shared pieces (the Google, GitHub, SSO and passkey buttons, Input, PasswordInput)
+   take the look from the tokens and the rules under them, so they need no changes of their own. */
+.au {
+    --au-ground: #14131e;
+    --au-sunk: #0f0e18;
+    --au-royal: #4455d9;
+    --au-royal-hover: #5566e3;
+    --au-ink: #edeef0;
+    --au-soft: #b4b6c0;
+    --au-muted: #8b8e98;
+    --au-danger: #ff9592;
+    --au-ok: #34d399;
+    --au-ease: cubic-bezier(0.23, 1, 0.32, 1);
+
+    /* The panel's own buttons and fields, retinted for the navy */
+    --ds-primary-bg: var(--au-royal);
+    --ds-primary-border: var(--au-royal);
+    --ds-primary-text: #fff;
+    --ds-primary-bg-hover: var(--au-royal-hover);
+    --ds-primary-border-hover: var(--au-royal-hover);
+    --ds-field: #232232;
+    --ds-hover: #2a2939;
+    --ds-border: rgb(255 255 255 / 0.1);
+    --ds-border-strong: #343349;
+    --ds-border-hover: #403f57;
+    --ds-divider: rgb(255 255 255 / 0.08);
+    --ds-text: var(--au-ink);
+    --ds-text-secondary: var(--au-soft);
+    --ds-text-muted: var(--au-muted);
+    --ds-text-faint: var(--au-muted);
+    --ds-ring: var(--au-muted);
+    --ds-red: var(--au-danger);
+    --ds-green: var(--au-ok);
+
+    color-scheme: dark;
+    color: var(--au-ink);
+    background: var(--au-ground);
+}
+
+/* The page behind the split (overscroll, anything taller than the screen) is the same navy */
+html:has(.au),
+html:has(.au) body {
+    background-color: #14131e;
+}
+
+.au-title {
+    font-size: 24px;
+    line-height: 30px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+    color: var(--au-ink);
+}
+.au-lede {
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--au-muted);
+    text-wrap: pretty;
+}
+.au-alert,
+.au-notice {
+    margin-top: 24px;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 20px;
+}
+.au-alert {
+    background: rgb(255 149 146 / 0.1);
+    color: var(--au-danger);
+    box-shadow: inset 0 0 0 0.5px rgb(255 149 146 / 0.25);
+}
+.au-notice {
+    background: rgb(52 211 153 / 0.1);
+    color: var(--au-ok);
+    box-shadow: inset 0 0 0 0.5px rgb(52 211 153 / 0.25);
+}
+.au-error {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--au-danger);
+}
+.au-or {
+    margin-block: 16px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--au-muted);
+}
+.au-foot {
+    margin-top: 24px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--au-muted);
+}
+.au-link {
+    color: var(--au-ink);
+    text-decoration: underline;
+    text-decoration-color: rgb(255 255 255 / 0.25);
+    text-underline-offset: 3px;
+    cursor: pointer;
+    transition: text-decoration-color 150ms var(--au-ease);
+}
+.au-link:hover {
+    text-decoration-color: rgb(255 255 255 / 0.7);
+}
+.au-quiet {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--au-muted);
+    cursor: pointer;
+    transition: color 150ms var(--au-ease);
+}
+.au-quiet:hover {
+    color: var(--au-ink);
+}
+.au-pill {
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.08);
+    padding-inline: 6px;
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: normal;
+    color: var(--au-soft);
+}
+
+/* Buttons: 0.5px edge, short crisp drop, squeeze on press; the panel's own (appButtonClasses) match */
+.au-btn,
+.au :is(a, button)[class*='bg-(--ds-field)'],
+.au :is(a, button)[class*='bg-(--ds-primary-bg)'] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    min-height: 36px;
+    padding-inline: 14px;
+    border-radius: 8px;
+    border: 0.5px solid transparent;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow:
+        0 1px 2px rgb(0 0 0 / 0.45),
+        0 3px 4px -2px rgb(0 0 0 / 0.3);
+    transition:
+        background 150ms var(--au-ease),
+        filter 150ms var(--au-ease),
+        scale 150ms var(--au-ease);
+}
+.au-btn {
+    width: 100%;
+}
+.au-btn:active,
+.au :is(a, button)[class*='bg-(--ds-field)']:active,
+.au :is(a, button)[class*='bg-(--ds-primary-bg)']:active {
+    scale: 0.97;
+}
+.au-btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+.au-btn-primary,
+.au :is(a, button)[class*='bg-(--ds-primary-bg)'] {
+    color: #fff;
+    background: var(--au-royal);
+    border-color: var(--au-royal);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.14),
+        0 1px 2px rgb(0 0 0 / 0.45),
+        0 3px 4px -2px rgb(0 0 0 / 0.3);
+}
+.au-btn-secondary,
+.au :is(a, button)[class*='bg-(--ds-field)'] {
+    color: #fff;
+    background: linear-gradient(to bottom, #262536, #1f1e2d);
+    border-color: #343349;
+}
+@media (hover: hover) and (pointer: fine) {
+    .au-btn-primary:hover:not(:disabled),
+    .au :is(a, button)[class*='bg-(--ds-primary-bg)']:hover {
+        background: var(--au-royal-hover);
+        border-color: var(--au-royal-hover);
+    }
+    .au-btn-secondary:hover:not(:disabled),
+    .au :is(a, button)[class*='bg-(--ds-field)']:hover {
+        background: linear-gradient(to bottom, #2c2b3e, #252434);
+    }
+}
+@media (pointer: coarse) {
+    .au-btn {
+        height: 44px;
+    }
+}
+.au-btn:focus-visible,
+.au-link:focus-visible,
+.au-quiet:focus-visible,
+.au-icon-btn:focus-visible {
+    outline: 2px solid var(--au-muted);
+    outline-offset: 2px;
+}
+/* "Last used" inside the royal button */
+.au-btn-primary .au-pill {
+    color: #fff;
+    background: rgb(255 255 255 / 0.18);
+}
+
+/* Fields: a well sunk into the page, 36px with a mouse and 44px with 16px text to a finger */
+.au-field,
+.au [data-slot='input'] {
+    display: block;
+    width: 100%;
+    height: 36px;
+    padding-inline: 12px;
+    border-radius: 8px;
+    border: 0.5px solid rgb(255 255 255 / 0.1);
+    background-color: var(--au-sunk);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45);
+    color: var(--au-ink);
+    font-size: 13px;
+    letter-spacing: -0.01em;
+    transition:
+        border-color 150ms var(--au-ease),
+        background-color 150ms var(--au-ease);
+}
+.au-field::placeholder,
+.au [data-slot='input']::placeholder {
+    color: var(--au-muted);
+}
+.au-field:focus,
+.au [data-slot='input']:focus {
+    outline: none;
+    border-color: rgb(255 255 255 / 0.26);
+    background-color: #191826;
+    --tw-ring-shadow: 0 0 #0000;
+}
+.au-field:focus-visible,
+.au [data-slot='input']:focus-visible {
+    outline: 2px solid var(--au-muted);
+    outline-offset: 2px;
+}
+.au-field[aria-invalid='true'],
+.au [data-slot='input'][aria-invalid='true'] {
+    border-color: transparent;
+    box-shadow:
+        inset 0 1px 2px rgb(0 0 0 / 0.45),
+        0 0 0 1px var(--au-danger);
+}
+.au-field[readonly],
+.au [data-slot='input'][readonly] {
+    color: var(--au-soft);
+}
+.au-field:autofill,
+.au [data-slot='input']:autofill {
+    -webkit-text-fill-color: var(--au-ink);
+    caret-color: var(--au-ink);
+    transition: background-color 0s 100000s;
+}
+@media (hover: hover) and (pointer: fine) {
+    .au-field:hover:not(:focus),
+    .au [data-slot='input']:hover:not(:focus) {
+        border-color: rgb(255 255 255 / 0.18);
+    }
+}
+@media (pointer: coarse) {
+    .au-field,
+    .au [data-slot='input'] {
+        height: 44px;
+        font-size: 16px;
+    }
+}
+.au-code {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    letter-spacing: 0.2em;
+    font-variant-numeric: tabular-nums;
+}
+.au-code::placeholder {
+    font-family: var(--font-ui, inherit);
+    letter-spacing: -0.01em;
+}
+/* A small square button inside a field, at its right edge (show password, passkey) */
+.au-icon-btn {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    translate: 0 -50%;
+    border-radius: 6px;
+    color: var(--au-muted);
+    cursor: pointer;
+    transition:
+        color 150ms var(--au-ease),
+        background-color 150ms var(--au-ease),
+        scale 150ms var(--au-ease);
+}
+.au-icon-btn:hover {
+    color: var(--au-ink);
+    background: rgb(255 255 255 / 0.06);
+}
+.au-icon-btn:active {
+    scale: 0.92;
+}
+/* The workspace address field and labels that shared pieces draw */
+.au [data-slot='slug-input'] {
+    height: 36px;
+    border-radius: 8px;
+    border: 0.5px solid rgb(255 255 255 / 0.1);
+    background-color: var(--au-sunk);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45);
+    --tw-ring-shadow: 0 0 #0000;
+}
+.au [data-slot='slug-input']:focus-within {
+    border-color: rgb(255 255 255 / 0.26);
+    background-color: #191826;
+}
+.au [data-slot='label'] {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--au-soft);
 }
