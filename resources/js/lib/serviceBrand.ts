@@ -39,6 +39,7 @@ import {
     siVaultwarden,
     siWordpress,
 } from 'simple-icons';
+import { siChainos } from '@/lib/customBrandIcons';
 import type { SimpleIcon } from 'simple-icons';
 
 const matches: [RegExp, SimpleIcon][] = [
@@ -60,6 +61,7 @@ const matches: [RegExp, SimpleIcon][] = [
     [/pterodactyl/, siPterodactyl],
     [/\bgitea\b/, siGitea],
     [/\bn8n\b/, siN8n],
+    [/\bchainos\b/, siChainos],
     [/\bollama\b/, siOllama],
     [/\bumami\b/, siUmami],
     [/syncthing/, siSyncthing],

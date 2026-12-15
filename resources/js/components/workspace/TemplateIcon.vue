@@ -260,6 +260,7 @@ import {
     siZola,
 } from 'simple-icons';
 import type { SimpleIcon } from 'simple-icons';
+import { siChainos } from '@/lib/customBrandIcons';
 import { computed } from 'vue';
 import type { Component } from 'vue';
 
@@ -290,6 +291,7 @@ const brands: Record<string, SimpleIcon> = {
     bun: siBun,
     cakephp: siCakephp,
     calibreweb: siCalibreweb,
+    chainos: siChainos,
     changedetection: siChangedetection,
     chatwoot: siChatwoot,
     clickhouse: siClickhouse,

@@ -4,7 +4,7 @@ return [
     'name' => 'ChainOS',
     'category' => 'Self-hosted',
     'description' => 'Lightweight workflow automation with a visual editor, an alternative to n8n.',
-    'icon' => 'workflow',
+    'icon' => 'chainos',
     'kind' => 'compose',
     'port' => 5690,
     'web' => true,
