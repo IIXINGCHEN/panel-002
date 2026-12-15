@@ -13,6 +13,7 @@ import SettingsLayout from '@/layouts/settings/Layout.vue';
 import ViewingAsFrame from '@/layouts/ViewingAsFrame.vue';
 import WorkspaceLayout from '@/layouts/WorkspaceLayout.vue';
 import WorkspaceSettingsLayout from '@/layouts/workspace/WorkspaceSettingsLayout.vue';
+import { initializeBlurIps } from '@/lib/blurIps';
 import { initializeCelebrate } from '@/lib/celebrate';
 import { errorMessage, isNetworkError } from '@/lib/errors';
 import { initErrorTracking } from '@/lib/errorTracking';
@@ -87,6 +88,7 @@ void createInertiaApp({
     },
     withApp: (app, { page }) => {
         initializeWorkspaceTheme(page.props);
+        initializeBlurIps(page.props);
         installI18n(
             app,
             typeof page.props.locale === 'string' ? page.props.locale : 'en',

@@ -39,6 +39,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $locale
  * @property string|null $nav_layout
  * @property string|null $dashboard_design
+ * @property bool $blur_ips
  * @property CarbonImmutable|null $mcp_terms_accepted_at
  * @property CarbonImmutable|null $trial_used_at
  * @property bool $is_admin
@@ -77,6 +78,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'trial_used_at' => 'datetime',
             'changelog_seen_at' => 'datetime',
             'is_admin' => 'boolean',
+            'blur_ips' => 'boolean',
             'suspended_at' => 'datetime',
             'signup_source' => 'array',
             'sessions_ended_at' => 'integer',

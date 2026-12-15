@@ -4177,3 +4177,25 @@ html.dark {
     border-radius: 12px;
     box-shadow: var(--tile-edge) 0 0 0 0.5px;
 }
+
+/* Settings › Profile › Blur IP addresses (lib/blurIps.ts). The text goes clear and its shadow is
+   the blur; where a browser draws no shadow on a highlight, the tint alone still covers it. Fields
+   holding an IP blur their text the same way until you click into them. */
+::highlight(blurred-ip) {
+    color: transparent;
+    background-color: rgb(128 128 128 / 0.16);
+    text-shadow: 0 0 7px rgb(0 0 0 / 0.75);
+}
+
+.dark ::highlight(blurred-ip) {
+    text-shadow: 0 0 7px rgb(255 255 255 / 0.75);
+}
+
+[data-blur-ips] [data-blur-ip]:not(:focus) {
+    color: transparent !important;
+    text-shadow: 0 0 7px rgb(0 0 0 / 0.75) !important;
+}
+
+[data-blur-ips] [data-blur-ip]:is(.dark *):not(:focus) {
+    text-shadow: 0 0 7px rgb(255 255 255 / 0.75) !important;
+}

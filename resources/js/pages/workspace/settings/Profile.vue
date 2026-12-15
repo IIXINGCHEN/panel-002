@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
-import { Form, Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Form, Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     SolarBell as Bell,
+    SolarEyeOff as EyeOff,
     SolarTriangleAlert as TriangleAlert,
     SolarUserRound as UserRound,
 } from '@/lib/solarIcons';
@@ -16,6 +17,8 @@ import {
 import AppButton from '@/components/workspace/AppButton.vue';
 import DangerButton from '@/components/workspace/DangerButton.vue';
 import { appButtonClasses } from '@/lib/appButton';
+import { setBlurIps } from '@/lib/blurIps';
+import blurIpsRoutes from '@/routes/blur-ips';
 import { destroy as destroyProfile } from '@/routes/profile';
 import { toast } from '@/lib/toast';
 import { computed, ref } from 'vue';
@@ -83,6 +86,27 @@ function saveNotifications(): void {
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
+
+const blurIps = ref(user.value.blur_ips === true);
+
+function saveBlurIps(on: boolean): void {
+    blurIps.value = on;
+    setBlurIps(on);
+    router.put(
+        blurIpsRoutes.update.url(),
+        { blur: on },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => toast.success(trans('Saved')),
+            onError: () => {
+                blurIps.value = !on;
+                setBlurIps(!on);
+                toast.error(trans('Couldn’t save that. Try again.'));
+            },
+        },
+    );
+}
 </script>
 
 <template>
@@ -172,6 +196,33 @@ const user = computed(() => page.props.auth.user);
                     />
                 </div>
             </Form>
+        </div>
+    </Tile>
+
+    <Tile
+        id="screen-sharing"
+        :title="$t('Screen sharing')"
+        :description="$t('Only for you, in every workspace.')"
+        :icon="EyeOff"
+    >
+        <div class="flex items-center justify-between gap-4">
+            <span class="flex flex-col">
+                <span class="text-[13px]/5 font-medium">{{
+                    $t('Blur IP addresses')
+                }}</span>
+                <span class="text-xs/4 text-(--ds-text-muted)">
+                    {{
+                        $t(
+                            'Blurs IP addresses across the dashboard, for screenshots and screen shares. Copying one still copies the real address.',
+                        )
+                    }}
+                </span>
+            </span>
+            <ToggleSwitch
+                :model-value="blurIps"
+                :label="$t('Blur IP addresses')"
+                @update:model-value="saveBlurIps"
+            />
         </div>
     </Tile>
 

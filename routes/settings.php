@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\SocialLoginController;
 use App\Http\Controllers\Settings\AppearanceController;
 use App\Http\Controllers\Settings\AvatarController;
+use App\Http\Controllers\Settings\BlurIpsController;
 use App\Http\Controllers\Settings\DashboardDesignController;
 use App\Http\Controllers\Settings\McpTermsController;
 use App\Http\Controllers\Settings\NavLayoutController;
@@ -54,6 +55,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('settings/appearance/dashboard', DashboardDesignController::class)
         ->middleware('throttle:30,1')
         ->name('dashboard-design.update');
+    Route::put('settings/profile/blur-ips', BlurIpsController::class)
+        ->middleware('throttle:30,1')
+        ->name('blur-ips.update');
 
     Route::post('settings/mcp-terms', McpTermsController::class)
         ->middleware('throttle:10,1')
