@@ -42,14 +42,15 @@ class MachineController extends Controller
 
     public function index(Workspace $workspace): Response
     {
+        // ServerOS's agent machines live on the Agents side.
+        $machines = $workspace->countedMachines()->with('tags')->orderBy('name')->get();
+        MachineResource::preload($machines);
+
         return Inertia::render('workspace/Machines', [
-            'workspace' => $workspace->toPageProps(),
-            // ServerOS's agent machines live on the Agents side.
+            'workspace' => $workspace->toPageProps($machines->count()),
             'machines' => array_map(
                 fn (array $machine) => [...$machine, 'inventory' => MachineResource::listInventory($machine['inventory'])],
-                MachineResource::collection(
-                    $workspace->countedMachines()->with('tags')->orderBy('name')->get(),
-                )->resolve(),
+                MachineResource::collection($machines)->resolve(),
             ),
             'tags' => Tags::forPage($workspace),
             'fleetStatus' => ['live' => (bool) $workspace->fleetStatusPage?->live()],

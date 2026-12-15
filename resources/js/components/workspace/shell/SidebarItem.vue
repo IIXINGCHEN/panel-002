@@ -47,6 +47,7 @@ const emit = defineEmits<{ toggle: []; select: [] }>();
             :type="href ? undefined : 'button'"
             :href="href"
             :prefetch="href && !external ? true : undefined"
+            :cache-for="href && !external ? ['15s', '60s'] : undefined"
             :target="external ? '_blank' : undefined"
             :rel="external ? 'noopener' : undefined"
             class="flex h-full min-w-0 flex-1 items-center gap-[11px] rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"

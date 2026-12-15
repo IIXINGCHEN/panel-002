@@ -8,6 +8,7 @@ use App\Support\Deploys\AppReleases;
 use App\Support\Machines\MachineDisks;
 use App\Support\SecurityScan;
 use App\Support\Tags\Tags;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -16,6 +17,57 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class MachineResource extends JsonResource
 {
+    /** @var \WeakMap<Machine, array{0: ?DaemonJob}>|null */
+    private static ?\WeakMap $scans = null;
+
+    /**
+     * Preload per-machine release and security-scan data in constant queries.
+     *
+     * @param  Collection<int, Machine>  $machines
+     */
+    public static function preload(Collection $machines): void
+    {
+        if ($machines->isEmpty()) {
+            return;
+        }
+
+        AppReleases::preload($machines);
+        self::$scans ??= new \WeakMap;
+
+        $candidates = $machines->filter(fn (Machine $machine) => $machine->uid !== null
+            && $machine->last_seen_at !== null
+            && $machine->inventory !== null);
+
+        if ($candidates->isEmpty()) {
+            return;
+        }
+
+        $earliest = DaemonJob::query()
+            ->whereIn('machine_id', $candidates->modelKeys())
+            ->where('kind', 'package_updates')
+            ->selectRaw('machine_id, min(created_at) as first_created_at')
+            ->groupBy('machine_id');
+
+        $scans = DaemonJob::query()
+            ->joinSub($earliest, 'earliest', function ($join) {
+                $join->on('daemon_jobs.machine_id', '=', 'earliest.machine_id')
+                    ->on('daemon_jobs.created_at', '=', 'earliest.first_created_at');
+            })
+            ->where('daemon_jobs.kind', 'package_updates')
+            ->orderBy('daemon_jobs.id')
+            ->get([
+                'daemon_jobs.id', 'daemon_jobs.machine_id', 'daemon_jobs.kind', 'daemon_jobs.state',
+                'daemon_jobs.updated_at', 'daemon_jobs.held', 'daemon_jobs.finished_at',
+                'daemon_jobs.result', 'daemon_jobs.error', 'daemon_jobs.command',
+            ])
+            ->unique('machine_id')
+            ->keyBy('machine_id');
+
+        foreach ($candidates as $machine) {
+            self::$scans[$machine] = [$scans->get($machine->id)];
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -105,11 +157,13 @@ class MachineResource extends JsonResource
             return ['setup' => 'discovering', 'setupFindings' => null];
         }
 
-        $scan = DaemonJob::query()
-            ->where('machine_id', $this->id)
-            ->where('kind', 'package_updates')
-            ->oldest()
-            ->first(['id', 'kind', 'state', 'updated_at', 'held', 'finished_at', 'result', 'error', 'command']);
+        $scan = self::$scans !== null && isset(self::$scans[$this->resource])
+            ? self::$scans[$this->resource][0]
+            : DaemonJob::query()
+                ->where('machine_id', $this->id)
+                ->where('kind', 'package_updates')
+                ->oldest()
+                ->first(['id', 'kind', 'state', 'updated_at', 'held', 'finished_at', 'result', 'error', 'command']);
 
         if ($scan?->isActive() && ! $scan->isStale()) {
             return ['setup' => 'securing', 'setupFindings' => null];

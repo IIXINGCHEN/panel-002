@@ -32,6 +32,14 @@ const { crumbs, leading = true } = defineProps<{
                         ? crumb.href
                         : undefined
                 "
+                :prefetch="
+                    crumb.href && index < crumbs.length - 1 ? true : undefined
+                "
+                :cache-for="
+                    crumb.href && index < crumbs.length - 1
+                        ? ['15s', '60s']
+                        : undefined
+                "
                 class="flex min-w-0 items-center gap-1.5 rounded-[5px] text-[13px]/5 font-medium tracking-[-0.01em] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
                 :class="
                     index === crumbs.length - 1

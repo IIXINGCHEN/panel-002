@@ -120,6 +120,14 @@ onBeforeUnmount(() => {
 
 const row =
     'flex h-[30px] w-full shrink-0 items-center gap-[11px] rounded-[8px] px-2.5 text-[13px]/5 tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)';
+
+// Pages whose load changes something: GitHub App writes a one-time setup state into the session,
+// so a prefetched copy could carry a state the session no longer holds.
+const NO_PREFETCH = new Set([
+    'workspace/settings/Domains',
+    'workspace/settings/GitHubApp',
+    'workspace/settings/Security',
+]);
 </script>
 
 <template>
@@ -130,6 +138,8 @@ const row =
         <Link
             v-if="!inline"
             :href="backHref"
+            prefetch
+            :cache-for="['15s', '60s']"
             class="group/back flex h-14 shrink-0 items-center gap-2 rounded-[8px] pl-2 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-(--ds-ring)"
         >
             <FilledIcon
@@ -231,6 +241,12 @@ const row =
                         v-for="link in group.items"
                         :key="link.href"
                         :href="link.href"
+                        :prefetch="!NO_PREFETCH.has(link.key) || undefined"
+                        :cache-for="
+                            !NO_PREFETCH.has(link.key)
+                                ? ['15s', '60s']
+                                : undefined
+                        "
                         :class="[
                             row,
                             link.current

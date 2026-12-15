@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/vue3';
+import { loadInBackground } from '@/lib/backgroundLoad';
 import { resolvePanelPage } from '@/lib/pages';
 
 // The new dashboard fetches the main pages while you're reading the first one, so opening
@@ -22,37 +23,13 @@ const PAGES = [
 
 let warmed = false;
 
-function whenIdle(task: () => void): void {
-    const idle = (
-        window as Window & {
-            requestIdleCallback?: (
-                cb: () => void,
-                opts?: { timeout: number },
-            ) => number;
-        }
-    ).requestIdleCallback;
-
-    if (idle) {
-        idle(task, { timeout: 2000 });
-    } else {
-        setTimeout(task, 300);
-    }
-}
-
 export function warmPages(hrefs: string[]): void {
-    const connection = (
-        navigator as Navigator & {
-            connection?: { saveData?: boolean };
-        }
-    ).connection;
-
-    if (warmed || connection?.saveData) {
+    if (warmed) {
         return;
     }
-    warmed = true;
 
     // Data first: it's what a click waits on most. Then the pages' code.
-    const queue: (() => void)[] = [
+    warmed = loadInBackground([
         ...hrefs
             .filter(
                 (href) =>
@@ -69,14 +46,5 @@ export function warmPages(hrefs: string[]): void {
         ...PAGES.map(
             (name) => () => void resolvePanelPage(name).catch(() => {}),
         ),
-    ];
-
-    const next = (): void => {
-        const task = queue.shift();
-        if (!task) return;
-        task();
-        whenIdle(next);
-    };
-
-    whenIdle(next);
+    ]);
 }

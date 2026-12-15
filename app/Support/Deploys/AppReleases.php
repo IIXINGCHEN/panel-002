@@ -4,6 +4,7 @@ namespace App\Support\Deploys;
 
 use App\Models\DaemonJob;
 use App\Models\Machine;
+use Illuminate\Database\Eloquent\Collection;
 
 final class AppReleases
 {
@@ -32,17 +33,60 @@ final class AppReleases
         return (self::parse(is_string($service['name'] ?? null) ? $service['name'] : null)['copy'] ?? 1) > 1;
     }
 
+    /**
+     * Preload live release commits for a collection of machines in one query.
+     *
+     * @param  Collection<int, Machine>  $machines
+     */
+    public static function preload(Collection $machines): void
+    {
+        if ($machines->isEmpty()) {
+            return;
+        }
+
+        self::$live ??= new \WeakMap;
+
+        $missing = $machines->filter(fn (Machine $machine) => ! isset(self::$live[$machine]));
+        if ($missing->isEmpty()) {
+            return;
+        }
+
+        $grouped = DaemonJob::query()
+            ->whereIn('machine_id', $missing->modelKeys())
+            ->whereIn('kind', ['deploy', 'rollback'])
+            ->where('state', 'succeeded')
+            ->orderBy('created_at')
+            ->get(['machine_id', 'kind', 'service', 'command', 'result'])
+            ->groupBy('machine_id');
+
+        foreach ($missing as $machine) {
+            $jobs = $grouped->get($machine->id);
+            self::$live[$machine] = $jobs === null ? [] : self::mapLiveJobs($jobs);
+        }
+    }
+
     /** @return array<string, string> */
     public static function live(Machine $machine): array
     {
         self::$live ??= new \WeakMap;
 
-        return self::$live[$machine] ??= DaemonJob::query()
-            ->where('machine_id', $machine->id)
-            ->whereIn('kind', ['deploy', 'rollback'])
-            ->where('state', 'succeeded')
-            ->orderBy('created_at')
-            ->get(['kind', 'service', 'command', 'result'])
+        return self::$live[$machine] ??= self::mapLiveJobs(
+            DaemonJob::query()
+                ->where('machine_id', $machine->id)
+                ->whereIn('kind', ['deploy', 'rollback'])
+                ->where('state', 'succeeded')
+                ->orderBy('created_at')
+                ->get(['kind', 'service', 'command', 'result']),
+        );
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, DaemonJob>  $jobs
+     * @return array<string, string>
+     */
+    private static function mapLiveJobs(\Illuminate\Support\Collection $jobs): array
+    {
+        return $jobs
             ->filter(fn (DaemonJob $job) => is_string($job->service) && ($job->kind === 'rollback'
                 ? is_string($job->result['commit'] ?? null)
                 : AppDeploys::isApp($job->command['job'] ?? null)))

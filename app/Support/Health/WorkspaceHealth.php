@@ -31,14 +31,16 @@ class WorkspaceHealth
 
     /**
      * @param  Collection<int, Machine>|null  $machines
+     * @param  Collection<int, Monitor>|null  $monitors
+     * @param  Collection<int, Backup>|null  $recentBackups
      * @return list<Issue>
      */
-    public function issues(Workspace $workspace, ?Collection $machines = null): array
+    public function issues(Workspace $workspace, ?Collection $machines = null, ?Collection $monitors = null, ?Collection $recentBackups = null): array
     {
         $dismissed = $workspace->dismissed_issues ?? [];
 
         return array_values(array_filter(
-            $this->all($workspace, $machines),
+            $this->all($workspace, $machines, $monitors, $recentBackups),
             fn (array $issue) => ! array_key_exists($issue['id'], $dismissed) || $dismissed[$issue['id']] !== $issue['since'],
         ));
     }
@@ -65,9 +67,11 @@ class WorkspaceHealth
 
     /**
      * @param  Collection<int, Machine>|null  $machines
+     * @param  Collection<int, Monitor>|null  $monitors
+     * @param  Collection<int, Backup>|null  $recentBackups
      * @return list<Issue>
      */
-    private function all(Workspace $workspace, ?Collection $machines = null): array
+    private function all(Workspace $workspace, ?Collection $machines = null, ?Collection $monitors = null, ?Collection $recentBackups = null): array
     {
         $machines ??= $workspace->machines()->get();
         $issues = [];
@@ -84,8 +88,10 @@ class WorkspaceHealth
             array_push($issues, ...$found);
         }
 
-        $monitors = $workspace->monitors()->with('machine')->where('paused', false)->get();
-        foreach ($monitors as $monitor) {
+        $activeMonitors = $monitors === null
+            ? $workspace->monitors()->with('machine')->where('paused', false)->get()
+            : $monitors->where('paused', false);
+        foreach ($activeMonitors as $monitor) {
             $found = $this->monitorIssues($monitor);
             if ($monitor->muted()) {
                 $found = array_map(fn (array $issue) => [...$issue, 'severity' => self::NOTICE, 'title' => $issue['title'].' (muted)'], $found);
@@ -93,7 +99,7 @@ class WorkspaceHealth
             array_push($issues, ...$found);
         }
 
-        array_push($issues, ...$this->backupIssues($machines));
+        array_push($issues, ...$this->backupIssues($machines, $recentBackups));
 
         $rank = [self::CRITICAL => 0, self::WARNING => 1, self::NOTICE => 2];
         usort($issues, fn (array $a, array $b) => [$rank[$a['severity']], $b['since'] ?? ''] <=> [$rank[$b['severity']], $a['since'] ?? '']);
@@ -189,8 +195,9 @@ class WorkspaceHealth
         }
 
         $watched = $machine->alert_state['services'] ?? [];
+        $visible = AppReleases::visible($machine);
         $known = [];
-        foreach (AppReleases::visible($machine) as $service) {
+        foreach ($visible as $service) {
             if (is_string($service['key'] ?? null) && ! $service['hidden']) {
                 $name = (string) ($service['name'] ?? $service['key']);
                 $known[$service['key']] = ['name' => $name, 'label' => (string) ($service['label'] ?? $service['app'] ?? $name)];
@@ -215,7 +222,7 @@ class WorkspaceHealth
             }
         }
 
-        foreach (AppReleases::visible($machine) as $service) {
+        foreach ($visible as $service) {
             $key = $service['key'] ?? null;
             if (is_string($key) && isset($known[$key]) && ($service['details']['needs_repair'] ?? null) === 'wings') {
                 $issues[] = $this->issue("service-{$machine->id}-{$key}-repair", self::WARNING,
@@ -267,19 +274,23 @@ class WorkspaceHealth
 
     /**
      * @param  Collection<int, Machine>  $machines
+     * @param  Collection<int, Backup>|null  $recentBackups
      * @return list<Issue>
      */
-    private function backupIssues(Collection $machines): array
+    private function backupIssues(Collection $machines, ?Collection $recentBackups = null): array
     {
+        if ($machines->isEmpty()) {
+            return [];
+        }
+
         $issues = [];
-        $latest = Backup::query()
+        $source = $recentBackups ?? Backup::query()
             ->whereIn('machine_id', $machines->modelKeys())
             ->whereIn('state', ['succeeded', 'failed'])
             ->where('created_at', '>=', now()->subDays(14))
             ->orderByDesc('id')
-            ->get()
-            ->unique('machine_id')
-            ->keyBy('machine_id');
+            ->get(['id', 'machine_id', 'state', 'error', 'finished_at', 'created_at']);
+        $latest = $source->unique('machine_id')->keyBy('machine_id');
 
         foreach ($machines as $machine) {
             if ($machine->uid === null) {

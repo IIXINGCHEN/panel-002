@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -164,9 +165,14 @@ class Workspace extends Model
         return $this->belongsTo(User::class, 'owner_id');
     }
 
+    /** @var array<int, array{role: ?WorkspaceRole, custom_role_id: ?int, custom: ?WorkspaceCustomRole, custom_loaded: bool}> */
+    private array $membershipCache = [];
+
     /** @return BelongsToMany<User, $this, Membership> */
     public function members(): BelongsToMany
     {
+        $this->membershipCache = [];
+
         return $this->belongsToMany(User::class)
             ->using(Membership::class)
             ->withPivot('role', 'custom_role_id')
@@ -190,9 +196,23 @@ class Workspace extends Model
             return null;
         }
 
-        $id = $this->members()->whereKey($user->id)->value('user_workspace.custom_role_id');
+        $entry = $this->membershipOf($user);
 
-        return $id === null ? null : $this->customRoles()->whereKey($id)->first();
+        if ($entry['custom_loaded']) {
+            return $entry['custom'];
+        }
+
+        $id = $entry['custom_role_id'];
+        $custom = $id === null ? null : $this->customRoles()->whereKey($id)->first();
+        if ($this->shouldMemoizeMembership()) {
+            $this->membershipCache[$user->id] = [
+                ...$entry,
+                'custom' => $custom,
+                'custom_loaded' => true,
+            ];
+        }
+
+        return $custom;
     }
 
     /**
@@ -352,14 +372,50 @@ class Workspace extends Model
 
     public function hasMember(User $user): bool
     {
-        return $this->members()->whereKey($user->id)->exists();
+        return $this->roleOf($user) !== null;
     }
 
     public function roleOf(User $user): ?WorkspaceRole
     {
-        $role = $this->members()->whereKey($user->id)->value('user_workspace.role');
+        return $this->membershipOf($user)['role'];
+    }
 
-        return $role === null ? null : WorkspaceRole::tryFrom($role);
+    /** @return array{role: ?WorkspaceRole, custom_role_id: ?int, custom: ?WorkspaceCustomRole, custom_loaded: bool} */
+    private function membershipOf(User $user): array
+    {
+        $memoize = $this->shouldMemoizeMembership();
+        if ($memoize && isset($this->membershipCache[$user->id])) {
+            return $this->membershipCache[$user->id];
+        }
+
+        $row = DB::table('user_workspace')
+            ->where('workspace_id', $this->id)
+            ->where('user_id', $user->id)
+            ->first(['role', 'custom_role_id']);
+
+        $entry = [
+            'role' => is_string($row->role ?? null) ? WorkspaceRole::tryFrom($row->role) : null,
+            'custom_role_id' => isset($row->custom_role_id) ? (int) $row->custom_role_id : null,
+            'custom' => null,
+            'custom_loaded' => false,
+        ];
+
+        if ($memoize) {
+            $this->membershipCache[$user->id] = $entry;
+        }
+
+        return $entry;
+    }
+
+    private function shouldMemoizeMembership(): bool
+    {
+        if (! app()->bound('request')) {
+            return false;
+        }
+
+        $request = app('request');
+
+        return $request->isMethodSafe() && $request->route('workspace') === $this;
     }
 
     public function allows(User $user, WorkspacePermission $permission): bool
@@ -569,9 +625,9 @@ class Workspace extends Model
     }
 
     /** @return array{plan: string|null, planLabel: string|null, interval: string|null, subscriptionStatus: string|null, graceUntil: string|null, hasBillingPortal: bool, onTrial: bool, trialEndsAt: string|null, trialDaysLeft: int|null, machineCount: int, machineLimit: int|null, canAddMachine: bool, contract: array<string, mixed>|null, selfHosted?: true} */
-    public function billingSummary(): array
+    public function billingSummary(?int $machineCount = null): array
     {
-        $machineCount = $this->countedMachines()->count();
+        $machineCount ??= $this->countedMachines()->count();
         $limit = $this->machineLimit();
         $onTrial = $this->onTrial();
         $billing = app(Billing::class)->summary($this);
@@ -608,7 +664,7 @@ class Workspace extends Model
     }
 
     /** @return array{id: int, name: string, slug: string, host: string, url: string, logoUrl: string|null, billing: array<string, mixed>} */
-    public function toPageProps(): array
+    public function toPageProps(?int $machineCount = null): array
     {
         return [
             'id' => $this->id,
@@ -617,7 +673,7 @@ class Workspace extends Model
             'host' => $this->host(),
             'url' => $this->url(),
             'logoUrl' => $this->logoUrl(),
-            'billing' => $this->billingSummary(),
+            'billing' => $this->billingSummary($machineCount),
         ];
     }
 

@@ -20,6 +20,7 @@ const {
     <Link
         :href="href"
         prefetch
+        :cache-for="['15s', '60s']"
         class="group/sub relative flex h-[30px] w-full shrink-0 items-center pr-2.5 pl-[39px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
         :class="
             current

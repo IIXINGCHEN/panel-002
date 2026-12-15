@@ -3,17 +3,29 @@ import { installI18n } from '@/lib/i18n';
 import { installFieldErrors } from '@/lib/fieldErrors';
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import { identify, initAnalytics } from '@/lib/analytics';
+import { defineAsyncComponent } from 'vue';
 import type { Component } from 'vue';
 import { initializeTheme } from '@/composables/useAppearance';
-import AccountLayout from '@/layouts/AccountLayout.vue';
-import AdminLayout from '@/layouts/AdminLayout.vue';
-import AppLayout from '@/layouts/AppLayout.vue';
-import AuthLayout from '@/layouts/AuthLayout.vue';
-import SettingsLayout from '@/layouts/settings/Layout.vue';
 import ViewingAsFrame from '@/layouts/ViewingAsFrame.vue';
 import WorkspaceLayout from '@/layouts/WorkspaceLayout.vue';
-import WorkspaceSettingsLayout from '@/layouts/workspace/WorkspaceSettingsLayout.vue';
 import { initializeBlurIps } from '@/lib/blurIps';
+
+const AccountLayout = defineAsyncComponent(
+    () => import('@/layouts/AccountLayout.vue'),
+);
+const AdminLayout = defineAsyncComponent(
+    () => import('@/layouts/AdminLayout.vue'),
+);
+const AppLayout = defineAsyncComponent(() => import('@/layouts/AppLayout.vue'));
+const AuthLayout = defineAsyncComponent(
+    () => import('@/layouts/AuthLayout.vue'),
+);
+const SettingsLayout = defineAsyncComponent(
+    () => import('@/layouts/settings/Layout.vue'),
+);
+const WorkspaceSettingsLayout = defineAsyncComponent(
+    () => import('@/layouts/workspace/WorkspaceSettingsLayout.vue'),
+);
 import { initializeCelebrate } from '@/lib/celebrate';
 import { errorMessage, isNetworkError } from '@/lib/errors';
 import { initErrorTracking } from '@/lib/errorTracking';
@@ -116,7 +128,7 @@ initializeFlashToast();
 
 initializeCelebrate();
 
-// Sidebar and tab links prefetch on hover and keep the page for 30 seconds.
+// Sidebar and tab links prefetch on hover and keep the page for up to a minute.
 // Anything that changes data makes those copies stale, so drop them.
 router.on('start', (event) => {
     if (event.detail.visit.method !== 'get') router.flushAll();

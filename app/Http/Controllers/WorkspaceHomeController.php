@@ -66,25 +66,74 @@ class WorkspaceHomeController extends Controller
 
         // ServerOS's agent machines live on the Agents side.
         $machines = $workspace->countedMachines()->orderBy('name')->get();
+        AppReleases::preload($machines);
+
+        $monitors = null;
+        $monitorsOf = function () use (&$monitors, $workspace, $machines): Collection {
+            if ($monitors !== null) {
+                return $monitors;
+            }
+            $byId = $machines->keyBy('id');
+            $monitors = $workspace->monitors()->get();
+            $missingIds = $monitors
+                ->pluck('machine_id')
+                ->filter(fn ($id) => $id !== null && ! $byId->has($id))
+                ->unique()
+                ->values();
+
+            if ($missingIds->isNotEmpty()) {
+                $byId = $byId->union(
+                    Machine::query()->whereIn('id', $missingIds)->get()->keyBy('id'),
+                );
+            }
+
+            foreach ($monitors as $monitor) {
+                $monitor->setRelation('machine', $monitor->machine_id === null ? null : $byId->get($monitor->machine_id));
+            }
+
+            return $monitors;
+        };
+
+        /** @var Collection<int, Backup>|null $recentBackups */
+        $recentBackups = null;
+        $recentBackupsOf = function () use (&$recentBackups, $machines): Collection {
+            if ($recentBackups !== null) {
+                return $recentBackups;
+            }
+            $ids = $machines->modelKeys();
+            if ($ids === []) {
+                /** @var Collection<int, Backup> $empty */
+                $empty = new Collection;
+
+                return $recentBackups = $empty;
+            }
+
+            return $recentBackups = Backup::query()
+                ->whereIn('machine_id', $ids)
+                ->whereIn('state', ['succeeded', 'failed'])
+                ->where('created_at', '>=', now()->subDays(self::BACKUP_LOOKBACK_DAYS))
+                ->orderByDesc('id')
+                ->get(['id', 'machine_id', 'state', 'error', 'finished_at', 'created_at']);
+        };
 
         $security = null;
         $securityOf = function () use (&$security, $machines): array {
             return $security ??= $this->security($machines);
         };
         $issues = null;
-        $issuesOf = function () use (&$issues, $workspace, $machines, $health, $securityOf): array {
-            return $issues ??= $this->issues($workspace, $machines, $health, $securityOf());
+        $issuesOf = function () use (&$issues, $workspace, $machines, $health, $securityOf, $monitorsOf, $recentBackupsOf): array {
+            return $issues ??= $this->issues($workspace, $machines, $health, $securityOf(), $monitorsOf(), $recentBackupsOf());
         };
 
         return Inertia::render('workspace/Home', [
-            'workspace' => $workspace->toPageProps(),
-            'overview' => fn () => $this->overview($workspace, $machines, $issuesOf()),
+            'workspace' => $workspace->toPageProps($machines->count()),
+            'overview' => fn () => $this->overview($machines, $monitorsOf(), $issuesOf()),
             'issues' => $issuesOf,
             'busiest' => fn () => $this->busiest($machines),
             // The new dashboard opens on everything you run: each machine and the services on it.
             'infra' => fn () => $request->user()->dashboard_design === 'new' ? $this->infra($machines) : null,
             'security' => $securityOf,
-            'backups' => fn () => $this->backups($machines),
+            'backups' => fn () => $this->backups($machines, $recentBackupsOf()),
             'panelUpdate' => Edition::installAdmin($request->user(), $workspace) ? PanelUpdates::notice() : null,
             'supportAsk' => SupportAsk::for($workspace, $request->user(), $machines->count()),
             ...app(Extensions::class)->pagePropsFor('workspace/Home', $request, $workspace),
@@ -93,15 +142,15 @@ class WorkspaceHomeController extends Controller
 
     /**
      * @param  Collection<int, Machine>  $machines
+     * @param  Collection<int, Monitor>  $monitors
      * @param  list<HomeIssue>  $issues
      * @return array{machines: int, online: int, offline: list<string>, connecting: int, services: int, running: int, serviceProblems: int, monitors: int, monitorsDown: int, uptime: float|null, averageCpu: int|null, reporting: int}
      */
-    private function overview(Workspace $workspace, Collection $machines, array $issues): array
+    private function overview(Collection $machines, Collection $monitors, array $issues): array
     {
         $connections = $machines->mapWithKeys(fn (Machine $machine) => [$machine->id => MachineResource::connection($machine)]);
         $offline = $machines->filter(fn (Machine $machine) => $connections[$machine->id] === 'offline');
         $reporting = $machines->filter(fn (Machine $machine) => $machine->cpu_percent !== null && $machine->isReporting());
-        $monitors = $workspace->monitors()->get(['id', 'status', 'paused', 'daily']);
         $watched = $monitors->where('paused', false);
 
         return [
@@ -241,6 +290,21 @@ class WorkspaceHomeController extends Controller
     private function security(Collection $machines): array
     {
         $ids = $machines->modelKeys();
+        if ($ids === []) {
+            return [
+                'package' => null,
+                'severity' => null,
+                'cves' => 0,
+                'exploited' => 0,
+                'machines' => [],
+                'affected' => 0,
+                'critical' => 0,
+                'high' => 0,
+                'updates' => 0,
+                'checkedAt' => null,
+            ];
+        }
+
         $findings = MachineVulnerability::query()->whereIn('machine_id', $ids)->whereNull('resolved_at')->with('vulnerability')->get();
         $updates = MachinePackageUpdate::query()->whereIn('machine_id', $ids)->where('security', true)->get(['machine_id', 'name']);
         $vulnerabilities = $findings->pluck('vulnerability')->unique('id');
@@ -296,17 +360,26 @@ class WorkspaceHomeController extends Controller
 
     /**
      * @param  Collection<int, Machine>  $machines
+     * @param  Collection<int, Backup>  $recentBackups
      * @return array{machines: int, covered: int, failed: int, schedule: string|null, lastRunAt: string|null, sources: list<array{id: int, name: string, database: bool, failed: bool}>, destinations: list<array{id: int, name: string, logo: string|null}>}
      */
-    private function backups(Collection $machines): array
+    private function backups(Collection $machines, Collection $recentBackups): array
     {
         $ids = $machines->modelKeys();
+        if ($ids === []) {
+            return [
+                'machines' => 0,
+                'covered' => 0,
+                'failed' => 0,
+                'schedule' => null,
+                'lastRunAt' => null,
+                'sources' => [],
+                'destinations' => [],
+            ];
+        }
+
         $covered = $machines->filter(fn (Machine $machine) => $machine->backup_destination_id !== null && $machine->backup_schedule !== 'off');
-        $failed = Backup::query()->whereIn('machine_id', $ids)
-            ->whereIn('state', ['succeeded', 'failed'])
-            ->where('created_at', '>=', now()->subDays(self::BACKUP_LOOKBACK_DAYS))
-            ->orderByDesc('id')->get(['id', 'machine_id', 'state'])
-            ->unique('machine_id')->where('state', 'failed')->pluck('machine_id');
+        $failed = $recentBackups->unique('machine_id')->where('state', 'failed')->pluck('machine_id');
         $runs = Backup::query()->whereIn('machine_id', $ids)->whereNotIn('trigger', ['pre-restore', 'pre-deploy']);
         $lastRun = (clone $runs)->where('trigger', 'scheduled')->latest()->value('created_at') ?? $runs->latest()->value('created_at');
         $used = $covered->countBy('backup_destination_id');
@@ -329,7 +402,7 @@ class WorkspaceHomeController extends Controller
                     'database' => self::onlyDatabases($machine),
                     'failed' => $failed->contains($machine->id),
                 ])->all()),
-            'destinations' => array_values(BackupDestination::query()->whereIn('id', $used->keys())->with('machine')->get()
+            'destinations' => $used->isEmpty() ? [] : array_values(BackupDestination::query()->whereIn('id', $used->keys())->with('machine')->get()
                 ->sortBy(fn (BackupDestination $destination) => [-$used[$destination->id], $destination->name])
                 ->take(self::GRAPH_DESTINATIONS)
                 ->map(fn (BackupDestination $destination) => [
@@ -360,9 +433,11 @@ class WorkspaceHomeController extends Controller
     /**
      * @param  Collection<int, Machine>  $machines
      * @param  Security  $security
+     * @param  Collection<int, Monitor>  $monitors
+     * @param  Collection<int, Backup>  $recentBackups
      * @return list<HomeIssue>
      */
-    private function issues(Workspace $workspace, Collection $machines, WorkspaceHealth $health, array $security): array
+    private function issues(Workspace $workspace, Collection $machines, WorkspaceHealth $health, array $security, Collection $monitors, Collection $recentBackups): array
     {
         $issues = [];
         if ($security['package'] !== null && (in_array($security['severity'], Vulnerability::ALERTING, true) || $security['exploited'] > 0)) {
@@ -412,15 +487,16 @@ class WorkspaceHomeController extends Controller
             ];
         }
 
-        $monitors = $workspace->monitors()->get()->keyBy('id');
-        $linked = IntegrationIncident::query()->whereNotNull('open_key')->whereNotNull('external_url')
+        $monitorsById = $monitors->keyBy('id');
+        $healthIssues = $health->issues($workspace, $machines, $monitors, $recentBackups);
+        $linked = $healthIssues === [] ? collect() : IntegrationIncident::query()->whereNotNull('open_key')->whereNotNull('external_url')
             ->whereHas('integration', fn ($q) => $q->where('workspace_id', $workspace->id))
             ->get()->mapWithKeys(fn (IntegrationIncident $i) => [(string) $i->open_key => $i->link()]);
-        foreach ($health->issues($workspace, $machines) as $issue) {
+        foreach ($healthIssues as $issue) {
             $source = preg_match('/^(monitor|machine)-(\d+)-(down|offline)$/', $issue['id'], $m) === 1 ? "{$m[1]}:{$m[2]}" : null;
             $issues[] = [
                 ...$issue,
-                'brief' => $this->brief($issue, $machines, $monitors),
+                'brief' => $this->brief($issue, $machines, $monitorsById),
                 'href' => $workspace->url($issue['href']),
                 'dismissible' => true,
                 'linked' => $source === null ? null : $linked->get($source),

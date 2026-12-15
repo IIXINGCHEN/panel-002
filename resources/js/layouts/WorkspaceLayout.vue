@@ -21,7 +21,6 @@ import NotchToaster from '@/components/workspace/NotchToaster.vue';
 import type AssistantPanelComponent from '@/components/workspace/AssistantPanel.vue';
 import PageLoadingSkeleton from '@/components/workspace/PageLoadingSkeleton.vue';
 import WorkspacePageSkeleton from '@/components/workspace/WorkspacePageSkeleton.vue';
-import AgentsSidebar from '@/components/agents/AgentsSidebar.vue';
 import AppHeader from '@/components/workspace/shell/AppHeader.vue';
 import AppSidebar from '@/components/workspace/shell/AppSidebar.vue';
 import DropToDeploy from '@/components/workspace/shell/DropToDeploy.vue';
@@ -40,6 +39,8 @@ import { useDashShell } from '@/composables/useDashShell';
 import { useWorkspaceSwitch } from '@/composables/useWorkspaceSwitch';
 import { usePageLoading } from '@/composables/usePageLoading';
 import { usePanelUpdates } from '@/composables/usePanelUpdates';
+import { focusWhenReady } from '@/lib/focusWhenReady';
+import { preloadWorkspacePages } from '@/lib/pages';
 
 // Dialogs and panels an extension shows over any workspace page (opened from its menu items).
 const overlayParts = import.meta.glob<Component>(
@@ -47,6 +48,9 @@ const overlayParts = import.meta.glob<Component>(
     { eager: true, import: 'default' },
 );
 
+const AgentsSidebar = defineAsyncComponent(
+    () => import('@/components/agents/AgentsSidebar.vue'),
+);
 const AssistantPanel = defineAsyncComponent(
     () => import('@/components/workspace/AssistantPanel.vue'),
 );
@@ -105,6 +109,9 @@ const {
     activity: assistantActivity,
 } = useAssistant();
 
+const assistantLoaded = ref(assistantOpen.value);
+const paletteLoaded = ref(searching.value);
+
 const isDesktop = ref(false);
 let desktopQuery: MediaQueryList | undefined;
 function syncDesktop(): void {
@@ -120,24 +127,42 @@ const assistantSheet =
     );
 
 function onShortcut(event: KeyboardEvent): void {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'j') {
+    if (!event.metaKey && !event.ctrlKey) {
+        return;
+    }
+
+    const key = event.key.toLowerCase();
+
+    if (key === 'j') {
         event.preventDefault();
         toggleAssistant();
+    } else if (key === 'k') {
+        event.preventDefault();
+        searching.value = !searching.value;
     }
 }
 
+// On first open the panel's code may still be loading when the slide-in ends, so focus
+// waits for whichever comes last instead of a fixed timer.
+let cancelAssistantFocus: (() => void) | undefined;
+
 watch(assistantOpen, (open) => {
+    cancelAssistantFocus?.();
+    cancelAssistantFocus = undefined;
+
     if (open) {
+        assistantLoaded.value = true;
         mobileOpen.value = false;
-        setTimeout(() => {
-            assistantPanel.value?.focus();
-            assistantSheet.value?.focus();
-        }, 220);
+        cancelAssistantFocus = focusWhenReady(
+            () => assistantPanel.value ?? assistantSheet.value,
+            220,
+        );
     }
 });
 
 watch(searching, (open) => {
     if (open) {
+        paletteLoaded.value = true;
         mobileOpen.value = false;
     }
 });
@@ -159,8 +184,11 @@ onMounted(() => {
     try {
         collapsed.value = window.localStorage.getItem(COLLAPSED_KEY) === '1';
     } catch {}
+
+    preloadWorkspacePages();
 });
 onBeforeUnmount(() => {
+    cancelAssistantFocus?.();
     markDesign(false);
     window.removeEventListener('keydown', onShortcut);
     desktopQuery?.removeEventListener('change', syncDesktop);
@@ -364,6 +392,7 @@ watch(
                         ]"
                     >
                         <AssistantPanel
+                            v-if="assistantLoaded"
                             ref="assistantPanel"
                             @close="assistantOpen = false"
                         />
@@ -421,6 +450,7 @@ watch(
                         }}
                     </SheetDescription>
                     <AssistantPanel
+                        v-if="assistantLoaded"
                         ref="assistantSheet"
                         @close="assistantOpen = false"
                     />
@@ -432,7 +462,11 @@ watch(
                 name="layouts/WorkspaceLayout/overlays"
                 :parts="overlayParts"
             />
-            <CommandPalette v-model:open="searching" />
+            <CommandPalette
+                v-if="paletteLoaded"
+                v-model:open="searching"
+                :manage-shortcut="false"
+            />
             <WhatsNewDialog />
             <NotchToaster />
             <ThemeDraftBar />

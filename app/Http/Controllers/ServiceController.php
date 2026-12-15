@@ -21,17 +21,23 @@ class ServiceController extends Controller
     {
         // ServerOS's agent machines live on the Agents side.
         $machines = $workspace->countedMachines()->orderBy('name')->get();
+        AppReleases::preload($machines);
+        $machineIds = $machines->modelKeys();
 
         return Inertia::render('workspace/Services', [
-            'workspace' => $workspace->toPageProps(),
-            'services' => $machines->flatMap(fn (Machine $machine) => collect(AppReleases::visible($machine))
-                ->filter(fn (array $service) => isset($service['key']))
-                ->map(fn (array $service) => [
-                    ...$service,
-                    'machine' => ['id' => $machine->id, 'name' => $machine->name],
-                    'stat' => $machine->serviceStatsNow()[$service['key']] ?? null,
-                ]))->values(),
-            'groups' => ServiceGroup::query()->whereIn('machine_id', $machines->modelKeys())->orderBy('name')->get()
+            'workspace' => $workspace->toPageProps($machines->count()),
+            'services' => $machines->flatMap(function (Machine $machine) {
+                $stats = $machine->serviceStatsNow();
+
+                return collect(AppReleases::visible($machine))
+                    ->filter(fn (array $service) => isset($service['key']))
+                    ->map(fn (array $service) => [
+                        ...$service,
+                        'machine' => ['id' => $machine->id, 'name' => $machine->name],
+                        'stat' => $stats[$service['key']] ?? null,
+                    ]);
+            })->values(),
+            'groups' => $machineIds === [] ? [] : ServiceGroup::query()->whereIn('machine_id', $machineIds)->orderBy('name')->get()
                 ->map(fn (ServiceGroup $group) => [...$group->toPageProps(), 'machineId' => $group->machine_id]),
             'machines' => $machines->map(fn (Machine $machine) => [
                 'id' => $machine->id,
@@ -41,7 +47,7 @@ class ServiceController extends Controller
                 'scannedAt' => $machine->inventory['scanned_at'] ?? null,
                 'memoryBytes' => is_numeric($machine->facts['memory_bytes'] ?? null) ? (int) $machine->facts['memory_bytes'] : null,
             ]),
-            'deploys' => self::deploys($machines->modelKeys())->map(fn (DaemonJob $job) => [
+            'deploys' => $machineIds === [] ? [] : self::deploys($machineIds)->map(fn (DaemonJob $job) => [
                 'id' => $job->id,
                 'machineId' => $job->machine_id,
                 'service' => $job->service,
@@ -50,7 +56,7 @@ class ServiceController extends Controller
                 'progress' => $job->progress,
                 'createdAt' => $job->created_at?->toIso8601String(),
             ])->values(),
-            'adopts' => self::adopts($machines->modelKeys())->map(fn (DaemonJob $job) => [
+            'adopts' => $machineIds === [] ? [] : self::adopts($machineIds)->map(fn (DaemonJob $job) => [
                 'id' => $job->id,
                 'machineId' => $job->machine_id,
                 'service' => $job->service,
