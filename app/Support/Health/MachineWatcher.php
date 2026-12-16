@@ -5,6 +5,7 @@ namespace App\Support\Health;
 use App\Enums\MachineEnvironment;
 use App\Models\Activity;
 use App\Models\Machine;
+use App\Models\MachineSample;
 use App\Support\Integrations\Incidents\IncidentRouter;
 use App\Support\Monitors\MonitorAlerts;
 use Throwable;
@@ -193,8 +194,22 @@ class MachineWatcher
         if ($percent >= self::CPU_ALERT) {
             $now = now()->getTimestamp();
             $state['cpu_high'] ??= $now;
+            if (isset($state['cpu'])) {
+                return 0;
+            }
+            // The watcher only sees the last reading, so a dip between its runs shows up in the
+            // minute averages instead: one below the threshold since the window began restarts it.
+            // The minute the window began counts too, so a window that starts mid-minute can
+            // restart once before its first full minute.
+            $dipped = MachineSample::query()->where('machine_id', $machine->id)
+                ->where('ts', '>=', intdiv($state['cpu_high'], 60) * 60)
+                ->where('cpu', '<', self::CPU_ALERT)
+                ->exists();
+            if ($dipped) {
+                $state['cpu_high'] = $now;
+            }
             $seconds = $now - $state['cpu_high'];
-            if (isset($state['cpu']) || $seconds < self::CPU_ALERT_MINUTES * 60) {
+            if ($seconds < self::CPU_ALERT_MINUTES * 60) {
                 return 0;
             }
 

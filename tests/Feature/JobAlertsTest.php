@@ -3,6 +3,7 @@
 use App\Models\Backup;
 use App\Models\DaemonJob;
 use App\Models\Machine;
+use App\Models\MachineSample;
 use App\Models\Workspace;
 use App\Notifications\MonitorAlert;
 use App\Support\Health\JobAlerts;
@@ -193,4 +194,38 @@ test('maintenance interrupts the high CPU window', function () {
     $this->travel(10)->minutes();
     $machine->forceFill(['last_seen_at' => now()])->save();
     expect($watch())->toBe(1);
+});
+
+test('a CPU dip between watcher runs restarts the high CPU window', function () {
+    [$workspace, $machine] = alertingMachine();
+    $watch = function () use ($machine): int {
+        $machine->forceFill(['cpu_percent' => 95, 'last_seen_at' => now()])->save();
+
+        return app(MachineWatcher::class)->run();
+    };
+
+    expect($watch())->toBe(0);
+    $this->travel(5)->minutes();
+    MachineSample::query()->create(['machine_id' => $machine->id, 'ts' => intdiv(now()->getTimestamp(), 60) * 60, 'samples' => 6, 'cpu' => 50]);
+    $this->travel(1)->minute();
+    expect($watch())->toBe(0);
+    $this->travel(5)->minutes();
+    expect($watch())->toBe(0);
+    expect(alertSubjects($workspace))->toBe([]);
+
+    $this->travel(5)->minutes();
+    expect($watch())->toBe(1);
+});
+
+test('a CPU dip later in the minute the window began restarts it', function () {
+    [$workspace, $machine] = alertingMachine();
+    $this->travelTo(now()->startOfMinute());
+    $machine->forceFill(['cpu_percent' => 95, 'last_seen_at' => now()])->save();
+    expect(app(MachineWatcher::class)->run())->toBe(0);
+
+    MachineSample::query()->create(['machine_id' => $machine->id, 'ts' => now()->getTimestamp(), 'samples' => 6, 'cpu' => 60]);
+    $this->travel(10)->minutes();
+    $machine->forceFill(['last_seen_at' => now()])->save();
+    expect(app(MachineWatcher::class)->run())->toBe(0);
+    expect(alertSubjects($workspace))->toBe([]);
 });
