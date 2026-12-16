@@ -8,6 +8,7 @@ use App\Support\Audit\AuditContext;
 use App\Support\Deploys\AppNodes;
 use App\Support\Deploys\DeployHooks;
 use App\Support\Deploys\DeployOnPush;
+use App\Support\Imports\Platform;
 use App\Support\Monitors\MonitorAlerts;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -254,17 +255,25 @@ final class ActivityLine
             'machine_policy.update' => $set('changed the machine policy', isset($meta['machines']) ? $t((int) $meta['machines'] === 1 ? '1 machine follows it' : ':count machines follow it', ['count' => (string) $meta['machines']]) : null),
             'machine_policy.default' => $set('made the default machine policy'),
             'machine_policy.reorder' => $set('changed which machine policy comes first'),
-            'import.create' => $set(($meta['source'] ?? null) === 'file' ? 'started an import from the Dokploy export' : 'started an import from Dokploy at'),
+            'import.create' => $set(match (true) {
+                ($meta['source'] ?? null) === 'file' => 'started an import from the Dokploy export',
+                ($meta['platform'] ?? null) === Platform::COOLIFY => 'started an import from Coolify at',
+                default => 'started an import from Dokploy at',
+            }),
             'import.update' => isset($meta['machine'])
                 ? $set('chose the machine for the import from', $t('(:name)', ['name' => $meta['machine']]))
                 : $set('cleared the machine for the import from'),
-            'import.read' => $set(($meta['source'] ?? null) === 'file' ? 'read the import again from the Dokploy export' : 'read the import again from Dokploy at'),
+            'import.read' => $set(match (true) {
+                ($meta['source'] ?? null) === 'file' => 'read the import again from the Dokploy export',
+                ($meta['platform'] ?? null) === Platform::COOLIFY => 'read the import again from Coolify at',
+                default => 'read the import again from Dokploy at',
+            }),
             'import.delete' => $set('discarded the import from', null, 'warn'),
             'import.move' => $set('started moving the services from'),
-            'import.service' => $set('started moving', isset($meta['as']) ? $t('from Dokploy, as :name in :project', ['name' => $meta['as'], 'project' => $meta['project'] ?? '']) : null),
-            'import.failed' => $set('couldn’t move', $t('from Dokploy'), 'bad'),
+            'import.service' => $set('started moving', isset($meta['as']) ? $t('from :platform, as :name in :project', ['name' => $meta['as'], 'project' => $meta['project'] ?? '', 'platform' => Platform::name($meta['platform'] ?? null)]) : null),
+            'import.failed' => $set('couldn’t move', $t('from :platform', ['platform' => Platform::name($meta['platform'] ?? null)]), 'bad'),
             'import.copy' => $set('started copying the databases’ data from'),
-            'import.data' => $set('copied the data of', $t('from Dokploy').(is_string($meta['note'] ?? null) ? ' ('.$meta['note'].')' : '')),
+            'import.data' => $set('copied the data of', $t('from :platform', ['platform' => Platform::name($meta['platform'] ?? null)]).(is_string($meta['note'] ?? null) ? ' ('.$meta['note'].')' : '')),
             'tag.create' => $set('created the tag'),
             'tag.update' => isset($meta['from'])
                 ? $set('renamed a tag to', $t('(was :name)', ['name' => $meta['from']]))

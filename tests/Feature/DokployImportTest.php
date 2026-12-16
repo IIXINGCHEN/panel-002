@@ -430,22 +430,22 @@ test('a machine running Dokploy offers the import, and the dialog picks it', fun
     $plain->forceFill(['inventory' => ['services' => [['key' => 'docker:1a2b', 'name' => 'web', 'details' => ['image' => 'nginx:1.27']]]]])->save();
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$dokploy->id)
-        ->assertInertia(fn (Assert $p) => $p->where('dokploy', true));
+        ->assertInertia(fn (Assert $p) => $p->where('importPlatform', 'dokploy'));
     $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$plain->id)
-        ->assertInertia(fn (Assert $p) => $p->where('dokploy', false));
+        ->assertInertia(fn (Assert $p) => $p->where('importPlatform', null));
 
     $this->actingAs($workspace->owner)->get($workspace->url().'/projects')
         ->assertInertia(fn (Assert $page) => $page->missing('importSetup')->reloadOnly('importSetup', fn (Assert $reload) => $reload
             ->where('importSetup.machines', [
-                ['id' => $plain->id, 'name' => 'new-box', 'dokploy' => false],
-                ['id' => $dokploy->id, 'name' => 'old-box', 'dokploy' => true],
+                ['id' => $plain->id, 'name' => 'new-box', 'platform' => null],
+                ['id' => $dokploy->id, 'name' => 'old-box', 'platform' => 'dokploy'],
             ])
             ->where('importSetup.imports', [])));
 
     $member = User::factory()->create();
     $workspace->members()->attach($member, ['role' => 'member']);
     $this->actingAs($member)->get($workspace->url().'/machines/'.$dokploy->id)
-        ->assertInertia(fn (Assert $p) => $p->where('dokploy', false));
+        ->assertInertia(fn (Assert $p) => $p->where('importPlatform', null));
 });
 
 /** An export of the given JSON, sealed with a passphrase the way Dokploy seals one. */

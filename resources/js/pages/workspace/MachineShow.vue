@@ -18,6 +18,7 @@ import DashTab from '@/components/dash/DashTab.vue';
 import DashTabs from '@/components/dash/DashTabs.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
 import type { DashStatus } from '@/components/dash/StatusBadge.vue';
+import type { ImportPlatform } from '@/components/imports/types';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import type { MachineCloudServer } from '@/components/integrations/integrations';
@@ -131,7 +132,7 @@ const props = defineProps<{
     readme?: MachineReadmeData;
     cloudServer?: MachineCloudServer | null;
     tailnet?: MachineTailnet | null;
-    dokploy?: boolean;
+    importPlatform?: ImportPlatform | null;
 }>();
 
 const page = usePage<{ workspaceAccess: WorkspaceAccess | null }>();
@@ -164,13 +165,19 @@ const machineBase = computed(
             }),
         ).url,
 );
-const dokployImportUrl = computed(
+const importUrl = computed(
     () =>
         onWorkspace(
             projectsRoutes.index(slug.value, {
-                query: { import: 'dokploy', machine: props.machine.id! },
+                query: {
+                    import: props.importPlatform ?? 'dokploy',
+                    machine: props.machine.id!,
+                },
             }),
         ).url,
+);
+const importName = computed(() =>
+    props.importPlatform === 'coolify' ? 'Coolify' : 'Dokploy',
 );
 const machinesUrl = computed(
     () => onWorkspace(machinesRoutes.index(slug.value)).url,
@@ -864,21 +871,26 @@ onBeforeUnmount(() => {
                 />
                 <MachineIssues v-if="issues?.length" :issues="issues" />
                 <div
-                    v-if="dokploy && machine.id"
+                    v-if="importPlatform && machine.id"
                     class="dash-card flex flex-wrap items-center justify-between gap-3 px-[18px] py-3"
-                    data-test="dokploy-notice"
+                    data-test="import-notice"
                 >
                     <p class="text-[13px]/5 text-fg-secondary">
                         {{
                             $t(
-                                'Dokploy runs on this machine. ServerOS can read its projects and preview what each one becomes here. Nothing on the machine changes yet.',
+                                ':platform runs on this machine. ServerOS can read its projects and preview what each one becomes here. Nothing on the machine changes yet.',
+                                { platform: importName },
                             )
                         }}
                     </p>
                     <DashButton
                         icon="download"
-                        :label="$t('Import from Dokploy')"
-                        :href="dokployImportUrl"
+                        :label="
+                            $t('Import from :platform', {
+                                platform: importName,
+                            })
+                        "
+                        :href="importUrl"
                     />
                 </div>
                 <PlannedMaintenance

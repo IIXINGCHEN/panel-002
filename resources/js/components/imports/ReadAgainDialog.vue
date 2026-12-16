@@ -27,6 +27,7 @@ const errors = ref<Record<string, string>>({});
 const busy = ref(false);
 
 const api = computed(() => props.summary.source === 'api');
+const coolify = computed(() => props.summary.platform === 'coolify');
 const ready = computed(() =>
     api.value
         ? apiKey.value.trim() !== ''
@@ -90,8 +91,13 @@ function submit(): void {
                         {{
                             api
                                 ? $t(
-                                      'ServerOS reads :address again, so what you changed in Dokploy shows here. It doesn’t keep the key, so it needs one again.',
-                                      { address: summary.label },
+                                      'ServerOS reads :address again, so what you changed in :platform shows here. It doesn’t keep the key, so it needs one again.',
+                                      {
+                                          address: summary.label,
+                                          platform: coolify
+                                              ? 'Coolify'
+                                              : 'Dokploy',
+                                      },
                                   )
                                 : $t(
                                       'ServerOS reads a new export of the project, so what you changed in Dokploy shows here.',
@@ -102,16 +108,25 @@ function submit(): void {
 
                 <label v-if="api" class="flex flex-col gap-1.5">
                     <span class="text-[13px]/5 font-medium">{{
-                        $t('API key')
+                        coolify ? $t('API token') : $t('API key')
                     }}</span>
                     <Input
-                        id="dokploy-read-key"
+                        id="import-read-key"
                         v-model="apiKey"
                         type="password"
                         maxlength="500"
                         autocomplete="off"
                     />
-                    <span class="text-[12px]/4 text-(--ds-text-muted)">{{
+                    <span
+                        v-if="coolify"
+                        class="text-[12px]/4 text-(--ds-text-muted)"
+                        >{{
+                            $t(
+                                'In Coolify, turn on the API under Settings, Advanced, then make a token under Keys & Tokens, API tokens, with read and read:sensitive. ServerOS only reads with it.',
+                            )
+                        }}</span
+                    >
+                    <span v-else class="text-[12px]/4 text-(--ds-text-muted)">{{
                         $t(
                             'In Dokploy, go to Settings, Profile, API keys and make one as an owner or admin. ServerOS only reads with it.',
                         )

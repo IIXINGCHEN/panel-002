@@ -54,14 +54,15 @@ final class Imports
      * caller records it, as the page or the MCP tool it came from.
      *
      * @param  array{url: string, key: string}|array{bundle: string, passphrase: string}  $credentials
+     * @param  string  $platform  One of Platform::ALL.
      */
-    public static function start(Workspace $workspace, ?User $user, ?Machine $machine, string $source, string $label, array $credentials): Import
+    public static function start(Workspace $workspace, ?User $user, ?Machine $machine, string $source, string $label, array $credentials, string $platform = Platform::DOKPLOY): Import
     {
         $import = Import::query()->forceCreate([
             'workspace_id' => $workspace->id,
             'user_id' => $user?->id,
             'machine_id' => $machine?->id,
-            'platform' => 'dokploy',
+            'platform' => $platform,
             'source' => $source,
             'label' => mb_substr($label, 0, 255),
             'status' => Import::READING,
@@ -75,7 +76,7 @@ final class Imports
     /**
      * Reads an import again with what it's given anew (the key or the
      * passphrase isn't kept once it's read), keeping what it read until the
-     * new read is in. Changes made in Dokploy since show in what would move.
+     * new read is in. Changes made on the platform since show in what would move.
      *
      * @param  array{url: string, key: string}|array{bundle: string, passphrase: string}  $credentials
      */
@@ -148,7 +149,7 @@ final class Imports
             return null;
         }
 
-        return (new DokployPreview($import->snapshot, $import->workspace, $import->machine, self::own($import), self::pinned($import)))->build();
+        return (new DokployPreview($import->snapshot, $import->workspace, $import->machine, self::own($import), self::pinned($import), Platform::name($import->platform)))->build();
     }
 
     /**
@@ -293,6 +294,6 @@ final class Imports
                 app(ProjectNetwork::class)->sync($item->project, $user);
             }
         }
-        Activity::system($item->import->workspace_id, 'import.failed', $item->service, $node?->machine, ['error' => $item->error]);
+        Activity::system($item->import->workspace_id, 'import.failed', $item->service, $node?->machine, ['error' => $item->error, 'platform' => $item->import->platform]);
     }
 }

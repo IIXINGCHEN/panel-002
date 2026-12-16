@@ -3,10 +3,12 @@
 namespace App\Jobs;
 
 use App\Models\Import;
+use App\Support\Imports\Coolify\CoolifyApi;
 use App\Support\Imports\Dokploy\DokployApi;
 use App\Support\Imports\Dokploy\DokployBundle;
 use App\Support\Imports\Dokploy\DokploySnapshot;
 use App\Support\Imports\ImportFailed;
+use App\Support\Imports\Platform;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -14,8 +16,8 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Reads what an import was given (a Dokploy address and key, or an export
- * file and its passphrase) into its snapshot. Opening an export takes
+ * Reads what an import was given (a Dokploy or Coolify address and key, or a
+ * Dokploy export file and its passphrase) into its snapshot. Opening an export takes
  * several seconds of scrypt, and an API with many services takes a request
  * each, so it runs here rather than in the request.
  *
@@ -38,16 +40,21 @@ class ReadImport implements ShouldQueue
             return;
         }
         $credentials = $import->credentials ?? [];
+        $coolify = $import->platform === Platform::COOLIFY;
 
         try {
-            $snapshot = match ($import->source) {
-                'api' => (new DokployApi((string) ($credentials['url'] ?? ''), (string) ($credentials['key'] ?? '')))->read(),
-                'file' => self::fromFile((string) ($credentials['bundle'] ?? ''), (string) ($credentials['passphrase'] ?? '')),
+            $snapshot = match (true) {
+                $coolify && $import->source === 'api' => (new CoolifyApi((string) ($credentials['url'] ?? ''), (string) ($credentials['key'] ?? '')))->read(),
+                $coolify => throw new ImportFailed('Unknown import source.'),
+                $import->source === 'api' => (new DokployApi((string) ($credentials['url'] ?? ''), (string) ($credentials['key'] ?? '')))->read(),
+                $import->source === 'file' => self::fromFile((string) ($credentials['bundle'] ?? ''), (string) ($credentials['passphrase'] ?? '')),
                 default => throw new ImportFailed('Unknown import source.'),
             };
             // Kept, and decrypted on every look at it, so it has to stay a reasonable size.
             if (strlen((string) json_encode($snapshot)) > DokploySnapshot::MAX_BYTES) {
-                throw new ImportFailed(self::t('That’s more than ServerOS keeps in one import. Export one project from Dokploy and import the file instead.'));
+                throw new ImportFailed($coolify
+                    ? self::t('That’s more than ServerOS keeps in one import. Make a token in Coolify for a team with fewer projects and import with that.')
+                    : self::t('That’s more than ServerOS keeps in one import. Export one project from Dokploy and import the file instead.'));
             }
             // A new export of the same project, not another one in its place.
             $before = array_column($import->snapshot['projects'] ?? [], 'id');
@@ -55,7 +62,9 @@ class ReadImport implements ShouldQueue
                 throw new ImportFailed(self::t('That export is of another project. Export the same project from Dokploy, then read it again.'), 'file');
             }
             if (DokploySnapshot::count($snapshot) === 0) {
-                throw new ImportFailed(self::t('Dokploy has no services to import there. Add the key of an owner or admin, who sees every project.'), $import->source === 'api' ? 'api_key' : null);
+                throw new ImportFailed($coolify
+                    ? self::t('Coolify has no apps, databases or services to import there. Check the token is for the team that has them.')
+                    : self::t('Dokploy has no services to import there. Add the key of an owner or admin, who sees every project.'), $import->source === 'api' ? 'api_key' : null);
             }
             $import->forceFill([
                 'status' => Import::READY,

@@ -21,6 +21,7 @@ use App\Support\Deploys\EnvFile;
 use App\Support\Deploys\HostControl;
 use App\Support\Images\ImageReference;
 use App\Support\Imports\Imports;
+use App\Support\Imports\Platform;
 use App\Support\Projects\Placement;
 use App\Support\Projects\ProjectActions;
 use App\Support\Projects\ProjectNetwork;
@@ -52,13 +53,22 @@ use Symfony\Component\Yaml\Yaml;
  */
 final class DokployMove
 {
-    /** Dokploy's databases, as ServerOS's templates, the node kind they make, and the official image the template runs. */
+    /**
+     * The databases an import moves, as ServerOS's templates, the node kind
+     * they make, and the image the template runs (on Docker Hub, unless it
+     * says which registries hand it out).
+     */
     public const DATABASES = [
         'postgres' => ['template' => 'postgres', 'kind' => 'database', 'image' => 'library/postgres'],
         'mysql' => ['template' => 'mysql', 'kind' => 'database', 'image' => 'library/mysql'],
         'mariadb' => ['template' => 'mariadb', 'kind' => 'database', 'image' => 'library/mariadb'],
         'mongo' => ['template' => 'mongodb', 'kind' => 'database', 'image' => 'library/mongo'],
         'redis' => ['template' => 'redis', 'kind' => 'cache', 'image' => 'library/redis'],
+        'valkey' => ['template' => 'valkey', 'kind' => 'cache', 'image' => 'valkey/valkey'],
+        'keydb' => ['template' => 'keydb', 'kind' => 'cache', 'image' => 'eqalpha/keydb'],
+        // Dragonfly's own registry hands out the image GitHub's does, which the template runs.
+        'dragonfly' => ['template' => 'dragonfly', 'kind' => 'cache', 'image' => 'dragonflydb/dragonfly', 'registries' => ['ghcr.io', 'docker.dragonflydb.io']],
+        'clickhouse' => ['template' => 'clickhouse', 'kind' => 'database', 'image' => 'clickhouse/clickhouse-server'],
     ];
 
     /** Builders that become Railpack here; Dockerfile stays itself. */
@@ -66,6 +76,9 @@ final class DokployMove
 
     /** @var array<string, array{host: string, port: int, default: int}> a database's Dokploy appName => where apps reach it here, moved or moving in this run */
     private array $moved = [];
+
+    /** The name of the platform the import was read from, in what it says. */
+    private string $platform = 'Dokploy';
 
     /** @var array<string, int> a database moving in this run, by key => the port it takes */
     private array $planned = [];
@@ -106,7 +119,8 @@ final class DokployMove
             throw new RuntimeException($reason);
         }
 
-        $rows = collect((new DokployPreview($snapshot, $import->workspace, $machine, Imports::own($import), Imports::pinned($import)))->build()['rows'])->keyBy('key');
+        $this->platform = Platform::name($import->platform);
+        $rows = collect((new DokployPreview($snapshot, $import->workspace, $machine, Imports::own($import), Imports::pinned($import), $this->platform))->build()['rows'])->keyBy('key');
         $items = $import->items()->with('job')->get()->keyBy('key');
         $this->ports($snapshot, $machine);
         // Where every database is, or will be, before any app's settings are made: an app can use a database in a
@@ -312,7 +326,7 @@ final class DokployMove
             throw $e;
         }
         $item->forceFill(['daemon_job_id' => $job->id])->save();
-        Activity::record($import->workspace, 'import.service', $service['name'], $machine, $user, ['as' => $name, 'project' => $target->name]);
+        Activity::record($import->workspace, 'import.service', $service['name'], $machine, $user, ['as' => $name, 'project' => $target->name, 'platform' => $import->platform]);
     }
 
     /**
@@ -326,7 +340,7 @@ final class DokployMove
      */
     private function appJob(Import $import, User $user, Machine $machine, string $name, array $service, array $env): array
     {
-        $port = $service['domains'][0]['port'] ?? ($service['ports'][0]['target'] ?? null);
+        $port = $service['domains'][0]['port'] ?? $service['port'] ?? ($service['ports'][0]['target'] ?? null);
         $repo = match ($service['source']) {
             'github' => $service['repo'] === null ? null : "https://github.com/{$service['repo']}.git",
             'git' => $service['repo'],
@@ -399,7 +413,7 @@ final class DokployMove
         }
         // Its preview waits on these too: two copies on one data directory corrupt it, and a folder emptied on every
         // deploy, or another app's, loses or mixes its files.
-        if (($waits = DokployPreview::composeWaits(DokployPreview::composeData($service['composeFile'], $name))) !== []) {
+        if (($waits = DokployPreview::composeWaits(DokployPreview::composeData($service['composeFile'], $name), $this->platform)) !== []) {
             throw new RuntimeException($waits[0]);
         }
         $original = $compose;
@@ -637,8 +651,8 @@ final class DokployMove
                     }
                     $sent = $item->job?->command['job']['env'] ?? null;
                     if (! is_array($sent) || self::names(implode("\n", array_map('strval', $sent)), $database['appName'])) {
-                        $error = __(':database moved after this app, so its env still names Dokploy’s :old. Point it at :address and deploy the app again.', [
-                            'database' => $name, 'old' => $database['appName'], 'address' => "{$to['host']}:{$to['port']}",
+                        $error = __(':database moved after this app, so its env still names :platform’s :old. Point it at :address and deploy the app again.', [
+                            'database' => $name, 'old' => $database['appName'], 'address' => "{$to['host']}:{$to['port']}", 'platform' => $this->platform,
                         ]);
                     } elseif ($from !== null && $from !== $to['port']) {
                         $error = __(':database is on port :port now, after this app moved with :old in its env. Change it there and deploy the app again.', [
@@ -690,10 +704,11 @@ final class DokployMove
      */
     public static function officialTag(array $service): ?string
     {
-        $official = self::DATABASES[$service['kind']]['image'] ?? null;
+        $database = self::DATABASES[$service['kind']] ?? null;
         $image = $service['image'] === null ? null : ImageReference::parse($service['image']);
 
-        return $official !== null && $image !== null && $image->registry === ContainerRegistry::DOCKER_HUB && $image->repository === $official ? $image->tag : null;
+        return $database !== null && $image !== null && $image->repository === $database['image']
+            && in_array($image->registry, $database['registries'] ?? [ContainerRegistry::DOCKER_HUB], true) ? $image->tag : null;
     }
 
     /**
@@ -723,6 +738,10 @@ final class DokployMove
             'mariadb' => ['MARIADB_DATABASE' => $d['name'] ?? null, 'MARIADB_USER' => $d['user'] ?? null, 'MARIADB_PASSWORD' => $d['password'] ?? null, 'MARIADB_ROOT_PASSWORD' => $d['rootPassword'] ?? null],
             'mongo' => ['MONGO_USER' => $d['user'] ?? null, 'MONGO_PASSWORD' => $d['password'] ?? null],
             'redis' => ['REDIS_PASSWORD' => $d['password'] ?? null],
+            'valkey' => ['VALKEY_PASSWORD' => $d['password'] ?? null],
+            'keydb' => ['KEYDB_PASSWORD' => $d['password'] ?? null],
+            'dragonfly' => ['DRAGONFLY_PASSWORD' => $d['password'] ?? null],
+            'clickhouse' => ['CLICKHOUSE_DB' => $d['name'] ?? null, 'CLICKHOUSE_USER' => $d['user'] ?? null, 'CLICKHOUSE_PASSWORD' => $d['password'] ?? null],
             default => [],
         }, fn ($v) => is_string($v) && $v !== '');
     }

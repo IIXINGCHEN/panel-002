@@ -10,7 +10,7 @@ import DashTh from '@/components/dash/DashTh.vue';
 import DashTr from '@/components/dash/DashTr.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
-import DokployReadAgainDialog from '@/components/imports/DokployReadAgainDialog.vue';
+import ReadAgainDialog from '@/components/imports/ReadAgainDialog.vue';
 import type {
     ImportData,
     ImportMove,
@@ -42,6 +42,9 @@ const props = defineProps<{
     canCopyData?: boolean;
 }>();
 
+const platformName = computed(() =>
+    props.summary.platform === 'coolify' ? 'Coolify' : 'Dokploy',
+);
 const projectsUrl = computed(
     () => onWorkspace(projectRoutes.index(props.workspace.slug)).url,
 );
@@ -50,7 +53,7 @@ const retryUrl = computed(
         onWorkspace(
             projectRoutes.index(props.workspace.slug, {
                 query: {
-                    import: 'dokploy',
+                    import: props.summary.platform,
                     ...(props.summary.machine
                         ? { machine: props.summary.machine }
                         : {}),
@@ -76,7 +79,17 @@ const moving = computed(
         ),
 );
 // Databases that have moved, whose data Copy data copies.
-const DATABASE_KINDS = ['postgres', 'mysql', 'mariadb', 'mongo', 'redis'];
+const DATABASE_KINDS = [
+    'postgres',
+    'mysql',
+    'mariadb',
+    'mongo',
+    'redis',
+    'valkey',
+    'keydb',
+    'dragonfly',
+    'clickhouse',
+];
 const movedDatabases = computed(
     () =>
         (props.preview?.rows ?? []).filter(
@@ -336,12 +349,12 @@ function discard(): void {
 </script>
 
 <template>
-    <Head :title="$t('Import from Dokploy')" />
+    <Head :title="$t('Import from :platform', { platform: platformName })" />
 
     <DashHeader
         :crumbs="[
             { label: $t('Projects'), href: projectsUrl },
-            { label: $t('Import from Dokploy') },
+            { label: $t('Import from :platform', { platform: platformName }) },
         ]"
     >
         <template #actions>
@@ -375,7 +388,13 @@ function discard(): void {
                           })
                 }}
                 <template v-if="summary.version">
-                    · {{ $t('Dokploy :version', { version: summary.version }) }}
+                    ·
+                    {{
+                        $t(':platform :version', {
+                            platform: platformName,
+                            version: summary.version,
+                        })
+                    }}
                 </template>
                 <!-- On a phone the header has room for Discard only. -->
                 <template
@@ -436,7 +455,7 @@ function discard(): void {
             data-test="import-reading"
         >
             <p class="text-[15px]/6 font-medium text-fg-primary">
-                {{ $t('Reading Dokploy…') }}
+                {{ $t('Reading :platform…', { platform: platformName }) }}
             </p>
             <p class="text-[13px]/5 text-fg-muted">
                 {{
@@ -445,7 +464,8 @@ function discard(): void {
                               'Opening an export takes a few seconds. This page updates when it’s done.',
                           )
                         : $t(
-                              'ServerOS asks Dokploy for each project and service. This page updates when it’s done.',
+                              'ServerOS asks :platform for each project and service. This page updates when it’s done.',
+                              { platform: platformName },
                           )
                 }}
             </p>
@@ -499,10 +519,12 @@ function discard(): void {
                     {{
                         canCopyData
                             ? $t(
-                                  'Move puts each ready service on the machine next to Dokploy, without its domains, so Dokploy keeps serving. Databases start empty: Copy data brings their data over.',
+                                  'Move puts each ready service on the machine next to :platform, without its domains, so :platform keeps serving. Databases start empty: Copy data brings their data over.',
+                                  { platform: platformName },
                               )
                             : $t(
-                                  'Move puts each ready service on the machine next to Dokploy, without its domains, so Dokploy keeps serving. Databases start empty: their data moves in a later step.',
+                                  'Move puts each ready service on the machine next to :platform, without its domains, so :platform keeps serving. Databases start empty: their data moves in a later step.',
+                                  { platform: platformName },
                               )
                     }}
                 </p>
@@ -794,7 +816,8 @@ function discard(): void {
                     >
                         {{
                             $t(
-                                'Each moved database’s copy on ServerOS is emptied and filled with Dokploy’s data. Anything written to those copies on ServerOS is lost. A database whose apps have a domain on ServerOS is skipped. The rows are then checked against the dump, as it was when it was taken, not against Dokploy’s live database: Dokploy keeps taking writes, so copy again right before switching domains.',
+                                'Each moved database’s copy on ServerOS is emptied and filled with :platform’s data. Anything written to those copies on ServerOS is lost. A database whose apps have a domain on ServerOS is skipped. The rows are then checked against the dump, as it was when it was taken, not against :platform’s live database: :platform keeps taking writes, so copy again right before switching domains.',
+                                { platform: platformName },
                             )
                         }}
                     </DialogDescription>
@@ -831,10 +854,12 @@ function discard(): void {
                         {{
                             canCopyData
                                 ? $t(
-                                      'ServerOS makes the projects and deploys each ready service next to Dokploy, with its env but not its domains. Dokploy keeps serving, and nothing in Dokploy changes. Databases start empty: copy their data once they’ve moved.',
+                                      'ServerOS makes the projects and deploys each ready service next to :platform, with its env but not its domains. :platform keeps serving, and nothing in :platform changes. Databases start empty: copy their data once they’ve moved.',
+                                      { platform: platformName },
                                   )
                                 : $t(
-                                      'ServerOS makes the projects and deploys each ready service next to Dokploy, with its env but not its domains. Dokploy keeps serving, and nothing in Dokploy changes. Databases start empty: their data moves in a later step.',
+                                      'ServerOS makes the projects and deploys each ready service next to :platform, with its env but not its domains. :platform keeps serving, and nothing in :platform changes. Databases start empty: their data moves in a later step.',
+                                      { platform: platformName },
                                   )
                         }}
                     </DialogDescription>
@@ -855,7 +880,7 @@ function discard(): void {
             </div>
         </DialogContent>
     </Dialog>
-    <DokployReadAgainDialog
+    <ReadAgainDialog
         v-model:open="readingAgain"
         :workspace-slug="workspace.slug"
         :summary="summary"
@@ -875,7 +900,8 @@ function discard(): void {
                     >
                         {{
                             $t(
-                                'ServerOS forgets what it read from Dokploy. Dokploy and your apps stay as they are.',
+                                'ServerOS forgets what it read from :platform. :platform and your apps stay as they are.',
+                                { platform: platformName },
                             )
                         }}
                     </DialogDescription>

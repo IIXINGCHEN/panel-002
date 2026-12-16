@@ -3,7 +3,7 @@ import { trans } from 'laravel-vue-i18n';
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
-import type { ImportSetup } from '@/components/imports/types';
+import type { ImportPlatform, ImportSetup } from '@/components/imports/types';
 import {
     Dialog,
     DialogContent,
@@ -19,10 +19,20 @@ const props = defineProps<{
     workspaceSlug: string;
     setup: ImportSetup | null;
     machine?: number | null;
+    platform?: ImportPlatform | null;
 }>();
 
 const open = defineModel<boolean>('open', { required: true });
 
+const platforms: { value: ImportPlatform; label: string }[] = [
+    { value: 'dokploy', label: 'Dokploy' },
+    { value: 'coolify', label: 'Coolify' },
+];
+
+const platform = ref<ImportPlatform>(props.platform ?? 'dokploy');
+const platformName = computed(
+    () => platforms.find((p) => p.value === platform.value)!.label,
+);
 const source = ref<'api' | 'file'>('api');
 const url = ref('');
 const apiKey = ref('');
@@ -39,22 +49,41 @@ const machineOptions = computed(() => [
     ...(props.setup?.machines ?? []).map((m) => ({
         value: m.id,
         label: m.name,
-        hint: m.dokploy ? trans('Runs Dokploy') : undefined,
+        hint: m.platform
+            ? trans('Runs :platform', {
+                  platform:
+                      platforms.find((p) => p.value === m.platform)?.label ??
+                      m.platform,
+              })
+            : undefined,
     })),
 ]);
 
+// Opened for a platform (from a machine that runs it), it starts on that one.
 watch(
-    () => [open.value, props.setup] as const,
-    ([isOpen, setup]) => {
-        if (!isOpen || !setup || picked.value) return;
-        machineId.value =
-            props.machine ??
-            (setup.machines.filter((m) => m.dokploy).length === 1
-                ? setup.machines.find((m) => m.dokploy)!.id
-                : null);
+    () => [open.value, props.platform] as const,
+    ([isOpen, wanted]) => {
+        if (isOpen && wanted) platform.value = wanted;
     },
     { immediate: true },
 );
+
+watch(
+    () => [open.value, props.setup, platform.value] as const,
+    ([isOpen, setup, chosen]) => {
+        if (!isOpen || !setup || picked.value) return;
+        const running = setup.machines.filter((m) => m.platform === chosen);
+        machineId.value =
+            props.machine ?? (running.length === 1 ? running[0].id : null);
+    },
+    { immediate: true },
+);
+
+// Coolify is only read through its API.
+watch(platform, (chosen) => {
+    if (chosen === 'coolify') source.value = 'api';
+    errors.value = {};
+});
 
 const ready = computed(() =>
     source.value === 'api'
@@ -78,6 +107,7 @@ function importUrl(id: number): string {
 function submit(): void {
     if (!ready.value || busy.value) return;
     const data: Record<string, string | number | File | null> = {
+        platform: platform.value,
         source: source.value,
         machine: machineId.value || null,
     };
@@ -123,14 +153,15 @@ const statusLabel: Record<string, string> = {
             <form class="flex flex-col gap-4 p-5" @submit.prevent="submit">
                 <div class="flex flex-col gap-1">
                     <DialogTitle class="text-base/6 font-semibold">{{
-                        $t('Import from Dokploy')
+                        $t('Import from another platform')
                     }}</DialogTitle>
                     <DialogDescription
                         class="text-[13px]/5 text-pretty text-(--ds-text-muted)"
                     >
                         {{
                             $t(
-                                'ServerOS reads your Dokploy projects and shows what each one becomes here. Nothing moves and nothing on your machines changes yet.',
+                                'ServerOS reads your :platform projects and shows what each one becomes here. Nothing moves and nothing on your machines changes yet.',
+                                { platform: platformName },
                             )
                         }}
                     </DialogDescription>
@@ -160,7 +191,32 @@ const statusLabel: Record<string, string> = {
                     </ul>
                 </div>
 
-                <div class="ds-segments" :aria-label="$t('Read Dokploy from')">
+                <div class="flex flex-col gap-1.5">
+                    <span class="text-[13px]/5 font-medium">{{
+                        $t('Import from')
+                    }}</span>
+                    <div
+                        class="ds-segments"
+                        :aria-label="$t('Import from')"
+                        data-test="import-platform"
+                    >
+                        <button
+                            v-for="option in platforms"
+                            :key="option.value"
+                            type="button"
+                            :aria-pressed="platform === option.value"
+                            @click="platform = option.value"
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
+                </div>
+
+                <div
+                    v-if="platform === 'dokploy'"
+                    class="ds-segments"
+                    :aria-label="$t('Read Dokploy from')"
+                >
                     <button
                         v-for="option in [
                             { value: 'api', label: $t('Dokploy address') },
@@ -178,14 +234,18 @@ const statusLabel: Record<string, string> = {
                 <template v-if="source === 'api'">
                     <label class="flex flex-col gap-1.5">
                         <span class="text-[13px]/5 font-medium">{{
-                            $t('Dokploy address')
+                            $t(':platform address', { platform: platformName })
                         }}</span>
                         <Input
-                            id="dokploy-url"
+                            id="import-url"
                             v-model="url"
                             maxlength="500"
                             autocomplete="off"
-                            placeholder="https://dokploy.example.com"
+                            :placeholder="
+                                platform === 'coolify'
+                                    ? 'https://coolify.example.com'
+                                    : 'https://dokploy.example.com'
+                            "
                         />
                         <span
                             v-if="errors.url"
@@ -195,20 +255,35 @@ const statusLabel: Record<string, string> = {
                     </label>
                     <label class="flex flex-col gap-1.5">
                         <span class="text-[13px]/5 font-medium">{{
-                            $t('API key')
+                            platform === 'coolify'
+                                ? $t('API token')
+                                : $t('API key')
                         }}</span>
                         <Input
-                            id="dokploy-key"
+                            id="import-key"
                             v-model="apiKey"
                             type="password"
                             maxlength="500"
                             autocomplete="off"
                         />
-                        <span class="text-[12px]/4 text-(--ds-text-muted)">{{
-                            $t(
-                                'In Dokploy, go to Settings, Profile, API keys and make one as an owner or admin. ServerOS only reads with it.',
-                            )
-                        }}</span>
+                        <span
+                            v-if="platform === 'coolify'"
+                            class="text-[12px]/4 text-(--ds-text-muted)"
+                            >{{
+                                $t(
+                                    'In Coolify, turn on the API under Settings, Advanced, then make a token under Keys & Tokens, API tokens, with read and read:sensitive. ServerOS only reads with it.',
+                                )
+                            }}</span
+                        >
+                        <span
+                            v-else
+                            class="text-[12px]/4 text-(--ds-text-muted)"
+                            >{{
+                                $t(
+                                    'In Dokploy, go to Settings, Profile, API keys and make one as an owner or admin. ServerOS only reads with it.',
+                                )
+                            }}</span
+                        >
                         <span
                             v-if="errors.api_key"
                             class="text-[12px]/4 text-(--ds-red)"
@@ -282,12 +357,24 @@ const statusLabel: Record<string, string> = {
                     >
                 </div>
 
+                <span
+                    v-if="errors.source || errors.platform"
+                    class="text-[12px]/4 text-(--ds-red)"
+                    >{{ errors.source || errors.platform }}</span
+                >
+
                 <div class="flex justify-end gap-2">
                     <DashButton :label="$t('Cancel')" @click="open = false" />
                     <DashButton
                         type="submit"
                         variant="primary"
-                        :label="busy ? $t('Starting…') : $t('Read Dokploy')"
+                        :label="
+                            busy
+                                ? $t('Starting…')
+                                : $t('Read :platform', {
+                                      platform: platformName,
+                                  })
+                        "
                         :disabled="busy || !ready"
                     />
                 </div>

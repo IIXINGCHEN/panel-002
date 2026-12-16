@@ -12,7 +12,7 @@ namespace App\Support\Imports\Dokploy;
  * @phpstan-type Domain array{host: string, path: string, port: int|null, https: bool, service: string|null}
  * @phpstan-type Mount array{type: string, name: string|null, hostPath: string|null, filePath: string|null, content: string|null, mountPath: string}
  * @phpstan-type Port array{published: int, target: int, protocol: string}
- * @phpstan-type Service array{id: string, kind: string, name: string, appName: string, server: string|null, source: string|null, repo: string|null, branch: string|null, path: string|null, gitProvider: bool, image: string|null, build: string|null, dockerfile: string|null, composeType: string|null, composeFile: string|null, composePath: string|null, env: string, domains: list<Domain>, mounts: list<Mount>, ports: list<Port>, replicas: int, redirects: int, security: int, previews: bool, registry: bool, database: array<string, string>, externalPort: int|null}
+ * @phpstan-type Service array{id: string, kind: string, name: string, appName: string, server: string|null, source: string|null, repo: string|null, branch: string|null, path: string|null, gitProvider: bool, image: string|null, build: string|null, dockerfile: string|null, composeType: string|null, composeFile: string|null, composePath: string|null, env: string, domains: list<Domain>, mounts: list<Mount>, ports: list<Port>, port: int|null, replicas: int, redirects: int, security: int, previews: bool, registry: bool, database: array<string, string>, externalPort: int|null}
  * @phpstan-type Environment array{id: string, name: string, env: string, services: list<Service>}
  * @phpstan-type Project array{id: string, name: string, env: string, tags: list<array{name: string, color: string|null}>, environments: list<Environment>}
  * @phpstan-type Server array{id: string, name: string, ip: string|null}
@@ -20,7 +20,7 @@ namespace App\Support\Imports\Dokploy;
  */
 final class DokploySnapshot
 {
-    public const KINDS = ['application', 'compose', 'postgres', 'mysql', 'mariadb', 'mongo', 'redis', 'libsql'];
+    public const KINDS = ['application', 'compose', 'postgres', 'mysql', 'mariadb', 'mongo', 'redis', 'valkey', 'keydb', 'dragonfly', 'clickhouse', 'libsql'];
 
     /** The most services one import reads. */
     public const MAX_SERVICES = 300;
@@ -186,6 +186,8 @@ final class DokploySnapshot
                 'target' => $p['targetPort'],
                 'protocol' => ($p['protocol'] ?? 'tcp') === 'udp' ? 'udp' : 'tcp',
             ] : null, (array) ($row['ports'] ?? [])))),
+            // The port it listens on, when the platform keeps it apart from its domains (Coolify does).
+            'port' => is_int($row['port'] ?? null) && $row['port'] > 0 && $row['port'] < 65536 ? $row['port'] : null,
             'replicas' => is_int($row['replicas'] ?? null) ? max(1, $row['replicas']) : 1,
             'redirects' => count((array) ($row['redirects'] ?? [])),
             'security' => count((array) ($row['security'] ?? [])),

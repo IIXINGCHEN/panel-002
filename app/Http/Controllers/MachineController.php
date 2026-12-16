@@ -19,7 +19,7 @@ use App\Support\ConsoleLock;
 use App\Support\Files\FileJobs;
 use App\Support\Firewall;
 use App\Support\Health\WorkspaceHealth;
-use App\Support\Imports\Dokploy\DokployInstalls;
+use App\Support\Imports\Installs;
 use App\Support\Integrations\Servers\CloudServers;
 use App\Support\Integrations\Tailscale\TailscaleDevices;
 use App\Support\Machines\MachineMoves;
@@ -106,7 +106,7 @@ class MachineController extends Controller
             'access' => fn () => SshAccess::view($workspace, $machine, $request->user()),
             'cloudServer' => fn () => $seesConsole ? CloudServers::machineProps($machine) : null,
             'tailnet' => fn () => $seesConsole ? TailscaleDevices::machineProps($machine) : null,
-            'dokploy' => fn () => Gate::allows('manageSettings', $workspace) && DokployInstalls::on($machine),
+            'importPlatform' => fn () => Gate::allows('manageSettings', $workspace) ? Installs::on($machine) : null,
             'serviceGroups' => fn () => $machine->serviceGroups()->orderBy('name')->get()
                 ->map(fn (ServiceGroup $group) => $group->toPageProps())
                 ->all(),

@@ -30,7 +30,7 @@ final class DokployPreview
 
     public const SKIP = 'skip';
 
-    private const DATABASES = ['postgres' => 'PostgreSQL', 'mysql' => 'MySQL', 'mariadb' => 'MariaDB', 'mongo' => 'MongoDB', 'redis' => 'Redis', 'libsql' => 'LibSQL'];
+    public const DATABASES = ['postgres' => 'PostgreSQL', 'mysql' => 'MySQL', 'mariadb' => 'MariaDB', 'mongo' => 'MongoDB', 'redis' => 'Redis', 'valkey' => 'Valkey', 'keydb' => 'KeyDB', 'dragonfly' => 'Dragonfly', 'clickhouse' => 'ClickHouse', 'libsql' => 'LibSQL'];
 
     /** Where the daemon keeps each app's folder: a Compose app runs from compose/ in it. */
     private const APPS = '/var/lib/serveros/apps';
@@ -61,8 +61,9 @@ final class DokployPreview
      * @param  Snapshot  $snapshot
      * @param  list<string>  $own  apps this import already put on the machine, which don't count as taken
      * @param  array<string, string>  $pinned  the name each service this import is moving or has moved has, by key: it keeps it, and nothing else gets it
+     * @param  string  $platform  the name of the platform it was read from (Platform::name), in what it says
      */
-    public function __construct(private readonly array $snapshot, Workspace $workspace, private readonly ?Machine $machine, array $own = [], private readonly array $pinned = [])
+    public function __construct(private readonly array $snapshot, Workspace $workspace, private readonly ?Machine $machine, array $own = [], private readonly array $pinned = [], private readonly string $platform = 'Dokploy')
     {
         $this->names = $machine === null ? [] : array_values(array_unique([...array_diff(Placement::taken($machine)['services'], $own), ...array_values($pinned)]));
         $this->domains = $machine === null ? [] : array_filter(array_column(Placement::domains($machine), 'app', 'domain'), fn (string $app) => ! in_array($app, $own, true));
@@ -100,7 +101,7 @@ final class DokployPreview
         $warnings = $this->snapshot['warnings'];
         if (collect($rows)->contains(fn (array $row) => in_array($row['kind'], ['application', 'compose'], true) && $row['state'] !== self::SKIP)) {
             // Its databases here are new, but what it reaches outside the machine is the one Dokploy's copy uses.
-            $warnings[] = self::t('A moved app runs next to Dokploy’s copy with the same env, so both copies use anything outside the machine at once: a managed database, a queue, S3, scheduled jobs, mail.');
+            $warnings[] = self::t('A moved app runs next to :platform’s copy with the same env, so both copies use anything outside the machine at once: a managed database, a queue, S3, scheduled jobs, mail.', ['platform' => $this->platform]);
         }
 
         return [
@@ -125,7 +126,7 @@ final class DokployPreview
         $notes = [];
 
         if ($service['server'] !== null && ! isset($this->joined[$service['server']])) {
-            $needs[] = $this->t('Runs on the Dokploy server :name. Join it to ServerOS first.', ['name' => $this->serverNames[$service['server']] ?? $service['server']]);
+            $needs[] = $this->t('Runs on the :platform server :name. Join it to ServerOS first.', ['name' => $this->serverNames[$service['server']] ?? $service['server'], 'platform' => $this->platform]);
         }
 
         if ($kind === 'application' || $kind === 'compose') {
@@ -139,6 +140,8 @@ final class DokployPreview
                     ? ['warn', $this->t('If :repo is private, add a ServerOS deploy key to it.', ['repo' => self::bare($service['repo'])])]
                     : [self::INPUT, $this->t('Add a ServerOS deploy key to :repo.', ['repo' => self::bare($service['repo']) ?? 'its repository'])],
                 'drop' => [self::INPUT, $this->t('It was deployed from an uploaded file. Upload its code again.')],
+                // Coolify: a Dockerfile written into it, with no repository to build from.
+                'inline' => [self::SKIP, $this->t('It builds from a Dockerfile kept in :platform, not a repository. Put the Dockerfile in a repository, then read it again.', ['platform' => $this->platform])],
                 default => null,
             };
             $owner = explode('/', (string) $service['repo'])[0];
@@ -160,18 +163,18 @@ final class DokployPreview
             $notes[] = ['tone' => 'warn', 'text' => $this->t('Builds with Railpack instead of :builder.', ['builder' => self::BUILDERS[$service['build']]])];
         }
         if ($kind === 'compose' && self::clashes($service['composeFile'])) {
-            $notes[] = ['tone' => 'warn', 'text' => $this->t('Its Compose file publishes ports on the machine or names its containers, which Dokploy’s copy is still using, so it may not start until Dokploy’s copy stops.')];
+            $notes[] = ['tone' => 'warn', 'text' => $this->t('Its Compose file publishes ports on the machine or names its containers, which :platform’s copy is still using, so it may not start until :platform’s copy stops.', ['platform' => $this->platform])];
         }
         $target = $this->pinned["{$kind}:{$service['id']}"] ?? $this->target($service['name'], $service['appName']);
         if ($kind === 'compose') {
             // Where its data is depends on the folder the daemon runs it from, which is named after the app.
             $data = self::composeData($service['composeFile'], $target);
-            array_push($needs, ...self::composeWaits($data));
+            array_push($needs, ...self::composeWaits($data, $this->platform));
             if ($data['own']) {
-                $notes[] = ['tone' => 'warn', 'text' => $this->t('Its volumes start empty here. Their files stay with Dokploy’s copy.')];
+                $notes[] = ['tone' => 'warn', 'text' => $this->t('Its volumes start empty here. Their files stay with :platform’s copy.', ['platform' => $this->platform])];
             }
             foreach ($data['kept'] as $path) {
-                $notes[] = ['tone' => 'warn', 'text' => $this->t('Its folder :path starts empty here. Dokploy’s copy keeps its files.', ['path' => $path])];
+                $notes[] = ['tone' => 'warn', 'text' => $this->t('Its folder :path starts empty here. :platform’s copy keeps its files.', ['path' => $path, 'platform' => $this->platform])];
             }
         }
         if ($kind === 'compose' && $service['composeType'] === 'stack') {
@@ -180,10 +183,14 @@ final class DokployPreview
         // A database here runs its engine's official image on Dokploy's tag; an image with more in it (pgvector,
         // PostGIS) or from elsewhere may hold data that image can't load.
         if (isset(DokployMove::DATABASES[$kind]) && $service['image'] !== null && DokployMove::officialTag($service) === null) {
-            $needs[] = $this->t('It runs :image, not the official :engine image ServerOS uses, so its data might not load here. Move it yourself, or use the official image in Dokploy and read it again.', ['image' => $service['image'], 'engine' => self::DATABASES[$kind]]);
+            $needs[] = $this->t('It runs :image, not the official :engine image ServerOS uses, so its data might not load here. Move it yourself, or use the official image in :platform and read it again.', ['image' => $service['image'], 'engine' => self::DATABASES[$kind], 'platform' => $this->platform]);
         }
         if ($kind === 'libsql') {
             $notes[] = ['tone' => 'warn', 'text' => $this->t('Runs from its image, since ServerOS has no LibSQL template.')];
+        }
+        // ServerOS's ClickHouse publishes its HTTP port; Coolify's address for it is the native one.
+        if ($kind === 'clickhouse') {
+            $notes[] = ['tone' => 'warn', 'text' => $this->t('It takes HTTP on port 8123 here. Apps that use its native port 9000 need pointing at it once it’s moved.')];
         }
         if ($service['replicas'] > 1) {
             $notes[] = ['tone' => 'warn', 'text' => $this->t('Runs as one container instead of :count replicas.', ['count' => (string) $service['replicas']])];
@@ -197,7 +204,7 @@ final class DokployPreview
             $notes[] = ['tone' => 'warn', 'text' => match ($mount['type']) {
                 'bind' => $this->t('Its bind mount of :from at :to doesn’t come along, so it starts without those files.', ['from' => (string) $mount['hostPath'], 'to' => $mount['mountPath']]),
                 'file' => $this->t('Its file at :path doesn’t come along. Add it again after it moves.', ['path' => $mount['mountPath']]),
-                default => $this->t('Its volume at :path starts empty here. Its files stay with Dokploy’s copy.', ['path' => $mount['mountPath']]),
+                default => $this->t('Its volume at :path starts empty here. Its files stay with :platform’s copy.', ['path' => $mount['mountPath'], 'platform' => $this->platform]),
             }];
         }
         $published = array_map(fn (array $p) => $p['published'], $service['ports']);
@@ -270,7 +277,7 @@ final class DokployPreview
         }
 
         return match ($service['source']) {
-            'raw' => $this->t('Compose file in Dokploy'),
+            'raw' => $this->t('Compose file in :platform', ['platform' => $this->platform]),
             'drop' => $this->t('Uploaded code'),
             default => null,
         };
@@ -443,19 +450,20 @@ final class DokployPreview
      * copy has open, in the folder every deploy empties, or among other apps'.
      *
      * @param  ComposeData  $data
+     * @param  string  $platform  the platform it was read from, by name
      * @return list<string>
      */
-    public static function composeWaits(array $data): array
+    public static function composeWaits(array $data, string $platform = 'Dokploy'): array
     {
         $waits = [];
         if ($data['shared'] !== []) {
-            $waits[] = self::t('Its Compose file uses :what, which Dokploy’s copy also uses, and two copies on the same files can corrupt them. Give it volumes of its own in Dokploy, then read it again.', ['what' => implode(', ', $data['shared'])]);
+            $waits[] = self::t('Its Compose file uses :what, which :platform’s copy also uses, and two copies on the same files can corrupt them. Give it volumes of its own in :platform, then read it again.', ['what' => implode(', ', $data['shared']), 'platform' => $platform]);
         }
         if ($data['wiped'] !== []) {
-            $waits[] = self::t('Its Compose file keeps files in :paths, in the folder ServerOS empties on every deploy. Give it a named volume in Dokploy, then read it again.', ['paths' => implode(', ', $data['wiped'])]);
+            $waits[] = self::t('Its Compose file keeps files in :paths, in the folder ServerOS empties on every deploy. Give it a named volume in :platform, then read it again.', ['paths' => implode(', ', $data['wiped']), 'platform' => $platform]);
         }
         if ($data['outside'] !== []) {
-            $waits[] = self::t('Its Compose file mounts :paths, outside its own folder on the machine, where other apps keep their files. Give it a named volume in Dokploy, then read it again.', ['paths' => implode(', ', $data['outside'])]);
+            $waits[] = self::t('Its Compose file mounts :paths, outside its own folder on the machine, where other apps keep their files. Give it a named volume in :platform, then read it again.', ['paths' => implode(', ', $data['outside']), 'platform' => $platform]);
         }
 
         return $waits;

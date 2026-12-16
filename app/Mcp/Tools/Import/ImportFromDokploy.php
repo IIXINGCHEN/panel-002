@@ -11,6 +11,7 @@ use App\Mcp\ToolError;
 use App\Models\Import;
 use App\Support\Imports\Dokploy\DokployApi;
 use App\Support\Imports\Imports;
+use App\Support\Imports\Platform;
 
 final class ImportFromDokploy extends Tool
 {
@@ -97,6 +98,9 @@ final class ImportFromDokploy extends Tool
         }
         if ($import->source !== 'api') {
             throw new ToolError('That import was read from an export file, so it reads again from a new export, on the import page.');
+        }
+        if ($import->platform !== Platform::DOKPLOY) {
+            throw new ToolError('That import is from '.Platform::name($import->platform).', so it reads again on the import page.');
         }
         if ($import->status === Import::READING || Imports::reading($context->workspace)) {
             throw new ToolError('An import is still being read. Wait for it to finish (get_import), then read it again.');

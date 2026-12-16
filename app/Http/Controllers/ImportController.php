@@ -8,11 +8,13 @@ use App\Models\Import;
 use App\Models\Machine;
 use App\Models\Workspace;
 use App\Support\Audit\Audited;
+use App\Support\Imports\Coolify\CoolifyApi;
 use App\Support\Imports\Dokploy\DokployApi;
 use App\Support\Imports\Dokploy\DokployBundle;
 use App\Support\Imports\Dokploy\DokployData;
 use App\Support\Imports\Dokploy\DokployMove;
 use App\Support\Imports\Imports;
+use App\Support\Imports\Platform;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -24,9 +26,9 @@ use Inertia\Response;
 
 /**
  * Moving another platform's projects into ServerOS, starting with reading
- * them: a Dokploy install through its API, or a project it exported. For
- * now an import shows what would move and changes nothing on any machine.
- * Reading takes a workspace admin, since it brings in every app's secrets.
+ * them: a Dokploy or Coolify install through its API, or a project Dokploy
+ * exported. Reading takes a workspace admin, since it brings in every app's
+ * secrets.
  */
 class ImportController extends Controller
 {
@@ -34,8 +36,10 @@ class ImportController extends Controller
     public function store(Request $request, Workspace $workspace): RedirectResponse
     {
         Gate::authorize('manageSettings', $workspace);
+        $platform = in_array($request->input('platform'), Platform::ALL, true) ? (string) $request->input('platform') : Platform::DOKPLOY;
         $data = $request->validate([
-            'source' => ['required', Rule::in(['api', 'file'])],
+            'platform' => ['nullable', 'string', Rule::in(Platform::ALL)],
+            'source' => ['required', Rule::in(Platform::sources($platform))],
             'url' => ['required_if:source,api', 'nullable', 'string', 'max:500'],
             'api_key' => ['required_if:source,api', 'nullable', 'string', 'max:500'],
             'file' => ['required_if:source,file', 'nullable', 'file', 'max:'.DokployBundle::MAX_UPLOAD_KB],
@@ -46,13 +50,18 @@ class ImportController extends Controller
         ]);
 
         if ($data['source'] === 'api') {
-            $url = DokployApi::normalise((string) $data['url']);
+            $coolify = $platform === Platform::COOLIFY;
+            $url = $coolify ? CoolifyApi::normalise((string) $data['url']) : DokployApi::normalise((string) $data['url']);
             if ($url === null) {
-                throw ValidationException::withMessages(['url' => __('Enter the address you open Dokploy at, like https://dokploy.example.com.')]);
+                throw ValidationException::withMessages(['url' => $coolify
+                    ? __('Enter the address you open Coolify at, like https://coolify.example.com.')
+                    : __('Enter the address you open Dokploy at, like https://dokploy.example.com.')]);
             }
             // It's kept as the import's label, to read it again from.
             if (mb_strlen($url) > 255) {
-                throw ValidationException::withMessages(['url' => __('That address is too long. Use the one Dokploy opens at, like https://dokploy.example.com.')]);
+                throw ValidationException::withMessages(['url' => $coolify
+                    ? __('That address is too long. Use the one Coolify opens at, like https://coolify.example.com.')
+                    : __('That address is too long. Use the one Dokploy opens at, like https://dokploy.example.com.')]);
             }
             $credentials = ['url' => $url, 'key' => trim((string) $data['api_key'])];
             $label = $url;
@@ -72,8 +81,8 @@ class ImportController extends Controller
             throw ValidationException::withMessages(['source' => __('An import is still being read. Wait for it to finish, then start another.')]);
         }
         $machine = isset($data['machine']) ? $workspace->machines()->whereKey($data['machine'])->first() : null;
-        $import = Imports::start($workspace, $request->user(), $machine, $data['source'], $label, $credentials);
-        Activity::record($workspace, 'import.create', $import->label, meta: ['platform' => 'dokploy', 'source' => $import->source]);
+        $import = Imports::start($workspace, $request->user(), $machine, $data['source'], $label, $credentials, $platform);
+        Activity::record($workspace, 'import.create', $import->label, meta: ['platform' => $platform, 'source' => $import->source]);
 
         return to_route('workspace.imports.show', [$workspace, $import]);
     }
@@ -118,7 +127,7 @@ class ImportController extends Controller
     }
 
     /**
-     * Reads it again, from the same Dokploy or a new export of the same
+     * Reads it again, from the same install or a new export of the same
      * project: what's read isn't kept with what it was read with, so the key,
      * or the file and its passphrase, come again.
      */
@@ -140,7 +149,8 @@ class ImportController extends Controller
         }
 
         if ($import->source === 'api') {
-            $url = DokployApi::normalise($import->label) ?? throw ValidationException::withMessages(['import' => __('ServerOS can’t read that address again. Import it again from the Projects page.')]);
+            $url = ($import->platform === Platform::COOLIFY ? CoolifyApi::normalise($import->label) : DokployApi::normalise($import->label))
+                ?? throw ValidationException::withMessages(['import' => __('ServerOS can’t read that address again. Import it again from the Projects page.')]);
             $credentials = ['url' => $url, 'key' => trim((string) $data['api_key'])];
         } else {
             /** @var UploadedFile $file */
@@ -152,7 +162,7 @@ class ImportController extends Controller
             $credentials = ['bundle' => $contents, 'passphrase' => (string) $data['passphrase']];
         }
         Imports::readAgain($import, $credentials);
-        Activity::record($workspace, 'import.read', $import->label, meta: ['source' => $import->source]);
+        Activity::record($workspace, 'import.read', $import->label, meta: ['source' => $import->source, 'platform' => $import->platform]);
 
         return back();
     }
@@ -219,11 +229,11 @@ class ImportController extends Controller
     {
         $this->owned($workspace, $import);
         Gate::authorize('manageSettings', $workspace);
-        // Its items are what lets go of a Dokploy container a copy adopted: deleted, it would stay ServerOS's.
+        // Its items are what lets go of the old container a copy adopted: deleted, it would stay ServerOS's.
         // Without its machine, there's nothing left to let go of.
         if ($import->items()->where(fn ($q) => $q->whereIn('data_state', DokployData::BUSY)
             ->when($import->machine_id !== null, fn ($q) => $q->orWhereNotNull('data_adopted')))->exists()) {
-            throw ValidationException::withMessages(['import' => __('Wait until its data has copied and ServerOS has let go of Dokploy’s database containers, then discard it.')]);
+            throw ValidationException::withMessages(['import' => __('Wait until its data has copied and ServerOS has let go of :platform’s database containers, then discard it.', ['platform' => Platform::name($import->platform)])]);
         }
 
         $import->delete();

@@ -11,6 +11,7 @@ use App\Models\Machine;
 use App\Models\User;
 use App\Support\DaemonFacts;
 use App\Support\DaemonJobQueue;
+use App\Support\Imports\Platform;
 use App\Support\Projects\Placement;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -109,19 +110,22 @@ final class DokployData
             }
             $item->refresh();
             if (! in_array($kind, self::ENGINES, true)) {
-                $item->forceFill(['data_state' => 'skipped', 'data_note' => __('Redis starts empty: it’s a cache. Copy it yourself if it holds more.')])->save();
+                $engine = DokployPreview::DATABASES[$kind];
+                $item->forceFill(['data_state' => 'skipped', 'data_note' => DokployMove::DATABASES[$kind]['kind'] === 'cache'
+                    ? __(':engine starts empty: it’s a cache. Copy it yourself if it holds more.', ['engine' => $engine])
+                    : __(':engine starts empty: ServerOS doesn’t copy its data yet. Copy it yourself.', ['engine' => $engine])])->save();
 
                 continue;
             }
             // Once apps that use it serve from ServerOS, its copy there holds data Dokploy's doesn't.
             if (($live = self::live($item, $machine, $import->snapshot)) !== []) {
-                $item->forceFill(['data_state' => 'skipped', 'data_note' => self::liveWhy($live)])->save();
+                $item->forceFill(['data_state' => 'skipped', 'data_note' => self::liveWhy($live, self::platform($item))])->save();
 
                 continue;
             }
             $source = self::container($machine, $service['appName']);
             if ($source === null) {
-                $item->forceFill(['data_state' => 'failed', 'data_note' => __('Dokploy’s :name isn’t running on :machine, so there’s nothing to copy from.', ['name' => $service['name'], 'machine' => $machine->name])])->save();
+                $item->forceFill(['data_state' => 'failed', 'data_note' => __(':platform’s :name isn’t running on :machine, so there’s nothing to copy from.', ['name' => $service['name'], 'machine' => $machine->name, 'platform' => self::platform($item)])])->save();
 
                 continue;
             }
@@ -181,7 +185,7 @@ final class DokployData
             $item->refresh();
             $service = self::services($item->import->snapshot ?? [])[$item->key] ?? null;
             if (! $adopted || $service === null || $user === null || $machine === null) {
-                $this->fail($item, is_string($job->error['message'] ?? null) ? $job->error['message'] : __('ServerOS couldn’t take over Dokploy’s container to copy from it.'));
+                $this->fail($item, is_string($job->error['message'] ?? null) ? $job->error['message'] : __('ServerOS couldn’t take over :platform’s container to copy from it.', ['platform' => self::platform($item)]));
                 $this->release($item, $user, $machine);
 
                 return;
@@ -199,7 +203,7 @@ final class DokployData
         if (self::lingering($job)) {
             // Still copying, as far as anyone can tell: imports:tidy settles it once the script's time is up.
             ImportItem::query()->whereKey($item->id)->where('data_job_id', $job->id)->whereIn('data_state', self::BUSY)
-                ->update(['data_note' => __('ServerOS stopped waiting on the copy, but it may still be running in Dokploy’s container. It counts as copying until it has stopped itself, within :minutes minutes.', ['minutes' => (string) self::minutes($job)])]);
+                ->update(['data_note' => __('ServerOS stopped waiting on the copy, but it may still be running in :platform’s container. It counts as copying until it has stopped itself, within :minutes minutes.', ['minutes' => (string) self::minutes($job), 'platform' => self::platform($item)])]);
 
             return;
         }
@@ -215,7 +219,7 @@ final class DokployData
         $item->refresh();
         $this->release($item, $user, $machine);
         if ($copied) {
-            Activity::system($item->import->workspace_id, 'import.data', $item->service, $machine, ['note' => $item->data_note]);
+            Activity::system($item->import->workspace_id, 'import.data', $item->service, $machine, ['note' => $item->data_note, 'platform' => $item->import->platform]);
         }
     }
 
@@ -233,14 +237,14 @@ final class DokployData
         // moved to another workspace, or an app been given a domain, while the adopt was on its way.
         DokployMove::assertOwnMachine($item->import, $machine);
         if (($live = self::live($item, $machine, $item->import->snapshot ?? [])) !== []) {
-            $item->forceFill(['data_state' => 'skipped', 'data_note' => self::liveWhy($live)])->save();
+            $item->forceFill(['data_state' => 'skipped', 'data_note' => self::liveWhy($live, self::platform($item))])->save();
             $this->release($item, $user, $machine);
 
             return false;
         }
         $target = self::target($item, $machine);
         if ('docker:'.$target['id'] === $source) {
-            throw new RuntimeException(__('ServerOS’s :name and Dokploy’s are the same container, so nothing was copied.', ['name' => (string) $item->service]));
+            throw new RuntimeException(__('ServerOS’s :name and :platform’s are the same container, so nothing was copied.', ['name' => (string) $item->service, 'platform' => self::platform($item)]));
         }
         $env = self::env($service, DaemonFacts::dockerBridge($machine->facts ?? []), $target['port'], $target['id']);
         $timeout = self::timeout();
@@ -357,9 +361,15 @@ final class DokployData
     }
 
     /** @param  list<string>  $live */
-    private static function liveWhy(array $live): string
+    private static function liveWhy(array $live, string $platform): string
     {
-        return __('Not copied: :apps serve from ServerOS with a domain, so ServerOS’s copy may hold newer data than Dokploy’s. Copying would replace it.', ['apps' => implode(', ', $live)]);
+        return __('Not copied: :apps serve from ServerOS with a domain, so ServerOS’s copy may hold newer data than :platform’s. Copying would replace it.', ['apps' => implode(', ', $live), 'platform' => $platform]);
+    }
+
+    /** The name of the platform an import, or an item of one, was read from. */
+    private static function platform(Import|ImportItem $of): string
+    {
+        return Platform::name(($of instanceof ImportItem ? $of->import : $of)->platform);
     }
 
     /**
@@ -380,7 +390,7 @@ final class DokployData
             ->whereHas('import', fn ($q) => $q->where('machine_id', $machine->id))->with('import')->orderBy('id')->get();
         foreach ($copying as $database) {
             if (! self::stale($database) && self::users($database, $database->import->snapshot ?? [])->contains(fn (ImportItem $app) => $app->service === $service)) {
-                return __(':app may use :database, whose data is copying from Dokploy now. The copy would replace what a domain writes to it. Add the domain once the copy has finished.', ['app' => $service, 'database' => (string) $database->service]);
+                return __(':app may use :database, whose data is copying from :platform now. The copy would replace what a domain writes to it. Add the domain once the copy has finished.', ['app' => $service, 'database' => (string) $database->service, 'platform' => self::platform($database)]);
             }
         }
 
@@ -572,7 +582,7 @@ final class DokployData
             default => $tables === 1 ? __('Rows match in 1 table.') : __('Rows match in :count tables.', ['count' => (string) $tables]),
         };
         if ($tables !== null) {
-            $note .= ' '.__('Counts are from the dump: Dokploy keeps taking writes.');
+            $note .= ' '.__('Counts are from the dump: :platform keeps taking writes.', ['platform' => self::platform($item)]);
         }
         // mysqldump's --single-transaction holds only InnoDB still, and mongodump runs without --oplog.
         $note .= match ($kind) {
@@ -581,7 +591,7 @@ final class DokployData
             default => '',
         };
         if ($others !== []) {
-            $note .= ' '.__('Not copied: :names, also on Dokploy’s server. Move them yourself if apps use them.', ['names' => implode(', ', $others)]);
+            $note .= ' '.__('Not copied: :names, also on :platform’s server. Move them yourself if apps use them.', ['names' => implode(', ', $others), 'platform' => self::platform($item)]);
         }
 
         return $note;
@@ -620,9 +630,9 @@ final class DokployData
                 case 4:
                     return $elsewhere;
                 case 5:
-                    return __('An earlier copy from Dokploy’s database is still running. Wait for it to finish, then copy the data again.');
+                    return __('An earlier copy from :platform’s database is still running. Wait for it to finish, then copy the data again.', ['platform' => self::platform($item)]);
                 case 6:
-                    return __('Nothing changed: Dokploy’s container has no timeout command that works, and without one nothing would stop the copy at its time limit.');
+                    return __('Nothing changed: :platform’s container has no timeout command that works, and without one nothing would stop the copy at its time limit.', ['platform' => self::platform($item)]);
                 case 124:
                     return $partly(__('The copy took longer than :minutes minutes and stopped itself.', ['minutes' => (string) self::minutes($job)]));
             }
