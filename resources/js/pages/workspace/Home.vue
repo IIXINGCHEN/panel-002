@@ -14,6 +14,8 @@ import type { InfraMachine } from '@/components/home/HomeInfra.vue';
 import HomeIssues from '@/components/home/HomeIssues.vue';
 import HomeNotice from '@/components/home/HomeNotice.vue';
 import HomeOverview from '@/components/home/HomeOverview.vue';
+import HomeRecentDeploys from '@/components/home/HomeRecentDeploys.vue';
+import type { HomeDeploy } from '@/components/home/HomeRecentDeploys.vue';
 import HomeSecurity from '@/components/home/HomeSecurity.vue';
 import HomeStartCard from '@/components/home/HomeStartCard.vue';
 import type {
@@ -38,6 +40,7 @@ type Props = {
     overview: Overview;
     issues: HomeIssue[];
     busiest: HomeBusy[];
+    recentDeploys: HomeDeploy[];
     security: Security;
     backups: Backups;
     panelUpdate: { version: string; current: string } | null;
@@ -151,6 +154,7 @@ function poll(): void {
                         'overview',
                         'issues',
                         'busiest',
+                        'recentDeploys',
                         'security',
                         'backups',
                         'infra',
@@ -318,6 +322,10 @@ onBeforeUnmount(() => {
                     <HomeBackups :backups="backups" />
                 </div>
             </template>
+            <HomeRecentDeploys
+                :slug="workspace.slug"
+                :deploys="recentDeploys"
+            />
         </div>
     </div>
 

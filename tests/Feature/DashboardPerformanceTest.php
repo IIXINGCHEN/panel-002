@@ -55,6 +55,7 @@ function seedDashboardFleet(Workspace $workspace, int $count, bool $withScans = 
         DaemonJob::query()->create([
             'id' => (string) Str::uuid(),
             'machine_id' => $machine->id,
+            'user_id' => $workspace->owner_id,
             'kind' => 'deploy',
             'service' => "app{$i}",
             'state' => 'succeeded',

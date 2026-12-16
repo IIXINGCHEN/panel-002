@@ -135,6 +135,14 @@ final class AppReleases
         return $visible;
     }
 
+    /** @param  array<string, mixed>  $service */
+    public static function routeKey(Machine $machine, array $service): string
+    {
+        $release = self::parse($service['name'] ?? null);
+
+        return $release !== null && isset(self::live($machine)[$release['app']]) ? 'app:'.$release['app'] : (string) ($service['key'] ?? '');
+    }
+
     /** @return array<string, mixed>|null */
     public static function find(Machine $machine, string $app): ?array
     {

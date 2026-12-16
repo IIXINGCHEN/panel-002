@@ -7,6 +7,7 @@ use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Support\DaemonJobQueue;
 use App\Support\Projects\Placement;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -48,6 +49,13 @@ final class AppDeploys
      */
     public static function current(Machine $machine, string $app): ?DaemonJob
     {
+        return self::currentCandidates($machine, $app)->get()
+            ->first(fn (DaemonJob $job) => self::isApp($job->command['job'] ?? null));
+    }
+
+    /** @return Builder<DaemonJob> */
+    public static function currentCandidates(Machine $machine, string $app): Builder
+    {
         $removed = $machine->app_settings[$app]['removed_after'] ?? null;
 
         return DaemonJob::query()
@@ -56,9 +64,7 @@ final class AppDeploys
             ->where('service', $app)
             ->when(is_string($removed), fn ($query) => $query->where('created_at', '>', $removed))
             ->latest()
-            ->limit(20)
-            ->get()
-            ->first(fn (DaemonJob $job) => $job->command !== null && self::isApp($job->command['job'] ?? null));
+            ->limit(20);
     }
 
     /**

@@ -105,3 +105,91 @@ test('guests are sent to sign in', function () {
 
     $this->get($workspace->url('/deployments'))->assertRedirect(rtrim((string) config('app.url'), '/').'/login');
 });
+
+test('home shows the five latest workspace deploys to viewers', function () {
+    $workspace = Workspace::factory()->create();
+    $viewer = User::factory()->create();
+    $workspace->members()->attach($viewer, ['role' => 'viewer']);
+    $web = Machine::factory()->for($workspace)->create(['name' => 'web']);
+    $web->forceFill(['service_labels' => ['app:shop' => 'Shop front']])->save();
+    $api = Machine::factory()->for($workspace)->create();
+
+    deploymentJob($web, 'deploy', 'old', now()->subDays(2));
+    deploymentJob($web, 'deploy', 'shop', now()->subMinute(), ['state' => 'running']);
+    deploymentJob($api, 'deploy', 'api', now()->subMinutes(2), ['state' => 'failed', 'trigger' => 'push', 'user_id' => null]);
+    deploymentJob($web, 'rollback', 'shop', now()->subMinutes(3));
+    deploymentJob($api, 'deploy', 'api', now()->subMinutes(4), ['state' => 'timed_out']);
+    deploymentJob($web, 'deploy', 'shop', now()->subDay(), ['state' => 'running']);
+    deploymentJob($web, 'service_action', 'shop', now());
+    deploymentJob(Machine::factory()->create(), 'deploy', 'private', now());
+
+    $this->actingAs($viewer)->get($workspace->url('/'))->assertInertia(fn (Assert $page) => $page
+        ->has('recentDeploys', 5)
+        ->where('recentDeploys.0.name', 'Shop front')
+        ->where('recentDeploys.0.machine', 'web')
+        ->where('recentDeploys.0.machineId', $web->id)
+        ->where('recentDeploys.0.serviceKey', 'app:shop')
+        ->where('recentDeploys.0.state', 'running')
+        ->where('recentDeploys.0.by', $workspace->owner->name)
+        ->missing('recentDeploys.0.command')
+        ->where('recentDeploys.1.name', 'api')
+        ->where('recentDeploys.1.state', 'failed')
+        ->where('recentDeploys.1.trigger', 'push')
+        ->where('recentDeploys.1.by', null)
+        ->where('recentDeploys.2.kind', 'rollback')
+        ->where('recentDeploys.2.state', 'succeeded')
+        ->where('recentDeploys.3.state', 'timed_out')
+        ->where('recentDeploys.4.state', 'stale'));
+});
+
+test('home has no recent deploys when only hosted machines have deployed', function () {
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    $hosted = Machine::factory()->for($workspace)->create(['hosted_by' => 'serveros-agents']);
+    deploymentJob($hosted, 'deploy', 'private', now());
+    deploymentJob($machine, 'serverless_build', 'build', now(), ['service' => null]);
+
+    $this->actingAs($workspace->owner)->get($workspace->url('/'))
+        ->assertInertia(fn (Assert $page) => $page->where('recentDeploys', []));
+});
+
+test('home targets the running Compose container for a rollback', function () {
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    $machine->forceFill(['inventory' => ['services' => [[
+        'key' => 'docker:abc123', 'name' => 'serveros-shop-web-1', 'kind' => 'app',
+        'manager' => 'compose', 'status' => 'running', 'ports' => [],
+        'details' => ['compose_project' => 'serveros-shop'],
+    ]]]])->save();
+    deploymentJob($machine, 'deploy', 'shop', now()->subHour());
+    deploymentJob($machine, 'rollback', 'shop', now(), ['command' => ['job' => ['type' => 'rollback']]]);
+
+    $this->actingAs($workspace->owner)->get($workspace->url('/'))->assertInertia(fn (Assert $page) => $page
+        ->where('recentDeploys.0.serviceKey', 'docker:abc123')
+        ->where('recentDeploys.1.serviceKey', 'docker:abc123'));
+});
+
+test('home keeps removed apps and marketplace stacks without links', function () {
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    $removed = deploymentJob($machine, 'deploy', 'old', now()->subHour(), ['state' => 'failed']);
+    $machine->forceFill(['app_settings' => ['old' => ['removed_after' => $removed->getRawOriginal('created_at')]]])->save();
+    deploymentJob($machine, 'deploy', 'db', now(), ['command' => ['job' => ['compose_file' => 'compose.yaml']]]);
+
+    $this->actingAs($workspace->owner)->get($workspace->url('/'))->assertInertia(fn (Assert $page) => $page
+        ->has('recentDeploys', 2)
+        ->where('recentDeploys.0.serviceKey', null)
+        ->where('recentDeploys.1.serviceKey', null));
+});
+
+test('home includes waiting and build progress for deploy badges', function () {
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    deploymentJob($machine, 'deploy', 'shop', now()->subMinute(), ['state' => 'running', 'phase' => 'build', 'progress' => 42]);
+    deploymentJob($machine, 'deploy', 'shop', now(), ['state' => 'queued', 'trigger' => 'push', 'held' => true, 'phase' => 'waiting']);
+
+    $this->actingAs($workspace->owner)->get($workspace->url('/'))->assertInertia(fn (Assert $page) => $page
+        ->where('recentDeploys.0.phase', 'waiting')
+        ->where('recentDeploys.1.phase', 'build')
+        ->where('recentDeploys.1.progress', 42));
+});

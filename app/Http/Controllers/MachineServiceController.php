@@ -738,7 +738,7 @@ class MachineServiceController extends Controller
                 'machine' => $resource->machine->name,
                 'sameMachine' => $resource->machine_id === $machine->id,
                 'logo' => $resource->template ?? (is_array($container) ? ($container['details']['image'] ?? null) : null),
-                'url' => is_array($container) ? $workspace->url("/machines/{$resource->machine_id}/services/".self::routeKey($resource->machine, $container)) : null,
+                'url' => is_array($container) ? $workspace->url("/machines/{$resource->machine_id}/services/".AppReleases::routeKey($resource->machine, $container)) : null,
             ];
         }
 
@@ -753,7 +753,7 @@ class MachineServiceController extends Controller
             'machine' => $machine->name,
             'sameMachine' => true,
             'logo' => (string) (($current['details']['image'] ?? null) ?? $current['name'] ?? ''),
-            'url' => $workspace->url("/machines/{$machine->id}/services/".self::routeKey($machine, $current)),
+            'url' => $workspace->url("/machines/{$machine->id}/services/".AppReleases::routeKey($machine, $current)),
         ];
     }
 
@@ -816,16 +816,8 @@ class MachineServiceController extends Controller
             'name' => ServiceLabels::for($machine, $service) ?? $name,
             'status' => is_string($service['status'] ?? null) ? $service['status'] : null,
             'logo' => $template ?? (is_string($service['details']['image'] ?? null) ? $service['details']['image'] : (string) ($service['name'] ?? '')),
-            'url' => $workspace->url("/machines/{$machine->id}/services/".self::routeKey($machine, $service)),
+            'url' => $workspace->url("/machines/{$machine->id}/services/".AppReleases::routeKey($machine, $service)),
         ];
-    }
-
-    /** @param  array<string, mixed>  $service */
-    private static function routeKey(Machine $machine, array $service): string
-    {
-        $release = AppReleases::parse($service['name'] ?? null);
-
-        return $release !== null && isset(AppReleases::live($machine)[$release['app']]) ? 'app:'.$release['app'] : (string) ($service['key'] ?? '');
     }
 
     /** @return array<string, string> */

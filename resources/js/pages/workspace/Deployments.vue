@@ -3,12 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import type { DeployRow } from '@/components/apps/appTypes';
-import {
-    rowStatus,
-    seconds,
-    shortSha,
-    triggerLabel,
-} from '@/components/apps/appTypes';
+import { seconds, shortSha, triggerLabel } from '@/components/apps/appTypes';
 import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTable from '@/components/dash/DashTable.vue';
 import DashTd from '@/components/dash/DashTd.vue';
@@ -21,10 +16,8 @@ import StatusBadge from '@/components/dash/StatusBadge.vue';
 import TablePagination from '@/components/dash/TablePagination.vue';
 import { usePagination } from '@/composables/usePagination';
 import { useWhenVisible } from '@/composables/useWhenVisible';
-import { jobStatus } from '@/lib/jobStatus';
+import { deployBadge, deployUrl } from '@/lib/deployment';
 import { timeAgo } from '@/lib/timeAgo';
-import { onWorkspace } from '@/lib/workspaceRoute';
-import machinesRoutes from '@/routes/workspace/machines';
 import type { Workspace } from '@/types';
 
 type Deployment = DeployRow & {
@@ -100,20 +93,6 @@ const {
     total,
 } = usePagination(shown, 'deployments', [search, filter]);
 
-function badge(row: Deployment): {
-    status: ReturnType<typeof rowStatus>['status'];
-    label: string;
-} {
-    if (going(row)) {
-        return {
-            status: 'deploying',
-            label: jobStatus(row.state, row.phase, row.progress).label,
-        };
-    }
-
-    return rowStatus(row);
-}
-
 function version(row: Deployment): { text: string; mono: boolean } {
     const sha = shortSha(row.commit);
     if (sha) return { text: sha, mono: true };
@@ -130,15 +109,11 @@ function duration(row: Deployment): string {
 
 /** The app's page, on its Deploys tab. */
 function appUrl(row: Deployment): string {
-    const url = onWorkspace(
-        machinesRoutes.services.show({
-            workspace: props.workspace.slug,
-            machine: row.machine.id,
-            service: `app:${row.service}`,
-        }),
-    ).url;
-
-    return `${url}/deploys`;
+    return deployUrl(
+        props.workspace.slug,
+        row.machine.id,
+        `app:${row.service}`,
+    );
 }
 
 function open(row: Deployment, event?: MouseEvent | KeyboardEvent): void {
@@ -299,10 +274,7 @@ onBeforeUnmount(() => {
                 </DashTd>
                 <DashTd>{{ row.by ?? '–' }}</DashTd>
                 <DashTd>
-                    <StatusBadge
-                        :status="badge(row).status"
-                        :label="badge(row).label"
-                    />
+                    <StatusBadge v-bind="deployBadge(row)" />
                 </DashTd>
                 <DashTd class="border-r-0!">
                     <span class="font-ui-mono text-[12px] text-fg-tertiary">{{
