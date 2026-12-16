@@ -53,6 +53,7 @@ const reicons: Record<string, ReiconName> = {
     repos: 'code',
     sales: 'tag',
     partners: 'handshake',
+    creators: 'puzzle',
     donations: 'gift',
     careers: 'user-add',
     survey: 'radio',

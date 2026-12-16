@@ -2,10 +2,12 @@
 
 namespace App\Support;
 
+use App\Models\AppInstall;
 use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Extensions\Extensions;
+use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -15,7 +17,7 @@ final class InstallPing
 {
     public const string DEFAULT_URL = 'https://serveros.com/api/installs/ping';
 
-    public const array FIELDS = ['install_id', 'version', 'edition', 'licensed', 'workspaces', 'users', 'machines', 'active_machines'];
+    public const array FIELDS = ['install_id', 'version', 'edition', 'licensed', 'workspaces', 'users', 'machines', 'active_machines', 'apps'];
 
     public const array PACKAGE_FIELDS = ['licensed'];
 
@@ -64,7 +66,22 @@ final class InstallPing
         return Machine::query()->count();
     }
 
-    /** @return array<string, string|int|bool> */
+    /** @return array<string, int> */
+    public static function apps(): array
+    {
+        $catalog = app(ServiceTemplateCatalog::class)->all();
+
+        return AppInstall::query()
+            ->selectRaw('template, count(*) as installs')
+            ->groupBy('template')
+            ->orderBy('template')
+            ->pluck('installs', 'template')
+            ->filter(fn (mixed $installs, string $template) => array_key_exists($template, $catalog))
+            ->map(fn (mixed $installs) => (int) $installs)
+            ->all();
+    }
+
+    /** @return array<string, string|int|bool|array<string, int>> */
     public static function payload(): array
     {
         return [
@@ -76,6 +93,7 @@ final class InstallPing
             'users' => User::query()->count(),
             'machines' => self::machines(),
             'active_machines' => Machine::query()->where('last_seen_at', '>=', now()->subDays(7))->count(),
+            'apps' => self::apps(),
             ...app(Extensions::class)->installStats(),
         ];
     }

@@ -19,8 +19,9 @@ const props = withDefaults(
         format: (value: number) => string;
         minMax?: number;
         max?: number;
+        daily?: boolean;
     }>(),
-    { minMax: 1, max: undefined },
+    { minMax: 1, max: undefined, daily: false },
 );
 
 const plot = ref<HTMLDivElement | null>(null);
@@ -62,6 +63,13 @@ function clock(ts: number): string {
 
 function stamp(ts: number): string {
     const date = new Date(ts * 1000);
+    if (props.daily) {
+        return date.toLocaleDateString([], {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+        });
+    }
     const time = date.toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',

@@ -349,7 +349,7 @@ To manage the app in `.env` instead, set `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GI
 
 ## What your install sends
 
-Once a day, at a minute picked from its install id, your install sends serveros.com an anonymous ping, so we know how many installs there are and which versions they run. It's a small JSON POST to `https://serveros.com/api/installs/ping`, and this is all of it:
+Once a day, at a minute picked from its install id, your install sends serveros.com an anonymous ping, so we know how many installs there are, which versions they run and which one-click apps get used. It's a small JSON POST to `https://serveros.com/api/installs/ping`, and this is all of it:
 
 | Field             | What it is                                                                                                                                      |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -361,6 +361,9 @@ Once a day, at a minute picked from its install id, your install sends serveros.
 | `users`           | How many people have an account.                                                                                                                |
 | `machines`        | How many machines are connected.                                                                                                                |
 | `active_machines` | How many of them were seen in the last 7 days.                                                                                                  |
+| `apps`            | How often each app from ServerOS's one-click catalog was deployed, like `{"postgres": 3}`. Apps you add yourself are never counted.             |
+
+The `apps` totals also show the people who make those apps how often they're used.
 
 Nothing else: no names, emails, domains, hostnames, IP addresses or workspace names. serveros.com doesn't keep the address the ping comes from, or its headers. If it can't be sent, nothing happens: it gives up after a few seconds, writes a line to the log and tries again the next day.
 

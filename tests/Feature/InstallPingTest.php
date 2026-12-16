@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AppInstall;
 use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
@@ -107,12 +108,25 @@ test('it sends only the allowed fields, as plain counts', function () {
             'users' => User::query()->count(),
             'machines' => 3,
             'active_machines' => 1,
+            'apps' => [],
         ]);
 
     $sent = json_encode($payload);
     foreach ([$workspace->name, $workspace->slug, $workspace->owner->email, config('app.url'), config('app.domain')] as $private) {
         expect($sent)->not->toContain((string) $private);
     }
+});
+
+test('it counts deploys of the catalog\'s one-click apps, and never anything of anyone\'s own', function () {
+    config(['serveros.edition' => 'self-hosted']);
+    $machine = Machine::factory()->create();
+    AppInstall::record($machine, null, 'postgres', null, 'panel');
+    AppInstall::record($machine, null, 'postgres', null, 'mcp');
+    AppInstall::record($machine, null, 'redis', null, 'panel');
+    AppInstall::record($machine, null, 'acme-internal-billing', null, 'panel');
+
+    expect(InstallPing::payload()['apps'])->toBe(['postgres' => 2, 'redis' => 1])
+        ->and(json_encode(InstallPing::payload()))->not->toContain('acme-internal-billing');
 });
 
 test('--show prints exactly what would be sent, and sends nothing', function () {
