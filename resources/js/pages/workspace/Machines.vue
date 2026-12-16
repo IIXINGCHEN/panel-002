@@ -42,6 +42,8 @@ import {
 } from '@/components/machines/machineFormat';
 import { environmentLabels } from '@/components/machines/machines';
 import type { Environment, Machine } from '@/components/machines/machines';
+import SavedViewCreate from '@/components/saved-views/SavedViewCreate.vue';
+import SavedViewTab from '@/components/saved-views/SavedViewTab.vue';
 import TagChip from '@/components/tags/TagChip.vue';
 import TagFilter from '@/components/tags/TagFilter.vue';
 import TagPicker from '@/components/tags/TagPicker.vue';
@@ -50,7 +52,7 @@ import {
     tagFilterFromUrl,
     tagFilterToUrl,
 } from '@/components/tags/tags';
-import type { Tag } from '@/components/tags/tags';
+import type { Tag, TagMatch } from '@/components/tags/tags';
 import {
     Dialog,
     DialogContent,
@@ -72,6 +74,11 @@ import ConnectMachineButton from '@/components/workspace/ConnectMachineButton.vu
 import DangerButton from '@/components/workspace/DangerButton.vue';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
 import { usePagination } from '@/composables/usePagination';
+import { useSavedViews } from '@/composables/useSavedViews';
+import type {
+    SavedView,
+    SavedViewSummaryRow,
+} from '@/composables/useSavedViews';
 import { useWhenVisible } from '@/composables/useWhenVisible';
 import { fixed } from '@/lib/formatting';
 import { fieldLabel } from '@/lib/machinePolicies';
@@ -87,11 +94,25 @@ type Props = {
     workspace: Workspace;
     machines: Machine[];
     tags: Tag[];
+    savedViews: SavedView<MachineView>[];
+    activeView: number | null;
     fleetStatus: { live: boolean };
 };
 
 type EnvironmentFilter = Environment | 'all';
 type SortKey = 'cpu' | 'memory' | 'name';
+
+type MachineView = {
+    q: string | null;
+    env: EnvironmentFilter;
+    provider: string | null;
+    region: string | null;
+    tier: string | null;
+    tags: string[];
+    match: TagMatch;
+    group: string | null;
+    sort: SortKey;
+};
 
 type Summary = {
     count: number;
@@ -217,6 +238,7 @@ const detailFields = computed(() =>
                 ...new Set(
                     machines.value
                         .map((machine) => detailValue(machine, field))
+                        .concat(detailFilters.value[field] ?? null)
                         .filter((value): value is string => value !== null),
                 ),
             ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
@@ -258,9 +280,70 @@ watch(tagScopes, (scopes) => {
         groupBy.value = 'none';
 });
 
-watch([tagFilter, tagMatch], () =>
-    tagFilterToUrl(tagFilter.value, tagMatch.value),
+const views = useSavedViews<MachineView>({
+    page: 'machines',
+    workspace: () => slug.value,
+    views: () =>
+        props.savedViews.map((view) => ({
+            ...view,
+            filters: {
+                ...view.filters,
+                tags: view.filters.tags.filter((id) =>
+                    props.tags.some((tag) => tag.id === Number(id)),
+                ),
+                group:
+                    view.filters.group?.startsWith('scope:') &&
+                    !tagScopes.value.includes(view.filters.group.slice(6))
+                        ? null
+                        : view.filters.group,
+            },
+        })),
+    active: () => props.activeView,
+    defaults: {
+        q: null,
+        env: 'all',
+        provider: null,
+        region: null,
+        tier: null,
+        tags: [],
+        match: 'any',
+        group: null,
+        sort: 'cpu',
+    },
+    current: () => ({
+        q: search.value.trim() || null,
+        env: environment.value,
+        provider: detailFilters.value.provider ?? null,
+        region: detailFilters.value.region ?? null,
+        tier: detailFilters.value.tier ?? null,
+        tags: tagFilter.value.map(String),
+        match: tagMatch.value,
+        group: groupBy.value === 'none' ? null : groupBy.value,
+        sort: sort.value,
+    }),
+    apply: (filters) => {
+        search.value = filters.q ?? '';
+        environment.value = filters.env;
+        detailFilters.value = {};
+        for (const field of ['provider', 'region', 'tier'] as const) {
+            const value = filters[field];
+            if (value) detailFilters.value[field] = value;
+        }
+        tagFilter.value = filters.tags.map(Number);
+        tagMatch.value = filters.match;
+        groupBy.value = filters.group ?? 'none';
+        sort.value = filters.sort;
+    },
+});
+
+watch([tagFilter, tagMatch, () => views.active], () =>
+    tagFilterToUrl(views.active ? [] : tagFilter.value, tagMatch.value),
 );
+
+function pickTab(value: EnvironmentFilter): void {
+    views.leave();
+    environment.value = value;
+}
 
 function toggleFilter(field: string, value: string): void {
     const next = { ...detailFilters.value };
@@ -295,6 +378,67 @@ const sortOptions: { value: SortKey; label: string }[] = [
 
 const sortLabel = computed(
     () => sortOptions.find((option) => option.value === sort.value)?.label,
+);
+
+const viewSummary = computed<SavedViewSummaryRow[]>(() => {
+    const names = props.tags
+        .filter((tag) => tagFilter.value.includes(tag.id))
+        .map((tag) => tag.name);
+    const needle = search.value.trim();
+
+    return [
+        {
+            icon: environmentIcons[environment.value],
+            label: trans('Environment'),
+            value:
+                environment.value === 'all'
+                    ? trans('All')
+                    : environmentLabels[environment.value],
+            empty: environment.value === 'all',
+        },
+        {
+            icon: 'search-fill',
+            label: trans('Search'),
+            value: needle || trans('None'),
+            empty: !needle,
+        },
+        ...Object.entries(detailFilters.value).map(([key, value]) => ({
+            icon: 'filter-fill' as const,
+            label: fieldLabel(key),
+            value: value === 'Other' ? trans('Other') : value,
+        })),
+        {
+            icon: 'tag-fill',
+            label: trans('Tags'),
+            value:
+                names.length > 1 && tagMatch.value === 'all'
+                    ? trans('All of :tags', { tags: names.join(', ') })
+                    : names.join(', ') || trans('Any'),
+            empty: !names.length,
+        },
+        {
+            icon: 'folder-fill',
+            label: trans('Group by'),
+            value:
+                groupBy.value === 'none' ? trans('None') : groupByLabel.value,
+            empty: groupBy.value === 'none',
+        },
+        {
+            icon: 'sort-fill',
+            label: trans('Sort'),
+            value: sortLabel.value ?? trans('CPU usage'),
+            empty: sort.value === 'cpu',
+        },
+    ];
+});
+
+const viewName = computed(
+    () =>
+        viewSummary.value
+            .filter((row) => !row.empty)
+            .map((row) => row.value)
+            .join(', ')
+            .slice(0, 60) || trans('New view'),
 );
 
 const comparators: Record<SortKey, (a: Machine, b: Machine) => number> = {
@@ -892,6 +1036,36 @@ function formatBytes(bytes: number | undefined): string {
         </template>
     </DashHeader>
 
+    <DashTabs v-if="machines.length || views.views.length">
+        <DashTab
+            v-for="tab in tabs"
+            :key="tab.value"
+            :label="tab.label"
+            :icon="environmentIcons[tab.value]"
+            :active="!views.active && environment === tab.value"
+            @click="pickTab(tab.value)"
+        >
+            <template #suffix>
+                <span class="ml-0.5 text-fg-faint tabular-nums">{{
+                    tab.count
+                }}</span>
+            </template>
+        </DashTab>
+        <SavedViewTab
+            v-for="view in views.views"
+            :key="view.id"
+            :view="view"
+            :views="views"
+        />
+        <template #after>
+            <SavedViewCreate
+                :views="views"
+                :name="viewName"
+                :summary="viewSummary"
+            />
+        </template>
+    </DashTabs>
+
     <div
         v-if="machines.length === 0"
         class="flex min-h-full flex-col items-center justify-center px-6 py-16 text-center"
@@ -914,23 +1088,6 @@ function formatBytes(bytes: number | undefined): string {
     </div>
 
     <template v-else>
-        <DashTabs>
-            <DashTab
-                v-for="tab in tabs"
-                :key="tab.value"
-                :label="tab.label"
-                :icon="environmentIcons[tab.value]"
-                :active="environment === tab.value"
-                @click="environment = tab.value"
-            >
-                <template #suffix>
-                    <span class="ml-0.5 text-fg-faint tabular-nums">{{
-                        tab.count
-                    }}</span>
-                </template>
-            </DashTab>
-        </DashTabs>
-
         <div class="flex min-h-14 flex-wrap items-center gap-2 px-5 py-3">
             <SearchWell
                 ref="searchWell"

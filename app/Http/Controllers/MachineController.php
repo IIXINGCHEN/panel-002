@@ -26,6 +26,7 @@ use App\Support\Machines\MachineMoves;
 use App\Support\Machines\PackageUpdates;
 use App\Support\Machines\Readme\MachineReadmes;
 use App\Support\Machines\SshAccess;
+use App\Support\SavedViews\SavedViews;
 use App\Support\ScheduledTasks;
 use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use App\Support\Tags\Tags;
@@ -40,7 +41,7 @@ class MachineController extends Controller
 {
     private const RANGES = ['1h' => 3600, '6h' => 21600, '24h' => 86400, '7d' => 604800, '30d' => 2592000];
 
-    public function index(Workspace $workspace): Response
+    public function index(Request $request, Workspace $workspace): Response
     {
         // ServerOS's agent machines live on the Agents side.
         $machines = $workspace->countedMachines()->with('tags')->orderBy('name')->get();
@@ -53,6 +54,7 @@ class MachineController extends Controller
                 MachineResource::collection($machines)->resolve(),
             ),
             'tags' => Tags::forPage($workspace),
+            ...SavedViews::props($request, $workspace, 'machines'),
             'fleetStatus' => ['live' => (bool) $workspace->fleetStatusPage?->live()],
         ]);
     }

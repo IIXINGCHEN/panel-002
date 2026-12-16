@@ -19,7 +19,7 @@ class SavedViewController extends Controller
     public function store(Request $request, Workspace $workspace): RedirectResponse
     {
         $page = (string) $request->validate(['page' => ['required', 'string', Rule::in(SavedViews::pages())]])['page'];
-        $data = $request->validate(['name' => ['required', 'string', 'max:'.SavedViews::NAME_MAX], ...SavedViews::rules($page)]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:'.SavedViews::NAME_MAX], ...SavedViews::rules($workspace, $page)]);
         $user = $this->user($request);
         $this->roomFor($workspace, $user, $page);
 
@@ -41,7 +41,7 @@ class SavedViewController extends Controller
         $this->owned($request, $workspace, $savedView);
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:'.SavedViews::NAME_MAX],
-            ...SavedViews::rules($savedView->page, required: false),
+            ...SavedViews::rules($workspace, $savedView->page, required: false),
         ]);
 
         if (array_key_exists('name', $data)) {
