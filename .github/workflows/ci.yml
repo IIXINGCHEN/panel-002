@@ -124,7 +124,9 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:16
+        # Docker's official image through Google's mirror of Docker Hub, which
+        # turns GitHub's runners away when they've hit its pull limit.
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_USER: serveros
           POSTGRES_PASSWORD: serveros
