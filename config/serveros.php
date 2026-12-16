@@ -57,7 +57,7 @@ return [
 
     'updates' => [
         'version_file' => base_path('VERSION'),
-        'feed_url' => env('SERVEROS_UPDATE_FEED_URL', 'https://api.github.com/repos/serveroshq/panel/releases/latest'),
+        'feed_url' => env('SERVEROS_UPDATE_FEED_URL', 'https://api.github.com/repos/serveroshq/panel/releases?per_page=100'),
     ],
 
     // The card on a self-hosted install's home page asking its admins to

@@ -24,7 +24,7 @@ class PanelUpdateController extends Controller
         return response()->json(PanelUpdates::props());
     }
 
-    #[NotAudited('Only asks GitHub for the newest release')]
+    #[NotAudited('Only asks GitHub for recent releases')]
     public function check(Request $request, Workspace $workspace): RedirectResponse
     {
         abort_unless(Edition::installAdmin($request->user(), $workspace), 404);
@@ -45,8 +45,13 @@ class PanelUpdateController extends Controller
     {
         abort_unless(Edition::installAdmin($request->user(), $workspace), 404);
 
+        $data = $request->validate([
+            'version' => ['sometimes', 'required', 'string', 'max:40'],
+            'confirm_rollback' => ['sometimes', 'boolean'],
+        ]);
+
         try {
-            $update = PanelUpdates::request($workspace, $request->user());
+            $update = PanelUpdates::request($workspace, $request->user(), $data['version'] ?? null, $request->boolean('confirm_rollback'));
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['update' => $e->getMessage()]);
         }

@@ -166,7 +166,11 @@ restore() {
     fi
     compose stop queue scheduler gateway web
     compose up -d db redis
-    compose exec -T db pg_restore -U serveros -d serveros --clean --if-exists --no-owner < "$source/database.dump"
+    # Check the archive before removing tables that newer migrations added.
+    compose exec -T db pg_restore --list < "$source/database.dump" > /dev/null
+    compose exec -T db psql -U serveros -d postgres -v ON_ERROR_STOP=1 \
+        -c 'DROP DATABASE IF EXISTS serveros' -c 'CREATE DATABASE serveros'
+    compose exec -T db pg_restore -U serveros -d serveros --no-owner < "$source/database.dump"
     compose run --rm --no-deps -T --entrypoint sh web -c 'tar xzf - -C /app' < "$source/storage.tar.gz"
     compose up -d
     wait_healthy
@@ -230,7 +234,7 @@ finish_update() {
 }
 
 updater() {
-    local claim id version current tag=""
+    local claim id version running
     exec 9>"$DIR/.updater.lock"
     flock -n 9 || return 0
     claim="$(compose exec -T web php artisan panel:update-claim 2>/dev/null | tr -d '\r' | tail -n1)" || return 0
@@ -241,21 +245,15 @@ updater() {
     fi
     id="${claim%% *}"
     version="${claim#* }"
-    case "$id$version" in
-        *[!0-9A-Za-z.-]*) return 0 ;;
-    esac
-    current="$(image)"
+    [[ "$id" =~ ^[0-9]+$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || return 0
     say "$(date -u '+%F %T') Updating to $version, as asked for in the panel"
-    case "${current##*/}" in
-        *:*) tag="${current##*:}" ;;
-    esac
-    if [ -n "$tag" ] && [ "$tag" != latest ]; then
-        set -- upgrade "$version"
-    else
-        set -- upgrade
-    fi
-    if "$0" "$@"; then
-        finish_update "$id"
+    if "$0" upgrade "$version"; then
+        running="$(compose exec -T web cat /app/VERSION 2>/dev/null | tr -d '[:space:]')" || running=''
+        if [ "$running" = "$version" ]; then
+            finish_update "$id"
+        else
+            finish_update "$id" --failed="The panel is running ${running:-an unknown version}. Expected $version."
+        fi
         return 0
     fi
     finish_update "$id" --failed="The update stopped partway. See /var/log/serveros-panel-update.log on the server."
@@ -290,16 +288,22 @@ pull_images() {
 upgrade() {
     local version="${1:-}" target
     target="$(image)"
-    [ -z "$version" ] || target="${target%:*}:${version#v}"
+    if [ -n "$version" ]; then
+        [[ "${target##*/}" != *:* ]] || target="${target%:*}"
+        target="$target:${version#v}"
+    fi
     say "Backing up first"
     backup quiet
     pull_images "$target"
-    # Only now that the image is here, so a failed upgrade leaves .env as it was.
+    # Read both files before changing the image pin or replacing either file.
+    docker run --rm --entrypoint cat "$target" /app/docker/self-hosted/compose.yaml > compose.yaml.new \
+        || fail "couldn't read the compose file from $target. Nothing changed: .env still names $(image)."
+    docker run --rm --entrypoint cat "$target" /app/docker/self-hosted/serveros-panel > /usr/local/bin/serveros-panel.new \
+        || fail "couldn't read the script from $target. Nothing changed: .env still names $(image)."
+    chmod +x /usr/local/bin/serveros-panel.new
     [ -z "$version" ] || set_env SERVEROS_IMAGE "$target"
-    # The compose file and this script come with the image, so they match it.
-    docker run --rm --entrypoint cat "$(image)" /app/docker/self-hosted/compose.yaml > compose.yaml.new && mv compose.yaml.new compose.yaml
-    docker run --rm --entrypoint cat "$(image)" /app/docker/self-hosted/serveros-panel > /usr/local/bin/serveros-panel.new \
-        && chmod +x /usr/local/bin/serveros-panel.new && mv /usr/local/bin/serveros-panel.new /usr/local/bin/serveros-panel
+    mv compose.yaml.new compose.yaml
+    mv /usr/local/bin/serveros-panel.new /usr/local/bin/serveros-panel
     if grep -q requirepass compose.yaml && ! grep -q '^REDIS_PASSWORD=.' .env; then
         set_env REDIS_PASSWORD "$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
     fi

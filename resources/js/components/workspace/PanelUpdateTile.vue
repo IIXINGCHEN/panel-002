@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import { SelectMenu } from '@/components/ui/select';
 import AppButton from '@/components/workspace/AppButton.vue';
 import ShellCommand from '@/components/workspace/ShellCommand.vue';
 import Tile from '@/components/workspace/Tile.vue';
@@ -22,6 +23,8 @@ export type PanelUpdateState = {
         publishedAt: string | null;
     } | null;
     available: boolean;
+    upgrades: string[];
+    rollback: string | null;
     checkedAt: string | null;
     reached: boolean;
     updater: boolean;
@@ -56,9 +59,32 @@ const pending = computed(
         state.value.update?.status === 'running',
 );
 
+const selected = ref<string | null>(null);
+const versions = computed(() => {
+    const { upgrades, rollback } = state.value;
+    const options = upgrades.map((version) => ({
+        value: version,
+        label: version,
+    }));
+    if (rollback) {
+        options.push({
+            value: rollback,
+            label: `${trans('Roll back')} · ${rollback}`,
+        });
+    }
+
+    return options;
+});
+const target = computed(() => selected.value ?? state.value.upgrades[0]);
+const rollingBack = computed(
+    () => !!target.value && target.value === state.value.rollback,
+);
+
+watch(state, () => (selected.value = null));
+
 const canUpdate = computed(
     () =>
-        state.value.available &&
+        versions.value.length > 0 &&
         state.value.docker &&
         state.value.updater &&
         !pending.value,
@@ -66,11 +92,13 @@ const canUpdate = computed(
 
 // The updater runs from the server's cron. An install upgraded from before
 // 1.4.0 gets it after its nightly backup, or straight away with this.
-const UPDATE_COMMAND = 'serveros-panel upgrade && serveros-panel schedule';
+// `latest`, since an update from the panel pins the version it installed.
+const UPDATE_COMMAND =
+    'serveros-panel upgrade latest && serveros-panel schedule';
 
 const needsUpdater = computed(
     () =>
-        state.value.available &&
+        state.value.upgrades.length > 0 &&
         state.value.docker &&
         !state.value.updater &&
         !pending.value,
@@ -102,8 +130,7 @@ const headline = computed(() => {
 });
 
 const details = computed(() => {
-    const { current, latest, update, checkedAt, reached, docker, updater } =
-        state.value;
+    const { current, latest, update, checkedAt, reached, docker } = state.value;
     if (pending.value) {
         return [
             update?.status === 'running'
@@ -144,7 +171,7 @@ const details = computed(() => {
                 'Update it the way it was installed, as in Upgrading in the self-hosting guide.',
             ),
         );
-    } else if (state.value.available && !updater) {
+    } else if (needsUpdater.value) {
         lines.push(
             trans(
                 'To update now, run this on the server as root. It also turns on the Update button here, which otherwise turns on by itself after the nightly backup.',
@@ -190,39 +217,58 @@ async function poll(): Promise<void> {
         response?.ok &&
         response.headers.get('content-type')?.includes('application/json')
     ) {
-        state.value = (await response.json()) as PanelUpdateState;
+        const next = (await response.json()) as PanelUpdateState;
+        // A rollback can bring back a panel from before the version picker.
+        if (!next.upgrades) {
+            window.location.reload();
+
+            return;
+        }
+        state.value = next;
     }
 }
 
-function post(url: string): void {
-    router.post(
-        url,
-        {},
-        {
-            preserveScroll: true,
-            only: ['panelUpdate'],
-            onStart: () => {
-                busy.value = true;
-                error.value = null;
-            },
-            onError: (errors) => (error.value = errors.update ?? null),
-            onFinish: () => (busy.value = false),
+function post(url: string, data: Record<string, string | boolean> = {}): void {
+    router.post(url, data, {
+        preserveScroll: true,
+        only: ['panelUpdate'],
+        onStart: () => {
+            busy.value = true;
+            error.value = null;
         },
-    );
+        onError: (errors) =>
+            (error.value =
+                errors.update ??
+                errors.version ??
+                errors.confirm_rollback ??
+                null),
+        onFinish: () => (busy.value = false),
+    });
 }
 
 function update(): void {
-    if (
-        !window.confirm(
-            trans(
-                'Update ServerOS to :version? It backs up first, and the panel is unavailable for a minute or two while it restarts.',
-                { version: state.value.latest?.version ?? '' },
-            ),
-        )
-    ) {
+    const version = target.value;
+    if (!version) {
         return;
     }
-    post(onWorkspace(panelUpdateRoutes.store(page.props.workspace.slug)).url);
+    const message = rollingBack.value
+        ? trans(
+              'Roll back to :version? Database migrations stay in place and the panel may stop working. Restoring a backup manually overwrites the database and storage.',
+              { version },
+          )
+        : trans(
+              'Update ServerOS to :version? It backs up first, and the panel is unavailable for a minute or two while it restarts.',
+              { version },
+          );
+    if (window.confirm(message)) {
+        post(
+            onWorkspace(panelUpdateRoutes.store(page.props.workspace.slug)).url,
+            {
+                version,
+                confirm_rollback: rollingBack.value,
+            },
+        );
+    }
 }
 
 function checkNow(): void {
@@ -256,9 +302,13 @@ onBeforeUnmount(() => clearInterval(timer));
                     {{ details.join(' ') }}
                 </p>
             </div>
-            <div v-if="!pending" class="flex items-center gap-1">
+            <div v-if="!pending" class="flex flex-wrap items-center gap-1">
                 <a
-                    v-if="state.available && state.latest?.url"
+                    v-if="
+                        state.available &&
+                        state.latest?.url &&
+                        (!canUpdate || target === state.latest.version)
+                    "
                     :href="state.latest.url"
                     target="_blank"
                     rel="noopener"
@@ -266,14 +316,24 @@ onBeforeUnmount(() => clearInterval(timer));
                 >
                     {{ $t('What’s new') }}
                 </a>
+                <SelectMenu
+                    v-if="canUpdate && (versions.length > 1 || state.rollback)"
+                    :model-value="target"
+                    :options="versions"
+                    :aria-label="$t('Version')"
+                    :placeholder="$t('Version')"
+                    :disabled="busy"
+                    :class="appButtonClasses('secondary', 'sm')"
+                    @update:model-value="selected = $event"
+                />
                 <AppButton
-                    v-if="canUpdate"
+                    v-if="canUpdate && target"
                     size="sm"
-                    variant="primary"
+                    :variant="rollingBack ? 'danger' : 'primary'"
                     :disabled="busy"
                     @click="update"
                 >
-                    {{ $t('Update') }}
+                    {{ rollingBack ? $t('Roll back') : $t('Update') }}
                 </AppButton>
                 <AppButton
                     v-else-if="needsUpdater"
@@ -285,7 +345,10 @@ onBeforeUnmount(() => clearInterval(timer));
                     {{ $t('Copy command') }}
                 </AppButton>
                 <AppButton
-                    v-else-if="state.current !== 'dev'"
+                    v-if="
+                        (!state.available || !state.reached) &&
+                        state.current !== 'dev'
+                    "
                     size="sm"
                     :disabled="busy"
                     @click="checkNow"

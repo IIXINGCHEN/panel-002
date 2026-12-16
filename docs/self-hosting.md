@@ -385,7 +385,7 @@ On a plain server, add the same line to the panel's `.env` (and run `php artisan
 
 Three other requests aren't part of the ping, and `SERVEROS_TELEMETRY=false` doesn't stop them, since updates depend on them. None sends anything about your install:
 
-- Every hour the panel asks `https://api.github.com/repos/serveroshq/panel/releases/latest` for the newest ServerOS release, so Settings › General can say when there's one to update to. `SERVEROS_UPDATE_FEED_URL` points it somewhere else; set it empty to stop it.
+- Every hour the panel asks `https://api.github.com/repos/serveroshq/panel/releases` for recent ServerOS releases, so Settings › General can say when there's one to update to. `SERVEROS_UPDATE_FEED_URL` points it somewhere else; set it empty to stop it.
 - Every hour the panel connects to its own address over HTTPS to read when its certificate expires, for Settings › General. With fewer than 14 days left it adds a warning to Activity once a day. Behind a Cloudflare Tunnel it skips this, since Cloudflare serves the certificate.
 
 - Every hour the panel asks `https://serveros.com/api/daemon/releases/latest` for the newest daemon release, so it can offer your machines updates. It's a plain GET with the channel and CPU type in the query. `DAEMON_RELEASE_FEED_URL` points it somewhere else; set it empty to stop it. Releases already copied stay until removed (see [Connecting machines](#connecting-machines)).
@@ -394,19 +394,25 @@ Three other requests aren't part of the ping, and `SERVEROS_TELEMETRY=false` doe
 ## Upgrading
 
 ```sh
-serveros-panel upgrade
+serveros-panel upgrade latest
 ```
 
-That backs up first, pulls the newest image, and restarts on it. The database migrations run as the panel starts. `serveros-panel upgrade 1.2.0` moves to a version of your choosing (it's kept in `.env` as `SERVEROS_IMAGE`, so a later `serveros-panel upgrade` stays on it until you choose another).
+That backs up first, pulls the newest image, and restarts on it. The database migrations run as the panel starts. `serveros-panel upgrade 1.2.0` moves to a version of your choosing. Either one is kept in `.env` as `SERVEROS_IMAGE`, so a plain `serveros-panel upgrade` stays on it until you choose another. An update or rollback from the panel pins the version it installs the same way.
 
 An image you built yourself can't be pulled. Build it under the new tag first, then run `serveros-panel upgrade` with that version: it says the pull failed and uses the image on the server. With no image by that name, or only the one already running, it stops and leaves `.env` as it was.
 
-You can also update from the panel. When a new release is out, Settings › General and the home page say so, with an Update button. The button shows for the install's first account, in the workspaces it owns; to let someone else update, run `serveros-panel artisan admin:grant sam@example.com`. Once you click it, the server starts the update within a minute. It runs `serveros-panel upgrade` for you, so it backs up first, and the panel is unavailable for a minute or two while it restarts. Once it's back, the workspace's machines are sent the newest daemon, unless their machine policy updates them by itself already.
+You can also update from the panel. When a new release is out, Settings › General and the home page say so, with an Update button. The button shows for the install's first account, in the workspaces it owns; to let someone else update, run `serveros-panel artisan admin:grant sam@example.com`. Once you click it, the server starts the update within a minute. It runs `serveros-panel upgrade <version>` for you, so it backs up first, and the panel is unavailable for a minute or two while it restarts. Once it's back, the workspace's machines are sent the newest daemon, unless their machine policy updates them by itself already.
+
+In Settings › General, Updates defaults to the newest stable release. You can choose another newer version from the last check. The updater pins the chosen image in `SERVEROS_IMAGE`, even if you tracked `latest`. Use the panel to choose another version later. A custom feed that returns only one release still works, but offers no history. If you deploy the image yourself, update the host script too. Older scripts ignore the chosen version on installs tracking `latest`.
+
+If the check includes your version and the one before it, you can also choose **Roll back** and confirm. Only the preceding stable release is offered, even when you're up to date. This changes the image and leaves newer database migrations in place, so the older panel may fail to start. Keep a copy of the backup from **before the original update** outside the backups directory so retention cannot remove it. The backup made just before rolling back already includes those migrations.
+
+If you need the earlier data, run `serveros-panel restore <backup>` manually on the server with that earlier backup. This recreates the database and restores storage from the backup. You lose changes made since then. The panel never restores data automatically.
 
 The button needs the updater, which the install's cron runs every minute (`/etc/cron.d/serveros-panel`, logging to `/var/log/serveros-panel-update.log`). An install from before the updater gets it the night after its next `serveros-panel upgrade`, or right away with:
 
 ```sh
-serveros-panel upgrade && serveros-panel schedule
+serveros-panel upgrade latest && serveros-panel schedule
 ```
 
 Running the install command again brings it up to date too, keeping your settings, but without the backup first.
