@@ -40,7 +40,7 @@ final class UpdateAlertSettings extends Tool
             'webhook' => Schema::string('The https address to post alerts to, like a Slack incoming webhook. An empty string removes it.', maxLength: 2000),
             'telegram_chat' => Schema::string('The Telegram chat to post alerts to: its id, like -1001234567890, or a public channel’s @name. An empty string removes Telegram.', maxLength: 64),
             'telegram_token' => Schema::string('The Telegram bot’s token from @BotFather, like 123456789:AA… Left out, the saved one stays.', maxLength: 128),
-            'off' => Schema::array(Schema::string('A kind of alert.', AlertKinds::keys()), 'The kinds of alert not to send, by email or webhook: machines (stopped reporting), resources (disk or memory low), services (stopped or crash-looping), deploys, backups, monitors (down, certificates expiring), workflows (failed runs), updates (a daemon update waiting for approval, and installed, on machines whose policy asks first), security (known vulnerabilities, CVEs, that a waiting OS update fixes). The whole list: an empty list turns every kind on.', count(AlertKinds::keys())),
+            'off' => Schema::array(Schema::string('A kind of alert.', AlertKinds::keys()), 'The kinds of alert not to send, by email or webhook: machines (stopped reporting), resources (high CPU, memory or disk usage), services (stopped or crash-looping), deploys, backups, monitors (down, certificates expiring), workflows (failed runs), updates (a daemon update waiting for approval, and installed, on machines whose policy asks first), security (known vulnerabilities, CVEs, that a waiting OS update fixes). The whole list: an empty list turns every kind on.', count(AlertKinds::keys())),
         ]);
     }
 

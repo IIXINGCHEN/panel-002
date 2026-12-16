@@ -23,6 +23,12 @@ class MachineWatcher
 
     public const MEMORY_CLEAR = 85;
 
+    public const CPU_ALERT = 90;
+
+    public const CPU_ALERT_MINUTES = 10;
+
+    public const CPU_CLEAR = 80;
+
     public function __construct(
         private readonly MonitorAlerts $alerts,
         private readonly ServiceWatcher $services,
@@ -107,11 +113,12 @@ class MachineWatcher
         }
 
         $sent += $this->memory($machine, $state, $online && ! $maintenance, $url);
+        $sent += $this->cpu($machine, $state, $online && ! $maintenance, $url);
 
         if ($online) {
             $services = $state['services'] ?? [];
             // What it reported about its services is the machine's own to write; its offline,
-            // disk and memory alerts above are still kept if reading that fails.
+            // disk, memory and CPU alerts above are still kept if reading that fails.
             try {
                 $sent += $this->services->check($machine, $services, $maintenance);
                 $state['services'] = $services;
@@ -165,6 +172,49 @@ class MachineWatcher
 
                 return 1;
             }
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private function cpu(Machine $machine, array &$state, bool $watch, string $url): int
+    {
+        $percent = $machine->cpu_percent;
+        if (! $watch || $percent === null) {
+            unset($state['cpu_high']);
+
+            return 0;
+        }
+
+        $extra = ['machine' => ['id' => $machine->id, 'name' => $machine->name, 'cpu_percent' => $percent]];
+        if ($percent >= self::CPU_ALERT) {
+            $now = now()->getTimestamp();
+            $state['cpu_high'] ??= $now;
+            $seconds = $now - $state['cpu_high'];
+            if (isset($state['cpu']) || $seconds < self::CPU_ALERT_MINUTES * 60) {
+                return 0;
+            }
+
+            $state['cpu'] = $now;
+            $this->alerts->notify($machine->workspace, 'machine.cpu', "{$machine->name}’s CPU usage is at {$percent}%", [
+                'CPU usage has stayed at or above '.self::CPU_ALERT.'% for '.MonitorAlerts::duration($seconds).'.',
+                'Check which services are using the most CPU on the machine page.',
+            ], $url, true, 'Open the machine', $extra);
+
+            return 1;
+        }
+
+        unset($state['cpu_high']);
+        if ($percent < self::CPU_CLEAR && isset($state['cpu'])) {
+            unset($state['cpu']);
+            $this->alerts->notify($machine->workspace, 'machine.cpu_ok', "{$machine->name}’s CPU usage is back to normal", [
+                "It’s at {$percent}% now.",
+            ], $url, false, 'Open the machine', $extra);
+
+            return 1;
         }
 
         return 0;

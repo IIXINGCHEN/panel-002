@@ -16,6 +16,7 @@ final readonly class ChatAlert
         'monitor.down' => 'monitor',
         'machine.offline' => 'machine',
         'machine.memory' => 'memory',
+        'machine.cpu' => 'cpu',
         'service.down' => 'service',
         'service.crash_loop' => 'service',
         'deploy.failed' => 'deploy',
@@ -27,6 +28,7 @@ final readonly class ChatAlert
         'monitor.up' => 'monitor',
         'machine.online' => 'machine',
         'machine.memory_ok' => 'memory',
+        'machine.cpu_ok' => 'cpu',
         'service.up' => 'service',
         'deploy.recovered' => 'deploy',
         'backup.recovered' => 'backup',
@@ -103,7 +105,7 @@ final readonly class ChatAlert
 
         return match ($kind) {
             'monitor' => ($id = $this->monitorId()) === null ? null : "monitor:{$id}",
-            'machine', 'memory' => $machine === null ? null : "{$kind}:{$machine}",
+            'machine', 'memory', 'cpu' => $machine === null ? null : "{$kind}:{$machine}",
             'service' => $machine === null || ($key = $this->serviceKey()) === null ? null : "service:{$machine}:{$key}",
             'deploy', 'backup' => $machine === null || ! is_string($this->extra['service'] ?? null) ? null : "{$kind}:{$machine}:{$this->extra['service']}",
             default => null,

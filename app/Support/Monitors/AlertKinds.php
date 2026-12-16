@@ -9,7 +9,7 @@ final class AlertKinds
 {
     public const EVENTS = [
         'machines' => ['machine.offline', 'machine.online'],
-        'resources' => ['machine.disk', 'machine.memory', 'machine.memory_ok'],
+        'resources' => ['machine.disk', 'machine.memory', 'machine.memory_ok', 'machine.cpu', 'machine.cpu_ok'],
         'services' => ['service.down', 'service.up', 'service.crash_loop'],
         'deploys' => ['deploy.failed', 'deploy.recovered'],
         'backups' => ['backup.failed', 'backup.recovered'],
