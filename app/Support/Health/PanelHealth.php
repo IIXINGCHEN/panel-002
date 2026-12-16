@@ -2,12 +2,14 @@
 
 namespace App\Support\Health;
 
+use App\Models\Activity;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Support\Heartbeat;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
-// The self-hosted panel's own HTTPS certificate, and its Cloudflare Tunnel
-// when it runs behind one. Settings › General shows both to install admins.
 final class PanelHealth
 {
     public const CERTIFICATE = 'panel-health:certificate';
@@ -46,7 +48,41 @@ final class PanelHealth
     /** @return array<string, mixed> */
     public static function props(): array
     {
-        return ['certificate' => self::certificate(), 'tunnel' => self::tunnel()];
+        $host = self::host();
+        // A stopped scheduler cannot run its own hourly check.
+        if (! request()->prefetch() && $host['scheduler'] !== null && ! $host['scheduler']['ok']) {
+            self::warnAdmins('panel.scheduler_stopped');
+        }
+
+        return ['certificate' => self::certificate(), 'tunnel' => self::tunnel(), ...$host];
+    }
+
+    /** @return array{disk: array{percent: int|null, low: bool}, scheduler: array{ok: bool, last_run: string|null}|null, worker: array{ok: bool, last_run: string|null}|null} */
+    public static function host(): array
+    {
+        $percent = app(PanelDisk::class)->usedPercent();
+        $scheduler = Heartbeat::Scheduler->monitoredStatus();
+
+        return [
+            'disk' => ['percent' => $percent, 'low' => $percent !== null && $percent >= MachineWatcher::DISK_ALERT],
+            'scheduler' => $scheduler,
+            'worker' => ($scheduler['ok'] ?? false) ? Heartbeat::Worker->monitoredStatus() : null,
+        ];
+    }
+
+    /** @param array<string, mixed> $meta */
+    public static function warnAdmins(string $action, ?string $subject = null, array $meta = []): void
+    {
+        $key = "panel-health:{$action}-warned";
+        Cache::lock($key.':writing', 60)->get(function () use ($key, $action, $subject, $meta) {
+            $admins = User::query()->where('is_admin', true)->pluck('id')->push(User::query()->min('id'))->filter()->unique();
+            foreach (Workspace::query()->whereIn('owner_id', $admins)->get() as $workspace) {
+                $delivery = $key.':'.$workspace->id;
+                if (! Cache::has($delivery) && Activity::system($workspace, $action, $subject, meta: $meta) !== null) {
+                    Cache::put($delivery, true, now()->addDay());
+                }
+            }
+        });
     }
 
     public static function behindTunnel(): bool

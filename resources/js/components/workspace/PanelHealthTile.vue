@@ -5,7 +5,12 @@ import Tile from '@/components/workspace/Tile.vue';
 import { SolarShieldCheck as ShieldCheck } from '@/lib/solarIcons';
 import { timeAgo } from '@/lib/timeAgo';
 
+type Heartbeat = { ok: boolean; last_run: string | null };
+
 export type PanelHealthState = {
+    disk: { percent: number | null; low: boolean };
+    scheduler: Heartbeat | null;
+    worker: Heartbeat | null;
     certificate: {
         status:
             | 'ok'
@@ -171,11 +176,34 @@ const tunnelRow = computed<Row | null>(() => {
     }
 });
 
-const rows = computed<Row[]>(() =>
-    tunnelRow.value
-        ? [certificateRow.value, tunnelRow.value]
-        : [certificateRow.value],
-);
+function heartbeatRow(label: string, beat: Heartbeat): Row {
+    return {
+        label,
+        value: beat.ok ? trans('Running') : trans('No recent heartbeat'),
+        detail: beat.last_run
+            ? trans('Last heartbeat :when.', { when: timeAgo(beat.last_run) })
+            : trans('No data yet'),
+        tone: beat.ok ? 'good' : 'bad',
+    };
+}
+
+const rows = computed<Row[]>(() => {
+    const { disk, scheduler, worker } = props.state;
+    const result = [certificateRow.value];
+    if (tunnelRow.value) result.push(tunnelRow.value);
+    result.push({
+        label: trans('Disk'),
+        value:
+            disk.percent === null
+                ? trans('Unknown')
+                : trans(':percent% used', { percent: String(disk.percent) }),
+        detail: trans('The volume that holds the panel’s storage folder.'),
+        tone: disk.percent === null ? 'muted' : disk.low ? 'warn' : 'good',
+    });
+    if (scheduler) result.push(heartbeatRow(trans('Scheduler'), scheduler));
+    if (worker) result.push(heartbeatRow(trans('Queue worker'), worker));
+    return result;
+});
 
 const dotClass: Record<Tone, string> = {
     good: 'bg-status-live',
@@ -186,12 +214,7 @@ const dotClass: Record<Tone, string> = {
 </script>
 
 <template>
-    <Tile
-        id="health"
-        :title="$t('HTTPS')"
-        :description="$t('The panel’s certificate and how visitors reach it.')"
-        :icon="ShieldCheck"
-    >
+    <Tile id="health" :title="$t('Panel health')" :icon="ShieldCheck">
         <dl class="flex flex-col gap-3">
             <div
                 v-for="row in rows"

@@ -165,7 +165,7 @@ final class ActivityLine
             'machine.environment' => $set('moved', isset($meta['to']) ? $t('to :name', ['name' => $t(ucfirst($meta['to']))]) : null),
             'machine.offline' => $set('stopped reporting', null, 'bad'),
             'machine.online' => $set('is reporting again', isset($meta['seconds']) ? $t('after :duration', ['duration' => MonitorAlerts::duration((int) $meta['seconds'])]) : null, 'good'),
-            'machine.disk_full' => $set('is running out of disk', isset($meta['percent']) ? $t(':percent% full', ['percent' => $meta['percent']]) : null, 'warn'),
+            'machine.disk_full', 'panel.disk_full' => $set('is running out of disk', isset($meta['percent']) ? $t(':percent% full', ['percent' => $meta['percent']]) : null, 'warn'),
             'service.down' => $set('stopped unexpectedly', null, 'bad'),
             'service.up' => $set('is running again', isset($meta['seconds']) ? $t('after :duration', ['duration' => MonitorAlerts::duration((int) $meta['seconds'])]) : null, 'good'),
             'service.crash_loop' => $set('keeps restarting', isset($meta['restarts']) ? $t(':count restarts', ['count' => $meta['restarts']]) : null, 'bad'),
@@ -242,6 +242,8 @@ final class ActivityLine
             'panel.updated' => $set('is on', $t(':to, updated from :from', ['to' => $meta['to'] ?? '', 'from' => $meta['from'] ?? '']), 'good'),
             'panel.mail_test' => ($meta['failed'] ?? false) ? $set('couldn’t send a test email to', null, 'bad') : $set('sent a test email to'),
             'panel.update_failed' => $set('couldn’t update', $t('to :version', ['version' => $meta['version'] ?? '']), 'bad'),
+            'panel.scheduler_stopped' => $set('has no recent scheduler heartbeat', null, 'bad'),
+            'panel.worker_stopped' => $set('has no recent queue worker heartbeat', null, 'bad'),
             'panel.certificate_expiring' => ($meta['expired'] ?? false)
                 ? $set('has an expired HTTPS certificate', null, 'bad')
                 : $set('has an HTTPS certificate that expires', $t('in :days days', ['days' => $meta['days'] ?? 0]), 'warn'),

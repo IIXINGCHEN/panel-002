@@ -2,9 +2,7 @@
 
 namespace App\Support\Install;
 
-use App\Support\SchedulerHeartbeat;
-use Illuminate\Support\Facades\Cache;
-use Throwable;
+use App\Support\Heartbeat;
 
 final class ServerChecks
 {
@@ -58,7 +56,7 @@ final class ServerChecks
         };
 
         $checks[] = match (true) {
-            $this->schedulerRunning() => self::ok('scheduler', 'Scheduler', $docker ? 'Runs in its own container (scheduler).' : 'It\'s running.'),
+            Heartbeat::Scheduler->status()['ok'] => self::ok('scheduler', 'Scheduler', $docker ? 'Runs in its own container (scheduler).' : 'It\'s running.'),
             $docker => self::ok('scheduler', 'Scheduler', 'Runs in its own container (scheduler).'),
             default => self::warn('scheduler', 'Scheduler', 'Monitors, backups and workflows run on a timer.', 'Add this to the web server user\'s crontab:', '* * * * * cd '.base_path().' && php artisan schedule:run >> /dev/null 2>&1'),
         };
@@ -70,17 +68,6 @@ final class ServerChecks
     public static function passed(array $checks): bool
     {
         return collect($checks)->doesntContain('status', 'fail');
-    }
-
-    private function schedulerRunning(): bool
-    {
-        try {
-            $beat = Cache::get(SchedulerHeartbeat::KEY);
-
-            return is_numeric($beat) && (int) $beat > now()->subMinutes(3)->timestamp;
-        } catch (Throwable) {
-            return false;
-        }
     }
 
     private static function writableFolder(string $path): bool

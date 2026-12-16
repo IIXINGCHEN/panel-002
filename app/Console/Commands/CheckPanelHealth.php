@@ -2,24 +2,24 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Activity;
-use App\Models\User;
-use App\Models\Workspace;
+use App\Support\Edition;
 use App\Support\Health\PanelHealth;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class CheckPanelHealth extends Command
 {
     protected $signature = 'panel:check-health';
 
-    protected $description = 'Check the panel’s HTTPS certificate and Cloudflare Tunnel';
-
-    public const WARNED = 'panel-health:certificate-warned';
+    protected $description = 'Check the panel’s HTTPS, tunnel, disk and background processes';
 
     public function handle(): int
     {
+        if (! Edition::selfHosted()) {
+            return self::SUCCESS;
+        }
+
+        $failed = false;
         $cert = PanelHealth::certificate(fresh: true);
         $tunnel = PanelHealth::tunnel(fresh: true);
 
@@ -36,25 +36,28 @@ class CheckPanelHealth extends Command
 
         if (in_array($cert['status'], ['expiring', 'expired'], true)) {
             Log::warning('The panel’s HTTPS certificate expires soon.', ['host' => $cert['host'], 'expires_at' => $cert['expiresAt']]);
-            // Once a day in the admins' activity, not every hour.
-            if (Cache::add(self::WARNED, true, now()->addDay())) {
-                foreach ($this->adminWorkspaces() as $workspace) {
-                    Activity::system($workspace, 'panel.certificate_expiring', $cert['host'], meta: ['expires_at' => $cert['expiresAt'], 'days' => $cert['daysLeft'], 'expired' => $cert['status'] === 'expired']);
-                }
-            }
+            PanelHealth::warnAdmins('panel.certificate_expiring', $cert['host'], ['expires_at' => $cert['expiresAt'], 'days' => $cert['daysLeft'], 'expired' => $cert['status'] === 'expired']);
             $this->warn('Fewer than '.PanelHealth::WARN_DAYS.' days left.');
-
-            return self::FAILURE;
+            $failed = true;
         }
 
-        return self::SUCCESS;
-    }
+        $host = PanelHealth::host();
+        if ($host['disk']['low']) {
+            $this->warn("The panel’s disk is {$host['disk']['percent']}% full.");
+            PanelHealth::warnAdmins('panel.disk_full', meta: ['percent' => $host['disk']['percent']]);
+            $failed = true;
+        }
+        if ($host['scheduler'] !== null && ! $host['scheduler']['ok']) {
+            $this->warn('No recent scheduler heartbeat.');
+            PanelHealth::warnAdmins('panel.scheduler_stopped');
+            $failed = true;
+        }
+        if ($host['worker'] !== null && ! $host['worker']['ok']) {
+            $this->warn('No recent queue worker heartbeat.');
+            PanelHealth::warnAdmins('panel.worker_stopped');
+            $failed = true;
+        }
 
-    /** @return iterable<Workspace> */
-    private function adminWorkspaces(): iterable
-    {
-        $admins = User::query()->where('is_admin', true)->pluck('id')->push(User::query()->min('id'))->filter()->unique();
-
-        return Workspace::query()->whereIn('owner_id', $admins)->get();
+        return $failed ? self::FAILURE : self::SUCCESS;
     }
 }

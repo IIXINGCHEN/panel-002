@@ -4,7 +4,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\SelfHostedEntitlements;
-use App\Support\SchedulerHeartbeat;
+use App\Support\Heartbeat;
 use App\Support\SupportBundle\Redactor;
 use App\Support\SupportBundle\SupportBundle;
 use Illuminate\Http\Client\ConnectionException;
@@ -87,7 +87,7 @@ test('the download is throttled', function () {
 
 test('the bundle has versions, drivers, health checks and the end of the log', function () {
     supportBundleSelfHosted();
-    Cache::forever(SchedulerHeartbeat::KEY, now()->subMinute()->getTimestamp());
+    Cache::forever(Heartbeat::Scheduler->value, now()->subMinute()->getTimestamp());
     $workspace = Workspace::factory()->create();
     file_put_contents($this->logFile, implode("\n", array_map(fn (int $n) => "[2026-11-30 10:00:00] production.INFO: line {$n}", range(1, 600)))."\n");
 

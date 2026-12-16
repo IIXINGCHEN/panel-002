@@ -32,6 +32,8 @@ use App\Support\Extensions\NoTrialCards;
 use App\Support\Extensions\Prices;
 use App\Support\Extensions\TrialCards;
 use App\Support\GitHub\StoredGitHubApp;
+use App\Support\Health\PanelHealth;
+use App\Support\Heartbeat;
 use App\Support\Licensing\CommunityLicense;
 use App\Support\Mail\BrandMail;
 use App\Support\Mail\MailHealth;
@@ -47,10 +49,12 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -103,6 +107,21 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Event::listen(MessageSent::class, fn () => MailHealth::sent());
+
+        // Check even on an empty queue. queue:listen uses queue:work --once,
+        // which skips Looping, so Settings also checks the scheduler.
+        Queue::looping(function (): void {
+            if (! Edition::selfHosted()) {
+                return;
+            }
+
+            rescue(function (): void {
+                if (Cache::add('panel-health:check-scheduler', true, 300)
+                    && (Heartbeat::Scheduler->monitoredStatus()['ok'] ?? true) === false) {
+                    PanelHealth::warnAdmins('panel.scheduler_stopped');
+                }
+            });
+        });
 
         Event::listen(Login::class, function (Login $event): void {
             if (RecordAccountEvents::signInMethod(request()->route()?->getName()) === null) {

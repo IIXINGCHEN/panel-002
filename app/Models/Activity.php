@@ -69,9 +69,9 @@ class Activity extends Model
     }
 
     /** @param  array<string, mixed>  $meta */
-    public static function system(Workspace|int $workspace, string $action, ?string $subject = null, ?Machine $machine = null, array $meta = []): void
+    public static function system(Workspace|int $workspace, string $action, ?string $subject = null, ?Machine $machine = null, array $meta = []): ?self
     {
-        self::write($workspace, $action, $subject, $machine, null, $meta);
+        $entry = self::write($workspace, $action, $subject, $machine, null, $meta);
 
         if (isset(self::WORKFLOW_EVENTS[$action])) {
             $data = array_filter([
@@ -90,6 +90,8 @@ class Activity extends Model
                 $data,
             );
         }
+
+        return $entry;
     }
 
     private const WORKFLOW_EVENTS = [

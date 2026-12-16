@@ -122,9 +122,11 @@ const row =
     'flex h-[30px] w-full shrink-0 items-center gap-[11px] rounded-[8px] px-2.5 text-[13px]/5 tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)';
 
 // Pages whose load changes something: GitHub App writes a one-time setup state into the session,
-// so a prefetched copy could carry a state the session no longer holds.
+// so a prefetched copy could carry a state the session no longer holds. General's load is what
+// warns about a stopped scheduler, so a cached copy must not stand in for the visit.
 const NO_PREFETCH = new Set([
     'workspace/settings/Domains',
+    'workspace/settings/General',
     'workspace/settings/GitHubApp',
     'workspace/settings/Security',
 ]);
