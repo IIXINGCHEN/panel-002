@@ -616,6 +616,8 @@ export default defineConfig({
         ignorePatterns: [
             '.github/**',
             'composer.json',
+            // The iPhone app: Xcode and XcodeGen write these files in their own format.
+            'mobile/**',
             'public/**',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
