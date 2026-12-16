@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import AppButton from '@/components/workspace/AppButton.vue';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
 import ToggleSwitch from '@/components/workspace/ToggleSwitch.vue';
+import { localInput, tomorrowEarly } from '@/lib/localInput';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import machinesRoutes from '@/routes/workspace/machines';
 
@@ -51,20 +52,6 @@ const form = useForm({
     starts_at: '',
     action: 'none' as 'none' | 'reboot' | 'updates',
 });
-
-function localInput(date: Date): string {
-    const pad = (n: number) => String(n).padStart(2, '0');
-
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function tomorrowEarly(): string {
-    const date = new Date();
-    date.setDate(date.getDate() + 1);
-    date.setHours(4, 0, 0, 0);
-
-    return localInput(date);
-}
 
 const minStart = computed(() => localInput(new Date(Date.now() + 5 * 60000)));
 

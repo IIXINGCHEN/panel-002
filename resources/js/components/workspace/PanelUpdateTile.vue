@@ -3,11 +3,13 @@ import { router, usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import { Input } from '@/components/ui/input';
 import { SelectMenu } from '@/components/ui/select';
 import AppButton from '@/components/workspace/AppButton.vue';
 import ShellCommand from '@/components/workspace/ShellCommand.vue';
 import Tile from '@/components/workspace/Tile.vue';
 import { appButtonClasses } from '@/lib/appButton';
+import { localInput, tomorrowEarly } from '@/lib/localInput';
 import { SolarCopy as Copy, SolarDownload as Download } from '@/lib/solarIcons';
 import { timeAgo } from '@/lib/timeAgo';
 import { toast } from '@/lib/toast';
@@ -32,9 +34,10 @@ export type PanelUpdateState = {
         id: number;
         version: string;
         from: string;
-        status: 'requested' | 'running' | 'done' | 'failed';
+        status: 'requested' | 'running' | 'done' | 'failed' | 'cancelled';
         error: string | null;
         by: string | null;
+        runAt: string | null;
         requestedAt: string;
         finishedAt: string | null;
     } | null;
@@ -59,6 +62,19 @@ const pending = computed(
         state.value.update?.status === 'running',
 );
 
+const scheduled = computed(() =>
+    state.value.update?.status === 'requested' && state.value.update.runAt
+        ? state.value.update
+        : null,
+);
+const later = ref(false);
+const runAt = ref('');
+
+function chooseLater(): void {
+    later.value = true;
+    runAt.value ||= tomorrowEarly();
+}
+
 const selected = ref<string | null>(null);
 const versions = computed(() => {
     const { upgrades, rollback } = state.value;
@@ -80,7 +96,11 @@ const rollingBack = computed(
     () => !!target.value && target.value === state.value.rollback,
 );
 
-watch(state, () => (selected.value = null));
+watch(versions, (options) => {
+    if (!options.some(({ value }) => value === selected.value)) {
+        selected.value = null;
+    }
+});
 
 const canUpdate = computed(
     () =>
@@ -117,6 +137,9 @@ async function copyCommand(): Promise<void> {
 
 const headline = computed(() => {
     const { current, latest, update } = state.value;
+    if (scheduled.value) {
+        return trans('ServerOS :version', { version: scheduled.value.version });
+    }
     if (pending.value && update) {
         return trans('Updating to :version', { version: update.version });
     }
@@ -131,6 +154,9 @@ const headline = computed(() => {
 
 const details = computed(() => {
     const { current, latest, update, checkedAt, reached, docker } = state.value;
+    if (scheduled.value?.runAt) {
+        return [scheduledTime(new Date(scheduled.value.runAt))];
+    }
     if (pending.value) {
         return [
             update?.status === 'running'
@@ -224,7 +250,9 @@ async function poll(): Promise<void> {
 
             return;
         }
-        state.value = next;
+        if (!busy.value && pending.value) {
+            state.value = next;
+        }
     }
 }
 
@@ -239,16 +267,53 @@ function post(url: string, data: Record<string, string | boolean> = {}): void {
         onError: (errors) =>
             (error.value =
                 errors.update ??
+                errors.run_at ??
                 errors.version ??
                 errors.confirm_rollback ??
                 null),
+        onSuccess: () => {
+            selected.value = null;
+            later.value = false;
+            runAt.value = '';
+        },
         onFinish: () => (busy.value = false),
     });
+}
+
+function scheduledTime(date: Date): string {
+    return trans('Scheduled for :time.', {
+        time: date.toLocaleString(undefined, {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        }),
+    });
+}
+
+function cancel(): void {
+    if (scheduled.value) {
+        post(
+            onWorkspace(
+                panelUpdateRoutes.cancel([
+                    page.props.workspace.slug,
+                    scheduled.value.id,
+                ]),
+            ).url,
+        );
+    }
 }
 
 function update(): void {
     const version = target.value;
     if (!version) {
+        return;
+    }
+    const date = later.value ? new Date(runAt.value) : null;
+    if (
+        date &&
+        (!Number.isFinite(date.getTime()) || localInput(date) !== runAt.value)
+    ) {
+        error.value = trans('Choose a valid local time.');
+
         return;
     }
     const message = rollingBack.value
@@ -260,12 +325,13 @@ function update(): void {
               'Update ServerOS to :version? It backs up first, and the panel is unavailable for a minute or two while it restarts.',
               { version },
           );
-    if (window.confirm(message)) {
+    if (window.confirm(date ? message + ' ' + scheduledTime(date) : message)) {
         post(
             onWorkspace(panelUpdateRoutes.store(page.props.workspace.slug)).url,
             {
                 version,
                 confirm_rollback: rollingBack.value,
+                ...(date && { run_at: date.toISOString() }),
             },
         );
     }
@@ -277,10 +343,17 @@ function checkNow(): void {
 
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
+    let lastPoll = 0;
     timer = setInterval(() => {
-        if (pending.value && document.visibilityState === 'visible') {
-            void poll();
-        }
+        if (!pending.value || busy.value || document.hidden) return;
+
+        // Check once a minute while waiting, then follow the restart closely.
+        const due = scheduled.value?.runAt;
+        const now = Date.now();
+        if (due && Date.parse(due) > now && now - lastPoll < 60_000) return;
+
+        lastPoll = now;
+        void poll();
     }, 5_000);
 });
 onBeforeUnmount(() => clearInterval(timer));
@@ -302,7 +375,15 @@ onBeforeUnmount(() => clearInterval(timer));
                     {{ details.join(' ') }}
                 </p>
             </div>
-            <div v-if="!pending" class="flex flex-wrap items-center gap-1">
+            <AppButton
+                v-if="scheduled"
+                size="sm"
+                :disabled="busy"
+                @click="cancel"
+            >
+                {{ $t('Cancel') }}
+            </AppButton>
+            <div v-else-if="!pending" class="flex flex-wrap items-center gap-1">
                 <a
                     v-if="
                         state.available &&
@@ -326,6 +407,43 @@ onBeforeUnmount(() => clearInterval(timer));
                     :class="appButtonClasses('secondary', 'sm')"
                     @update:model-value="selected = $event"
                 />
+                <template v-if="canUpdate && target">
+                    <div
+                        class="ds-segments"
+                        role="group"
+                        :aria-label="$t('When')"
+                    >
+                        <button
+                            type="button"
+                            class="cursor-pointer"
+                            :disabled="busy"
+                            :aria-pressed="!later"
+                            @click="later = false"
+                        >
+                            {{ $t('Now') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="cursor-pointer"
+                            :disabled="busy"
+                            :aria-pressed="later"
+                            @click="chooseLater"
+                        >
+                            {{ $t('Later') }}
+                        </button>
+                    </div>
+                    <Input
+                        v-if="later"
+                        v-model="runAt"
+                        type="datetime-local"
+                        :aria-label="$t('Starts')"
+                        :min="localInput(new Date(Date.now() + 60000))"
+                        :max="localInput(new Date(Date.now() + 30 * 86400000))"
+                        class="w-auto max-w-full"
+                        :disabled="busy"
+                        required
+                    />
+                </template>
                 <AppButton
                     v-if="canUpdate && target"
                     size="sm"

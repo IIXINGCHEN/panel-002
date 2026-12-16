@@ -9,6 +9,8 @@ use App\Models\Workspace;
 use App\Support\DaemonUpdates;
 use App\Support\InstallPing;
 use App\Support\Machines\MachinePolicies;
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -121,7 +123,14 @@ final class PanelUpdates
     }
 
     /** @throws RuntimeException */
-    public static function request(Workspace $workspace, User $user, ?string $version = null, bool $confirmRollback = false): PanelUpdate
+    public static function request(Workspace $workspace, User $user, ?string $version = null, bool $confirmRollback = false, ?DateTimeInterface $runAt = null): PanelUpdate
+    {
+        return Cache::lock('panel-updates:request', 30)->get(
+            fn () => self::createRequest($workspace, $user, $version, $confirmRollback, $runAt)
+        ) ?: throw new RuntimeException(__('An update is already on its way.'));
+    }
+
+    private static function createRequest(Workspace $workspace, User $user, ?string $version, bool $confirmRollback, ?DateTimeInterface $runAt): PanelUpdate
     {
         self::expireStale();
         if (PanelUpdate::query()->whereIn('status', [PanelUpdate::REQUESTED, PanelUpdate::RUNNING])->exists()) {
@@ -145,7 +154,15 @@ final class PanelUpdates
             'from_version' => self::current(),
             'workspace_id' => $workspace->id,
             'requested_by' => $user->id,
+            'run_at' => $runAt,
         ]);
+    }
+
+    public static function cancel(PanelUpdate $update): bool
+    {
+        return PanelUpdate::query()->whereKey($update->id)
+            ->where('status', PanelUpdate::REQUESTED)->whereNotNull('run_at')
+            ->update(['status' => PanelUpdate::CANCELLED, 'finished_at' => now()]) === 1;
     }
 
     public static function claim(): ?PanelUpdate
@@ -153,7 +170,9 @@ final class PanelUpdates
         Cache::forever(self::UPDATER_SEEN, now()->getTimestamp());
         self::expireStale();
 
-        $update = PanelUpdate::query()->where('status', PanelUpdate::REQUESTED)->oldest('id')->first();
+        $update = PanelUpdate::query()->where('status', PanelUpdate::REQUESTED)
+            ->where(fn ($query) => $query->whereNull('run_at')->orWhere('run_at', '<=', now()))
+            ->oldest('id')->first();
         if ($update === null) {
             return null;
         }
@@ -210,18 +229,43 @@ final class PanelUpdates
     public static function failed(PanelUpdate $update, string $error): void
     {
         $update->fail($error);
+        self::recordFailure($update, $update->error);
+    }
+
+    private static function recordFailure(PanelUpdate $update, ?string $error): void
+    {
         if ($update->workspace_id !== null) {
-            Activity::system($update->workspace_id, 'panel.update_failed', 'ServerOS', meta: ['version' => $update->version, 'error' => $update->error]);
+            Activity::system($update->workspace_id, 'panel.update_failed', 'ServerOS', meta: ['version' => $update->version, 'error' => $error]);
         }
     }
 
     public static function expireStale(): void
     {
         $stale = now()->subMinutes(self::STALE_MINUTES);
-        PanelUpdate::query()->where('status', PanelUpdate::REQUESTED)->where('created_at', '<', $stale)->get()
-            ->each(fn (PanelUpdate $update) => self::failed($update, __('The server didn’t pick the update up. Check the updater runs there with serveros-panel schedule.')));
-        PanelUpdate::query()->where('status', PanelUpdate::RUNNING)->where('started_at', '<', $stale)->get()
-            ->each(fn (PanelUpdate $update) => self::failed($update, __('The update didn’t finish. See /var/log/serveros-panel-update.log on the server.')));
+        self::expire(
+            PanelUpdate::query()->where('status', PanelUpdate::REQUESTED)->whereRaw('COALESCE(run_at, created_at) < ?', [$stale]),
+            __('The server didn’t pick the update up. Check the updater runs there with serveros-panel schedule.'),
+        );
+        self::expire(
+            PanelUpdate::query()->where('status', PanelUpdate::RUNNING)->where('started_at', '<', $stale),
+            __('The update didn’t finish. See /var/log/serveros-panel-update.log on the server.'),
+        );
+    }
+
+    /** @param Builder<PanelUpdate> $stale */
+    private static function expire(Builder $stale, string $error): void
+    {
+        $error = mb_substr($error, 0, 500);
+        foreach ($stale->get() as $update) {
+            $changed = (clone $stale)->whereKey($update->id)->update([
+                'status' => PanelUpdate::FAILED,
+                'error' => $error,
+                'finished_at' => now(),
+            ]);
+            if ($changed === 1) {
+                self::recordFailure($update, $error);
+            }
+        }
     }
 
     /** @return array<string, mixed> */
@@ -247,6 +291,7 @@ final class PanelUpdates
                 'status' => $last->status,
                 'error' => $last->error,
                 'by' => $last->requester?->name,
+                'runAt' => $last->run_at?->toIso8601String(),
                 'requestedAt' => $last->created_at->toIso8601String(),
                 'finishedAt' => $last->finished_at?->toIso8601String(),
             ],

@@ -645,6 +645,7 @@ Route::domain(Dashboard::host())
         Route::delete('settings/github/app', [GitHubAppSetupController::class, 'destroy'])->name('workspace.github.app.destroy');
         Route::get('settings/panel-update', [PanelUpdateController::class, 'show'])->middleware('throttle:60,1')->name('workspace.panel-update.show');
         Route::post('settings/panel-update', [PanelUpdateController::class, 'store'])->middleware('throttle:10,1')->name('workspace.panel-update.store');
+        Route::post('settings/panel-update/{update}/cancel', [PanelUpdateController::class, 'cancel'])->withoutScopedBindings()->middleware('throttle:10,1')->name('workspace.panel-update.cancel');
         Route::post('settings/panel-update/check', [PanelUpdateController::class, 'check'])->middleware('throttle:10,1')->name('workspace.panel-update.check');
         Route::post('settings/mail/test', [MailDiagnosticsController::class, 'test'])->middleware('throttle:5,1')->name('workspace.mail.test');
         Route::put('settings/panel-backups', [PanelBackupController::class, 'update'])->middleware('throttle:10,1')->name('workspace.panel-backups.update');
