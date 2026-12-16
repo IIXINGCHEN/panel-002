@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Ellipsis } from '@lucide/vue';
 import { computed } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashTd from '@/components/dash/DashTd.vue';
@@ -15,6 +16,21 @@ import {
 } from '@/components/services/serviceList';
 import type { ListMachine } from '@/components/services/serviceList';
 import TreeGuide from '@/components/services/TreeGuide.vue';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+    SolarPlay as Play,
+    SolarRotateCw as RotateCw,
+    SolarSquare as Square,
+    SolarTrash2 as Trash2,
+} from '@/lib/solarIcons';
+
+export type StackAction = 'start' | 'stop' | 'restart' | 'remove';
 
 const {
     name,
@@ -23,6 +39,7 @@ const {
     services,
     machine,
     open,
+    canManage = false,
 } = defineProps<{
     name: string;
     kind: 'group' | 'stack';
@@ -30,9 +47,10 @@ const {
     services: WorkspaceService[];
     machine: ListMachine | undefined;
     open: boolean;
+    canManage?: boolean;
 }>();
 
-const emit = defineEmits<{ toggle: [] }>();
+const emit = defineEmits<{ toggle: []; action: [action: StackAction] }>();
 
 const offline = computed(() => machine?.connection === 'offline');
 const status = computed(() => groupStatus(services, offline.value));
@@ -43,6 +61,16 @@ const memory = computed(() =>
 );
 const ports = computed(() =>
     portsLabel(services.flatMap((service) => service.ports)),
+);
+const anyRunning = computed(() =>
+    services.some((service) => service.status === 'running'),
+);
+const allRunning = computed(() =>
+    services.every((service) => service.status === 'running'),
+);
+const actionable = computed(
+    () =>
+        canManage && kind === 'stack' && !offline.value && services.length > 0,
 );
 </script>
 
@@ -151,6 +179,61 @@ const ports = computed(() =>
             >
             <span v-else class="text-fg-faint">–</span>
         </DashTd>
-        <DashTd :height="47.5" class="border-r-0!" />
+        <DashTd :height="47.5" class="border-r-0!">
+            <span v-if="actionable" class="flex w-full justify-end">
+                <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
+                        <button
+                            type="button"
+                            class="flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring) data-[state=open]:bg-surface-hover"
+                            :aria-label="$t('Actions for :name', { name })"
+                            @click.stop
+                            @keydown.enter.stop
+                            @keydown.space.stop
+                        >
+                            <Ellipsis class="size-4" />
+                        </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                        class="ds-modal min-w-44 font-ui"
+                        align="end"
+                        @click.stop
+                    >
+                        <DropdownMenuItem
+                            v-if="!allRunning"
+                            @select="emit('action', 'start')"
+                        >
+                            <Play class="size-4" :stroke-width="1.75" />
+                            {{ $t('Start all') + ' ' }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            v-if="anyRunning"
+                            @select="emit('action', 'restart')"
+                        >
+                            <RotateCw class="size-4" :stroke-width="1.75" />
+                            {{ $t('Restart all') + ' ' }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            v-if="anyRunning"
+                            @select="emit('action', 'stop')"
+                        >
+                            <Square class="size-4" :stroke-width="1.75" />
+                            {{ $t('Stop all') + ' ' }}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            class="text-(--ds-red) focus:bg-(--ds-red)/10 focus:text-(--ds-red)"
+                            @select="emit('action', 'remove')"
+                        >
+                            <Trash2
+                                class="size-4 text-current"
+                                :stroke-width="1.75"
+                            />
+                            {{ $t('Remove stack…') + ' ' }}
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </span>
+        </DashTd>
     </DashTr>
 </template>

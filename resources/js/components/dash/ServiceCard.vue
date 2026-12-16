@@ -35,7 +35,7 @@ defineSlots<{ logo?: () => unknown }>();
             class="flex size-8 shrink-0 items-center justify-center overflow-clip rounded-[6px]"
             :class="
                 selected
-                    ? 'bg-[rgb(51_97_255/0.28)] shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_1.5px_rgb(0_0_0/0.5)]'
+                    ? 'bg-white shadow-[0_1px_1.5px_rgb(0_0_0/0.5)] dark:bg-[rgb(51_97_255/0.28)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_1.5px_rgb(0_0_0/0.5)]'
                     : 'bg-[#f2f2f2] dark:bg-[#2d2d2d] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_1px_1.5px_rgb(0_0_0/0.5)] dark:group-hover/card:bg-[#333333]'
             "
         >

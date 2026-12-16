@@ -31,10 +31,11 @@ import type {
     StatusFilter,
     WorkspaceService,
 } from '@/components/machines/serviceFilters';
-import { passes } from '@/components/machines/serviceFormat';
+import { isManaged, passes } from '@/components/machines/serviceFormat';
 import type { ServiceGroup } from '@/components/machines/ServicesTable.vue';
 import ServiceListBuildingRow from '@/components/services/ServiceListBuildingRow.vue';
 import ServiceListGroupRow from '@/components/services/ServiceListGroupRow.vue';
+import type { StackAction } from '@/components/services/ServiceListGroupRow.vue';
 import ServiceListRow from '@/components/services/ServiceListRow.vue';
 import { displayName, imageLabel } from '@/components/services/serviceList';
 import type { AdoptJob, ListMachine } from '@/components/services/serviceList';
@@ -55,8 +56,10 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
 import ConnectMachineButton from '@/components/workspace/ConnectMachineButton.vue';
 import type { ServiceTemplate } from '@/components/workspace/DeployServiceDialog.vue';
+import TickBox from '@/components/workspace/TickBox.vue';
 import { usePagination } from '@/composables/usePagination';
 import { useWhenVisible } from '@/composables/useWhenVisible';
 import { describe, errorMessage, jobReason } from '@/lib/errors';
@@ -493,6 +496,163 @@ function setHidden(service: WorkspaceService, hidden: boolean): void {
         },
     );
 }
+
+/* A Compose stack's menu: start, stop or restart all of it, or remove it. */
+async function postAction(
+    service: WorkspaceService,
+    body: Record<string, unknown>,
+): Promise<{ ok: boolean; status: number; body: unknown }> {
+    const response = await fetch(
+        onWorkspace(
+            machinesRoutes.services.action({
+                workspace: props.workspace.slug,
+                machine: service.machine.id,
+                service: service.key,
+            }),
+        ).url,
+        {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN':
+                    document.querySelector<HTMLMetaElement>(
+                        'meta[name="csrf-token"]',
+                    )?.content ?? '',
+            },
+            body: JSON.stringify(body),
+        },
+    );
+
+    return {
+        ok: response.ok,
+        status: response.status,
+        body: await response.json().catch(() => ({})),
+    };
+}
+
+function stackServices(row: GroupEntry): WorkspaceService[] {
+    const project = row.services[0]?.details?.compose_project;
+    if (!project) return row.services;
+
+    return props.services.filter(
+        (s) =>
+            s.machine.id === row.machineId &&
+            s.details?.compose_project === project,
+    );
+}
+
+const stackBusy = ref<string | null>(null);
+const removingStack = ref<GroupEntry | null>(null);
+const stackConfirm = ref('');
+const stackData = ref(false);
+const stackDataSure = ref(false);
+const stackError = ref<string | null>(null);
+const stackRemoveBusy = ref(false);
+const removeStackOpen = computed({
+    get: () => removingStack.value !== null,
+    set: (open: boolean) => {
+        if (!open) removingStack.value = null;
+    },
+});
+const stackAdopted = computed(
+    () =>
+        removingStack.value !== null &&
+        stackServices(removingStack.value).some((s) => s.origin !== 'created'),
+);
+
+async function stackAction(
+    row: GroupEntry,
+    action: StackAction,
+): Promise<void> {
+    if (action === 'remove') {
+        removingStack.value = row;
+        stackConfirm.value = '';
+        stackData.value = false;
+        stackDataSure.value = false;
+        stackError.value = null;
+
+        return;
+    }
+    if (stackBusy.value !== null) return;
+    const managed = stackServices(row).filter(isManaged);
+    if (!managed.length) {
+        toast.error(
+            trans('Adopt these services first so ServerOS can control them.'),
+        );
+
+        return;
+    }
+
+    stackBusy.value = row.id;
+    const results = await Promise.all(
+        managed.map((service) => postAction(service, { action })),
+    );
+    stackBusy.value = null;
+
+    const failed = results.find((result) => !result.ok);
+    if (failed) toast.error(describe(failed.status, failed.body));
+    if (results.some((result) => result.ok)) {
+        const verbs = {
+            start: 'Starting :name…',
+            stop: 'Stopping :name…',
+            restart: 'Restarting :name…',
+        };
+        toast.success(trans(verbs[action], { name: row.name }));
+        refresh();
+    }
+}
+
+async function removeStack(): Promise<void> {
+    const row = removingStack.value;
+    if (!row || stackRemoveBusy.value) return;
+    if (stackConfirm.value.trim() !== row.name) {
+        stackError.value = trans('Type the stack’s name to confirm.');
+
+        return;
+    }
+
+    const services = stackServices(row);
+    const created = services.filter((s) => s.origin === 'created');
+    // Removing one container ServerOS made takes its whole Compose project.
+    const targets = [
+        ...created.slice(0, 1),
+        ...services.filter((s) => s.origin !== 'created'),
+    ];
+
+    stackRemoveBusy.value = true;
+    stackError.value = null;
+    const results = await Promise.all(
+        targets.map((service) =>
+            postAction(service, {
+                action: 'remove',
+                confirm: service.name,
+                delete_data: stackData.value,
+                delete_adopted_volumes:
+                    service.origin !== 'created' &&
+                    stackData.value &&
+                    stackDataSure.value,
+            }),
+        ),
+    );
+    stackRemoveBusy.value = false;
+
+    const failed = results.find((result) => !result.ok);
+    if (failed && !results.some((result) => result.ok)) {
+        stackError.value = describe(failed.status, failed.body);
+
+        return;
+    }
+    if (failed) toast.error(describe(failed.status, failed.body));
+    removingStack.value = null;
+    toast.success(trans('Removing :name.', { name: row.name }));
+    refresh();
+}
+
+watch(stackData, (on) => {
+    if (!on) stackDataSure.value = false;
+});
 
 type PendingAdopt = { jobId: string; toast: string | number; name: string };
 const pendingAdopts = ref<Record<string, PendingAdopt>>({});
@@ -1005,7 +1165,9 @@ onBeforeUnmount(() => {
                         :services="row.services"
                         :machine="machineById.get(row.machineId)"
                         :open="isOpen(row.id)"
+                        :can-manage="canManage"
                         @toggle="toggle(row.id)"
+                        @action="stackAction(row, $event)"
                     />
                     <template v-if="isOpen(row.id)">
                         <ServiceListRow
@@ -1106,6 +1268,95 @@ onBeforeUnmount(() => {
                     }}
                 </li>
             </ul>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="removeStackOpen">
+        <DialogContent
+            v-if="removingStack"
+            class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
+        >
+            <DialogHeader>
+                <DialogTitle>{{
+                    $t('Remove :name?', { name: removingStack.name })
+                }}</DialogTitle>
+                <DialogDescription>
+                    {{
+                        stackAdopted
+                            ? $t(
+                                  'Each of its :count containers stops and is deleted. Volumes are kept unless you choose otherwise, and folders they use on the machine are never touched.',
+                                  {
+                                      count: String(
+                                          stackServices(removingStack).length,
+                                      ),
+                                  },
+                              )
+                            : $t(
+                                  'The whole Compose stack stops and its containers are deleted. Data in volumes is kept unless you choose otherwise.',
+                              )
+                    }}
+                </DialogDescription>
+            </DialogHeader>
+            <form class="flex flex-col gap-4" @submit.prevent="removeStack">
+                <div class="grid gap-2">
+                    <label for="remove-stack-confirm" class="text-[13px]/5">
+                        {{ $t('Type') }}
+                        <span class="font-ui-mono text-fg-primary">{{
+                            removingStack.name
+                        }}</span>
+                        {{ $t('to confirm.') }}
+                    </label>
+                    <Input
+                        id="remove-stack-confirm"
+                        v-model="stackConfirm"
+                        autocomplete="off"
+                        spellcheck="false"
+                        class="font-ui-mono"
+                    />
+                </div>
+                <label
+                    class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-fg-secondary select-none"
+                >
+                    <TickBox v-model="stackData" class="mt-0.5" />
+                    <span>{{
+                        $t(
+                            'Also delete its data (volumes). This can’t be undone.',
+                        )
+                    }}</span>
+                </label>
+                <label
+                    v-if="stackData && stackAdopted"
+                    class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-fg-secondary select-none"
+                >
+                    <TickBox v-model="stackDataSure" class="mt-0.5" />
+                    <span>{{
+                        $t(
+                            'ServerOS didn’t create these. Delete their Docker volumes anyway.',
+                        )
+                    }}</span>
+                </label>
+                <p v-if="stackError" class="text-[13px]/5 text-status-down">
+                    {{ stackError }}
+                </p>
+                <div class="flex justify-end gap-2">
+                    <DashButton
+                        :label="$t('Cancel')"
+                        @click="removingStack = null"
+                    />
+                    <DashButton
+                        type="submit"
+                        variant="danger"
+                        :label="
+                            stackRemoveBusy ? $t('Removing…') : $t('Remove')
+                        "
+                        :disabled="
+                            stackRemoveBusy ||
+                            stackConfirm.trim() !== removingStack.name ||
+                            (stackData && stackAdopted && !stackDataSure)
+                        "
+                    />
+                </div>
+            </form>
         </DialogContent>
     </Dialog>
 
