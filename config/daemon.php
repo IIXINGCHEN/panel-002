@@ -5,6 +5,7 @@ return [
     'ca_cert' => env('DAEMON_CA_CERT', storage_path('app/private/daemon-ca.crt')),
     'ca_key' => env('DAEMON_CA_KEY', storage_path('app/private/daemon-ca.key')),
     'gateway_host' => env('DAEMON_GATEWAY_HOST', parse_url((string) env('APP_URL', ''), PHP_URL_HOST)),
+    'gateway_probe_host' => env('DAEMON_GATEWAY_PROBE_HOST'),
     'gateway_secret' => env('DAEMON_GATEWAY_SECRET'),
     'gateway_internal_url' => env('DAEMON_GATEWAY_INTERNAL_URL'),
     'commands_enabled' => (bool) env('DAEMON_COMMANDS_ENABLED', false),

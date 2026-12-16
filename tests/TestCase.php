@@ -5,6 +5,7 @@ namespace Tests;
 use App\Support\Audit\AuditCoverage;
 use App\Support\Auth\MailExchangers;
 use App\Support\Auth\TxtRecords;
+use App\Support\Health\TlsCertificates;
 use App\Support\Logs\LogStore;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -24,6 +25,14 @@ abstract class TestCase extends BaseTestCase
         $install = sys_get_temp_dir().'/serveros-install-'.getmypid().'-'.bin2hex(random_bytes(6));
         config(['serveros.install.path' => $install]);
         $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($install));
+
+        $this->app->instance(TlsCertificates::class, new class extends TlsCertificates
+        {
+            public function fetch(string $host, int $port, ?string $connectHost = null): ?array
+            {
+                return null;
+            }
+        });
 
         $this->app->instance(MailExchangers::class, new class extends MailExchangers
         {

@@ -21,6 +21,8 @@ x-panel: &panel
     env_file:
         - path: .env
           required: false
+    extra_hosts:
+        - 'host.docker.internal:host-gateway'
     environment: &panel-env
         SERVEROS_EDITION: self-hosted
         SERVEROS_DOMAIN: ${SERVEROS_DOMAIN:?Set SERVEROS_DOMAIN in .env}
@@ -54,6 +56,7 @@ x-panel: &panel
         # Behind a Cloudflare Tunnel machines can't connect on the panel's
         # name, so the gateway gets its own, pointing straight here.
         SERVEROS_GATEWAY_HOST: ${SERVEROS_GATEWAY_HOST:-}
+        DAEMON_GATEWAY_PROBE_HOST: ${DAEMON_GATEWAY_PROBE_HOST-host.docker.internal}
         DAEMON_GATEWAY_HOST: ${SERVEROS_GATEWAY_HOST:-${SERVEROS_DOMAIN}}:${GATEWAY_PORT:-8443}
         SERVEROS_TUNNEL: ${SERVEROS_TUNNEL:-}
         DAEMON_GATEWAY_INTERNAL_URL: http://gateway:8090

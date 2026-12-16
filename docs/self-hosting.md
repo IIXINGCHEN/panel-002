@@ -383,11 +383,11 @@ SERVEROS_TELEMETRY=false
 
 On a plain server, add the same line to the panel's `.env` (and run `php artisan config:cache` again if you cache the config). With it off, nothing is sent, and `install:ping` won't send it either. If you activate a license key, serveros.com's license server still knows that key is in use, since activating and the daily license check-in go there too.
 
-Three other requests aren't part of the ping, and `SERVEROS_TELEMETRY=false` doesn't stop them, since updates depend on them. None sends anything about your install:
+Other requests aren't part of the ping, and `SERVEROS_TELEMETRY=false` doesn't stop them, since updates depend on them. None sends anything about your install:
 
 - Every hour the panel asks `https://api.github.com/repos/serveroshq/panel/releases` for recent ServerOS releases, so Settings › General can say when there's one to update to. `SERVEROS_UPDATE_FEED_URL` points it somewhere else; set it empty to stop it.
 - Every hour the panel connects to its own address over HTTPS to read when its certificate expires, for Settings › General. With fewer than 14 days left it adds a warning to Activity once a day. Behind a Cloudflare Tunnel it skips this, since Cloudflare serves the certificate.
-
+- When machine enrollment is enabled, the panel also checks the gateway every hour, even behind a tunnel. Activity warns once a day if the gateway is unreachable, its certificate covers another name or it has fewer than 14 days left. Compose connects to `host.docker.internal` by default. For a remote gateway, set `DAEMON_GATEWAY_PROBE_HOST=` in `.env` to use the advertised host, or set it to a different address. The panel always checks the certificate against the advertised name.
 - Every hour the panel asks `https://serveros.com/api/daemon/releases/latest` for the newest daemon release, so it can offer your machines updates. It's a plain GET with the channel and CPU type in the query. `DAEMON_RELEASE_FEED_URL` points it somewhere else; set it empty to stop it. Releases already copied stay until removed (see [Connecting machines](#connecting-machines)).
 - Your machines download the daemon from `https://releases.serveros.com` when they connect and when they update. `DAEMON_RELEASES_URL` changes where from (see [Connecting machines](#connecting-machines) for the hosts a machine will update from).
 

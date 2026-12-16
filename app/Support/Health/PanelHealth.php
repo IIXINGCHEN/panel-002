@@ -10,6 +10,10 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
+/**
+ * @phpstan-type Certificate array{status: 'ok'|'expiring'|'expired'|'local'|'cloudflare'|'plain'|'unreachable', host: string, expiresAt: string|null, daysLeft: int|null, issuer: string|null, checkedAt: string}
+ * @phpstan-type Gateway array{status: 'ok'|'expiring'|'expired'|'local'|'unreachable'|'mismatch', host: string, expiresAt: string|null, daysLeft: int|null, issuer: string|null, checkedAt: string}
+ */
 final class PanelHealth
 {
     public const CERTIFICATE = 'panel-health:certificate';
@@ -19,7 +23,7 @@ final class PanelHealth
     public const WARN_DAYS = 14;
 
     /**
-     * @return array{status: 'ok'|'expiring'|'expired'|'local'|'cloudflare'|'plain'|'unreachable', host: string, expiresAt: string|null, daysLeft: int|null, issuer: string|null, checkedAt: string}
+     * @return Certificate
      */
     public static function certificate(bool $fresh = false): array
     {
@@ -27,8 +31,27 @@ final class PanelHealth
             Cache::forget(self::CERTIFICATE);
         }
 
-        /** @var array{status: 'ok'|'expiring'|'expired'|'local'|'cloudflare'|'plain'|'unreachable', host: string, expiresAt: string|null, daysLeft: int|null, issuer: string|null, checkedAt: string} */
-        return Cache::remember(self::CERTIFICATE, now()->addHour(), self::checkCertificate(...));
+        /** @var Certificate */
+        return Cache::remember(self::CERTIFICATE, now()->addHour(), fn () => self::checkCertificate((string) config('app.url')));
+    }
+
+    /** @return ($fresh is true ? Gateway|null : Gateway|array{status: 'pending'}|null) */
+    public static function gateway(bool $fresh = false): ?array
+    {
+        if (! config('daemon.install_ready')) {
+            return null;
+        }
+        $address = config('daemon.gateway_host') ?: parse_url((string) config('app.url'), PHP_URL_HOST);
+        $key = 'panel-health:gateway:'.sha1($address.'|'.config('daemon.gateway_probe_host'));
+        if (! $fresh) {
+            return Cache::get($key, ['status' => 'pending']);
+        }
+
+        $result = self::checkCertificate('tls://'.$address, gateway: true);
+        // Keep the last result available while the next hourly check runs.
+        Cache::put($key, $result, now()->addHours(2));
+
+        return $result;
     }
 
     /** @return array{status: 'connected'|'down'|'unknown', connections: int|null, checkedAt: string}|null */
@@ -54,7 +77,7 @@ final class PanelHealth
             self::warnAdmins('panel.scheduler_stopped');
         }
 
-        return ['certificate' => self::certificate(), 'tunnel' => self::tunnel(), ...$host];
+        return ['certificate' => self::certificate(), 'gateway' => self::gateway(), 'tunnel' => self::tunnel(), ...$host];
     }
 
     /** @return array{disk: array{percent: int|null, low: bool}, scheduler: array{ok: bool, last_run: string|null}|null, worker: array{ok: bool, last_run: string|null}|null} */
@@ -90,32 +113,36 @@ final class PanelHealth
         return config('serveros.tunnel') === 'cloudflare';
     }
 
-    /** @return array{status: 'ok'|'expiring'|'expired'|'local'|'cloudflare'|'plain'|'unreachable', host: string, expiresAt: string|null, daysLeft: int|null, issuer: string|null, checkedAt: string} */
-    private static function checkCertificate(): array
+    /** @return ($gateway is true ? Gateway : Certificate) */
+    private static function checkCertificate(string $url, bool $gateway = false): array
     {
-        $url = (string) config('app.url');
         $host = (string) parse_url($url, PHP_URL_HOST);
-        $result = ['host' => $host, 'expiresAt' => null, 'daysLeft' => null, 'issuer' => null, 'checkedAt' => now()->toIso8601String()];
+        $port = (int) (parse_url($url, PHP_URL_PORT) ?? 443);
+        $result = ['host' => $gateway ? "{$host}:{$port}" : $host, 'expiresAt' => null, 'daysLeft' => null, 'issuer' => null, 'checkedAt' => now()->toIso8601String()];
 
         // Behind a tunnel Cloudflare serves HTTPS and renews it; the panel
         // only has its own local certificate for the tunnel's side.
-        if (self::behindTunnel()) {
+        if (! $gateway && self::behindTunnel()) {
             return ['status' => 'cloudflare', ...$result];
         }
-        if (parse_url($url, PHP_URL_SCHEME) !== 'https' || $host === '') {
+        if (! $gateway && (parse_url($url, PHP_URL_SCHEME) !== 'https' || $host === '')) {
             return ['status' => 'plain', ...$result];
         }
 
-        $cert = app(TlsCertificates::class)->fetch($host, (int) (parse_url($url, PHP_URL_PORT) ?? 443));
+        // Compose aliases the panel name to the web container. Reach the
+        // published gateway port on the Docker host, keeping the name for SNI.
+        $connectHost = $gateway ? (config('daemon.gateway_probe_host') ?: null) : null;
+        $cert = $host === '' ? null : app(TlsCertificates::class)->fetch($host, $port, $connectHost);
         if ($cert === null) {
             return ['status' => 'unreachable', ...$result];
         }
 
         $seconds = $cert['expiresAt'] - now()->getTimestamp();
         $status = match (true) {
+            $gateway && ! $cert['matchesHost'] => 'mismatch',
             // Caddy's own authority (local installs) issues certificates for
             // hours at a time and renews them itself.
-            str_contains((string) $cert['issuer'], 'Caddy Local Authority') => 'local',
+            (! $gateway || $seconds > 0) && str_contains((string) $cert['issuer'], 'Caddy Local Authority') => 'local',
             $seconds <= 0 => 'expired',
             $seconds < self::WARN_DAYS * 86400 => 'expiring',
             default => 'ok',

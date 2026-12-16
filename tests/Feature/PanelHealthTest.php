@@ -26,7 +26,7 @@ const TUNNEL_READY = 'http://cloudflared:20241/ready';
 
 beforeEach(function () {
     $this->freezeTime();
-    config(['serveros.edition' => 'self-hosted', 'app.url' => 'https://panel.example.com', 'serveros.tunnel' => null]);
+    config(['serveros.edition' => 'self-hosted', 'app.url' => 'https://panel.example.com', 'daemon.install_ready' => true, 'daemon.gateway_host' => 'panel.example.com:8443', 'daemon.gateway_probe_host' => null, 'serveros.tunnel' => null]);
     app()->forgetInstance(Entitlements::class);
     app()->singleton(Entitlements::class, fn () => new SelfHostedEntitlements);
     DB::table('install_identity')->where('id', 1)->update(['set_up_at' => now()]);
@@ -56,14 +56,25 @@ function fakeCertificate(?DateTimeInterface $expires, ?string $issuer = null): o
 
         public ?array $answer = null;
 
-        public function fetch(string $host, int $port): ?array
+        public ?array $gateway = null;
+
+        public ?string $connectHost = null;
+
+        public function fetch(string $host, int $port, ?string $connectHost = null): ?array
         {
             $this->asked[] = [$host, $port];
+
+            $this->connectHost = $connectHost;
+
+            if ($host !== 'panel.example.com' || $port !== 443) {
+                return $this->gateway === null ? null : $this->gateway + ['matchesHost' => true];
+            }
 
             return $this->answer;
         }
     };
     $fake->answer = $expires === null ? null : ['expiresAt' => $expires->getTimestamp(), 'issuer' => $issuer];
+    $fake->gateway = $fake->answer;
     app()->instance(TlsCertificates::class, $fake);
 
     return $fake;
@@ -82,6 +93,7 @@ test('only the install’s admins see the panel’s health', function () {
     $this->actingAs($member)->get(healthUrl($workspace))
         ->assertInertia(fn (Assert $page) => $page->where('panelHealth', null));
     expect($this->certs->asked)->toBe([]);
+    $this->artisan('panel:check-health')->assertSuccessful();
 
     $this->actingAs($workspace->owner)->get(healthUrl($workspace))
         ->assertInertia(fn (Assert $page) => $page
@@ -93,8 +105,12 @@ test('only the install’s admins see the panel’s health', function () {
             ->where('panelHealth.disk.low', false)
             ->where('panelHealth.scheduler.ok', true)
             ->where('panelHealth.worker', null)
+            ->where('panelHealth.gateway.host', 'panel.example.com:8443')
+            ->where('panelHealth.gateway.status', 'ok')
+            ->where('panelHealth.gateway.daysLeft', 60)
+            ->where('panelHealth.gateway.issuer', 'Let’s Encrypt')
             ->where('panelHealth.tunnel', null));
-    expect($this->certs->asked)->toBe([['panel.example.com', 443]]);
+    expect($this->certs->asked)->toBe([['panel.example.com', 443], ['panel.example.com', 8443]]);
 
     config(['serveros.edition' => 'cloud']);
     $this->actingAs($workspace->owner)->get(healthUrl($workspace))
@@ -165,16 +181,19 @@ test('a panel on plain http has no certificate to read', function () {
 });
 
 test('behind a Cloudflare Tunnel, Cloudflare does HTTPS and cloudflared says whether it’s connected', function () {
-    config(['serveros.tunnel' => 'cloudflare']);
+    config(['serveros.tunnel' => 'cloudflare', 'daemon.gateway_host' => 'gateway.example.com:9443']);
     $workspace = Workspace::factory()->create();
     Http::fake([TUNNEL_READY => Http::response(['status' => 200, 'readyConnections' => 4, 'connectorId' => 'a54c7280'])]);
 
+    $this->artisan('panel:check-health')->assertSuccessful();
     $this->actingAs($workspace->owner)->get(healthUrl($workspace))
         ->assertInertia(fn (Assert $page) => $page
             ->where('panelHealth.certificate.status', 'cloudflare')
+            ->where('panelHealth.gateway.status', 'ok')
+            ->where('panelHealth.gateway.host', 'gateway.example.com:9443')
             ->where('panelHealth.tunnel.status', 'connected')
             ->where('panelHealth.tunnel.connections', 4));
-    expect($this->certs->asked)->toBe([]);
+    expect($this->certs->asked)->toBe([['gateway.example.com', 9443]]);
     Http::assertSentCount(1);
 });
 
@@ -475,3 +494,144 @@ test('hosted installs skip panel warnings even on a manual run', function () {
 test('the old scheduler heartbeat key still names the scheduler’s heartbeat, for code outside this repo', function () {
     expect(SchedulerHeartbeat::KEY)->toBe(Heartbeat::Scheduler->value);
 });
+
+test('the gateway uses the advertised name for TLS and the configured probe address for the connection', function (string $address, int $port, ?string $override) {
+    config(['daemon.gateway_host' => $address, 'daemon.gateway_probe_host' => $override]);
+
+    $this->artisan('panel:check-health')->assertSuccessful();
+
+    expect(PanelHealth::gateway()['host'])->toBe("gateway.example.com:{$port}")
+        ->and($this->certs->asked)->toBe([['panel.example.com', 443], ['gateway.example.com', $port]])
+        ->and($this->certs->connectHost)->toBe($override);
+})->with([
+    ['gateway.example.com', 443, null],
+    ['gateway.example.com:8443', 8443, null],
+    ['gateway.example.com:18443', 18443, 'host.docker.internal'],
+]);
+
+test('disabled enrollment skips gateway checks and hides even a cached outage', function () {
+    $workspace = Workspace::factory()->create();
+    $this->certs->gateway = null;
+    expect(PanelHealth::gateway(fresh: true)['status'])->toBe('unreachable');
+    $this->certs->asked = [];
+    config(['daemon.install_ready' => false]);
+
+    $this->artisan('panel:check-health')->doesntExpectOutputToContain('Gateway')->assertSuccessful();
+    $this->actingAs($workspace->owner)->get(healthUrl($workspace))
+        ->assertInertia(fn (Assert $page) => $page->where('panelHealth.gateway', null));
+
+    expect($this->certs->asked)->toBe([['panel.example.com', 443]])
+        ->and(Activity::query()->where('action', 'panel.gateway_unreachable')->exists())->toBeFalse();
+});
+
+test('settings waits for the scheduled gateway check without opening a connection', function () {
+    config(['app.url' => 'http://panel.example.com']);
+    $workspace = Workspace::factory()->create();
+    $this->actingAs($workspace->owner)->get(healthUrl($workspace))
+        ->assertInertia(fn (Assert $page) => $page->where('panelHealth.gateway.status', 'pending'));
+    expect($this->certs->asked)->toBe([]);
+
+    $this->artisan('panel:check-health')->assertSuccessful();
+    $this->get(healthUrl($workspace))
+        ->assertInertia(fn (Assert $page) => $page->where('panelHealth.gateway.status', 'ok'));
+    expect($this->certs->asked)->toBe([['panel.example.com', 8443]]);
+});
+
+test('an expired local certificate warns for the gateway only', function () {
+    Workspace::factory()->create();
+    $this->certs->answer = $this->certs->gateway = ['expiresAt' => now()->subMinute()->getTimestamp(), 'issuer' => 'Caddy Local Authority'];
+
+    $this->artisan('panel:check-health')->assertFailed();
+
+    expect(PanelHealth::certificate()['status'])->toBe('local')
+        ->and(PanelHealth::gateway()['status'])->toBe('expired')
+        ->and(Activity::query()->sole()->action)->toBe('panel.gateway_certificate_expiring');
+});
+
+test('the gateway is checked even when the panel uses plain HTTP', function () {
+    config(['app.url' => 'http://panel.example.com', 'daemon.gateway_host' => 'panel.example.com:8443']);
+    $this->certs->gateway = ['expiresAt' => now()->addHours(8)->getTimestamp(), 'issuer' => 'Caddy Local Authority'];
+
+    $this->artisan('panel:check-health')->assertSuccessful();
+    expect(PanelHealth::gateway()['status'])->toBe('local')
+        ->and($this->certs->asked)->toBe([['panel.example.com', 8443]]);
+});
+
+test('gateway problems warn only install admins once a day and fail the check', function (?int $days, string $status, string $sentence) {
+    $workspace = Workspace::factory()->create();
+    Workspace::factory()->create();
+    $this->artisan('panel:check-health')->assertSuccessful();
+    expect(PanelHealth::gateway()['status'])->toBe('ok');
+    $this->certs->gateway = $days === null ? null : ['expiresAt' => now()->addDays($days)->getTimestamp(), 'issuer' => 'ServerOS', 'matchesHost' => $status !== 'mismatch'];
+    $this->certs->answer['matchesHost'] = false;
+
+    $this->artisan('panel:check-health')->expectsOutputToContain("Gateway panel.example.com:8443: {$status}")->assertFailed();
+    $this->artisan('panel:check-health')->assertFailed();
+
+    $warnings = Activity::query()->whereIn('action', ['panel.gateway_unreachable', 'panel.gateway_certificate_expiring', 'panel.gateway_certificate_mismatch']);
+    $warning = $warnings->sole();
+    expect($warning->workspace_id)->toBe($workspace->id)
+        ->and(ActivityLine::sentence($warning))->toBe('panel.example.com:8443 '.$sentence)
+        ->and(PanelHealth::gateway()['daysLeft'])->toBe($days === null ? null : max(0, $days))
+        ->and(PanelHealth::gateway()['status'])->toBe($status)
+        ->and(PanelHealth::certificate()['status'])->toBe('ok');
+
+    $admin = Workspace::factory()->create(['owner_id' => User::factory()->create(['is_admin' => true])]);
+    $this->artisan('panel:check-health')->assertFailed();
+    expect($warnings->pluck('workspace_id')->all())->toEqualCanonicalizing([$workspace->id, $admin->id]);
+
+    $this->travel(25)->hours();
+    $this->artisan('panel:check-health')->assertFailed();
+    expect($warnings->count())->toBe(4);
+})->with([
+    [60, 'mismatch', 'answers with a certificate for another name'],
+    [9, 'expiring', 'has a gateway certificate that expires in 9 days'],
+    [-1, 'expired', 'has an expired gateway certificate'],
+    [null, 'unreachable', 'is unreachable from the panel'],
+]);
+
+test('a panel warning does not hide a gateway outage on the same host', function () {
+    Workspace::factory()->create();
+    $this->certs->answer = ['expiresAt' => now()->addDay()->getTimestamp(), 'issuer' => 'Let’s Encrypt'];
+    $this->certs->gateway = null;
+
+    $this->artisan('panel:check-health')->assertFailed();
+    expect(Activity::query()->pluck('action')->all())->toContain('panel.certificate_expiring', 'panel.gateway_unreachable');
+});
+
+test('gateway results belong to the configured target', function (string $setting, string $value) {
+    PanelHealth::gateway(fresh: true);
+    expect(PanelHealth::gateway()['status'])->toBe('ok');
+
+    config([$setting => $value]);
+    expect(PanelHealth::gateway())->toBe(['status' => 'pending']);
+})->with([
+    ['daemon.gateway_host', 'other.example.com:8443'],
+    ['daemon.gateway_host', 'panel.example.com:9443'],
+    ['daemon.gateway_probe_host', 'host.docker.internal'],
+]);
+
+test('gateway names match the leaf certificate', function (string $host, string $cn, ?string $san, bool $matches) {
+    $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    $csr = openssl_csr_new(['commonName' => $cn], $key);
+    $config = tempnam(sys_get_temp_dir(), 'gateway');
+    try {
+        file_put_contents($config, "[server]\nbasicConstraints=CA:FALSE\n".($san ? "subjectAltName={$san}\n" : ''));
+        $leaf = openssl_csr_sign($csr, null, $key, 60, ['config' => $config, 'x509_extensions' => 'server']);
+        openssl_x509_export($leaf, $pem);
+        expect(TlsCertificates::matchesHost($pem, $host))->toBe($matches);
+    } finally {
+        unlink($config);
+    }
+})->with([
+    ['gw.example.com', 'other.test', 'DNS:other.test,DNS:GW.example.com', true],
+    ['gw.example.com', 'gw.example.com', 'DNS:other.test', false],
+    ['gw.example.com', 'other.test', 'DNS:*.example.com', true],
+    ['deep.gw.example.com', 'other.test', 'DNS:*.example.com', false],
+    ['example.com', 'other.test', 'DNS:*.example.com', false],
+    ['gw.example.com', '*.example.com', null, true],
+    ['gw.example.com', 'other.test', null, false],
+    ['192.0.2.1', 'other.test', 'IP:192.0.2.1', true],
+    ['192.0.2.1', '192.0.2.1', 'DNS:192.0.2.1', false],
+    ['192.0.2.1', '192.0.2.1', null, false],
+]);

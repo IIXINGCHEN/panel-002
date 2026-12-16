@@ -7,25 +7,29 @@ import { timeAgo } from '@/lib/timeAgo';
 
 type Heartbeat = { ok: boolean; last_run: string | null };
 
+type Certificate = {
+    status:
+        | 'ok'
+        | 'expiring'
+        | 'expired'
+        | 'local'
+        | 'cloudflare'
+        | 'plain'
+        | 'mismatch'
+        | 'unreachable';
+    host: string;
+    expiresAt: string | null;
+    daysLeft: number | null;
+    issuer: string | null;
+    checkedAt: string;
+};
+
 export type PanelHealthState = {
     disk: { percent: number | null; low: boolean };
     scheduler: Heartbeat | null;
     worker: Heartbeat | null;
-    certificate: {
-        status:
-            | 'ok'
-            | 'expiring'
-            | 'expired'
-            | 'local'
-            | 'cloudflare'
-            | 'plain'
-            | 'unreachable';
-        host: string;
-        expiresAt: string | null;
-        daysLeft: number | null;
-        issuer: string | null;
-        checkedAt: string;
-    };
+    certificate: Certificate;
+    gateway: Certificate | { status: 'pending' } | null;
     tunnel: {
         status: 'connected' | 'down' | 'unknown';
         connections: number | null;
@@ -40,9 +44,8 @@ const props = defineProps<{ state: PanelHealthState }>();
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-const certificateRow = computed<Row>(() => {
-    const cert = props.state.certificate;
-    const label = trans('Certificate');
+function certificateRow(cert: Certificate, gateway = false): Row {
+    const label = gateway ? trans('Gateway') : trans('Certificate');
     const checked = trans('Checked :time.', { time: timeAgo(cert.checkedAt) });
     const expires = cert.expiresAt
         ? dateFormat.format(new Date(cert.expiresAt))
@@ -79,11 +82,22 @@ const certificateRow = computed<Row>(() => {
                 label,
                 value: trans('Expired on :date', { date: expires }),
                 detail: [
-                    trans(
-                        'Browsers and machines won’t trust the panel until it renews. Check the web container’s logs.',
-                    ),
+                    gateway
+                        ? trans(
+                              'Machines can’t connect until the gateway certificate renews.',
+                          )
+                        : trans(
+                              'Browsers and machines won’t trust the panel until it renews. Check the web container’s logs.',
+                          ),
                     checked,
                 ].join(' '),
+                tone: 'bad',
+            };
+        case 'mismatch':
+            return {
+                label,
+                value: trans('Answers with a certificate for another name'),
+                detail: checked,
                 tone: 'bad',
             };
         case 'local':
@@ -114,17 +128,17 @@ const certificateRow = computed<Row>(() => {
         default:
             return {
                 label,
-                value: trans('Unknown'),
+                value: gateway ? trans('Unreachable') : trans('Unknown'),
                 detail: [
                     trans('Couldn’t read the certificate for :host.', {
                         host: cert.host,
                     }),
                     checked,
                 ].join(' '),
-                tone: 'muted',
+                tone: gateway ? 'bad' : 'muted',
             };
     }
-});
+}
 
 const tunnelRow = computed<Row | null>(() => {
     const tunnel = props.state.tunnel;
@@ -189,8 +203,25 @@ function heartbeatRow(label: string, beat: Heartbeat): Row {
 
 const rows = computed<Row[]>(() => {
     const { disk, scheduler, worker } = props.state;
-    const result = [certificateRow.value];
-    if (tunnelRow.value) result.push(tunnelRow.value);
+    const result = [certificateRow(props.state.certificate)];
+    const gateway = props.state.gateway;
+    if (gateway?.status === 'pending') {
+        result.push({
+            label: trans('Gateway'),
+            value: trans('Not checked yet'),
+            detail: '',
+            tone: 'muted',
+        });
+    } else if (gateway) {
+        const row = certificateRow(gateway, true);
+        if (gateway.status !== 'unreachable') {
+            row.detail = [gateway.host, row.detail].join(' · ');
+        }
+        result.push(row);
+    }
+    if (tunnelRow.value) {
+        result.push(tunnelRow.value);
+    }
     result.push({
         label: trans('Disk'),
         value:
@@ -224,7 +255,7 @@ const dotClass: Record<Tone, string> = {
                 <dt class="w-40 shrink-0 text-[13px]/5 text-(--ds-text-muted)">
                     {{ row.label }}
                 </dt>
-                <dd class="flex max-w-xl flex-col gap-1">
+                <dd class="flex max-w-xl min-w-0 flex-col gap-1 wrap-anywhere">
                     <span
                         class="flex items-center gap-2 text-[13px]/5 font-medium"
                     >
@@ -235,7 +266,10 @@ const dotClass: Record<Tone, string> = {
                         />
                         {{ row.value }}
                     </span>
-                    <span class="text-[13px]/5 text-(--ds-text-muted)">
+                    <span
+                        v-if="row.detail"
+                        class="text-[13px]/5 text-(--ds-text-muted)"
+                    >
                         {{ row.detail }}
                     </span>
                 </dd>
