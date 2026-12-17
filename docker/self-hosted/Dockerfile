@@ -42,7 +42,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cp target/release/serveros-gateway /usr/local/bin/serveros-gateway
 
 # PHP with the extensions the panel uses.
-FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:2721ad9a89b1e34da343f584c063b397012c8c48f0d5727cad657fe2cdf8763f AS php
+FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:21ea814d9cbe65d779bc3f5275af30a5bee498e26fa0b40541189ca249cadab0 AS php
 RUN install-php-extensions bcmath exif gd intl opcache pcntl pdo_pgsql redis sockets zip \
     && apt-get update \
     && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl libcap2-bin \
