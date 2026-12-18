@@ -17,7 +17,7 @@ The first time you open a pull request, a bot asks you to sign our [Contributor 
 ## Pull requests
 
 - One change per pull request. Keep it focused and small, ideally under 500 changed lines.
-- No more than 3 open pull requests at a time, please.
+- No more than 3 open pull requests at a time, please, unless a maintainer has said you can have more.
 - Fill in the template: what changed, why, and how you tested it.
 - Add or update tests for what you change.
 - Don't mix in unrelated formatting or renames.

@@ -20,7 +20,7 @@ If AI wrote a large part of a pull request, say so in the description. It doesn'
 ## Don't flood us
 
 - No pull requests or issues opened by an agent running on its own. A person has to open and own them.
-- No more than 3 open pull requests at a time.
+- No more than 3 open pull requests at a time, unless a maintainer has said you can have more.
 - Keep changes small and focused.
 - Don't post AI-written replies in reviews, issues or discussions without reading and editing them yourself.
 
