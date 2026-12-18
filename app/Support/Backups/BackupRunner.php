@@ -9,6 +9,7 @@ use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Models\User;
 use App\Support\DaemonJobQueue;
+use App\Support\Deploys\DeployFailure;
 use App\Support\Health\JobAlerts;
 use App\Support\Machines\MachineName;
 use Illuminate\Support\Facades\DB;
@@ -252,6 +253,18 @@ class BackupRunner
         return $started;
     }
 
+    /**
+     * The daemon's message, then the dump tool's own most telling line from the end of its output, so a
+     * failure says why and not only "pg_dumpall exited 2".
+     */
+    private static function withToolLine(string $message, DaemonJob $job): string
+    {
+        $tail = is_array($job->error) && is_array($job->error['output_tail'] ?? null) ? $job->error['output_tail'] : [];
+        $line = DeployFailure::keyLine($tail);
+
+        return $line === null || str_contains($message, $line) ? $message : "{$message}: {$line}";
+    }
+
     public static function record(DaemonJob $job): void
     {
         $backup = Backup::query()->where('daemon_job_id', $job->id)->first();
@@ -275,7 +288,7 @@ class BackupRunner
             'snapshot' => is_string($job->result['snapshot'] ?? null) ? mb_substr($job->result['snapshot'], 0, 80) : $backup->snapshot,
             'bytes' => is_numeric($job->result['bytes'] ?? null) ? (int) $job->result['bytes'] : $backup->bytes,
             'location' => is_string($job->result['location'] ?? null) ? substr($job->result['location'], 0, 1000) : $backup->location,
-            'error' => $state === 'failed' ? substr($error ?: 'The backup failed.', 0, 1000) : null,
+            'error' => $state === 'failed' ? substr(self::withToolLine($error ?: 'The backup failed.', $job), 0, 1000) : null,
             'failed_after_snapshot' => $state === 'failed' && self::failedAfterSnapshot($job),
             'finished_at' => in_array($state, ['succeeded', 'failed', 'skipped'], true) ? now() : null,
         ])->save();

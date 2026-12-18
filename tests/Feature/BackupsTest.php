@@ -337,6 +337,24 @@ test('a container with nothing outside it is skipped, not failed', function () {
         ->and($machine->fresh()->last_backup_at)->toBeNull();
 });
 
+test('a failed backup says why in the tool’s own words, not only its exit code', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $machine->forceFill(['backup_destination_id' => s3Destination($workspace)->id])->save();
+    $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")->assertAccepted();
+
+    $backup = Backup::query()->sole();
+    ingestJob($machine, DaemonJob::query()->findOrFail($backup->daemon_job_id), [
+        'state' => 'failed',
+        'error' => ['phase' => 'dump', 'message' => 'pg_dumpall exited 1', 'output_tail' => [
+            'pg_dumpall: warning: something minor',
+            'pg_dumpall: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "root" does not exist',
+        ]],
+    ]);
+
+    expect($backup->fresh())->state->toBe('failed')
+        ->error->toBe('pg_dumpall exited 1: pg_dumpall: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "root" does not exist');
+});
+
 test('services the daemon says have nothing to copy aren’t backed up', function () {
     config()->set('daemon.commands_enabled', true);
     config()->set('daemon.gateway_internal_url', 'http://127.0.0.1:8090');
