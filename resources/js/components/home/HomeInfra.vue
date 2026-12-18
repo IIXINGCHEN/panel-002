@@ -3,6 +3,8 @@ import { Link, router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
+import DashTray from '@/components/dash/DashTray.vue';
+import FilledIcon from '@/components/icons/FilledIcon.vue';
 import IconTip from '@/components/workspace/IconTip.vue';
 import { timeAgo } from '@/lib/timeAgo';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -80,27 +82,22 @@ const grid =
 </script>
 
 <template>
-    <section
-        class="flex min-w-0 flex-col gap-3"
-        :aria-label="$t('Infrastructure')"
-    >
-        <div class="flex items-baseline justify-between gap-3">
-            <h2
-                class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-            >
-                {{ $t('Infrastructure') }}
-            </h2>
+    <DashTray icon="machines-fill" :title="$t('Infrastructure')">
+        <template #actions>
             <Link
                 :href="allMachines"
-                class="text-[12.5px]/4 text-fg-tertiary transition-colors hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
-                >{{ $t('All machines') }}</Link
+                class="flex items-center gap-[9px] rounded-md text-[13px]/5 tracking-[-0.005em] text-fg-secondary transition-colors hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
             >
-        </div>
+                {{ $t('All machines') }}
+                <FilledIcon
+                    name="chevron-right"
+                    :size="14"
+                    class="text-fg-muted"
+                />
+            </Link>
+        </template>
 
-        <div
-            class="overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
-            role="table"
-        >
+        <div role="table">
             <div
                 :class="grid"
                 class="h-9 border-b-[0.5px] border-edge-row text-[12px]/4 text-fg-muted max-lg:hidden"
@@ -210,7 +207,7 @@ const grid =
                             side="top"
                         >
                             <span
-                                class="flex size-6 shrink-0 items-center justify-center overflow-clip rounded-full border-[1.5px] border-surface-card bg-surface-tile not-last:-mr-1.5"
+                                class="flex size-6 shrink-0 items-center justify-center overflow-clip rounded-full border-[1.5px] border-surface-tray-panel bg-surface-tile not-last:-mr-1.5"
                                 :style="{
                                     zIndex: machine.services.length - index,
                                 }"
@@ -289,8 +286,8 @@ const grid =
         <Link
             v-if="infra.more"
             :href="allMachines"
-            class="self-start text-[12.5px]/4 text-fg-tertiary hover:text-fg-primary"
+            class="border-t-[0.5px] border-edge-row px-4 py-2.5 text-[12px]/4 font-medium text-fg-tertiary transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ds-ring)"
             >{{ $t('+:count more', { count: String(infra.more) }) }}</Link
         >
-    </section>
+    </DashTray>
 </template>

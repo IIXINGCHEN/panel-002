@@ -288,7 +288,6 @@ onBeforeUnmount(() => {
             />
             <template v-if="infra">
                 <HomeOverview
-                    bare
                     :overview="overview"
                     :workspace="workspace"
                     :license-machines="licenseMachines"

@@ -4,6 +4,7 @@ import { Sparkles } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import { computed, ref } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
+import DashTray from '@/components/dash/DashTray.vue';
 import { useAssistant } from '@/composables/useAssistant';
 import { issueHref } from '@/components/home/home';
 import type { HealthIssue } from '@/lib/healthIssues';
@@ -75,32 +76,23 @@ function since(iso: string | null): string | null {
 </script>
 
 <template>
-    <section class="dash-card" aria-labelledby="issues-heading">
-        <div class="flex items-center gap-2 px-[18px] py-3">
-            <h2
-                id="issues-heading"
-                class="text-[14px]/5 font-medium text-fg-primary"
-            >
-                {{ $t('Needs attention') }}
-            </h2>
-            <span class="text-[13px]/5 text-fg-tertiary tabular-nums">{{
-                issues.length
-            }}</span>
+    <DashTray icon="info-fill" :title="$t('Needs attention')">
+        <template #meta>{{ issues.length }}</template>
+        <template v-if="canDismiss && issues.length > 1" #actions>
             <button
-                v-if="canDismiss && issues.length > 1"
                 type="button"
-                class="ml-auto cursor-pointer rounded-md text-[12px]/4 font-medium text-fg-muted transition-colors hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:opacity-50"
+                class="cursor-pointer rounded-md text-[13px]/5 tracking-[-0.005em] text-fg-muted transition-colors hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:opacity-50"
                 :disabled="dismissing.length > 0"
                 @click="dismiss(issues.map((issue) => issue.id))"
             >
                 {{ $t('Mark all as read') }}
             </button>
-        </div>
-        <ul>
+        </template>
+        <ul class="divide-y divide-edge">
             <li
                 v-for="issue in shown"
                 :key="issue.id"
-                class="relative flex items-center gap-3 border-t-[0.5px] border-edge-tabs px-[18px] py-3 transition-colors hover:bg-surface-hover"
+                class="relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-hover"
             >
                 <span
                     class="flex size-5 shrink-0 items-center justify-center"
@@ -165,7 +157,7 @@ function since(iso: string | null): string | null {
         <button
             v-if="issues.length > SHOWN"
             type="button"
-            class="w-full cursor-pointer border-t-[0.5px] border-edge-tabs px-[18px] py-2.5 text-left text-[12px]/4 font-medium text-fg-tertiary transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+            class="w-full cursor-pointer border-t-[0.5px] border-edge px-4 py-2.5 text-left text-[12px]/4 font-medium text-fg-tertiary transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
             @click="expanded = !expanded"
         >
             {{
@@ -176,5 +168,5 @@ function since(iso: string | null): string | null {
                       })
             }}
         </button>
-    </section>
+    </DashTray>
 </template>
