@@ -14,6 +14,10 @@ class MonitorProbe
 {
     public const USER_AGENT = 'ServerOS-Monitor/1.0 (+https://serveros.com)';
 
+    // cURL can read the CA bundle once per handshake on the same thread.
+    // Space HTTPS starts before cURL starts the clock for each request.
+    private const HTTPS_SPACING_MS = 25;
+
     public function __construct(private readonly HostResolver $resolver) {}
 
     /**
@@ -24,6 +28,7 @@ class MonitorProbe
     {
         $results = [];
         $http = [];
+        $https = 0;
 
         foreach ($monitors as $monitor) {
             if ($monitor->type === 'tcp') {
@@ -36,7 +41,8 @@ class MonitorProbe
             if ($target instanceof ProbeResult) {
                 $results[$monitor->id] = $target;
             } else {
-                $http[$monitor->id] = [$monitor, $target];
+                $delay = $monitor->isHttps() ? $https++ * self::HTTPS_SPACING_MS : 0;
+                $http[$monitor->id] = [$monitor, $target, $delay];
             }
         }
 
@@ -47,6 +53,7 @@ class MonitorProbe
                     ->withOptions([
                         'allow_redirects' => false,
                         'http_errors' => false,
+                        'delay' => $item[2],
                         'timeout' => $item[0]->timeout_seconds,
                         'connect_timeout' => min(10, $item[0]->timeout_seconds),
                         'curl' => [CURLOPT_RESOLVE => [$item[1]]],

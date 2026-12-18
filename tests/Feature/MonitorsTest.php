@@ -10,6 +10,7 @@ use App\Models\Workspace;
 use App\Notifications\MonitorAlert;
 use App\Support\Health\MachineWatcher;
 use App\Support\Monitors\HostResolver;
+use App\Support\Monitors\MonitorProbe;
 use App\Support\Monitors\MonitorRunner;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
@@ -152,6 +153,34 @@ test('two failures in a row take it down and alert; the next pass brings it back
         ->and($monitor->uptime(1))->toBe(25.0);
     Notification::assertSentTo($workspace->owner, MonitorAlert::class, fn (MonitorAlert $n) => $n->subject === 'Shop is back up');
     expect(MonitorCheck::query()->count())->toBe(4);
+});
+
+test('the pool staggers HTTPS checks and skips invalid targets', function () {
+    $workspace = monitorWorkspace();
+    $first = makeMonitor($workspace);
+    $blocked = makeMonitor($workspace, ['url' => 'https://127.0.0.1/']);
+    $plain = makeMonitor($workspace, ['url' => 'http://plain.example.com/']);
+    $second = makeMonitor($workspace, ['url' => 'https://second.example.com/']);
+    $last = makeMonitor($workspace, ['url' => 'https://last.example.com/', 'timeout_seconds' => 2]);
+
+    $options = [];
+    Http::fake(function (HttpRequest $request, array $settings) use (&$options) {
+        $options[$request->url()] = $settings;
+
+        return Http::response('ok');
+    });
+
+    $results = app(MonitorProbe::class)->check([$first, $blocked, $plain, $second, $last]);
+
+    expect($options[$first->url]['delay'] ?? 0)->toBe(0)
+        ->and($options[$plain->url]['delay'] ?? 0)->toBe(0)
+        ->and($options[$second->url]['delay'])->toBe(25)
+        ->and($options[$last->url]['delay'])->toBe(50)
+        ->and($options[$last->url]['timeout'])->toEqual(2)
+        ->and($options[$last->url]['curl'][CURLOPT_RESOLVE])->toBe(['last.example.com:443:93.184.215.14'])
+        ->and($results[$blocked->id]->ok)->toBeFalse()
+        ->and($results[$last->id]->ok)->toBeTrue();
+    Http::assertSentCount(4);
 });
 
 test('a keyword or an exact status can be required', function () {
