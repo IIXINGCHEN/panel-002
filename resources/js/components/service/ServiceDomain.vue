@@ -17,7 +17,10 @@ import {
     sendJson,
 } from '@/components/integrations/cloudflare';
 import type { ExistingSiteRow } from '@/components/machines/ExistingSitesTraffic.vue';
-import type { ServiceApp } from '@/components/service/serviceTypes';
+import type {
+    ServiceApp,
+    ServiceDomainInfo,
+} from '@/components/service/serviceTypes';
 import { timeAgo } from '@/lib/timeAgo';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -25,7 +28,7 @@ import appsRoutes from '@/routes/workspace/apps';
 import machinesRoutes from '@/routes/workspace/machines';
 
 const props = defineProps<{
-    app: ServiceApp | null;
+    app: ServiceApp | ServiceDomainInfo | null;
     sites?: ExistingSiteRow[];
     serves?: boolean;
     ports: number[];
@@ -68,7 +71,7 @@ const dns = ref<Check['status'] | null>(null);
 
 async function check(): Promise<void> {
     dns.value = null;
-    if (!domain.value) return;
+    if (!domain.value || !props.app || !('site' in props.app)) return;
     const asked = domain.value;
     try {
         const response = await fetch(
@@ -104,8 +107,8 @@ onMounted(check);
 watch(domain, check);
 
 const notes = computed(() => {
-    const site = props.app?.site;
-    if (!site) return '';
+    if (!props.app || !('site' in props.app)) return '';
+    const site = props.app.site;
     const parts: string[] = [];
     const viaCloudflare = managedHere(cloudflareMain.value?.record ?? null);
     if (!viaCloudflare) {
@@ -345,6 +348,7 @@ const lastPurgeLine = computed(() => {
                 @click="purge"
             />
             <DashButton
+                v-if="'canMove' in app"
                 size="sm"
                 :label="domain ? $t('Edit domains') : $t('Add domain')"
                 :disabled="!app.canMove || !online"

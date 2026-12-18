@@ -70,6 +70,7 @@ import type {
     LinkedDatabase,
     LogSummary,
     ServiceApp,
+    ServiceDomainInfo,
     ServiceStack,
     ServiceUsage as Usage,
     UsagePoint,
@@ -153,6 +154,7 @@ const props = defineProps<{
         minutes: number;
     };
     app: ServiceApp | null;
+    composeDomain: ServiceDomainInfo | null;
     deploy?: AppDeploy | null;
     deployHistory?: DeployRow[];
     siteTraffic: ExistingSitesTrafficProps | null;
@@ -209,6 +211,15 @@ const appArgs = computed(() => ({
     ...machineArgs.value,
     service: props.app?.service ?? '',
 }));
+const composeDomains = computed(() => props.composeDomain?.domains.join(','));
+watch(composeDomains, () => router.reload({ only: ['cloudflare'] }));
+
+const domainCloudflare = computed(() => {
+    if (props.app) return props.cloudflare;
+    const hosts = props.cloudflare?.domains.map((entry) => entry.hostname);
+    return hosts?.join(',') === composeDomains.value ? props.cloudflare : null;
+});
+
 const machineUrl = computed(
     () => onWorkspace(machinesRoutes.show(machineArgs.value)).url,
 );
@@ -473,6 +484,7 @@ function poll(): void {
                     'jobs',
                     'machine',
                     'app',
+                    'composeDomain',
                     'usage',
                     ...(deployState.value ? ['deploy'] : []),
                 ],
@@ -1747,7 +1759,7 @@ onBeforeUnmount(() => {
                     :machine-memory="machine.facts?.memory_bytes ?? null"
                 />
                 <ServiceDomain
-                    :app="app"
+                    :app="app ?? composeDomain"
                     :sites="siteTraffic?.sites"
                     :serves="siteTraffic?.role === 'server'"
                     :ports="service.ports"
@@ -1755,7 +1767,7 @@ onBeforeUnmount(() => {
                     :machine-id="machine.id!"
                     :can-manage="canManage"
                     :online="online"
-                    :cloudflare="cloudflare"
+                    :cloudflare="domainCloudflare"
                     @change="openMove"
                     @site="siteOpen = true"
                     @cloudflare="router.reload({ only: ['cloudflare'] })"

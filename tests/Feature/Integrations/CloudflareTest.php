@@ -480,6 +480,75 @@ test('the service page shows each domain’s record and the purge setting', func
         ->and($props['purgeAfterDeploy'])->toBeFalse();
 });
 
+test('only the Compose container that publishes the last successful deploy’s port shows its domain and Cloudflare controls', function () {
+    [$workspace, $machine, $cloudflare] = cflareSetup();
+    $cloudflare->zone('example.com');
+    cflareAccount($workspace);
+    $live = cflareLive($machine, ['demo.example.com'], 'demo');
+    $spec = [...$live->command['job'], 'compose_file' => 'compose.yaml', 'https' => false];
+    $live->update(['command' => ['job' => $spec], 'created_at' => now()->subMinute()]);
+    $failed = cflareLive($machine, ['failed.example.com'], 'demo');
+    $failed->update(['state' => 'failed', 'command' => ['job' => [...$failed->command['job'], 'compose_file' => 'compose.yaml', 'port' => 9000]]]);
+    app(CloudflareDns::class)->point($machine, 'demo', ['demo.example.com']);
+
+    $container = fn (string $name, string $project, array $ports) => [
+        'key' => "docker:{$name}", 'name' => "{$project}-{$name}-1", 'kind' => 'container', 'manager' => 'compose',
+        'status' => 'running', 'ports' => $ports, 'details' => ['compose_project' => $project],
+    ];
+    $machine->forceFill(['inventory' => ['services' => [
+        $container('worker', 'serveros-demo', [9000]),
+        $container('web', 'serveros-demo', [8080, 3000]),
+        $container('other', 'demo', [3000]),
+    ]]])->save();
+
+    $url = $workspace->url("/machines/{$machine->id}/services/docker:");
+    $this->actingAs($workspace->owner)->get($url.'web')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('deploy.domains', ['failed.example.com'])
+            ->where('service.app', null)
+            ->where('app', null)
+            ->where('composeDomain', ['service' => 'demo', 'port' => 3000, 'https' => false, 'domains' => ['demo.example.com']])
+            ->loadDeferredProps(fn (Assert $reload) => $reload
+                ->where('cloudflare.domains.0.hostname', 'demo.example.com')
+                ->where('cloudflare.domains.0.record.here', true)
+                ->where('cloudflare.canPurge', true)));
+
+    $this->get($workspace->url("/machines/{$machine->id}/services/app:demo"))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('service.key', 'docker:web')
+            ->where('composeDomain.domains', ['demo.example.com']));
+
+    foreach (['worker', 'other'] as $name) {
+        $this->get($url.$name)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('app', null)
+            ->where('composeDomain', null)
+            ->where('cloudflare', null));
+    }
+});
+
+test('the service page needs a successful Compose deploy with a domain and port', function (string $state, array $changes) {
+    [$workspace, $machine] = cflareSetup();
+    cflareAccount($workspace);
+    $job = cflareLive($machine, ['demo.example.com'], 'demo');
+    $spec = [...$job->command['job'], 'compose_file' => 'compose.yaml', ...$changes];
+    $job->update(['state' => $state, 'command' => ['job' => $spec]]);
+    $machine->forceFill(['inventory' => ['services' => [[
+        'key' => 'docker:web', 'name' => 'serveros-demo-web-1', 'kind' => 'container', 'manager' => 'compose',
+        'status' => 'running', 'ports' => [3000], 'details' => ['compose_project' => 'serveros-demo'],
+    ]]]])->save();
+
+    $this->actingAs($workspace->owner)->get($workspace->url("/machines/{$machine->id}/services/docker:web"))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('composeDomain', null)
+            ->where('cloudflare', null));
+})->with([
+    'failed first deploy' => ['failed', []],
+    'single container' => ['succeeded', ['compose_file' => null]],
+    'no domains' => ['succeeded', ['domains' => []]],
+    'no port' => ['succeeded', ['port' => null]],
+]);
+
 test('the account page lists its zones with the records ServerOS keeps in each', function () {
     [$workspace, $machine, $cloudflare] = cflareSetup();
     $cloudflare->zone('example.com');

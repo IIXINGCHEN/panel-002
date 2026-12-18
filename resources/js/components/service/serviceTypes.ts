@@ -19,14 +19,17 @@ export type AppVersion = {
 
 export type AppVariable = { name: string; from: string | null; build: boolean };
 
-export type ServiceApp = {
+export type ServiceDomainInfo = {
     service: string;
     port: number | null;
     https: boolean;
+    domains: string[];
+};
+
+export type ServiceApp = ServiceDomainInfo & {
     commit: string | null;
     fromUpload: boolean;
     repo: string | null;
-    domains: string[];
     mentions: string[];
     canMove: boolean;
     deployedAt: string | null;

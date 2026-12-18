@@ -79,13 +79,28 @@ class MachineServiceController extends Controller
             return redirect($workspace->url("/machines/{$machine->id}/services/app:{$found['app']}").($request->getQueryString() ? '?'.$request->getQueryString() : ''));
         }
 
+        $name = self::appName($found);
+        $deploy = AppVersionController::lastDeploy($machine, $found['name'] ?? null);
+        $web = $deploy === null && $name !== null && ($found['details']['compose_project'] ?? null) === "serveros-{$name}"
+            ? self::composeWebService($machine, $name, $service)
+            : null;
+        if ($web !== null && $web['key'] !== $found['key']) {
+            $found = $this->find($machine, $web['key']);
+        }
         $service = $found['key'];
 
         $range = array_key_exists((string) $request->query('range'), self::RANGES)
             ? (string) $request->query('range')
             : '1h';
         $seesConsole = Gate::allows('manageMachines', $workspace);
-        $deploy = AppVersionController::lastDeploy($machine, $found['name'] ?? null);
+        $domainDeploy = $deploy ?? $web['deploy'] ?? null;
+        $spec = $domainDeploy?->command['job'] ?? [];
+        $domain = $domainDeploy === null ? null : [
+            'service' => (string) $domainDeploy->service,
+            'port' => is_int($spec['port'] ?? null) ? $spec['port'] : null,
+            'https' => ($spec['https'] ?? true) !== false,
+            'domains' => $spec['domains'] ?? [],
+        ];
         $linked = self::linkedDatabase($workspace, $machine, $found, $deploy);
         $sites = is_string($found['app'] ?? null)
             ? [TrafficRollup::siteOf($found['app'])]
@@ -140,14 +155,12 @@ class MachineServiceController extends Controller
                         'createdAt' => $job->created_at?->toIso8601String(),
                     ];
                 }),
+            'composeDomain' => $deploy === null ? $domain : null,
             'app' => $deploy === null ? null : [
-                'service' => $deploy->service,
-                'port' => is_int($deploy->command['job']['port'] ?? null) ? $deploy->command['job']['port'] : null,
-                'https' => ($deploy->command['job']['https'] ?? true) !== false,
+                ...$domain,
                 'commit' => $deploy->command['job']['commit'] ?? null,
                 'fromUpload' => str_contains((string) ($deploy->command['job']['repo'] ?? ''), '/api/deploy-sources/'),
                 'repo' => str_contains((string) ($deploy->command['job']['repo'] ?? ''), '/api/deploy-sources/') ? null : ($deploy->command['job']['repo'] ?? null),
-                'domains' => $deploy->command['job']['domains'] ?? [],
                 'mentions' => AppVersionController::mentions($deploy),
                 'canMove' => AppDomainChange::possible((array) $deploy->command['job'], $workspace->id),
                 'deployedAt' => $deploy->created_at?->toIso8601String(),
@@ -170,9 +183,9 @@ class MachineServiceController extends Controller
                 ], AppVersions::for($machine, $deploy->service)),
                 'variables' => app(AppSettings::class)->readApp($machine, (string) $deploy->service)['names'],
             ],
-            'deploy' => ($name = self::appName($found)) === null ? null : AppPage::props($machine, $name),
-            'deployHistory' => Inertia::defer(fn () => ($name = self::appName($found)) === null ? [] : AppDeploys::history($machine, $name, 20)->map(fn (DaemonJob $job) => AppDeploys::row($job))->values()->all()),
-            'cloudflare' => $deploy === null || ! app(CloudflareDns::class)->connected($workspace->id) ? null : Inertia::defer(fn () => app(CloudflareDns::class)->appProps($machine, (string) $deploy->service, (array) ($deploy->command['job']['domains'] ?? []))),
+            'deploy' => $name === null ? null : AppPage::props($machine, $name),
+            'deployHistory' => Inertia::defer(fn () => $name === null ? [] : AppDeploys::history($machine, $name, 20)->map(fn (DaemonJob $job) => AppDeploys::row($job))->values()->all()),
+            'cloudflare' => $domain === null || ! app(CloudflareDns::class)->connected($workspace->id) ? null : Inertia::defer(fn () => app(CloudflareDns::class)->appProps($machine, $domain['service'], (array) $domain['domains'])),
             'dockerHub' => $deploy === null || ImageDeploy::of((array) $deploy->command['job']) === null ? null : Inertia::defer(fn () => app(DockerHubApps::class)->props($machine, (string) $deploy->service, $seesConsole)),
             'sentry' => $deploy === null ? null : Inertia::defer(fn () => SentryReleases::props($machine, (string) $deploy->service, array_map(fn (array $v) => $v['commit'], AppVersions::for($machine, (string) $deploy->service)))),
             'siteTraffic' => self::siteTraffic($machine, $found),
@@ -190,6 +203,34 @@ class MachineServiceController extends Controller
                 'minutes' => ConsoleLock::MINUTES,
             ],
         ]);
+    }
+
+    /**
+     * The proxy sends requests to the host port that one Compose container publishes.
+     * A worker can come first in the inventory.
+     *
+     * @return array{key: string, deploy: DaemonJob}|null
+     */
+    private static function composeWebService(Machine $machine, string $name, string $service): ?array
+    {
+        $deploy = AppDeploys::currentCandidates($machine, $name)->where('state', 'succeeded')->first();
+        $spec = $deploy?->command['job'] ?? [];
+        $port = $spec['port'] ?? null;
+        if ($deploy === null || blank($spec['compose_file'] ?? null) || empty($spec['domains']) || ! is_int($port) || $port < 1) {
+            return null;
+        }
+
+        foreach (Placement::containers($machine, $name) as $container) {
+            $key = (string) ($container['key'] ?? '');
+            if (($container['details']['compose_project'] ?? null) === "serveros-{$name}"
+                && str_starts_with($key, 'docker:')
+                && ($service === "app:{$name}" || $service === $key)
+                && in_array($port, (array) ($container['ports'] ?? []), true)) {
+                return ['key' => $key, 'deploy' => $deploy];
+            }
+        }
+
+        return null;
     }
 
     /**
