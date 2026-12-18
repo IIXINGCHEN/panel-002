@@ -32,10 +32,14 @@ function whenIdle(task: () => void): void {
 }
 
 /**
- * Run the tasks one at a time, each when the browser is idle. Returns false, and runs
- * nothing, when there is no browser or the connection asks to save data.
+ * Run the tasks one at a time, each when the browser is idle. A task that returns a promise
+ * (a page's data) is finished before the next one starts, so the server gets these one by
+ * one rather than as a burst. Returns false, and runs nothing, when there is no browser or
+ * the connection asks to save data.
  */
-export function loadInBackground(tasks: (() => void)[]): boolean {
+export function loadInBackground(
+    tasks: (() => void | Promise<unknown>)[],
+): boolean {
     if (typeof window === 'undefined' || savesData()) {
         return false;
     }
@@ -49,8 +53,10 @@ export function loadInBackground(tasks: (() => void)[]): boolean {
             return;
         }
 
-        task();
-        whenIdle(next);
+        void Promise.resolve()
+            .then(task)
+            .catch(() => {})
+            .finally(() => whenIdle(next));
     };
 
     whenIdle(next);
