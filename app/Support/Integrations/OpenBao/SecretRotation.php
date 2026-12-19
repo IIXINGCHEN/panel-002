@@ -7,6 +7,8 @@ use App\Models\DaemonJob;
 use App\Models\Integration;
 use App\Models\Machine;
 use App\Support\Integrations\IntegrationFailed;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
@@ -18,11 +20,14 @@ use Throwable;
  *
  * What an account's apps run with is kept in its settings under `apps`, by
  * machine and service: `job`, the deploy those came from, `versions`
- * (secret path to version), and `newer`, the secrets that have changed
- * since, each with the newest version seen. Every write to `apps` happens
- * with the account's row locked, reading it again first.
+ * (secret path to version), `created` (when each secret was made, which
+ * tells a secret deleted and made again from the one deployed), `newer`,
+ * the secrets that have changed since, each with the newest version seen,
+ * and `gone`, the secrets whose newest version can't be read (deleted,
+ * destroyed, or no such secret any more: version 0). Every write to `apps`
+ * happens with the account's row locked, reading it again first.
  *
- * @phpstan-type App array{machine: int, service: string, job: string|null, versions: array<string, int>, newer: array<string, int>}
+ * @phpstan-type App array{machine: int, service: string, job: string|null, versions: array<string, int>, created?: array<string, string>, newer: array<string, int>, gone?: array<string, int>}
  */
 final class SecretRotation
 {
@@ -54,7 +59,8 @@ final class SecretRotation
             $versions = self::versions($read->meta['versions'] ?? null);
             if ($versions !== []) {
                 $from = $read->meta['integration'] ?? null;
-                $entry = ['machine' => $job->machine_id, 'service' => $job->service, 'job' => $job->id, 'versions' => $versions, 'newer' => []];
+                $created = self::created($read->meta['created'] ?? null);
+                $entry = ['machine' => $job->machine_id, 'service' => $job->service, 'job' => $job->id, 'versions' => $versions, ...($created === [] ? [] : ['created' => $created]), 'newer' => []];
             }
         }
         $key = $job->machine_id.':'.$job->service;
@@ -77,6 +83,27 @@ final class SecretRotation
                 return $apps;
             });
         }
+    }
+
+    /**
+     * Whether $metadata is older than what's kept for $path: a secret made
+     * before the one kept, or a lower version of the same one. No secret
+     * at all (version 0) is never older.
+     *
+     * @param  array{version: int, created: string|null, readable: bool}  $metadata
+     * @param  App  $app
+     */
+    private static function stale(array $metadata, array $app, string $path): bool
+    {
+        $kept = $app['created'][$path] ?? null;
+        if ($metadata['version'] === 0) {
+            return false;
+        }
+        if ($kept !== null && $metadata['created'] !== null && $metadata['created'] !== $kept) {
+            return CarbonImmutable::parse($metadata['created'])->lessThan(CarbonImmutable::parse($kept));
+        }
+
+        return $metadata['version'] < max($app['versions'][$path] ?? 0, $app['newer'][$path] ?? 0, $app['gone'][$path] ?? 0);
     }
 
     /** Whether a deploy or rollback of the same app finished after $job, so what's live isn't $job any more. */
@@ -102,17 +129,20 @@ final class SecretRotation
             return 0;
         }
         $mount = (string) ($integration->meta['mount'] ?? '');
+        // Which deploy each app ran when OpenBao was asked: one deployed again meanwhile is compared next time.
+        $sampled = array_map(fn (array $app) => $app['job'], $apps);
+        $asked = microtime(true);
         $now = [];
         // An account still saved at an http:// address can't be signed in to until it's moved to https: nothing is
-        // asked, so its secrets stay as they were instead of the check failing every time.
-        if (! OpenBaoProvider::plainHttp($integration)) {
+        // asked, so its secrets stay as they were and are said below as unchecked, instead of the check failing every time.
+        $http = OpenBaoProvider::plainHttp($integration);
+        if (! $http) {
             [$client, $signedIn] = SecretReferences::signIn($integration);
             try {
                 foreach ($apps as $app) {
                     foreach (array_keys($app['versions']) as $path) {
                         if (! array_key_exists($path, $now)) {
-                            $version = SecretReferences::metadataOf($client, $mount, $path)['version'] ?? 0;
-                            $now[$path] = $version > 0 ? $version : null;
+                            $now[$path] = SecretReferences::metadataOf($client, $mount, $path);
                         }
                     }
                 }
@@ -125,8 +155,15 @@ final class SecretRotation
 
         // What's kept now, not what was read before asking OpenBao: a deploy that finished meanwhile stays.
         $changed = [];
+        $unreadable = [];
+        $unknown = [];
         $waiting = 0;
-        self::change($integration->id, function (array $apps) use ($integration, $now, &$changed, &$waiting): array {
+        $applied = false;
+        // Applied only if no check that started later has been applied already (a manual secrets:check next to the
+        // scheduled one). That orders checks by their start, not by when each secret was read: one that started later but
+        // read a secret earlier can still put back an older state for it until the next check. It only drives notices.
+        self::change($integration->id, function (array $apps) use ($integration, $now, $sampled, &$changed, &$unreadable, &$unknown, &$waiting, &$applied): array {
+            $applied = true;
             foreach ($apps as $key => $app) {
                 $machine = Machine::query()->where('workspace_id', $integration->workspace_id)->find($app['machine']);
                 if ($machine === null) {
@@ -134,13 +171,42 @@ final class SecretRotation
 
                     continue;
                 }
+                if (! array_key_exists($key, $sampled) || $sampled[$key] !== $app['job']) {
+                    $waiting += $app['newer'] === [] ? 0 : 1;
+
+                    continue;
+                }
                 $grown = [];
+                $gone = [];
                 foreach ($app['versions'] as $path => $version) {
-                    // A secret not asked about, or whose version isn't known, stays as it was.
-                    $current = $now[$path] ?? null;
-                    if ($current === null) {
+                    // A secret whose metadata can't be read (403, or no answer) stays as it was, and is said below.
+                    $metadata = $now[$path] ?? null;
+                    if ($metadata === null) {
+                        $unknown[$path] = true;
+
                         continue;
                     }
+                    // Two checks at once: an older look applied after a newer one changes nothing.
+                    if (self::stale($metadata, $app, $path)) {
+                        continue;
+                    }
+                    // Deleted and made again: none of its versions is the one deployed, so any is newer.
+                    if (isset($app['created'][$path], $metadata['created']) && $metadata['created'] !== $app['created'][$path]) {
+                        [$app['versions'][$path], $app['created'][$path], $version] = [0, $metadata['created'], 0];
+                        unset($app['newer'][$path]);
+                    }
+                    $current = $metadata['version'];
+                    // Its newest version can't be read: said once, and deploying again would fail until one can.
+                    if (! $metadata['readable']) {
+                        unset($app['newer'][$path]);
+                        if (($app['gone'][$path] ?? null) !== $current) {
+                            $gone[] = $path;
+                            $app['gone'][$path] = $current;
+                        }
+
+                        continue;
+                    }
+                    unset($app['gone'][$path]);
                     if ($current <= $version) {
                         unset($app['newer'][$path]);
                     } elseif ($current !== ($app['newer'][$path] ?? null)) {
@@ -150,15 +216,26 @@ final class SecretRotation
                         $app['newer'][$path] = $current;
                     }
                 }
+                if (($app['gone'] ?? []) === []) {
+                    unset($app['gone']);
+                }
                 $apps[$key] = $app;
                 if ($grown !== []) {
                     $changed[] = [$machine, $app, $grown];
+                }
+                if ($gone !== []) {
+                    $unreadable[] = [$machine, $app, $gone];
                 }
                 $waiting += $app['newer'] === [] ? 0 : 1;
             }
 
             return $apps;
-        });
+        }, $asked);
+        // A check that started later was applied first: this one changed nothing, so it counts what that one kept.
+        if (! $applied) {
+            $kept = Integration::query()->find($integration->id);
+            $waiting = $kept === null ? 0 : count(self::waiting($kept));
+        }
 
         // `newer` is kept already, so a change one app can't say is reported, never left to stop the others'.
         foreach ($changed as [$machine, $app, $grown]) {
@@ -166,6 +243,28 @@ final class SecretRotation
                 Activity::system($integration->workspace_id, 'secret.changed', $app['service'], $machine, ['integration' => $integration->id, 'account' => $integration->label, 'secrets' => $grown]);
             } catch (Throwable $e) {
                 report($e);
+            }
+        }
+        foreach ($unreadable as [$machine, $app, $gone]) {
+            try {
+                Activity::system($integration->workspace_id, 'secret.unreadable', $app['service'], $machine, ['integration' => $integration->id, 'account' => $integration->label, 'secrets' => $gone]);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+        // Secrets deployed apps read that can't be checked any more (lost read on their metadata, OpenBao didn't
+        // answer, or an http address): changes to them go unnoticed, so it's said, once a day per account.
+        // A write that fails gives the day's slot back, so the next check says it.
+        $slot = 'openbao:unchecked:'.$integration->id;
+        if ($unknown !== [] && Cache::add($slot, true, now()->addDay())) {
+            $said = null;
+            try {
+                $said = Activity::system($integration->workspace_id, 'secret.unchecked', $integration->label, null, ['integration' => $integration->id, 'secrets' => array_keys($unknown), ...($http ? ['http' => true] : [])]);
+            } catch (Throwable $e) {
+                report($e);
+            }
+            if ($said === null) {
+                Cache::forget($slot);
             }
         }
 
@@ -193,15 +292,25 @@ final class SecretRotation
      * Changes an account's `apps` with its row locked, from what's kept at
      * that moment, so two writers never undo each other.
      *
+     * With $asked, when a check started asking OpenBao, it changes nothing
+     * if a check that started later was applied already (kept as `checked`,
+     * by the clock of the machine that ran it). That's start order, not the
+     * order each secret was read in.
+     *
      * @param  callable(array<string, App>): array<string, App>  $change
      */
-    private static function change(int $id, callable $change): void
+    private static function change(int $id, callable $change, ?float $asked = null): void
     {
-        Integration::changeSettings($id, function (Integration $integration) use ($change): array {
+        Integration::changeSettings($id, function (Integration $integration) use ($change, $asked): array {
+            $settings = $integration->settings ?? [];
+            $checked = $settings['checked'] ?? null;
+            if ($asked !== null && is_numeric($checked) && (float) $checked > $asked) {
+                return $settings;
+            }
             $apps = self::apps($integration);
             $changed = $change($apps);
 
-            return $changed === $apps ? ($integration->settings ?? []) : [...($integration->settings ?? []), 'apps' => $changed];
+            return [...$settings, ...($changed === $apps ? [] : ['apps' => $changed]), ...($asked === null ? [] : ['checked' => $asked])];
         });
     }
 
@@ -211,13 +320,16 @@ final class SecretRotation
         $out = [];
         foreach ((array) $integration->setting('apps', []) as $key => $app) {
             if (is_array($app) && is_int($app['machine'] ?? null) && is_string($app['service'] ?? null)) {
-                $out[(string) $key] = [
+                // created and gone only when there are any, as a deploy keeps them.
+                $out[(string) $key] = array_filter([
                     'machine' => $app['machine'],
                     'service' => $app['service'],
                     'job' => is_string($app['job'] ?? null) ? $app['job'] : null,
                     'versions' => self::versions($app['versions'] ?? null),
+                    'created' => self::created($app['created'] ?? null),
                     'newer' => self::versions($app['newer'] ?? null),
-                ];
+                    'gone' => self::versions($app['gone'] ?? null),
+                ], fn (mixed $value, string $field) => ! in_array($field, ['created', 'gone'], true) || $value !== [], ARRAY_FILTER_USE_BOTH);
             }
         }
 
@@ -235,5 +347,11 @@ final class SecretRotation
         }
 
         return $out;
+    }
+
+    /** @return array<string, string> secret path to when it was made, from whatever was kept */
+    private static function created(mixed $kept): array
+    {
+        return array_filter(is_array($kept) ? array_map(fn (mixed $time) => is_string($time) ? $time : '', $kept) : [], fn (string $time) => $time !== '');
     }
 }

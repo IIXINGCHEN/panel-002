@@ -205,11 +205,12 @@ final class SecretReferences
      * the deploy job's `secrets`, or null when there are none.
      *
      * @param  array<array-key, mixed>  $env
-     * @return array{env: array<array-key, mixed>, secrets: array<string, mixed>|null, read?: array{integration: int, account: string, secrets: list<string>, settings: list<string>, versions: array<string, int|null>}}
+     * @return array{env: array<array-key, mixed>, secrets: array<string, mixed>|null, read?: array{integration: int, account: string, secrets: list<string>, settings: list<string>, versions: array<string, int|null>, created: array<string, string>}}
      *
      * `read` says what was asked for, for the activity log: the account, the
      * secrets' paths, the settings' names and, on a version 2 mount, each
-     * secret's version at that moment. Never a value or a token.
+     * secret's version at that moment and when the secret was made. Never a
+     * value or a token.
      *
      * $withPath gives each token the API path it was made by reading, for a
      * daemon that checks it with OpenBao before unwrapping (its hello says
@@ -247,6 +248,7 @@ final class SecretReferences
 
         $wraps = [];
         $versions = [];
+        $created = [];
         try {
             // Asked once, briefly, and all within OpenBaoClient::DEADLINE: the person deploying is waiting on this.
             [$client, $signedIn] = self::signIn($integration, quick: true);
@@ -262,6 +264,9 @@ final class SecretReferences
                     }
                     if ($kv === 2) {
                         $versions[self::secretPath($mount, $kv, $path)] = $version;
+                    }
+                    if (isset($metadata['created'])) {
+                        $created[self::secretPath($mount, $kv, $path)] = $metadata['created'];
                     }
                     $wrap = $this->wrap($client, $path, array_keys($settings), $version);
                     $wraps[] = array_filter(['token' => $wrap['token'], 'expires_at' => $wrap['expires_at'], 'path' => $withPath ? $path : null, 'env' => $settings], fn (mixed $value) => $value !== null);
@@ -285,6 +290,7 @@ final class SecretReferences
                 'secrets' => array_values(array_unique(array_map(fn (string $path) => self::secretPath($mount, $kv, $path), array_keys($bySecret)))),
                 'settings' => array_keys($references),
                 'versions' => $versions,
+                'created' => $created,
             ],
         ];
     }

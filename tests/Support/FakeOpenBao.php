@@ -162,13 +162,14 @@ final class FakeOpenBao
     /** A secret's metadata: its newest version, never a value. */
     private function version(string $path): PromiseInterface
     {
+        $newest = ['deletion_time' => $this->deleted[$path] ?? '', 'destroyed' => in_array($path, $this->destroyed, true)];
+        $answer = ['data' => ['current_version' => $this->versions[$path], 'created_time' => $this->created[$path] ?? '', 'versions' => [(string) $this->versions[$path] => $newest]]];
+        // What happens meanwhile comes after OpenBao answered, so the answer is as it was then.
         if ($this->whileReadingVersion !== null) {
             ($this->whileReadingVersion)($path);
         }
 
-        $newest = ['deletion_time' => $this->deleted[$path] ?? '', 'destroyed' => in_array($path, $this->destroyed, true)];
-
-        return Http::response(['data' => ['current_version' => $this->versions[$path], 'created_time' => $this->created[$path] ?? '', 'versions' => [(string) $this->versions[$path] => $newest]]]);
+        return Http::response($answer);
     }
 
     /** A read of a secret: its keys, or, asked for wrapped, only a single-use token for them. */
