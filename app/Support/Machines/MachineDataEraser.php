@@ -13,6 +13,7 @@ use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\ServiceLabels;
 use App\Support\Logs\LogBuffer;
+use App\Support\Logs\LogCounts;
 use App\Support\Logs\LogSkipRules;
 use App\Support\Logs\LogStore;
 use Carbon\CarbonImmutable;
@@ -168,6 +169,7 @@ final class MachineDataEraser
             }
         }
 
+        LogCounts::forgetHours($machine->id, null, $connection);
         $counts = DB::connection($connection)->table('log_counts')->where('machine_id', $machine->id);
         $first = $counts->clone()->min('minute');
         $last = $counts->clone()->max('minute');
@@ -205,6 +207,7 @@ final class MachineDataEraser
             }
         }
 
+        LogCounts::forgetHours($machine->id, $services, $connection);
         $counts = DB::connection($connection)->table('log_counts')->where('machine_id', $machine->id)->whereIn('service', $services);
         $first = $counts->clone()->min('minute');
         $last = $counts->clone()->max('minute');
