@@ -212,26 +212,6 @@ class HandleInertiaRequests extends Middleware
         return $latest === [] ? null : ['unread' => 0, 'latest' => $latest];
     }
 
-    /**
-     * Where What's new sends people for more. serveros.com has its own changelog
-     * and feed; a self-hosted install has neither, so it points at the panel's
-     * releases on GitHub.
-     *
-     * @return array{page: string, feed: string}
-     */
-    private function changelogLinks(): array
-    {
-        if (Edition::selfHosted()) {
-            $releases = 'https://github.com/'.PanelReleases::REPO.'/releases';
-
-            return ['page' => $releases.'/latest', 'feed' => $releases.'.atom'];
-        }
-
-        $site = rtrim((string) config('app.url'), '/');
-
-        return ['page' => $site.'/changelog', 'feed' => $site.'/changelog/rss'];
-    }
-
     protected function siteOrigin(Request $request): string
     {
         $site = rtrim((string) config('app.url'), '/');
