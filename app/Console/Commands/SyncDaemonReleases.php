@@ -15,6 +15,17 @@ class SyncDaemonReleases extends Command
 
     protected $description = 'Copy the daemon releases serveros.com offers, so a self-hosted panel\'s machines update too';
 
+    /**
+     * The minute past each hour this install checks, from its app key. When every
+     * install checked at :29, hundreds of them queued on serveros.com at once.
+     *
+     * @return int<0, 59>
+     */
+    public static function minute(): int
+    {
+        return max(0, (int) hexdec(substr(hash('sha256', 'daemon-releases:'.config('app.key')), 0, 8))) % 60;
+    }
+
     public function handle(DaemonUpdates $updates): int
     {
         $feed = (string) config('daemon.release_feed_url');

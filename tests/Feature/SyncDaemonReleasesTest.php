@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\SyncDaemonReleases;
 use App\Models\DaemonRelease;
 use App\Support\DaemonUpdates;
 use Illuminate\Console\Scheduling\Schedule;
@@ -69,4 +70,18 @@ test('the release feed is only copied on self-hosted installs', function () {
         ->contains(fn ($event) => str_contains((string) $event->command, 'daemon:sync-releases'));
 
     expect($scheduled())->toBeFalse();
+});
+
+test('each install checks for releases at its own minute of the hour, so they don’t all reach serveros.com at once', function () {
+    $minutes = collect(range(1, 40))->map(function (int $i) {
+        config()->set('app.key', 'base64:'.base64_encode("install-{$i}"));
+
+        return SyncDaemonReleases::minute();
+    });
+
+    config()->set('app.key', 'base64:'.base64_encode('install-1'));
+
+    expect($minutes->every(fn (int $minute) => $minute >= 0 && $minute < 60))->toBeTrue()
+        ->and($minutes->unique()->count())->toBeGreaterThan(20)
+        ->and(SyncDaemonReleases::minute())->toBe($minutes->first());
 });
