@@ -38,6 +38,9 @@
 # Without --domain the panel answers on a name made from this server's
 # address on the network, like 192-168-1-20.sslip.io.
 #
+# On a server with several IP addresses, --bind keeps the panel to one of
+# them, so other programs can use ports 80, 443 and 8443 on the rest.
+#
 # Options:
 #   --domain=NAME      the panel's address (without one, a name made from
 #                      the server's IP address)
@@ -52,7 +55,9 @@
 #                      gateway.example.com, DNS only, pointing here)
 #   --local-certs      a home network: Caddy's own certificates instead of
 #                      Let's Encrypt's
-#   --dir=PATH         where it lives (default /opt/serveros)
+#   --bind=ADDRESS     listen on this IP address only, for a server with
+#                      several (the panel on 80 and 443, machines on 8443)
+#   --dir=PATH        where it lives (default /opt/serveros)
 #   --version=X.Y.Z    an image version instead of the latest
 #   --image=NAME       another image (default ghcr.io/serveroshq/panel,
 #                      the official one); switches an install to it
@@ -78,6 +83,7 @@ GATEWAY_HOST="${SERVEROS_GATEWAY_HOST:-}"
 LOCAL_CERTS=0
 LOCAL=0
 CHECK=0
+BIND="${SERVEROS_BIND:-}"
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33mwarning:\033[0m %s\n' "$*" >&2; }
@@ -93,9 +99,10 @@ for arg in "$@"; do
         --tunnel-token=*) TUNNEL_TOKEN="${arg#--tunnel-token=}" ;;
         --gateway-host=*) GATEWAY_HOST="${arg#--gateway-host=}" ;;
         --local-certs) LOCAL_CERTS=1 ;;
+        --bind=*) BIND="${arg#--bind=}" ;;
         --local) LOCAL=1 ;;
         --check) CHECK=1 ;;
-        -h|--help) sed -n '2,58p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,/^set -euo pipefail$/p' "$0" 2>/dev/null | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) fail "unknown option $arg (see --help)" ;;
     esac
 done
@@ -105,18 +112,96 @@ if [ -z "$DIR" ]; then
     if [ "$LOCAL" = 1 ]; then DIR="$HOME/serveros"; else DIR=/opt/serveros; fi
 fi
 
-# Whether a port is taken, and by what when that can be seen.
+is_ipv4() { printf '%s' "$1" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; }
+is_ipv6() { printf '%s' "$1" | grep -Eq '^[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}$'; }
+# An IPv6 address as ss and ip print it (RFC 5952: lower case, no leading
+# zeros, the longest run of zero groups as ::), so two spellings of one
+# address compare equal.
+ipv6_canonical() {
+    printf '%s\n' "$1" | awk '{
+        a = tolower($0); n = 0
+        if (index(a, "::")) {
+            left = substr(a, 1, index(a, "::") - 1); right = substr(a, index(a, "::") + 2)
+            nl = left == "" ? 0 : split(left, L, ":"); nr = right == "" ? 0 : split(right, R, ":")
+            for (i = 1; i <= nl; i++) g[++n] = L[i]
+            for (i = 1; i <= 8 - nl - nr; i++) g[++n] = "0"
+            for (i = 1; i <= nr; i++) g[++n] = R[i]
+        } else {
+            n = split(a, g, ":")
+        }
+        for (i = 1; i <= n; i++) { sub(/^0+/, "", g[i]); if (g[i] == "") g[i] = "0" }
+        best = 0; start = 0; run = 0
+        for (i = 1; i <= n; i++) {
+            if (g[i] == "0") { run++; if (run > best) { best = run; start = i - run + 1 } } else run = 0
+        }
+        out = ""
+        if (best >= 2) {
+            for (i = 1; i < start; i++) out = out (i > 1 ? ":" : "") g[i]
+            out = out "::"
+            for (i = start + best; i <= n; i++) out = out g[i] (i < n ? ":" : "")
+        } else {
+            for (i = 1; i <= n; i++) out = out (i > 1 ? ":" : "") g[i]
+        }
+        print out
+    }'
+}
+# A private address: behind NAT, so the internet reaches this server on
+# another one.
+is_private() { printf '%s' "$1" | grep -Eqi '^(10\.|127\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|f[cd]|fe80:|::1$)'; }
+
+# Whether this server has an address, so Docker can listen on it.
+has_address() {
+    if command -v ip >/dev/null 2>&1; then
+        ip -o addr show 2>/dev/null | awk '{print $4}' | sed 's#/.*##' | grep -qixF "$1"
+    elif command -v ifconfig >/dev/null 2>&1; then
+        ifconfig 2>/dev/null | awk '$1 == "inet" || $1 == "inet6" {print $2}' | sed 's/%.*//' | grep -qixF "$1"
+    fi
+}
+
+# Whether a port is taken, and by what when that can be seen. With an
+# address, only by a program listening on that address or on all of them.
 port_owner() {
+    local listening owner
     if command -v ss >/dev/null 2>&1; then
-        ss -ltnH "sport = :$1" 2>/dev/null | grep -q . || return 1
-        ss -ltnpH "sport = :$1" 2>/dev/null | sed -n 's/.*users:((\"\([^\"]*\)\".*/\1/p' | head -n1
+        listening="$(ss -ltnpH "sport = :$1" 2>/dev/null | only_on 4 "${2:-}")"
+        owner="$(printf '%s\n' "$listening" | sed -n 's/.*users:((\"\([^\"]*\)\".*/\1/p' | head -n1)"
     elif command -v lsof >/dev/null 2>&1; then
-        lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | grep -q LISTEN || return 1
-        lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $1}'
+        listening="$(lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | awk 'NR > 1' | only_on 9 "${2:-}")"
+        owner="$(printf '%s\n' "$listening" | awk 'NR == 1 {print $1}')"
     else
         return 1
     fi
+    [ -n "$listening" ] || return 1
+    printf '%s' "$owner"
 }
+# port_number SETTING DEFAULT: the port in PORT or ADDRESS:PORT.
+port_number() {
+    local port="${1##*:}"
+    printf '%s' "${port:-$2}"
+}
+# only_on COLUMN ADDRESS: the listeners whose local address (in that column)
+# is ADDRESS or every address. Without one, all of them.
+only_on() {
+    awk -v column="$1" -v address="$2" '{
+        here = tolower($column); sub(/:[0-9]+$/, "", here); sub(/%.*/, "", here); gsub(/[][]/, "", here)
+        if (address == "" || here == tolower(address) || here == "*" || here == "0.0.0.0" || here == "::") print
+    }'
+}
+
+# --bind: one of this server's addresses, with or without brackets.
+BIND="${BIND#[}"
+BIND="${BIND%]}"
+if [ -n "$BIND" ]; then
+    is_ipv4 "$BIND" || is_ipv6 "$BIND" || fail "\"$BIND\" isn't an IP address. Give one of this server's, like --bind=203.0.113.10"
+    ! is_ipv6 "$BIND" || BIND="$(ipv6_canonical "$BIND")"
+    case "$BIND" in
+        0.0.0.0|::) fail "--bind takes one of the server's addresses. Leave it out to listen on all of them." ;;
+    esac
+    [ "$LOCAL" = 0 ] || fail "--bind is for a server with several addresses. A local panel answers on this computer."
+    case "${HTTP_PORT:-}${HTTPS_PORT:-}${GATEWAY_PORT:-}" in
+        *:*) fail "give the address once, with --bind, and only port numbers in HTTP_PORT, HTTPS_PORT and GATEWAY_PORT." ;;
+    esac
+fi
 
 # --check: a report for whoever is setting this up (or the AI helping
 # them), one setting per line. It changes nothing and needs no root.
@@ -152,8 +237,12 @@ if [ "$CHECK" = 1 ]; then
     else
         report installed no
     fi
+    if [ -n "$BIND" ]; then
+        report bind "$BIND"
+        report bind_here "$(has_address "$BIND" && echo yes || echo no)"
+    fi
     for port in 80 443 8443; do
-        if owner="$(port_owner "$port")"; then report "port_$port" "busy${owner:+:$owner}"; else report "port_$port" free; fi
+        if owner="$(port_owner "$port" "$BIND")"; then report "port_$port" "busy${owner:+:$owner}"; else report "port_$port" free; fi
     done
     report public_ipv4 "$(curl -fsS4 --max-time 5 https://api.ipify.org 2>/dev/null || true)"
     report public_ipv6 "$(curl -fsS6 --max-time 5 https://api6.ipify.org 2>/dev/null || true)"
@@ -216,17 +305,24 @@ if [ -f "$DIR/.env" ]; then
     EMAIL="${EMAIL:-$(existing ACME_EMAIL)}"
     TUNNEL_TOKEN="${TUNNEL_TOKEN:-$(existing CLOUDFLARE_TUNNEL_TOKEN)}"
     GATEWAY_HOST="${GATEWAY_HOST:-$(existing SERVEROS_GATEWAY_HOST)}"
+    BIND="${BIND:-$(existing SERVEROS_BIND)}"
     [ -z "$(existing DAEMON_PANEL_CA)" ] || LOCAL_CERTS=1
 fi
+if [ -n "$BIND" ] && ! has_address "$BIND"; then
+    fail "this server doesn't have the address $BIND, so nothing could listen on it. Give one of its own with --bind (ip addr lists them)."
+fi
+# Where the internet reaches the panel: the address it listens on, unless
+# that's a private one behind NAT.
+PUBLIC_BIND=""
+[ -z "$BIND" ] || is_private "$BIND" || PUBLIC_BIND="$BIND"
 # The whole install command pasted: the token is its last word.
 TUNNEL_TOKEN="$(printf '%s' "$TUNNEL_TOKEN" | awk '{print $NF}')"
 TUNNEL=0
 [ -z "$TUNNEL_TOKEN" ] || TUNNEL=1
 [ "$TUNNEL" = 0 ] || [ "$LOCAL_CERTS" = 0 ] || fail "--local-certs is for a home network. Behind a tunnel, Cloudflare does HTTPS, so leave it out."
 
-# An IPv4 address, and the name sslip.io answers for one (or for an IPv6
-# address): 203.0.113.10 is 203-0-113-10.sslip.io.
-is_ipv4() { printf '%s' "$1" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; }
+# The name sslip.io answers for an address: 203.0.113.10 is
+# 203-0-113-10.sslip.io.
 ip_domain() { printf '%s.sslip.io' "$(printf '%s' "$1" | tr '.:' '--')"; }
 
 # This server's address on its own network: the one it reaches the default
@@ -249,8 +345,9 @@ DOMAIN="$(bare "$DOMAIN")"
 IP_DOMAIN=0
 [ "$LOCAL" = 0 ] || [ "$LOCAL_CERTS" = 0 ] || fail "--local is for trying it on this computer and --local-certs for a server on a home network. Use one of them."
 if [ "$LOCAL" = 0 ] && [ "$TUNNEL" = 0 ] && { [ -z "$DOMAIN" ] || is_ipv4 "$DOMAIN"; }; then
-    address="$DOMAIN"
+    address="${DOMAIN:-$PUBLIC_BIND}"
     if [ "$LOCAL_CERTS" = 1 ]; then
+        [ -n "$address" ] || address="$BIND"
         [ -n "$address" ] || address="$(lan_ip)"
         [ -n "$address" ] || fail "couldn't find this server's address on your network. Give it with --domain=192.168.1.20"
     fi
@@ -295,15 +392,23 @@ docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 isn't installe
 ! command -v systemctl >/dev/null 2>&1 || [ "$(id -u)" -ne 0 ] || systemctl enable --now docker >/dev/null 2>&1 || true
 
 # Ports another program already holds. HTTP_PORT, HTTPS_PORT and
-# GATEWAY_PORT move them, for a local panel next to another web server.
+# GATEWAY_PORT move them, for a local panel next to another web server. With
+# --bind, only a program on that address (or on all of them) is in the way.
 if [ ! -f "$DIR/compose.yaml" ]; then
     # Behind a tunnel the panel only listens on this server, on 18080 and 18443.
+    web_address="$BIND"
     ports="${HTTP_PORT:-80} ${HTTPS_PORT:-443} ${GATEWAY_PORT:-8443}"
-    [ "$TUNNEL" = 0 ] || ports="18080 18443 ${GATEWAY_PORT:-8443}"
+    if [ "$TUNNEL" = 1 ]; then
+        web_address=127.0.0.1
+        ports="18080 18443 ${GATEWAY_PORT:-8443}"
+    fi
+    gateway_port="${GATEWAY_PORT:-8443}"
     for port in $ports; do
         port="${port##*:}"
-        if owner="$(port_owner "$port")"; then
-            fail "port $port is already in use${owner:+ ($owner)}. ServerOS needs $(printf '%s' "$ports" | sed 's/ /, /g')."
+        address="$web_address"
+        [ "$port" != "${gateway_port##*:}" ] || address="$BIND"
+        if owner="$(port_owner "$port" "$address")"; then
+            fail "port $port is already in use${address:+ on $address}${owner:+ ($owner)}. ServerOS needs $(printf '%s' "$ports" | sed 's/ /, /g')${BIND:+ on $BIND}."
         fi
     done
 fi
@@ -311,12 +416,24 @@ fi
 # DNS: a warning only, since it may still be on its way.
 if [ "$LOCAL_CERTS" = 1 ]; then
     # On a home network the names point at this server's own address.
-    public_ip="$(lan_ip)"
+    public_ip="${BIND:-$(lan_ip)}"
+elif [ -n "$PUBLIC_BIND" ]; then
+    public_ip="$PUBLIC_BIND"
 else
     public_ip="$(curl -fsS4 --max-time 5 https://api.ipify.org 2>/dev/null || true)"
 fi
 check_dns() {
     local name="$1" found
+    if [ -n "$PUBLIC_BIND" ] || { [ "$LOCAL_CERTS" = 1 ] && [ -n "$BIND" ]; }; then
+        # Listening on one address: one of the name's records must be it.
+        found="$(getent ahosts "$name" 2>/dev/null | awk '{print $1}' | sort -u || true)"
+        if [ -z "$found" ]; then
+            warn "$name doesn't resolve yet. Add a record pointing at $public_ip."
+        elif ! printf '%s\n' "$found" | grep -qixF "$public_ip"; then
+            warn "$name points at $(printf '%s' "$found" | head -n1), not $public_ip, the address the panel listens on."
+        fi
+        return 0
+    fi
     found="$(getent ahostsv4 "$name" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
     if [ -z "$found" ]; then
         warn "$name doesn't resolve yet. Add an A record pointing at ${public_ip:-this server}."
@@ -436,6 +553,24 @@ if [ "$LOCAL" = 1 ]; then
         [ -z "$value" ] || set_env "$key" "$value"
     done
 fi
+# bind_settings: --bind's settings in .env. Docker publishes the panel's and
+# the gateway's ports on that one address. Behind a tunnel the panel stays on
+# 127.0.0.1 and only the gateway moves.
+bind_settings() {
+    current() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2- || true; }
+    on="$BIND"
+    case "$BIND" in *:*) on="[$BIND]" ;; esac
+    http="${HTTP_PORT:-$(current HTTP_PORT)}"
+    https="${HTTPS_PORT:-$(current HTTPS_PORT)}"
+    gateway="${GATEWAY_PORT:-$(current GATEWAY_PORT)}"
+    set_env SERVEROS_BIND "$BIND"
+    if [ "$TUNNEL" = 0 ]; then
+        set_env HTTP_PORT "$on:$(port_number "$http" 80)"
+        set_env HTTPS_PORT "$on:$(port_number "$https" 443)"
+    fi
+    [ -z "$gateway" ] || set_env GATEWAY_PORT "$(port_number "$gateway" 8443)"
+    set_env GATEWAY_PUBLISH "$on:$(port_number "$gateway" 8443)"
+}
 grep -q '^DAEMON_RELEASE_PUBKEY=' .env || printf 'DAEMON_RELEASE_PUBKEY=%s\n' "5245716675785d7bf5dc36d783fa5c690c705da4d542082f398e3e79543d06f8" >> .env
 
 say "Pulling $IMAGE"
@@ -451,6 +586,13 @@ image_compose="$(docker run --rm --entrypoint cat "$IMAGE" /app/docker/self-host
 # serve the panel to one, so it would only fail to start.
 if [ "$TUNNEL" = 1 ] && ! printf '%s' "$image_compose" | grep -q cloudflared; then
     fail "$IMAGE doesn't support Cloudflare Tunnels (1.2.0 and later do). Run the script again with --version=1.2.0, or a newer one."
+fi
+# An image from before --bind publishes the gateway on every address whatever
+# .env says, so it isn't switched over halfway.
+if [ -n "$BIND" ]; then
+    printf '%s' "$image_compose" | grep -q GATEWAY_PUBLISH \
+        || fail "$IMAGE can't keep the gateway to one address. Run the script again with a newer --version, or without --bind."
+    bind_settings
 fi
 printf '%s\n' "$image_compose" > compose.yaml
 # The serveros-panel command, on the PATH when this user may write there.

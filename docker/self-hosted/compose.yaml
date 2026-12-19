@@ -56,7 +56,9 @@ x-panel: &panel
         # Behind a Cloudflare Tunnel machines can't connect on the panel's
         # name, so the gateway gets its own, pointing straight here.
         SERVEROS_GATEWAY_HOST: ${SERVEROS_GATEWAY_HOST:-}
-        DAEMON_GATEWAY_PROBE_HOST: ${DAEMON_GATEWAY_PROBE_HOST-host.docker.internal}
+        # The panel checks the gateway's certificate where it's published: on
+        # the Docker host, or on the one address it's bound to (--bind).
+        DAEMON_GATEWAY_PROBE_HOST: ${DAEMON_GATEWAY_PROBE_HOST-${SERVEROS_BIND:-host.docker.internal}}
         DAEMON_GATEWAY_HOST: ${SERVEROS_GATEWAY_HOST:-${SERVEROS_DOMAIN}}:${GATEWAY_PORT:-8443}
         SERVEROS_TUNNEL: ${SERVEROS_TUNNEL:-}
         DAEMON_GATEWAY_INTERNAL_URL: http://gateway:8090
@@ -130,7 +132,10 @@ services:
             DAEMON_GATEWAY_SECRET: ${DAEMON_GATEWAY_SECRET:?Set DAEMON_GATEWAY_SECRET in .env}
             RUST_LOG: ${GATEWAY_LOG:-info}
         ports:
-            - '${GATEWAY_PORT:-8443}:8443'
+            # GATEWAY_PUBLISH (ADDRESS:PORT) when the install listens on one of
+            # the server's addresses (--bind). GATEWAY_PORT stays the plain port
+            # machines are told to connect to.
+            - '${GATEWAY_PUBLISH:-${GATEWAY_PORT:-8443}}:8443'
         volumes:
             - gateway:/gateway:ro
         depends_on:

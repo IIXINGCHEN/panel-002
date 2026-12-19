@@ -507,6 +507,17 @@ test('the gateway uses the advertised name for TLS and the configured probe addr
     ['gateway.example.com', 443, null],
     ['gateway.example.com:8443', 8443, null],
     ['gateway.example.com:18443', 18443, 'host.docker.internal'],
+    'bound to one address (--bind)' => ['gateway.example.com:8443', 8443, '203.0.113.10'],
+    'bound to an IPv6 address' => ['gateway.example.com:8443', 8443, '2001:db8::10'],
+]);
+
+test('the certificate check connects to an IPv6 address in brackets, so its colons aren’t read as the port', function (string $host, string $address) {
+    expect(TlsCertificates::address($host, 8443))->toBe($address);
+})->with([
+    ['2001:db8::10', 'ssl://[2001:db8::10]:8443'],
+    ['[2001:db8::10]', 'ssl://[2001:db8::10]:8443'],
+    ['203.0.113.10', 'ssl://203.0.113.10:8443'],
+    ['host.docker.internal', 'ssl://host.docker.internal:8443'],
 ]);
 
 test('disabled enrollment skips gateway checks and hides even a cached outage', function () {

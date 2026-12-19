@@ -19,8 +19,7 @@ class TlsCertificates
             'SNI_enabled' => true,
             'peer_name' => $host,
         ]]);
-        $connectHost ??= $host;
-        $socket = @stream_socket_client("ssl://{$connectHost}:{$port}", $errno, $error, 5, STREAM_CLIENT_CONNECT, $context);
+        $socket = @stream_socket_client(self::address($connectHost ?? $host, $port), $errno, $error, 5, STREAM_CLIENT_CONNECT, $context);
         if ($socket === false) {
             return null;
         }
@@ -37,6 +36,14 @@ class TlsCertificates
             'issuer' => is_string($issuer) ? $issuer : null,
             'matchesHost' => openssl_x509_export($cert, $pem) && self::matchesHost($pem, $host),
         ];
+    }
+
+    /** Where to connect: an IPv6 address goes in brackets, or its colons read as the port. */
+    public static function address(string $host, int $port): string
+    {
+        $host = trim($host, '[]');
+
+        return 'ssl://'.(filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? "[{$host}]" : $host).':'.$port;
     }
 
     public static function matchesHost(string $pem, string $host): bool

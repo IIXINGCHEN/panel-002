@@ -255,6 +255,92 @@ The script adds this to `/opt/serveros/.env`:
 | `GATEWAY_PANEL_CA=/gateway/panel-ca.crt` | The gateway checks the panel against Caddy's CA. |
 | `DAEMON_PANEL_CA=/gateway/panel-ca.crt`  | The install command pins that CA on machines.    |
 
+### On a server with several IP addresses
+
+The panel listens on every address the server has: ports 80 and 443 for the panel itself, and 8443 where your machines connect. To keep those to one address, so other programs can use the same ports on the rest, tell the panel which one.
+
+#### Already installed
+
+Update the panel, then bind it to the address:
+
+```sh
+sudo serveros-panel upgrade latest
+sudo serveros-panel bind 203.0.113.10
+```
+
+`upgrade latest` moves the install onto the newest release, which has `bind`, even if it was pinned to an older version. Plain `upgrade` would keep a pinned one where it is.
+
+`bind` checks that the server has the address, saves it in `/opt/serveros/.env` and restarts the panel on it. If something else already uses one of the ports on that address, the panel goes back to its old settings and says so. Point your domain's record at the address if it doesn't already.
+
+To listen on every address again:
+
+```sh
+sudo serveros-panel bind all
+```
+
+#### A new install
+
+Give the address to the install script with `--bind`:
+
+```sh
+curl -fsSL https://serveros.com/panel.sh | sudo bash -s -- --domain=panel.example.com --email=you@example.com --bind=203.0.113.10
+```
+
+The script checks the address the same way, and only counts a program using one of the ports on that address (or on all of them) as being in the way.
+
+#### What it saves
+
+Both write the same lines to `/opt/serveros/.env`, so you can also set them by hand and run `docker compose up -d` in `/opt/serveros`:
+
+```ini
+SERVEROS_BIND=203.0.113.10
+HTTP_PORT=203.0.113.10:80
+HTTPS_PORT=203.0.113.10:443
+GATEWAY_PUBLISH=203.0.113.10:8443
+```
+
+| Setting                   | What it does                                                    |
+| ------------------------- | --------------------------------------------------------------- |
+| `SERVEROS_BIND`           | The address, kept when you run the install script again.        |
+| `HTTP_PORT`, `HTTPS_PORT` | Where the panel answers: that address only, on its usual ports. |
+| `GATEWAY_PUBLISH`         | Where machines connect to the gateway: that address only.       |
+
+An IPv6 address works too, like `serveros-panel bind 2001:db8::10`, which writes `[2001:db8::10]:80` and so on.
+
+Behind a Cloudflare Tunnel the panel already listens on `127.0.0.1` only, so just the gateway moves: `bind` writes only `SERVEROS_BIND` and `GATEWAY_PUBLISH`, and leaves `HTTP_PORT=127.0.0.1:18080` and `HTTPS_PORT=127.0.0.1:18443` as they are.
+
+To undo it by hand instead of with `serveros-panel bind all`, remove `SERVEROS_BIND` and `GATEWAY_PUBLISH`, and `HTTP_PORT` and `HTTPS_PORT` too unless the install is behind a tunnel, then run `docker compose up -d` in `/opt/serveros`. A tunnel install needs its two `127.0.0.1` lines: without them the panel would answer on every address.
+
+#### When this server is also one of your machines
+
+The steps above are for the panel. Apps you deploy on a machine with a domain are served by that machine's web server, which listens on every address too. To keep those to one address as well, pick one the panel isn't bound to, since the panel already has ports 80 and 443 on its own:
+
+1. Update the daemon. This needs daemon 0.1.1-pre.65 or newer, and an older one won't start with the setting below. Daemons update themselves; to update now, run `sudo serverosd update`.
+2. Open `/etc/serveros/daemon.toml`. It already has an `[integrations]` section: add a `proxy_address` line to it, and leave the lines already there as they are. Don't add a second `[integrations]`:
+
+    ```toml
+    [integrations]
+    proxy = "caddy"
+    firewall = "ufw"
+    proxy_address = "203.0.113.11"
+    ```
+
+3. Restart the daemon:
+
+    ```sh
+    sudo systemctl restart serverosd
+    ```
+
+    About 30 seconds later it rewrites the sites it serves for that address and reloads the web server. If the web server won't take them, it puts them back and says why in `journalctl -u serverosd`.
+
+It works with Caddy (the default) and nginx. Apache and Traefik listen where their own config says (`Listen` in Apache's `ports.conf`, the entry points in `traefik.toml`), so set the address there for those. A few things the daemon doesn't change:
+
+- Sites you wrote yourself, outside ServerOS, keep their own addresses. Debian's default nginx site listens on every address (`listen 80 default_server`), so change it or remove it.
+- With a Cloudflare Tunnel, change its routes from `http://localhost:80` to `http://203.0.113.11:80`.
+- Reconnecting the machine with `serverosd enrol` writes a new `daemon.toml`, so add the line again afterwards.
+
+To go back to every address, take the line out and restart the daemon.
+
 ### Getting the code again
 
 The code is the same until you finish. To see it again:
