@@ -19,6 +19,16 @@ abstract class Tool
      */
     abstract public function handle(McpContext $context, array $arguments): array|string;
 
+    /**
+     * What one call does, as Ask AI shows it in its steps and when it asks for approval.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    public function callTitle(array $arguments): string
+    {
+        return $this->title();
+    }
+
     /** @return array<string, mixed> */
     public function inputSchema(): array
     {

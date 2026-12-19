@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\SocialLoginController;
 use App\Http\Controllers\Settings\AppearanceController;
+use App\Http\Controllers\Settings\AppearanceModeController;
 use App\Http\Controllers\Settings\AvatarController;
 use App\Http\Controllers\Settings\BlurIpsController;
 use App\Http\Controllers\Settings\DashboardDesignController;
@@ -49,6 +50,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::get('settings/appearance', AppearanceController::class)->name('appearance.edit');
+    Route::put('settings/appearance/mode', AppearanceModeController::class)
+        ->middleware('throttle:30,1')
+        ->name('appearance-mode.update');
     Route::put('settings/appearance/navigation', NavLayoutController::class)
         ->middleware('throttle:30,1')
         ->name('nav-layout.update');

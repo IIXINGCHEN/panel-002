@@ -5,7 +5,7 @@ namespace App\Api;
 final class ApiRoutes
 {
     public const TAGS = [
-        'Workspace' => 'The workspace itself, search, issues, activity and your own notification settings.',
+        'Workspace' => 'The workspace itself, search, issues, activity and your own notification and appearance settings.',
         'Machines' => 'Servers running the ServerOS daemon: details, maintenance, updates, known vulnerabilities, reboots and the firewall.',
         'Tags' => 'Words you put on machines and projects to sort and filter them. Policies and the fleet status page can follow them.',
         'Imports' => 'Reading another platform, for now Dokploy, to see what would move into ServerOS.',
@@ -55,6 +55,8 @@ final class ApiRoutes
                 ['GET', 'theme', 'get_dashboard_theme'],
                 ['PUT', 'theme/draft', 'update_dashboard_theme'],
                 ['POST', 'theme/publish', 'publish_dashboard_theme'],
+                ['GET', 'me/appearance', 'get_appearance_mode'],
+                ['PUT', 'me/appearance', 'set_appearance_mode'],
             ],
             'Machines' => [
                 ['GET', 'machines', 'list_machines'],

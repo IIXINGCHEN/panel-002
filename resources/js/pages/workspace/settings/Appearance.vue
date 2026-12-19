@@ -66,7 +66,7 @@ const slotParts = import.meta.glob<Component>(
             id="appearance"
             :title="$t('Theme')"
             :description="
-                $t('How the dashboard looks for you, on this device.')
+                $t('How the dashboard looks for you, on every device.')
             "
             :icon="Palette"
         >

@@ -5,7 +5,10 @@ import { createInertiaApp, router } from '@inertiajs/vue3';
 import { identify, initAnalytics } from '@/lib/analytics';
 import { defineAsyncComponent } from 'vue';
 import type { Component } from 'vue';
-import { initializeTheme } from '@/composables/useAppearance';
+import {
+    initializeSavedAppearance,
+    initializeTheme,
+} from '@/composables/useAppearance';
 import ViewingAsFrame from '@/layouts/ViewingAsFrame.vue';
 import WorkspaceLayout from '@/layouts/WorkspaceLayout.vue';
 import { initializeBlurIps } from '@/lib/blurIps';
@@ -100,6 +103,7 @@ void createInertiaApp({
     },
     withApp: (app, { page }) => {
         initializeWorkspaceTheme(page.props);
+        initializeSavedAppearance(page.props);
         initializeBlurIps(page.props);
         installI18n(
             app,

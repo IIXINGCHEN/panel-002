@@ -9,6 +9,8 @@ export type User = {
     nav_layout?: 'top' | 'sidebar' | null;
     dashboard_design?: 'new' | null;
     blur_ips?: boolean;
+    appearance?: 'light' | 'dark' | 'system' | null;
+    appearance_version?: number;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;

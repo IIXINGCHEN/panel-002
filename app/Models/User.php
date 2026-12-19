@@ -39,6 +39,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $locale
  * @property string|null $nav_layout
  * @property string|null $dashboard_design
+ * @property string|null $appearance
+ * @property int $appearance_version
  * @property bool $blur_ips
  * @property CarbonImmutable|null $mcp_terms_accepted_at
  * @property CarbonImmutable|null $trial_used_at
@@ -82,6 +84,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'suspended_at' => 'datetime',
             'signup_source' => 'array',
             'sessions_ended_at' => 'integer',
+            'appearance_version' => 'integer',
         ];
     }
 

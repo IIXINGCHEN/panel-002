@@ -1,5 +1,10 @@
+import { router, usePage } from '@inertiajs/vue3';
+import { trans } from 'laravel-vue-i18n';
 import type { ComputedRef, Ref } from 'vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { followSavedAppearance } from '@/lib/savedAppearance';
+import { toast } from '@/lib/toast';
+import { update } from '@/routes/appearance-mode';
 import type { Appearance, ResolvedAppearance } from '@/types';
 
 export type { Appearance, ResolvedAppearance };
@@ -90,7 +95,38 @@ export function initializeTheme(): void {
 
 const appearance = ref<Appearance>('system');
 
+/** Saves of the mode still on their way to the server. */
+let saving = 0;
+
+function applyAppearance(value: Appearance): void {
+    appearance.value = value;
+
+    localStorage.setItem('appearance', value);
+
+    setCookie('appearance', value);
+
+    updateTheme(value);
+}
+
+/** Keeps the mode in step with the one saved on the account, so a change from Ask AI or another device shows without a reload. */
+export function initializeSavedAppearance(
+    initial: Record<string, unknown>,
+): void {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    followSavedAppearance(initial, getStoredAppearance, (mode) => {
+        // Keep what the person just picked until it has saved.
+        if (saving === 0) {
+            applyAppearance(mode);
+        }
+    });
+}
+
 export function useAppearance(): UseAppearanceReturn {
+    const page = usePage();
+
     onMounted(() => {
         const savedAppearance = localStorage.getItem(
             'appearance',
@@ -110,13 +146,26 @@ export function useAppearance(): UseAppearanceReturn {
     });
 
     function updateAppearance(value: Appearance) {
-        appearance.value = value;
+        applyAppearance(value);
 
-        localStorage.setItem('appearance', value);
+        // Staff viewing as someone change only their own browser, never the person's saved mode.
+        if (!page.props.auth?.user || page.props.viewingAs) {
+            return;
+        }
 
-        setCookie('appearance', value);
-
-        updateTheme(value);
+        saving++;
+        router.put(
+            update.url(),
+            { mode: value },
+            {
+                only: ['auth'],
+                preserveScroll: true,
+                preserveState: true,
+                onError: () =>
+                    toast.error(trans('Couldn’t save that. Try again.')),
+                onFinish: () => saving--,
+            },
+        );
     }
 
     return {

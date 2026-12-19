@@ -261,6 +261,10 @@ function handle(event: AgentEvent): void {
                         ],
                     });
                 }
+                if (event.ok && s.tool === 'set_appearance_mode') {
+                    // Show the mode Ask AI just saved, as the appearance switch does.
+                    router.reload({ only: ['auth'] });
+                }
             }
             break;
         }

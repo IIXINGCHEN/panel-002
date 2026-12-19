@@ -27,6 +27,14 @@
             (function() {
                 const appearance = '{{ $appearance ?? "system" }}';
 
+                @if ($appearanceSaved ?? false)
+                    // The mode saved on the account: the app starts from it, not from an older choice this browser made.
+                    try {
+                        localStorage.setItem('appearance', appearance);
+                    } catch (e) {}
+                    document.cookie = 'appearance=' + appearance + ';path=/;max-age=31536000;SameSite=Lax';
+                @endif
+
                 if (appearance === 'system' && ! document.documentElement.dataset.themeAppearance) {
                     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 

@@ -31,7 +31,7 @@ final class DashboardTheme
         if ($request->hasSession() && in_array($request->query('theme'), ['off', 'on'], true)) {
             $request->session()->put(self::OFF_SESSION, $request->query('theme') === 'off');
         }
-        $off = $request->hasSession() && $request->session()->get(self::OFF_SESSION) === true;
+        $off = self::off($request);
         $draft = $this->draftOf($workspace, $user) !== null;
 
         return [
@@ -41,6 +41,12 @@ final class DashboardTheme
             'off' => $off,
             'settingsUrl' => $workspace->url().'/settings/theme',
         ];
+    }
+
+    /** Whether ?theme=off has turned custom CSS off in this browser session. */
+    public static function off(Request $request): bool
+    {
+        return $request->hasSession() && $request->session()->get(self::OFF_SESSION) === true;
     }
 
     /** The person's unpublished CSS, or null when they have no draft. */
