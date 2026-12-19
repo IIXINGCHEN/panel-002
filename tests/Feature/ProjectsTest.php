@@ -22,7 +22,9 @@ use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use App\Support\ServiceTemplates\TemplateDeployment;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request as GatewayRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -1288,10 +1290,71 @@ test('the projects list shows each environment’s app, stack, machine, domain, 
         ->where('projects.0.environments.0.domain', 'shop.example.com')
         ->where('projects.0.environments.0.state', 'live')
         ->where('projects.0.environments.0.by.name', $owner->name)
-        ->where('projects.0.environments.0.stack.0', ['name' => 'shop-db', 'kind' => 'database', 'template' => 'postgres', 'label' => 'PostgreSQL'])
+        ->where('projects.0.environments.0.stack.0', ['name' => 'shop-db', 'kind' => 'database', 'template' => 'postgres', 'label' => 'PostgreSQL', 'image' => null, 'icon' => null])
         ->where('projects.0.environments.1.name', 'Staging')
+        ->where('projects.0.environments.1.icon', null)
         ->where('projects.0.environments.1.state', null)
         ->where('projects.0.environments.1.stack', []));
+});
+
+test('the project list and map use the same service icons as the service pages', function () {
+    Storage::fake('public');
+    [$workspace, $web, , $base] = projectSetup();
+    $web->forceFill([
+        'service_icons' => ['app:shop' => 'shop.png', 'container:serveros-api-web-1' => 'api.png'],
+        'inventory' => ['services' => [
+            ...$web->inventory['services'],
+            ['key' => 'docker:worker', 'name' => 'serveros-api-worker-1', 'ports' => [], 'details' => ['compose_project' => 'serveros-api', 'image' => 'worker:1']],
+            ['key' => 'docker:web', 'name' => 'serveros-api-web-1', 'ports' => [8080], 'details' => ['compose_project' => 'serveros-api', 'image' => 'web:1']],
+            ['key' => 'docker:db', 'name' => 'serveros-data-db-1', 'details' => ['compose_project' => 'serveros-data', 'image' => 'postgres:16']],
+        ]],
+    ])->save();
+    projectDeploy($web, 'api', ['type' => 'deploy', 'service' => 'api', 'compose_file' => 'compose.yaml', 'port' => 8080, 'domains' => ['api.example.com']]);
+    $project = $workspace->projects()->create(['name' => 'Shop']);
+    $env = $project->production();
+    foreach (['shop', 'api', 'data'] as $name) {
+        $project->nodes()->create(['environment_id' => $env->id, 'machine_id' => $web->id, 'name' => $name, 'kind' => 'app']);
+    }
+    $shop = Storage::disk('public')->url('shop.png');
+    $api = Storage::disk('public')->url('api.png');
+
+    $this->actingAs($workspace->owner)->get($base.'/projects')->assertInertia(fn (Assert $page) => $page
+        ->where('projects.0.environments.0.icon', $shop)
+        ->where('projects.0.environments.0.stack.0.icon', $api)
+        ->where('projects.0.environments.0.stack.1.icon', null)
+        ->where('projects.0.environments.0.stack.1.image', 'postgres:16'));
+
+    $page = $this->get($base."/projects/{$project->uid}")->assertOk();
+    $nodes = collect($page->inertiaProps('nodes'))->keyBy('name');
+    expect($page->inertiaProps("overview.{$env->id}.icon"))->toBe($shop)
+        ->and($nodes['shop']['icon'])->toBe($shop)
+        ->and($nodes['api']['icon'])->toBe($api)
+        ->and($nodes['api']['image'])->toBe('web:1')
+        ->and($nodes['api']['href'])->toBe($workspace->url("machines/{$web->id}/services/docker:web"))
+        ->and($nodes['data']['icon'])->toBeNull();
+});
+
+test('a project keeps the app icon after a failed first deploy until the user removes it', function () {
+    Storage::fake('public');
+    [$workspace, $web, , $base] = projectSetup();
+    projectDeploy($web, 'demo', ['type' => 'deploy', 'service' => 'demo', 'repo' => 'https://github.com/acme/demo', 'commit' => str_repeat('b', 40)])
+        ->forceFill(['state' => 'failed'])->save();
+    $project = $workspace->projects()->create(['name' => 'Demo']);
+    $project->nodes()->create(['environment_id' => $project->production()->id, 'machine_id' => $web->id, 'name' => 'demo', 'kind' => 'app']);
+    $url = $base."/machines/{$web->id}/services/app:demo";
+    $this->actingAs($workspace->owner)->post($url.'/icon', ['icon' => UploadedFile::fake()->image('demo.png', 64, 64)])->assertRedirect();
+    $icon = $this->get($url)->assertOk()->inertiaProps('service.icon');
+    expect($icon)->toBeString();
+
+    $this->get($base.'/projects')->assertInertia(fn (Assert $page) => $page
+        ->where('projects.0.environments.0.icon', $icon));
+    $this->get($base."/projects/{$project->uid}")->assertInertia(fn (Assert $page) => $page
+        ->where('nodes.0.icon', $icon)
+        ->where('nodes.0.href', null));
+
+    $this->delete($url.'/icon')->assertRedirect();
+    $this->get($base.'/projects')->assertInertia(fn (Assert $page) => $page
+        ->where('projects.0.environments.0.icon', null));
 });
 
 test('a project shows as deploying while a deploy runs, stopped when its app is stopped, and down when its only deploy failed', function () {

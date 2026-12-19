@@ -129,7 +129,6 @@ class ProjectController extends Controller
                 'refreshedAt' => $environment->refreshed_at?->toIso8601String(),
             ])->values(),
             'nodes' => $project->nodes->map(function (ProjectNode $node) use ($workspace, $known) {
-                $containers = Placement::containers($node->machine, $node->name);
                 $fact = $known[$node->id];
 
                 return [
@@ -150,9 +149,10 @@ class ProjectController extends Controller
                     'state' => $fact['state'],
                     'software' => $fact['kind'],
                     'image' => $fact['image'],
+                    'icon' => $fact['icon'],
                     'domain' => $node->isApp() ? $fact['domain'] : null,
-                    'href' => $containers === [] ? null
-                        : $workspace->url("machines/{$node->machine_id}/services/".$containers[0]['key']),
+                    'href' => $fact['service'] === null ? null
+                        : $workspace->url("machines/{$node->machine_id}/services/".$fact['service']),
                     'port' => $node->isApp() ? $fact['port'] : $this->links->port($node),
                 ];
             })->values(),

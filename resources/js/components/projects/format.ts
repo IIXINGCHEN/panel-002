@@ -1,4 +1,5 @@
 import { trans } from 'laravel-vue-i18n';
+import { brandMark } from '@/lib/brandLogos';
 import { timeUnits } from '@/lib/formatting';
 import type {
     DashStatus,
@@ -69,7 +70,7 @@ export function logoName(
         .join(' ')
         .trim();
 
-    return text || fallback;
+    return fallback && !brandMark(text) ? fallback : text;
 }
 
 export function nodeLogo(node: ProjectNode): string {

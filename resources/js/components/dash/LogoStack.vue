@@ -3,24 +3,28 @@ import { computed } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import IconTip from '@/components/workspace/IconTip.vue';
 
-// `names` pick the logos. `titles`, in the same order, are what each one is (a service's own name),
-// shown on hover; without them a logo's hover is its brand's name.
+// Each icon overrides the brand logo at the same index.
+// On hover, a service title takes precedence over the brand name.
 const {
     names,
     titles = null,
+    icons = null,
     max = 3,
 } = defineProps<{
     names: (string | null | undefined)[];
     titles?: (string | null | undefined)[] | null;
+    icons?: (string | null)[] | null;
     max?: number;
 }>();
 
 const shown = computed(() =>
     names
-        .map((name, index) => ({ name, title: titles?.[index] ?? null }))
-        .filter((logo): logo is { name: string; title: string | null } =>
-            Boolean(logo.name),
-        )
+        .map((name, index) => ({
+            name,
+            title: titles?.[index],
+            icon: icons?.[index],
+        }))
+        .filter((logo) => logo.name || logo.icon)
         .slice(0, max),
 );
 
@@ -33,7 +37,12 @@ const circle =
         <template v-for="(logo, index) in shown" :key="`${logo.name}-${index}`">
             <IconTip v-if="logo.title" :label="logo.title" side="top">
                 <span :class="circle" :style="{ zIndex: shown.length - index }">
-                    <BrandLogo :name="logo.name" :size="12.8" :titled="false" />
+                    <BrandLogo
+                        :name="logo.name"
+                        :src="logo.icon"
+                        :size="12.8"
+                        :titled="false"
+                    />
                 </span>
             </IconTip>
             <span
@@ -41,7 +50,7 @@ const circle =
                 :class="circle"
                 :style="{ zIndex: shown.length - index }"
             >
-                <BrandLogo :name="logo.name" :size="12.8" />
+                <BrandLogo :name="logo.name" :src="logo.icon" :size="12.8" />
             </span>
         </template>
     </span>

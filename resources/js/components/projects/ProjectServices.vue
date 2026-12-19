@@ -150,7 +150,10 @@ useTableLabels(useTemplateRef<HTMLTableElement>('table'));
                             <span
                                 class="flex size-7 shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-[#e0e0e0] bg-[#f4f4f4] dark:border-[#353535] dark:bg-[#232323]"
                             >
-                                <BrandLogo :name="nodeLogo(node)" />
+                                <BrandLogo
+                                    :name="nodeLogo(node)"
+                                    :src="node.icon"
+                                />
                             </span>
                             <span class="flex min-w-0 flex-col">
                                 <component
@@ -262,6 +265,7 @@ useTableLabels(useTemplateRef<HTMLTableElement>('table'));
                                     <BrandLogo
                                         v-if="item.other"
                                         :name="nodeLogo(item.other)"
+                                        :src="item.other.icon"
                                     />
                                     <span
                                         class="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-secondary"

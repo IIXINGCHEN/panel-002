@@ -236,12 +236,9 @@ const groups = computed<MachineGroup[]>(() => {
         );
 });
 
+const mainApp = computed(() => summary.value ?? production.value);
 const mainLogo = computed(() =>
-    logoName(
-        (summary.value ?? production.value)?.kind ?? null,
-        null,
-        (summary.value ?? production.value)?.image ?? null,
-    ),
+    logoName(mainApp.value?.kind ?? null, null, mainApp.value?.image ?? null),
 );
 const domain = computed(() => summary.value?.domain ?? null);
 
@@ -779,7 +776,11 @@ const pullRequestUrl = computed(() =>
     <DashHeader
         :crumbs="[
             { label: $t('Projects'), href: listUrl },
-            { label: project.name, logo: mainLogo || undefined },
+            {
+                label: project.name,
+                logo: mainLogo || undefined,
+                image: mainApp?.icon,
+            },
         ]"
     >
         <template #actions>
@@ -880,7 +881,7 @@ const pullRequestUrl = computed(() =>
             <span
                 class="flex size-10 shrink-0 items-center justify-center rounded-[10px] border-[0.5px] border-edge-strong bg-surface-raised shadow-tile"
             >
-                <BrandLogo :name="mainLogo" :size="22" />
+                <BrandLogo :name="mainLogo" :src="mainApp?.icon" :size="22" />
             </span>
             <div class="flex min-w-0 flex-col gap-0.5">
                 <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">

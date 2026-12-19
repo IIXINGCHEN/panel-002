@@ -677,6 +677,7 @@ defineExpose({ fit });
                                         >
                                             <BrandLogo
                                                 :name="nodeLogo(node)"
+                                                :src="node.icon"
                                                 :size="18"
                                             />
                                         </span>
@@ -752,6 +753,7 @@ defineExpose({ fit });
                                 >
                                     <BrandLogo
                                         :name="nodeLogo(node)"
+                                        :src="node.icon"
                                         :size="18"
                                     />
                                 </span>

@@ -44,7 +44,7 @@ defineEmits<{
             :key="resource.id"
             @select="$emit('connect', resource)"
         >
-            <BrandLogo :name="nodeLogo(resource)" />
+            <BrandLogo :name="nodeLogo(resource)" :src="resource.icon" />
             {{ resource.name }}
         </DropdownMenuItem>
     </template>

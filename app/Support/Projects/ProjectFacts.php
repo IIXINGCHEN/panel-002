@@ -6,12 +6,13 @@ use App\Models\DaemonJob;
 use App\Models\ProjectNode;
 use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\DeployRequest;
+use App\Support\Deploys\ServiceLabels;
 use App\Support\ServiceTemplates\ServiceTemplate;
 use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use Illuminate\Support\Collection;
 
 /**
- * @phpstan-type NodeFacts array{state: string, running: string|null, failed: bool, kind: array{slug: string, name: string}|null, image: string|null, domain: string|null, port: int|null, by: array{name: string, avatar: string|null}|null, at: string|null}
+ * @phpstan-type NodeFacts array{service: string|null, state: string, running: string|null, failed: bool, kind: array{slug: string, name: string}|null, image: string|null, icon: string|null, domain: string|null, port: int|null, by: array{name: string, avatar: string|null}|null, at: string|null}
  */
 final class ProjectFacts
 {
@@ -43,7 +44,7 @@ final class ProjectFacts
     /**
      * @param  Collection<int, ProjectNode>  $nodes
      * @param  array<int, NodeFacts>  $facts
-     * @return array{state: string|null, app: int|null, kind: array{slug: string, name: string}|null, image: string|null, machine: array{id: int, name: string, provider: string|null}|null, domain: string|null, by: array{name: string, avatar: string|null}|null, at: string|null, stack: list<array{name: string, kind: string, template: string|null, label: string|null}>}
+     * @return array{state: string|null, app: int|null, kind: array{slug: string, name: string}|null, image: string|null, icon: string|null, machine: array{id: int, name: string, provider: string|null}|null, domain: string|null, by: array{name: string, avatar: string|null}|null, at: string|null, stack: list<array{name: string, kind: string, template: string|null, label: string|null, image: string|null, icon: string|null}>}
      */
     public function summary(Collection $nodes, array $facts): array
     {
@@ -69,6 +70,8 @@ final class ProjectFacts
                 'kind' => $node->kind,
                 'template' => $node->template ?? ($facts[$node->id]['kind']['slug'] ?? null),
                 'label' => $facts[$node->id]['kind']['name'] ?? null,
+                'image' => $facts[$node->id]['image'] ?? null,
+                'icon' => $facts[$node->id]['icon'] ?? null,
             ];
         }
 
@@ -77,6 +80,7 @@ final class ProjectFacts
             'app' => $main?->id,
             'kind' => $fact['kind'] ?? null,
             'image' => $fact['image'] ?? null,
+            'icon' => $fact['icon'] ?? null,
             'machine' => $main === null ? null : ['id' => $main->machine_id, 'name' => $main->machine->name, 'provider' => $main->machine->provider ?: null],
             'domain' => $fact['domain'] ?? null,
             'by' => $latest['by'] ?? null,
@@ -137,7 +141,25 @@ final class ProjectFacts
         $failed = $running === null && $latest?->state === 'failed';
         $job = $spec?->command['job'] ?? [];
         $port = $job['port'] ?? $job['env']['PORT'] ?? null;
-        $image = collect($containers)->map(fn (array $c) => $c['details']['image'] ?? null)->first(fn ($image) => is_string($image) && $image !== '');
+
+        // Use the same container for the link and icon, even when Compose lists a worker first.
+        $web = null;
+        if (count($containers) > 1) {
+            $live = $jobs->firstWhere('state', 'succeeded')?->command['job'] ?? [];
+            $published = $live['port'] ?? null;
+            if (filled($live['compose_file'] ?? null) && is_int($published) && $published > 0) {
+                $web = collect($containers)->first(fn (array $c) => ($c['details']['compose_project'] ?? null) === "serveros-{$node->name}"
+                    && in_array($published, (array) ($c['ports'] ?? []), true));
+            }
+        }
+        $container = $web ?? $containers[0] ?? null;
+        $iconSource = $container;
+        if ($iconSource === null && $node->isApp() && AppDeploys::isApp($job)) {
+            $iconSource = ['key' => "app:{$node->name}"];
+        }
+        $image = $web === null
+            ? collect($containers)->map(fn (array $c) => $c['details']['image'] ?? null)->first(fn ($image) => is_string($image) && $image !== '')
+            : ($web['details']['image'] ?? null);
         $domains = DeployRequest::plainDomains(array_values((array) ($job['domains'] ?? [])));
 
         return [
@@ -153,7 +175,9 @@ final class ProjectFacts
             'kind' => $node->template !== null && ($template = $this->catalog->find($node->template)) !== null
                 ? ['slug' => $template->slug, 'name' => $template->name]
                 : $this->kindOf($spec),
-            'image' => is_string($image) ? $image : null,
+            'service' => $container['key'] ?? null,
+            'image' => is_string($image) && $image !== '' ? $image : null,
+            'icon' => $iconSource === null ? null : ServiceLabels::iconUrl($node->machine, $iconSource),
             'domain' => is_string($domains[0] ?? null) ? $domains[0] : null,
             'port' => is_numeric($port) ? (int) $port : null,
             'by' => $latest?->user === null ? null : ['name' => $latest->user->name, 'avatar' => $latest->user->avatar],

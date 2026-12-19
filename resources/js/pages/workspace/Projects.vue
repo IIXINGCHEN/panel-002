@@ -517,14 +517,15 @@ function stackLogos(env: EnvironmentRow): string[] {
         logoName(
             null,
             item.template,
-            null,
+            item.image,
             `${item.label ?? ''} ${item.name}`.trim(),
         ),
     );
 }
 
 function projectLogo(row: Row): string {
-    const env = row.env.kind ? row.env : row.project.environments[0];
+    const env =
+        row.env.kind || row.env.image ? row.env : row.project.environments[0];
 
     return logoName(env?.kind ?? null, null, env?.image ?? null);
 }
@@ -980,7 +981,10 @@ const countLabel = computed(() => {
                             </span>
                         </template>
                         <span class="flex min-w-0 items-center gap-2">
-                            <BrandLogo :name="projectLogo(row)" />
+                            <BrandLogo
+                                :name="projectLogo(row)"
+                                :src="row.env.icon"
+                            />
                             <a
                                 :href="projectUrl(row)"
                                 class="truncate font-medium tracking-[-0.01em] text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
@@ -1018,6 +1022,7 @@ const countLabel = computed(() => {
                         <template v-if="row.env.stack.length">
                             <LogoStack
                                 :names="stackLogos(row.env)"
+                                :icons="row.env.stack.map((item) => item.icon)"
                                 :titles="
                                     row.env.stack.map(
                                         (item) => item.label || item.name,
