@@ -34,11 +34,11 @@ final class CloudflareProvider extends Provider
             new ConnectField(
                 key: 'token',
                 label: self::t('API token'),
-                help: self::t('In Cloudflare, open My Profile › API Tokens and create a custom token with Zone › Zone › Read, Zone › DNS › Edit and Zone › Cache Purge › Purge, for the zones ServerOS may change. Add Account › Load Balancing: Monitors and Pools › Edit and Zone › Load Balancers › Edit to manage Cloudflare Load Balancers too, and Account › Workers Scripts › Edit and Zone › Workers Routes › Edit to deploy serverless apps.'),
                 link: 'https://dash.cloudflare.com/profile/api-tokens',
                 linkLabel: self::t('Open Cloudflare API tokens'),
                 placeholder: self::t('Paste the token'),
                 rules: ['required', 'string', 'min:20', 'max:200', 'regex:/^\S+$/'],
+                tokenGuide: CloudflareTokenGuide::guide(),
             ),
         ];
     }

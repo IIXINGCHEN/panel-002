@@ -5,6 +5,7 @@ import { computed, watch } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import IntegrationLogo from '@/components/integrations/IntegrationLogo.vue';
+import TokenGuide from '@/components/integrations/TokenGuide.vue';
 import type {
     ConnectField,
     ProviderInfo,
@@ -70,6 +71,11 @@ const shownFields = computed(() =>
     (provider?.fields ?? []).filter(
         (field) => !(reusing.value && field.secret),
     ),
+);
+// With a token guide the person makes the token for what they chose, and a
+// token they paste can be anything, so the list of what it can do stays out.
+const hasTokenGuide = computed(() =>
+    (provider?.fields ?? []).some((field) => field.tokenGuide),
 );
 const reuseError = computed(() =>
     reusing.value
@@ -199,13 +205,19 @@ const fieldClass =
                         v-for="(field, index) in shownFields"
                         :key="field.key"
                     >
+                        <TokenGuide
+                            v-if="field.tokenGuide"
+                            :guide="field.tokenGuide"
+                            :link="field.link"
+                            :link-label="field.linkLabel"
+                        />
                         <label class="flex flex-col gap-1.5">
                             <span
                                 class="flex items-center justify-between gap-3 text-[12.5px]/4 text-fg-tertiary"
                             >
                                 {{ field.label }}
                                 <a
-                                    v-if="linkOf(field)"
+                                    v-if="linkOf(field) && !field.tokenGuide"
                                     :href="linkOf(field) ?? undefined"
                                     target="_blank"
                                     rel="noopener"
@@ -304,7 +316,7 @@ const fieldClass =
                     </label>
 
                     <ul
-                        v-if="provider.capabilities.length"
+                        v-if="provider.capabilities.length && !hasTokenGuide"
                         class="flex flex-col gap-1.5 rounded-[10px] border-[0.5px] border-edge-card bg-surface-card px-3.5 py-3"
                         :aria-label="$t('What it can do')"
                     >

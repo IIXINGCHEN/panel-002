@@ -7,13 +7,19 @@ namespace App\Support\Integrations;
  * with the account's credentials and are never sent back to the browser.
  * A field with options is a choice, and each option can bring its own link
  * (where to make the token for that choice). A snippet is text to copy
- * next to the field, like the IAM policy an access key needs.
+ * next to the field, like the IAM policy an access key needs. A token guide
+ * is the permissions a token needs, as a link that opens the provider's
+ * create-token form filled in, a prompt for the person's AI agent and a list
+ * to follow by hand (see CloudflareTokenGuide).
+ *
+ * @phpstan-import-type Guide from Cloudflare\CloudflareTokenGuide
  */
 final readonly class ConnectField
 {
     /**
      * @param  list<string>  $rules
      * @param  list<array{value: string, label: string, link?: string|null}>  $options
+     * @param  Guide|null  $tokenGuide
      */
     public function __construct(
         public string $key,
@@ -28,9 +34,10 @@ final readonly class ConnectField
         public array $options = [],
         public ?string $snippet = null,
         public ?string $snippetLabel = null,
+        public ?array $tokenGuide = null,
     ) {}
 
-    /** @return array{key: string, label: string, secret: bool, help: string|null, link: string|null, linkLabel: string|null, placeholder: string|null, value: string|null, required: bool, options: list<array{value: string, label: string, link?: string|null}>, snippet: string|null, snippetLabel: string|null} */
+    /** @return array{key: string, label: string, secret: bool, help: string|null, link: string|null, linkLabel: string|null, placeholder: string|null, value: string|null, required: bool, options: list<array{value: string, label: string, link?: string|null}>, snippet: string|null, snippetLabel: string|null, tokenGuide: Guide|null} */
     public function toArray(): array
     {
         return [
@@ -46,6 +53,7 @@ final readonly class ConnectField
             'options' => $this->options,
             'snippet' => $this->snippet,
             'snippetLabel' => $this->snippetLabel,
+            'tokenGuide' => $this->tokenGuide,
         ];
     }
 }
