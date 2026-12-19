@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SideRail from '@/components/workspace/SideRail.vue';
 import { trans } from 'laravel-vue-i18n';
 import { Link } from '@inertiajs/vue3';
 import { Check } from '@lucide/vue';
@@ -1037,9 +1038,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
             </DashTray>
         </div>
 
-        <aside
-            class="flex w-full shrink-0 flex-col gap-[22px] border-edge-tabs p-5 max-xl:border-t-[0.5px] xl:w-[316px] xl:border-l-[0.5px]"
-        >
+        <SideRail>
             <section
                 v-if="cloudServer"
                 class="flex flex-col gap-2.5"
@@ -1284,6 +1283,6 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                     }}
                 </p>
             </section>
-        </aside>
+        </SideRail>
     </div>
 </template>

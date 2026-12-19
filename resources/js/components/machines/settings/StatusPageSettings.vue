@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SideRail from '@/components/workspace/SideRail.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { ArrowUpRight, Check } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
@@ -814,9 +815,7 @@ const rowValue =
         </DashTray>
     </div>
 
-    <aside
-        class="flex w-full shrink-0 flex-col gap-[22px] border-edge-tabs p-5 max-xl:border-t-[0.5px] xl:w-[316px] xl:border-l-[0.5px]"
-    >
+    <SideRail>
         <button
             type="button"
             class="flex w-fit cursor-pointer items-center gap-1.5 text-[13px]/5 tracking-[-0.005em] text-fg-secondary hover:text-fg-primary"
@@ -877,5 +876,5 @@ const rowValue =
                 class="w-fit"
             />
         </section>
-    </aside>
+    </SideRail>
 </template>

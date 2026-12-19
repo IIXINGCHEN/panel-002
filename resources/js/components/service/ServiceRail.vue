@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SideRail from '@/components/workspace/SideRail.vue';
 import { Link } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -165,10 +166,7 @@ const item =
 </script>
 
 <template>
-    <aside
-        class="flex w-full shrink-0 flex-col gap-[22px] border-edge-tabs p-5 max-xl:border-t-[0.5px] xl:w-[316px] xl:border-l-[0.5px]"
-        :aria-label="$t('About this service')"
-    >
+    <SideRail :aria-label="$t('About this service')">
         <section class="flex flex-col gap-2">
             <h2
                 class="text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
@@ -391,5 +389,5 @@ const item =
                 }}
             </p>
         </section>
-    </aside>
+    </SideRail>
 </template>

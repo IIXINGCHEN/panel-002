@@ -256,6 +256,7 @@ watch(
         <div
             class="relative flex min-h-0 flex-1 overflow-hidden font-ui text-fg-primary antialiased"
             :class="paneled ? 'flex-col bg-surface-ground' : 'bg-surface-main'"
+            :style="{ '--rail-offset': paneled ? '7rem' : '3.5rem' }"
         >
             <a
                 href="#main"

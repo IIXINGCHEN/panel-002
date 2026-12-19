@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SideRail from '@/components/workspace/SideRail.vue';
 import { Link, router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, ref, watch } from 'vue';
@@ -320,9 +321,7 @@ const rowLabel =
 </script>
 
 <template>
-    <aside
-        class="flex w-full shrink-0 flex-col gap-[22px] border-edge-tabs p-5 max-xl:border-t-[0.5px] xl:w-[316px] xl:border-l-[0.5px]"
-    >
+    <SideRail>
         <section class="flex flex-col gap-2.5" :aria-label="$t('Daemon')">
             <h2 :class="sectionTitle">{{ $t('Daemon') }}</h2>
             <div class="flex items-center gap-2">
@@ -549,7 +548,7 @@ const rowLabel =
                 />
             </div>
         </section>
-    </aside>
+    </SideRail>
 
     <ClearDataDialog
         v-if="machine.id"
