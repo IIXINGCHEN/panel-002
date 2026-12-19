@@ -108,12 +108,13 @@ class MarketplaceController extends Controller
     private function automations(Workspace $workspace): array
     {
         $out = [];
+        $context = WorkflowTemplates::context($workspace);
         foreach (WorkflowTemplates::list() as $template) {
             if ($template['key'] === 'blank') {
                 continue;
             }
             try {
-                $nodes = WorkflowTemplates::build($template['key'], $workspace)['graph']['nodes'];
+                $nodes = WorkflowTemplates::build($template['key'], $workspace, $context)['graph']['nodes'];
             } catch (Throwable $e) {
                 report($e);
                 $nodes = [];

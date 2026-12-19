@@ -3,7 +3,12 @@
 namespace App\Support\Workflows;
 
 use App\Models\DaemonJob;
+use App\Models\Machine;
+use App\Models\Monitor;
+use App\Models\Project;
+use App\Models\ProjectEnvironment;
 use App\Models\Workspace;
+use Illuminate\Support\Collection;
 
 final class WorkflowTemplates
 {
@@ -57,25 +62,23 @@ final class WorkflowTemplates
     }
 
     /**
-     * @return array{name: string, graph: array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>}}
+     * What the templates fill in from the workspace: its first machine, monitor
+     * and app, its last deploy, a project with a lasting copy, a coding agent.
+     * A page that builds every template asks once and passes it to each build.
+     *
+     * @return array{machine: Machine|null, monitor: Monitor|null, deploy: mixed, managed: Collection<array-key, mixed>, service: mixed, container: mixed, project: Project|null, copy: ProjectEnvironment|null, agentMachine: int|null, agentKey: string}
      */
-    public static function build(string $key, Workspace $workspace): array
+    public static function context(Workspace $workspace): array
     {
         $machine = $workspace->machines()->orderBy('name')->first();
         $monitor = $workspace->monitors()->orderBy('name')->first();
-        $machineId = $machine?->id;
         $deploy = $machine ? DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'deploy')->whereNotNull('service')->latest()->value('service') : null;
         $services = $machine?->inventory['services'] ?? [];
         $managed = collect(is_array($services) ? $services : [])->filter(fn ($s) => is_array($s) && ($s['details']['managed'] ?? null) === 'true');
-        $service = $managed->first();
-        $container = $managed->first(fn ($s) => str_starts_with((string) ($s['key'] ?? ''), 'docker:'));
-        $all = WorkflowSteps::ALL_MACHINES;
         $lasting = fn ($e) => $e->source_id !== null && $e->pull_request === null;
         $project = $workspace->projects()->with('environments')->orderBy('name')->get()
             ->first(fn ($p) => $p->environments->contains($lasting));
-        $copy = $project?->environments->first($lasting);
-        $trigger = WorkflowSteps::FROM_TRIGGER;
-        [$agentMachine, $agentKey] = [$machineId, ''];
+        [$agentMachine, $agentKey] = [$machine?->id, ''];
         foreach ($workspace->machines()->orderBy('name')->get() as $m) {
             $box = collect(is_array($m->inventory['services'] ?? null) ? $m->inventory['services'] : [])->first(fn ($s) => is_array($s)
                 && ($s['details']['managed'] ?? null) === 'true'
@@ -86,6 +89,42 @@ final class WorkflowTemplates
                 break;
             }
         }
+
+        return [
+            'machine' => $machine,
+            'monitor' => $monitor,
+            'deploy' => $deploy,
+            'managed' => $managed,
+            'service' => $managed->first(),
+            'container' => $managed->first(fn ($s) => str_starts_with((string) ($s['key'] ?? ''), 'docker:')),
+            'project' => $project,
+            'copy' => $project?->environments->first($lasting),
+            'agentMachine' => $agentMachine,
+            'agentKey' => $agentKey,
+        ];
+    }
+
+    /**
+     * @param  array{machine: Machine|null, monitor: Monitor|null, deploy: mixed, managed: Collection<array-key, mixed>, service: mixed, container: mixed, project: Project|null, copy: ProjectEnvironment|null, agentMachine: int|null, agentKey: string}|null  $context  from context(), when building several for one workspace
+     * @return array{name: string, graph: array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>}}
+     */
+    public static function build(string $key, Workspace $workspace, ?array $context = null): array
+    {
+        [
+            'machine' => $machine,
+            'monitor' => $monitor,
+            'deploy' => $deploy,
+            'managed' => $managed,
+            'service' => $service,
+            'container' => $container,
+            'project' => $project,
+            'copy' => $copy,
+            'agentMachine' => $agentMachine,
+            'agentKey' => $agentKey,
+        ] = $context ?? self::context($workspace);
+        $machineId = $machine?->id;
+        $all = WorkflowSteps::ALL_MACHINES;
+        $trigger = WorkflowSteps::FROM_TRIGGER;
 
         $b = new GraphBuilder;
 
