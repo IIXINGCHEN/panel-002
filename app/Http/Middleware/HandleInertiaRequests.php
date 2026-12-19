@@ -3,10 +3,12 @@
 namespace App\Http\Middleware;
 
 use App\Http\Controllers\GitHubAppSetupController;
+use App\Mcp\Install\PanelReleases;
 use App\Models\Workspace;
 use App\Support\Admin\Impersonation;
 use App\Support\Brand;
 use App\Support\Docs\DocsUrl;
+use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use App\Support\Extensions\MarketingSite;
 use App\Support\GitHub\GitHubApp;
@@ -78,6 +80,7 @@ class HandleInertiaRequests extends Middleware
                 ? (bool) $request->session()->pull('celebrate_trial', false)
                 : false,
             'appUrl' => rtrim((string) config('app.url'), '/'),
+            'changelogLinks' => $this->changelogLinks(),
             'dashboardUrl' => Dashboard::root(),
             'siteOrigin' => $this->siteOrigin($request),
             'openSource' => (bool) config('serveros.open_source'),
@@ -163,6 +166,26 @@ class HandleInertiaRequests extends Middleware
         ];
 
         return [...$shared, ...array_diff_key(app(Extensions::class)->sharedPropsFor($request), $shared)];
+    }
+
+    /**
+     * Where What's new sends people for more. serveros.com has its own changelog
+     * and feed; a self-hosted install has neither, so it points at the panel's
+     * releases on GitHub.
+     *
+     * @return array{page: string, feed: string}
+     */
+    private function changelogLinks(): array
+    {
+        if (Edition::selfHosted()) {
+            $releases = 'https://github.com/'.PanelReleases::REPO.'/releases';
+
+            return ['page' => $releases.'/latest', 'feed' => $releases.'.atom'];
+        }
+
+        $site = rtrim((string) config('app.url'), '/');
+
+        return ['page' => $site.'/changelog', 'feed' => $site.'/changelog/rss'];
     }
 
     protected function siteOrigin(Request $request): string

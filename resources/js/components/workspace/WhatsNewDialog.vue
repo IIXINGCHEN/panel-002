@@ -10,7 +10,7 @@ import {
 import { useWhatsNew } from '@/composables/useWhatsNew';
 import { changelogDate, changelogTone } from '@/lib/changelog';
 
-const page = usePage<{ appUrl: string }>();
+const page = usePage<{ changelogLinks: { page: string; feed: string } }>();
 const { open, fresh, latest } = useWhatsNew();
 
 const focusRing =
@@ -129,7 +129,7 @@ const focusRing =
                 class="flex shrink-0 items-center justify-between gap-2 border-t border-(--ds-border) px-5 py-3"
             >
                 <a
-                    :href="`${page.props.appUrl}/changelog/rss`"
+                    :href="page.props.changelogLinks.feed"
                     target="_blank"
                     rel="noopener"
                     class="rounded text-[12.5px]/5 text-(--ds-text-muted) hover:text-(--ds-text)"
@@ -137,7 +137,7 @@ const focusRing =
                     >{{ $t('RSS feed') }}</a
                 >
                 <a
-                    :href="`${page.props.appUrl}/changelog`"
+                    :href="page.props.changelogLinks.page"
                     target="_blank"
                     rel="noopener"
                     class="flex items-center gap-1 rounded text-[12.5px]/5 font-medium text-(--ds-text) hover:underline hover:underline-offset-4"
