@@ -225,22 +225,27 @@ test('the chart counts lines per minute as they arrive, by level', function () {
     expect(DB::table('log_counts')->where('machine_id', $machine->id)->pluck('n', 'level')->all())
         ->toEqual(['info' => 3, 'error' => 1, 'warn' => 1]);
 
+    // The chart loads after the page, so the lines show while it counts.
     $this->actingAs($workspace->owner)->get(logsUrl($workspace, '/logs?range=1h'))->assertInertia(fn (Assert $page) => $page
-        ->where('histogram.bucketMinutes', 1)
-        ->has('histogram.buckets', 60)
-        ->where('histogram.buckets.59.lines', 5)
-        ->where('histogram.buckets.59.warn', 1)
-        ->where('histogram.buckets.59.error', 1));
+        ->missing('histogram')
+        ->loadDeferredProps(fn (Assert $reload) => $reload
+            ->where('histogram.bucketMinutes', 1)
+            ->has('histogram.buckets', 60)
+            ->where('histogram.buckets.59.lines', 5)
+            ->where('histogram.buckets.59.warn', 1)
+            ->where('histogram.buckets.59.error', 1)));
 
     // With no range picked, the chart covers what the list does: every day that's kept.
     $days = $workspace->logRetentionDays();
     $this->actingAs($workspace->owner)->get(logsUrl($workspace))->assertInertia(fn (Assert $page) => $page
-        ->where('histogram', fn ($histogram) => count($histogram['buckets']) * $histogram['bucketMinutes'] >= $days * 1440
-            && collect($histogram['buckets'])->last()['lines'] === 5));
+        ->loadDeferredProps(fn (Assert $reload) => $reload
+            ->where('histogram', fn ($histogram) => count($histogram['buckets']) * $histogram['bucketMinutes'] >= $days * 1440
+                && collect($histogram['buckets'])->last()['lines'] === 5)));
 
     $this->actingAs($workspace->owner)->get(logsUrl($workspace, '/logs?level=error&range=7d'))->assertInertia(fn (Assert $page) => $page
-        ->where('histogram.bucketMinutes', 120)
-        ->where('histogram.buckets', fn ($buckets) => collect($buckets)->sum('lines') === 1));
+        ->loadDeferredProps(fn (Assert $reload) => $reload
+            ->where('histogram.bucketMinutes', 120)
+            ->where('histogram.buckets', fn ($buckets) => collect($buckets)->sum('lines') === 1)));
 });
 
 test('counting the lines stored before the chart replaces counts rather than adding to them', function () {

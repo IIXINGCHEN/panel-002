@@ -7,13 +7,15 @@ export type Histogram = {
 };
 
 const props = defineProps<{
-    histogram: Histogram;
+    /** Undefined while it loads: the chart's frame shows, without bars. */
+    histogram?: Histogram;
     searching: boolean;
     /** The window the chart covers, said after the total: "in the last hour". */
     window?: string;
 }>();
 
-const buckets = computed(() => props.histogram.buckets);
+const buckets = computed(() => props.histogram?.buckets ?? []);
+const bucketMinutes = computed(() => props.histogram?.bucketMinutes ?? 1);
 
 const totals = computed(() =>
     buckets.value.reduce(
@@ -38,7 +40,7 @@ const scale = computed(() => {
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact' });
 const whole = new Intl.NumberFormat();
 
-const daily = computed(() => props.histogram.bucketMinutes >= 120);
+const daily = computed(() => bucketMinutes.value >= 120);
 const clockFormat = new Intl.DateTimeFormat(undefined, {
     hour: '2-digit',
     minute: '2-digit',
@@ -55,9 +57,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
     month: 'short',
 });
 const byDay = computed(
-    () =>
-        props.histogram.buckets.length * props.histogram.bucketMinutes >=
-        2 * 1440,
+    () => buckets.value.length * bucketMinutes.value >= 2 * 1440,
 );
 
 function label(at: number): string {
@@ -69,7 +69,7 @@ function label(at: number): string {
 const ticks = computed(() => {
     const list = buckets.value;
     if (list.length === 0) return [];
-    const span = (list.length * props.histogram.bucketMinutes) / 5;
+    const span = (list.length * bucketMinutes.value) / 5;
     const step =
         [
             1,
@@ -132,6 +132,9 @@ function height(count: number): string {
                         )
                     }}
                 </template>
+                <span v-else-if="!histogram" class="text-(--ds-text-muted)">{{
+                    $t('Counting…')
+                }}</span>
                 <template v-else
                     ><span class="font-medium text-(--ds-text)">{{
                         $t(

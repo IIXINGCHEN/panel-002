@@ -89,7 +89,8 @@ const props = defineProps<{
     retentionDays: number;
     canDelete: boolean;
     shipping: boolean;
-    histogram: Histogram;
+    /** Loaded after the page: undefined until it arrives. */
+    histogram?: Histogram;
     quota: {
         limit: number;
         kept: number;
@@ -166,7 +167,7 @@ watch(wrap, (on) => {
 
 // How many of each the chart counted, beside the level filter.
 const levelCounts = computed(() => {
-    const sum = props.histogram.buckets.reduce(
+    const sum = (props.histogram?.buckets ?? []).reduce(
         (t, b) => ({ warn: t.warn + b.warn, error: t.error + b.error }),
         { warn: 0, error: 0 },
     );

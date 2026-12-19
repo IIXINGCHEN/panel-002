@@ -85,7 +85,8 @@ class LogController extends Controller
             'canDelete' => Gate::allows('manageMachines', $workspace),
             'shipping' => fn () => $load()['shipping'],
             'logStore' => fn () => $load()['store'],
-            'histogram' => fn () => $this->histogram($workspace, $connection, $machines, $filters, ! $external || $load()['store']['status'] === 'ok'),
+            // After the page: it sums every count in the window, which reads a lot of the table when it isn't cached.
+            'histogram' => Inertia::defer(fn () => $this->histogram($workspace, $connection, $machines, $filters, ! $external || $load()['store']['status'] === 'ok')),
         ]);
     }
 
