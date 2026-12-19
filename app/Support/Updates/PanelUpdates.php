@@ -2,6 +2,7 @@
 
 namespace App\Support\Updates;
 
+use App\Mcp\Install\PanelReleases;
 use App\Models\Activity;
 use App\Models\PanelUpdate;
 use App\Models\User;
@@ -15,11 +16,13 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
  * @phpstan-type Release array{version: string, url: string|null, publishedAt: string|null}
- * @phpstan-type Check array{release: Release|null, versions: list<string>, checkedAt: int, reached: bool}
+ * @phpstan-type Note array{version: string, url: string|null, publishedAt: string|null, name: string|null, summary: string}
+ * @phpstan-type Check array{release: Release|null, versions: list<string>, notes: list<Note>, checkedAt: int, reached: bool}
  */
 final class PanelUpdates
 {
@@ -28,6 +31,9 @@ final class PanelUpdates
     public const UPDATER_SEEN = 'panel-updates:updater-seen';
 
     private const STALE_MINUTES = 30;
+
+    /** How many of the newest releases What's new keeps from each check. */
+    private const NOTES = 10;
 
     public function __construct(private readonly DaemonUpdates $daemons) {}
 
@@ -42,8 +48,9 @@ final class PanelUpdates
         $releases = self::fetch();
         $previous = is_array($releases) ? null : self::lastCheck();
         $check = [
-            'release' => $releases[0] ?? $previous['release'] ?? null,
+            'release' => isset($releases[0]) ? array_intersect_key($releases[0], array_flip(['version', 'url', 'publishedAt'])) : $previous['release'] ?? null,
             'versions' => is_array($releases) ? array_column($releases, 'version') : ($previous['versions'] ?? []),
+            'notes' => is_array($releases) ? array_slice($releases, 0, self::NOTES) : ($previous['notes'] ?? []),
             'checkedAt' => now()->getTimestamp(),
             'reached' => $releases !== false,
         ];
@@ -70,9 +77,62 @@ final class PanelUpdates
                 'url' => is_string($release['url'] ?? null) ? $release['url'] : null,
                 'publishedAt' => is_string($release['publishedAt'] ?? null) ? $release['publishedAt'] : null,
             ] : null,
+            'notes' => self::validNotes($check['notes'] ?? null),
             'checkedAt' => $check['checkedAt'],
             'reached' => ($check['reached'] ?? true) === true,
         ];
+    }
+
+    /**
+     * The newest releases for What's new on a self-hosted install, from the
+     * last update check. Nothing is fetched here, so an install with no route
+     * to GitHub gets an empty list, as before.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function whatsNew(): array
+    {
+        $entries = [];
+        foreach (self::lastCheck()['notes'] ?? [] as $note) {
+            $named = $note['name'] !== null && ltrim($note['name'], 'v') !== $note['version'];
+            $entries[] = [
+                'id' => count($entries) + 1,
+                'title' => $named ? $note['name'] : 'ServerOS '.$note['version'],
+                'slug' => $note['version'],
+                'category' => 'feature',
+                'categoryLabel' => 'v'.$note['version'],
+                'summary' => $note['summary'],
+                'imageUrl' => null,
+                'linkUrl' => null,
+                'linkLabel' => null,
+                'publishedAt' => $note['publishedAt'],
+                // Links go to github.com only, even with a custom feed.
+                'url' => str_starts_with($note['url'] ?? '', 'https://github.com/') ? $note['url'] : 'https://github.com/'.PanelReleases::REPO.'/releases',
+                'new' => false,
+            ];
+        }
+
+        return $entries;
+    }
+
+    /** @return list<Note> */
+    private static function validNotes(mixed $notes): array
+    {
+        $valid = [];
+        foreach (is_array($notes) ? $notes : [] as $note) {
+            if (! is_array($note) || ! self::validVersion($note['version'] ?? null)) {
+                continue;
+            }
+            $valid[] = [
+                'version' => $note['version'],
+                'url' => is_string($note['url'] ?? null) ? $note['url'] : null,
+                'publishedAt' => is_string($note['publishedAt'] ?? null) ? $note['publishedAt'] : null,
+                'name' => is_string($note['name'] ?? null) && $note['name'] !== '' ? $note['name'] : null,
+                'summary' => is_string($note['summary'] ?? null) ? $note['summary'] : '',
+            ];
+        }
+
+        return $valid;
     }
 
     /**
@@ -303,7 +363,7 @@ final class PanelUpdates
         return is_string($version) && strlen($version) <= 40 && preg_match('/^\d+\.\d+\.\d+(?:\.\d+)?$/D', $version) === 1;
     }
 
-    /** @return list<Release>|false|null */
+    /** @return list<Note>|false|null */
     private static function fetch(): array|false|null
     {
         $feed = (string) config('serveros.updates.feed_url');
@@ -342,6 +402,8 @@ final class PanelUpdates
                 'version' => $version,
                 'url' => is_string($url) && str_starts_with($url, 'https://') ? $url : null,
                 'publishedAt' => is_string($published) ? $published : null,
+                'name' => is_string($item['name'] ?? null) ? Str::limit(trim($item['name']), 120, '') : null,
+                'summary' => is_string($item['body'] ?? null) ? ReleaseNotes::excerpt($item['body']) : '',
             ];
         }
         // A page of prereleases can push the last stable release out of view.

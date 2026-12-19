@@ -75,7 +75,10 @@ const focusRing =
                         :class="focusRing"
                         >{{ entry.title }}</a
                     >
-                    <p class="text-[13px]/5 text-(--ds-text-muted)">
+                    <p
+                        v-if="entry.summary"
+                        class="text-[13px]/5 text-(--ds-text-muted)"
+                    >
                         {{ entry.summary }}
                     </p>
                     <div class="mt-1 flex flex-wrap items-center gap-3">
