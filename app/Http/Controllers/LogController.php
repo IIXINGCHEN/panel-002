@@ -14,6 +14,7 @@ use App\Support\Logs\LogCounts;
 use App\Support\Logs\LogDeletion;
 use App\Support\Logs\LogQuota;
 use App\Support\Logs\LogStore;
+use App\Support\Logs\LogTextSearch;
 use App\Support\StatusPages\StatusReport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -54,7 +55,7 @@ class LogController extends Controller
             $store = ['external' => $external, 'status' => 'ok', 'error' => null];
 
             try {
-                $lines = $this->newest($connection, $machines, $filters, self::PAGE + 1);
+                [$lines, $searchedTo] = $this->newest($connection, $machines, $filters, self::PAGE + 1);
                 $services = $this->services($machines, $connection);
                 $shipping = LogEntry::on($connection)->whereIn('machine_id', $machines->modelKeys())->exists();
                 if ($store['external']) {
@@ -67,7 +68,7 @@ class LogController extends Controller
                 $shipping = true;
             }
 
-            return $read = ['lines' => $lines, 'services' => $services, 'shipping' => $shipping, 'store' => $store];
+            return $read = ['lines' => $lines, 'searchedTo' => $searchedTo ?? null, 'services' => $services, 'shipping' => $shipping, 'store' => $store];
         };
 
         return Inertia::render('workspace/Logs', [
@@ -79,7 +80,8 @@ class LogController extends Controller
             'services' => fn () => $load()['services'],
             'filters' => $filters,
             'lines' => fn () => $load()['lines']->take(self::PAGE)->reverse()->map(fn (LogEntry $line) => $line->toPageProps())->values(),
-            'hasOlder' => fn () => $load()['lines']->count() > self::PAGE,
+            'hasOlder' => fn () => $load()['lines']->count() > self::PAGE || $load()['searchedTo'] !== null,
+            'searchedTo' => fn () => $load()['searchedTo'],
             'retentionDays' => $workspace->logRetentionDays(),
             'quota' => LogQuota::today($workspace),
             'canDelete' => Gate::allows('manageMachines', $workspace),
@@ -121,15 +123,16 @@ class LogController extends Controller
         }
 
         if (isset($cursor['before'])) {
-            $lines = $this->newest($connection, $machines, $filters, self::PAGE + 1, before: (int) $cursor['before']);
+            [$lines, $searchedTo] = $this->newest($connection, $machines, $filters, self::PAGE + 1, before: (int) $cursor['before']);
 
             return response()->json([
                 'lines' => $lines->take(self::PAGE)->reverse()->map(fn (LogEntry $line) => $line->toPageProps())->values(),
-                'hasOlder' => $lines->count() > self::PAGE,
+                'hasOlder' => $lines->count() > self::PAGE || $searchedTo !== null,
+                'searchedTo' => $searchedTo,
             ]);
         }
 
-        $lines = $this->newest($connection, $machines, $filters, self::FOLLOW_LIMIT + 1, after: (int) ($cursor['after'] ?? 0));
+        [$lines] = $this->newest($connection, $machines, $filters, self::FOLLOW_LIMIT + 1, after: (int) ($cursor['after'] ?? 0));
 
         return response()->json([
             'lines' => $lines->take(self::FOLLOW_LIMIT)->reverse()->map(fn (LogEntry $line) => $line->toPageProps())->values(),
@@ -282,24 +285,38 @@ class LogController extends Controller
     }
 
     /**
+     * The newest lines that match, and, when a text or level search stopped before reaching the
+     * oldest line, the id it got back to, so the next page can go on from there.
+     *
      * @param  EloquentCollection<int, Machine>  $machines
      * @param  array{machine: int|null, service: string|null, level: string|null, q: string|null, range: string|null}  $filters
-     * @return Collection<int, LogEntry>
+     * @return array{0: Collection<int, LogEntry>, 1: int|null}
      */
-    private function newest(string $connection, EloquentCollection $machines, array $filters, int $limit, ?int $before = null, ?int $after = null): Collection
+    private function newest(string $connection, EloquentCollection $machines, array $filters, int $limit, ?int $before = null, ?int $after = null): array
     {
         $ids = $filters['machine'] !== null ? [$filters['machine']] : $machines->map(fn (Machine $machine) => $machine->id)->all();
+        $floor = $filters['range'] !== null ? LogTextSearch::floor($connection, now()->subMinutes(self::RANGES[$filters['range']])->getTimestampMs()) : 0;
+        if ($floor === null) {
+            return [collect(), null];
+        }
 
-        return collect(array_values($ids))
+        $page = fn (int $lower, ?int $upper, int $need) => collect(array_values($ids))
             ->flatMap(fn (int $id) => $this->query($connection, $id, $filters)
-                ->when($before !== null, fn (Builder $q) => $q->where('id', '<', $before))
+                ->where('id', '>=', $lower)
+                ->when($upper !== null, fn (Builder $q) => $q->where('id', '<', $upper))
                 ->when($after !== null, fn (Builder $q) => $q->where('id', '>', $after))
                 ->orderByDesc('id')
-                ->limit($limit)
+                ->limit($need)
                 ->get())
             ->sortByDesc('id')
-            ->take($limit)
+            ->take($need)
             ->values();
+
+        if ($after === null && ($filters['q'] !== null || $filters['level'] !== null)) {
+            return LogTextSearch::newest($connection, fn (int $lower, int $upper, int $need) => $page($lower, $upper, $need), $limit, $before, $floor);
+        }
+
+        return [$page($floor, $before, $limit), null];
     }
 
     /**

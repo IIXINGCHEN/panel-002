@@ -10,6 +10,7 @@ use App\Mcp\ToolError;
 use App\Models\LogEntry;
 use App\Support\Logs\LogIngest;
 use App\Support\Logs\LogStore;
+use App\Support\Logs\LogTextSearch;
 
 final class SearchLogs extends Tool
 {
@@ -83,10 +84,22 @@ final class SearchLogs extends Tool
 
         $filters = LogQuery::from($context, $data, $machines);
         $query = $filters->query();
+        $searchedTo = null;
 
         if (isset($data['after'])) {
             $lines = $query->where('id', '>', (int) $data['after'])->orderBy('id')->limit($limit + 1)->get();
             $page = $lines->take($limit);
+        } elseif ($filters->text !== null || $filters->levels !== null) {
+            $connection = $filters->connection ?? LogStore::ours();
+            $floor = $filters->since !== null ? LogTextSearch::floor($connection, $filters->since->getTimestampMs()) : 0;
+            [$lines, $searchedTo] = $floor === null ? [collect(), null] : LogTextSearch::newest(
+                $connection,
+                fn (int $lower, int $upper, int $need) => $filters->query()->where('id', '>=', $lower)->where('id', '<', $upper)->orderByDesc('id')->limit($need)->get(),
+                $limit + 1,
+                isset($data['before']) ? (int) $data['before'] : null,
+                $floor,
+            );
+            $page = $lines->take($limit)->reverse()->values();
         } else {
             $lines = $query
                 ->when(isset($data['before']), fn ($q) => $q->where('id', '<', (int) $data['before']))
@@ -95,7 +108,7 @@ final class SearchLogs extends Tool
                 ->get();
             $page = $lines->take($limit)->reverse()->values();
         }
-        $more = $lines->count() > $limit;
+        $more = $lines->count() > $limit || $searchedTo !== null;
 
         $shipping = $page->isNotEmpty() || LogStore::entries($context->workspace)->whereIn('machine_id', $machines->modelKeys())->exists();
 
@@ -103,7 +116,7 @@ final class SearchLogs extends Tool
             'entries' => $page->map(fn (LogEntry $line) => LogQuery::line($line, $names, $chars))->values()->all(),
             'count' => $page->count(),
             'more' => $more,
-            'olderCursor' => $page->first()?->id,
+            'olderCursor' => $searchedTo ?? $page->first()?->id,
             'newerCursor' => $page->last()->id ?? match (true) {
                 isset($data['after']) => (int) $data['after'],
                 isset($data['before']) => (int) $data['before'] - 1,
@@ -111,7 +124,11 @@ final class SearchLogs extends Tool
             },
             'filters' => $filters->describe(),
             'retentionDays' => $retention,
-            'note' => $page->isNotEmpty() ? null : $this->quiet($machines->isEmpty(), $shipping, isset($data['after'])),
+            'note' => match (true) {
+                $page->isNotEmpty() => null,
+                $searchedTo !== null => 'No matches in the newest lines yet: the search stopped after '.round(LogTextSearch::budgetMs() / 1000, 1).' seconds. Pass before = olderCursor to search older lines.',
+                default => $this->quiet($machines->isEmpty(), $shipping, isset($data['after'])),
+            },
             'url' => $filters->url($context),
         ];
     }

@@ -101,4 +101,7 @@ return [
     'workflow_outside_emails_per_day' => (int) env('SERVEROS_WORKFLOW_OUTSIDE_EMAILS_PER_DAY', 200),
 
     'legacy_admin_emails' => (string) env('SERVEROS_ADMIN_EMAILS', ''),
+
+    // How long a log search reads before it stops and offers to go on.
+    'log_search_budget_ms' => (int) env('SERVEROS_LOG_SEARCH_BUDGET_MS', 2500),
 ];

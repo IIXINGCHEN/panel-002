@@ -86,6 +86,8 @@ const props = defineProps<{
     filters: Filters;
     lines: LogLine[];
     hasOlder: boolean;
+    /** Where a text or level search stopped, when it did before the oldest line: older lines go on from here. */
+    searchedTo?: number | null;
     retentionDays: number;
     canDelete: boolean;
     shipping: boolean;
@@ -314,7 +316,7 @@ function apply(changes: Partial<Filters>): void {
         preserveState: true,
         preserveScroll: true,
         replace: true,
-        only: ['lines', 'hasOlder', 'filters', 'histogram'],
+        only: ['lines', 'hasOlder', 'searchedTo', 'filters', 'histogram'],
     });
 }
 
@@ -329,6 +331,7 @@ watch(search, (value) => {
 
 const lines = ref<LogLine[]>([...props.lines]);
 const older = ref(props.hasOlder);
+const searchFrom = ref<number | null>(props.searchedTo ?? null);
 const live = ref(true);
 const unseen = ref(0);
 const skipped = ref(false);
@@ -341,6 +344,7 @@ watch(
     async (fresh) => {
         lines.value = [...fresh];
         older.value = props.hasOlder;
+        searchFrom.value = props.searchedTo ?? null;
         unseen.value = 0;
         skipped.value = false;
         await nextTick();
@@ -424,13 +428,15 @@ async function follow(): Promise<void> {
 const loadingOlder = ref(false);
 
 async function loadOlder(): Promise<void> {
-    const first = lines.value[0]?.id;
+    const first = searchFrom.value ?? lines.value[0]?.id;
     if (!first || loadingOlder.value) return;
     loadingOlder.value = true;
 
-    const result = await getJson<{ lines: LogLine[]; hasOlder: boolean }>(
-        feedQuery({ before: first }),
-    );
+    const result = await getJson<{
+        lines: LogLine[];
+        hasOlder: boolean;
+        searchedTo?: number | null;
+    }>(feedQuery({ before: first }));
     loadingOlder.value = false;
     if (!result) return;
 
@@ -438,6 +444,7 @@ async function loadOlder(): Promise<void> {
     const from = el ? el.scrollHeight - el.scrollTop : 0;
     lines.value = [...result.lines, ...lines.value];
     older.value = result.hasOlder;
+    searchFrom.value = result.searchedTo ?? null;
     await nextTick();
     if (el) el.scrollTop = el.scrollHeight - from;
 }
@@ -769,7 +776,9 @@ async function confirmDelete(): Promise<void> {
                 { count: (data.deleted ?? 0).toLocaleString() },
             );
         }
-        router.reload({ only: ['lines', 'hasOlder', 'histogram'] });
+        router.reload({
+            only: ['lines', 'hasOlder', 'searchedTo', 'histogram'],
+        });
     } catch (cause) {
         deleteError.value = errorMessage(cause);
     } finally {
@@ -1310,7 +1319,7 @@ watch(live, (on) => {
                 @scroll.passive="onScroll"
             >
                 <div
-                    v-if="!context && older"
+                    v-if="!context && older && shown.length > 0"
                     class="flex justify-center border-b border-(--ds-divider) py-2"
                 >
                     <button
@@ -1347,20 +1356,30 @@ watch(live, (on) => {
                 >
                     <h2 class="text-sm/6 font-semibold">
                         {{
-                            filtered ? $t('No lines match') : $t('Quiet so far')
+                            filtered && searchFrom !== null
+                                ? $t('No matches so far')
+                                : filtered
+                                  ? $t('No lines match')
+                                  : $t('Quiet so far')
                         }}
                     </h2>
                     <p
                         class="mt-1 max-w-sm text-[13px]/5 text-pretty text-(--ds-text-muted)"
                     >
                         {{
-                            filtered
-                                ? $t('Nothing kept matches these filters.')
-                                : $t(
-                                      'New lines appear here as your services write them.',
+                            filtered && searchFrom !== null
+                                ? $t(
+                                      'The search looks through the newest lines first. Keep going to search older ones.',
                                   )
+                                : filtered
+                                  ? $t('Nothing kept matches these filters.')
+                                  : $t(
+                                        'New lines appear here as your services write them.',
+                                    )
                         }}
-                        <template v-if="filtered && live">
+                        <template
+                            v-if="filtered && live && searchFrom === null"
+                        >
                             {{
                                 ' ' +
                                 $t('New ones that do will appear here.') +
@@ -1369,7 +1388,23 @@ watch(live, (on) => {
                         </template>
                     </p>
                     <button
-                        v-if="filtered"
+                        v-if="filtered && searchFrom !== null"
+                        type="button"
+                        class="mt-4 cursor-pointer text-[13px] font-medium text-(--ds-blue) hover:underline hover:underline-offset-4 disabled:opacity-60"
+                        :class="focusRing"
+                        :disabled="loadingOlder"
+                        @click="loadOlder"
+                    >
+                        {{
+                            ' ' +
+                            (loadingOlder
+                                ? $t('Loading…')
+                                : $t('Search older lines')) +
+                            ' '
+                        }}
+                    </button>
+                    <button
+                        v-else-if="filtered"
                         type="button"
                         class="mt-4 cursor-pointer text-[13px] font-medium text-(--ds-blue) hover:underline hover:underline-offset-4"
                         :class="focusRing"
