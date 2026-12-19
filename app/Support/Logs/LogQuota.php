@@ -60,6 +60,32 @@ final class LogQuota
         return (int) Cache::get(self::key($workspace, 'dropped', self::day()), 0);
     }
 
+    /**
+     * Today's kept and dropped lines for many workspaces in one cache read, for lists of every
+     * workspace: asking each one in turn was two round trips apiece.
+     *
+     * @param  list<int>  $workspaceIds
+     * @return array<int, array{kept: int, dropped: int}>
+     */
+    public static function todayFor(array $workspaceIds): array
+    {
+        if ($workspaceIds === []) {
+            return [];
+        }
+        $day = self::day();
+        $values = Cache::many(array_merge(...array_map(fn (int $id) => [self::key($id, 'kept', $day), self::key($id, 'dropped', $day)], $workspaceIds)));
+
+        $today = [];
+        foreach ($workspaceIds as $id) {
+            $today[$id] = [
+                'kept' => (int) ($values[self::key($id, 'kept', $day)] ?? 0),
+                'dropped' => (int) ($values[self::key($id, 'dropped', $day)] ?? 0),
+            ];
+        }
+
+        return $today;
+    }
+
     private static function day(): string
     {
         return CarbonImmutable::now('UTC')->format('Ymd');
