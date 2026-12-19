@@ -38,9 +38,14 @@ final class SealedBackups
         return $out;
     }
 
-    /** Something shaped like a whole tar: 512-byte blocks, then two empty ones. */
-    public static function tar(string $content): string
+    /** A real tar, as PharData writes it, holding $dump as database.dump. */
+    public static function tar(string $dump): string
     {
-        return str_pad($content, (int) ceil(max(1, strlen($content)) / 512) * 512, "\0").str_repeat("\0", 1024);
+        $path = sys_get_temp_dir().'/sealed-backups-'.bin2hex(random_bytes(8)).'.tar';
+        (new \PharData($path))->addFromString('database.dump', $dump);
+        $tar = (string) file_get_contents($path);
+        unlink($path);
+
+        return $tar;
     }
 }
