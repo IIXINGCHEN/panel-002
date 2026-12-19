@@ -3,6 +3,7 @@
 use App\Models\Machine;
 use App\Models\Workspace;
 use App\Support\Logs\LogCounts;
+use App\Support\Logs\LogVolume;
 use Illuminate\Support\Facades\DB;
 
 /** @return list<array{machine_id: int, service: string, logged_at: int, level: string}> */
@@ -76,4 +77,21 @@ test('pruning old lines and clearing a machine’s logs drop their hourly sums',
 test('a workspace’s own log database charts from its minutes', function () {
     expect(LogCounts::keepsHours())->toBeTrue()
         ->and(LogCounts::keepsHours('their-logs'))->toBeFalse();
+});
+
+test('the admin’s last-day log volume is the same from hourly sums as from minutes', function () {
+    LogCounts::add([
+        ...hourLines($this->machine, 30, 9),
+        ...array_map(fn (array $row) => [...$row, 'logged_at' => now()->subDay()->addMinutes(5)->getTimestampMs()], hourLines($this->machine, 0, 2)),
+        ...hourLines($this->machine, 20, 3, 'info', 'docker:db'),
+        ...hourLines($this->machine, 0, 4),
+    ]);
+    $fromMinutes = LogVolume::summary()['rows'];
+
+    $this->artisan('logs:roll-up-counts')->assertSuccessful();
+
+    expect(DB::table('log_count_hours')->count())->toBeGreaterThan(0)
+        ->and(LogVolume::summary()['rows'])->toBe($fromMinutes)
+        ->and($fromMinutes[0]['lines'])->toBe(9)
+        ->and($fromMinutes[0]['top'])->toBe('docker:web');
 });
