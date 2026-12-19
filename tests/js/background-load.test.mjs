@@ -19,14 +19,19 @@ function browser({ saveData }) {
     });
 
     return {
-        runIdle() {
-            while (idle.length) idle.shift()();
+        // A task starts after a microtask and schedules the next when it ends,
+        // so let those settle between idle moments.
+        async runIdle() {
+            for (let turn = 0; turn < 10; turn++) {
+                while (idle.length) idle.shift()();
+                await new Promise((resolve) => setImmediate(resolve));
+            }
         },
         scheduled: () => idle.length,
     };
 }
 
-await test('nothing is downloaded in the background when the browser asks to save data', () => {
+await test('nothing is downloaded in the background when the browser asks to save data', async () => {
     const page = browser({ saveData: true });
     const ran = [];
 
@@ -36,12 +41,12 @@ await test('nothing is downloaded in the background when the browser asks to sav
         false,
     );
 
-    page.runIdle();
+    await page.runIdle();
     assert.equal(page.scheduled(), 0);
     assert.deepEqual(ran, []);
 });
 
-await test('otherwise every task runs, one per idle moment, in order', () => {
+await test('otherwise every task runs, one per idle moment, in order', async () => {
     const page = browser({ saveData: false });
     const ran = [];
 
@@ -51,17 +56,17 @@ await test('otherwise every task runs, one per idle moment, in order', () => {
     );
     assert.deepEqual(ran, [], 'nothing runs before the browser is idle');
 
-    page.runIdle();
+    await page.runIdle();
     assert.deepEqual(ran, ['home', 'machines']);
 });
 
-await test('a browser without the connection API still preloads', () => {
+await test('a browser without the connection API still preloads', async () => {
     const page = browser({ saveData: undefined });
     const ran = [];
 
     assert.equal(savesData(), false);
     assert.equal(loadInBackground([() => ran.push('home')]), true);
-    page.runIdle();
+    await page.runIdle();
     assert.deepEqual(ran, ['home']);
 });
 

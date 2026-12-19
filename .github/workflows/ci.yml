@@ -179,6 +179,10 @@ jobs:
         if: ${{ matrix.php == '8.4' && !cancelled() && steps.build.outcome == 'success' }}
         run: npm run types:check
 
+      - name: Frontend tests (node)
+        if: ${{ matrix.php == '8.4' && !cancelled() && steps.setup.outcome == 'success' }}
+        run: node --test tests/js/*.test.mjs
+
       - name: Frontend format and lint (vp check)
         if: ${{ matrix.php == '8.4' && !cancelled() && steps.build.outcome == 'success' }}
         run: npm run check
