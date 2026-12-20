@@ -19,6 +19,8 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             appUrl: string;
+            /** True on a self-hosted panel, false on serveros.com. */
+            selfHostedEdition: boolean;
             dashboardUrl: string;
             statusUrl: string | null;
             brand: {

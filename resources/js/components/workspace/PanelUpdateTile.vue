@@ -8,8 +8,10 @@ import { SelectMenu } from '@/components/ui/select';
 import AppButton from '@/components/workspace/AppButton.vue';
 import ShellCommand from '@/components/workspace/ShellCommand.vue';
 import Tile from '@/components/workspace/Tile.vue';
+import { suspectRestart, watchForRestart } from '@/composables/usePanelRestart';
 import { appButtonClasses } from '@/lib/appButton';
 import { localInput, tomorrowEarly } from '@/lib/localInput';
+import { isAwayStatus } from '@/lib/panelHealth';
 import { SolarCopy as Copy, SolarDownload as Download } from '@/lib/solarIcons';
 import { timeAgo } from '@/lib/timeAgo';
 import { toast } from '@/lib/toast';
@@ -239,6 +241,9 @@ async function poll(): Promise<void> {
             credentials: 'same-origin',
         },
     ).catch(() => null);
+    // The panel restarting is what this poll is waiting for: no answer, or a
+    // proxy's, says it may have gone.
+    if (!response || isAwayStatus(response.status)) suspectRestart();
     if (
         response?.ok &&
         response.headers.get('content-type')?.includes('application/json')
@@ -256,7 +261,11 @@ async function poll(): Promise<void> {
     }
 }
 
-function post(url: string, data: Record<string, string | boolean> = {}): void {
+function post(
+    url: string,
+    data: Record<string, string | boolean> = {},
+    restarts = false,
+): void {
     router.post(url, data, {
         preserveScroll: true,
         only: ['panelUpdate'],
@@ -272,6 +281,8 @@ function post(url: string, data: Record<string, string | boolean> = {}): void {
                 errors.confirm_rollback ??
                 null),
         onSuccess: () => {
+            // An update that starts now takes the panel down for a minute or two.
+            if (restarts) watchForRestart();
             selected.value = null;
             later.value = false;
             runAt.value = '';
@@ -333,6 +344,7 @@ function update(): void {
                 confirm_rollback: rollingBack.value,
                 ...(date && { run_at: date.toISOString() }),
             },
+            date === null,
         );
     }
 }

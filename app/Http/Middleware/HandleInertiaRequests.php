@@ -81,6 +81,8 @@ class HandleInertiaRequests extends Middleware
                 ? (bool) $request->session()->pull('celebrate_trial', false)
                 : false,
             'appUrl' => rtrim((string) config('app.url'), '/'),
+            // Where the restarting screen runs: self-hosted panels only.
+            'selfHostedEdition' => Edition::selfHosted(),
             'changelogLinks' => $this->changelogLinks(),
             'dashboardUrl' => Dashboard::root(),
             'siteOrigin' => $this->siteOrigin($request),

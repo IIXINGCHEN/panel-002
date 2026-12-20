@@ -2,6 +2,7 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { SolarEye as Eye } from '@/lib/solarIcons';
 import { computed, ref } from 'vue';
+import PanelRestartScreen from '@/components/PanelRestartScreen.vue';
 import { appButtonClasses } from '@/lib/appButton';
 
 const page = usePage<{
@@ -24,6 +25,7 @@ function leave(): void {
 
 <template>
     <slot />
+    <PanelRestartScreen />
     <div
         v-if="viewingAs"
         class="fixed inset-x-0 bottom-4 z-[60] flex justify-center px-4"

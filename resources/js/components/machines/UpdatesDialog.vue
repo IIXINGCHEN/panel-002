@@ -22,10 +22,14 @@ import {
 } from '@/components/ui/dialog';
 import AppButton from '@/components/workspace/AppButton.vue';
 import StaleServicesNote from '@/components/machines/StaleServicesNote.vue';
+import {
+    suspectLostReply,
+    watchForRestart,
+} from '@/composables/usePanelRestart';
 import UpdateRestartsNote from '@/components/machines/UpdateRestartsNote.vue';
 import type { Restarts } from '@/components/machines/StaleServicesNote.vue';
 import TickBox from '@/components/workspace/TickBox.vue';
-import { errorMessage, failIfBad, jobReason } from '@/lib/errors';
+import { RequestError, errorMessage, failIfBad, jobReason } from '@/lib/errors';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import { allPicked, toggle, uniqueUpdates } from '@/lib/updatePicks';
 import {
@@ -444,6 +448,7 @@ async function restartServices(): Promise<void> {
 async function reboot(): Promise<void> {
     try {
         await post(machinesRoutes.reboot(machineArgs()));
+        watchForRestart();
         step.value = 'rebooting';
         toast.success(
             trans('Restarting :machineName. Alerts are held for 10 minutes.', {
@@ -451,6 +456,8 @@ async function reboot(): Promise<void> {
             }),
         );
     } catch (cause) {
+        // The machine may host the panel and have gone down before the reply got out.
+        suspectLostReply(cause instanceof RequestError ? cause.status : null);
         toast.error(errorMessage(cause));
     }
 }

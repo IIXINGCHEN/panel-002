@@ -1,6 +1,8 @@
 import { trans } from 'laravel-vue-i18n';
 import { router, usePage } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted } from 'vue';
+import { suspectRestart } from '@/composables/usePanelRestart';
+import { isAwayStatus } from '@/lib/panelHealth';
 import { toast } from '@/lib/toast';
 import { workspacePath } from '@/lib/workspaceRoute';
 
@@ -19,12 +21,18 @@ export function usePanelUpdates(): void {
                 headers: { Accept: 'application/json' },
                 cache: 'no-store',
             });
-            if (!response.ok) return;
+            if (!response.ok) {
+                if (isAwayStatus(response.status)) suspectRestart();
+
+                return;
+            }
             const { version } = (await response.json()) as {
                 version?: string | null;
             };
             if (!version || version === page.version) return;
         } catch {
+            suspectRestart();
+
             return;
         }
 
