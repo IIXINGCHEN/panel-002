@@ -60,7 +60,7 @@ const focusRing =
         <DropdownMenuTrigger as-child>
             <button
                 type="button"
-                class="flex h-8 max-w-[150px] min-w-0 cursor-pointer items-center gap-1 rounded-[7px] px-2 text-[12px]/4 text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text) disabled:cursor-default disabled:opacity-60"
+                class="flex h-8 max-w-[220px] min-w-0 cursor-pointer items-center gap-1 rounded-[7px] px-2 text-[12px]/4 text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text) disabled:cursor-default disabled:opacity-60"
                 :class="focusRing"
                 :disabled="streaming"
                 :title="$t('Model: :model', { model: current })"
@@ -82,7 +82,7 @@ const focusRing =
                 >
                     <DropdownMenuSeparator v-if="index > 0" />
                     <DropdownMenuLabel
-                        class="text-[11px]/4 font-medium text-(--ds-text-faint)"
+                        class="text-[11px]/4 font-medium text-(--ds-text-muted)"
                     >
                         {{
                             $t('Your :provider key', { provider: option.label })
@@ -97,7 +97,7 @@ const focusRing =
                         <span class="truncate">{{ m.label }}</span>
                         <span
                             v-if="m.id === option.default"
-                            class="ml-auto pl-2 text-[11px]/4 text-(--ds-text-faint)"
+                            class="ml-auto pl-2 text-[11px]/4 text-(--ds-text-muted)"
                             >{{ $t('default') }}</span
                         >
                     </DropdownMenuRadioItem>
@@ -114,7 +114,7 @@ const focusRing =
         {{ ' ' + $t('Runs on ServerOS AI.') + ' ' }}
         <Link
             :href="mcpHref"
-            class="underline decoration-(--ds-text-faint)/50 underline-offset-2 hover:text-(--ds-text)"
+            class="underline decoration-(--ds-text-muted)/50 underline-offset-2 hover:text-(--ds-text)"
             >{{ $t('Use your own key') }}</Link
         >
         {{ ' ' + $t('to pick a model.') + ' ' }}

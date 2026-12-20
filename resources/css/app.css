@@ -2566,6 +2566,17 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
     }
 }
 
+/* Soft edges where the message list scrolls under the header and composer. */
+.assistant-scroll {
+    mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        #000 14px,
+        #000 calc(100% - 14px),
+        transparent
+    );
+}
+
 .assistant-prose {
     overflow-wrap: anywhere;
 
@@ -2606,6 +2617,15 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
         color: var(--ds-text);
     }
 
+    & h1,
+    & h2 {
+        font-size: 14px;
+    }
+
+    & > * + :is(h1, h2, h3, h4) {
+        margin-top: 1.25em;
+    }
+
     & ul,
     & ol {
         padding-left: 1.25em;
@@ -2624,7 +2644,7 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
     }
 
     & li::marker {
-        color: var(--ds-text-faint);
+        color: var(--ds-text-muted);
     }
 
     & li > ul,
@@ -2636,17 +2656,68 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
         padding: 1px 5px;
         border-radius: 5px;
         background: var(--ds-hover);
+        box-shadow: 0 0 0 1px var(--ds-border);
         color: var(--ds-text);
         font-family: var(--font-ui-mono, ui-monospace, monospace);
         font-size: 12px;
     }
 
+    /* The copy action under a code block looks like the one under the answer. */
+    & .code-copy {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        margin: 4px 0 0 auto;
+        border-radius: 6px;
+        color: var(--ds-text-muted);
+        cursor: pointer;
+
+        &:hover {
+            background: var(--ds-hover);
+            color: var(--ds-text);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--ds-ring);
+            outline-offset: 2px;
+        }
+
+        &[data-copied] {
+            color: var(--ds-green);
+        }
+    }
+
     & pre {
+        --code-bg: var(--ds-code, var(--ds-hover));
+        --code-edge: color-mix(in srgb, var(--ds-text) 12%, transparent);
+        max-width: 100%;
         overflow-x: auto;
-        padding: 10px 12px;
+        /* Long lines wrap, so everything the copy button copies is on screen. */
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        /* The same wrap where overflow-wrap: anywhere is not known (Safari before 15.4). */
+        word-break: break-word;
+        direction: ltr;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+        scrollbar-color: var(--ds-border-stronger) transparent;
+        tab-size: 4;
+        padding: 12px;
         border-radius: 10px;
-        background: var(--ds-code, var(--ds-hover));
-        box-shadow: 0 0 0 1px var(--ds-border);
+        /* Shadows at the edges, should anything still be wider than the block. */
+        background:
+            linear-gradient(to right, var(--code-bg) 30%, transparent) 0 0 /
+                28px 100% no-repeat local,
+            linear-gradient(to left, var(--code-bg) 30%, transparent) 100% 0 /
+                28px 100% no-repeat local,
+            linear-gradient(to right, var(--code-edge), transparent) 0 0 / 10px
+                100% no-repeat scroll,
+            linear-gradient(to left, var(--code-edge), transparent) 100% 0 /
+                10px 100% no-repeat scroll,
+            var(--code-bg);
+        box-shadow: 0 0 0 1px var(--ds-border-strong);
         font-family: var(--font-ui-mono, ui-monospace, monospace);
         font-size: 12px;
         line-height: 1.55;
