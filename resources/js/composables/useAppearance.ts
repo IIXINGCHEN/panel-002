@@ -2,7 +2,7 @@ import { router, usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import type { ComputedRef, Ref } from 'vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { followSavedAppearance } from '@/lib/savedAppearance';
+import { followSavedAppearance, storedWhileShown } from '@/lib/savedAppearance';
 import { toast } from '@/lib/toast';
 import { update } from '@/routes/appearance-mode';
 import type { Appearance, ResolvedAppearance } from '@/types';
@@ -98,14 +98,19 @@ const appearance = ref<Appearance>('system');
 /** Saves of the mode still on their way to the server. */
 let saving = 0;
 
-function applyAppearance(value: Appearance): void {
+/** Shows a mode in this tab without saving it: another tab already did. */
+function showAppearance(value: Appearance): void {
     appearance.value = value;
+
+    updateTheme(value);
+}
+
+function applyAppearance(value: Appearance): void {
+    showAppearance(value);
 
     localStorage.setItem('appearance', value);
 
     setCookie('appearance', value);
-
-    updateTheme(value);
 }
 
 /** Keeps the mode in step with the one saved on the account, so a change from Ask AI or another device shows without a reload. */
@@ -116,26 +121,35 @@ export function initializeSavedAppearance(
         return;
     }
 
-    followSavedAppearance(initial, getStoredAppearance, (mode) => {
-        // Keep what the person just picked until it has saved.
-        if (saving === 0) {
-            applyAppearance(mode);
-        }
-    });
+    // The tab shows what storage held when it opened, and from then on what it applied.
+    appearance.value = getStoredAppearance() ?? appearance.value;
+
+    // Compared with the mode this tab shows, not storage alone, which another tab may
+    // have changed since: a tab that missed that change catches up on its next page.
+    const current = () =>
+        storedWhileShown(getStoredAppearance, () => appearance.value);
+
+    // Keep what the person just picked until it has saved.
+    followSavedAppearance(
+        initial,
+        current,
+        (mode) => {
+            if (saving === 0) {
+                applyAppearance(mode);
+            }
+        },
+        // A mode another tab saved is in storage and the cookie already; writing
+        // storage again would send that tab an event for every change it queued.
+        (mode) => {
+            if (saving === 0) {
+                showAppearance(mode);
+            }
+        },
+    );
 }
 
 export function useAppearance(): UseAppearanceReturn {
     const page = usePage();
-
-    onMounted(() => {
-        const savedAppearance = localStorage.getItem(
-            'appearance',
-        ) as Appearance | null;
-
-        if (savedAppearance) {
-            appearance.value = savedAppearance;
-        }
-    });
 
     const resolvedAppearance = computed<ResolvedAppearance>(() => {
         if (appearance.value === 'system') {
