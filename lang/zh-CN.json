@@ -1069,6 +1069,8 @@
     "A regular expression, or leave it empty to keep every line of the service. Use * in the service for any characters.": "输入正则表达式，或留空以将该服务的所有日志行都留在本地。在服务名称中可使用 * 匹配任意字符。",
     "A release for each deploy with its commit, rollbacks marked, and new issues on the Deploys card.": "为每次部署创建附带提交记录的发布，标记回滚，并在“部署”卡片中显示新问题。",
     "A restore of :name worked :time.": ":name 于 :time 成功完成了一次恢复。",
+    "A secret this app uses can’t be read in OpenBao (:secrets). Deploying it again fails until there’s a version to read.": "此应用使用的密钥无法在 OpenBao 中读取（:secrets）。在有可读取的版本之前，重新部署会失败。",
+    "A secret this app uses changed in OpenBao (:secrets). Deploy it again to pick it up.": "此应用使用的一个密钥已在 OpenBao 中更改（:secrets）。重新部署以使用它。",
     "A sentence or two people read before they use it.": "一两句话，供别人使用前阅读。",
     "A service is anything running on a machine: an app, a site, a database, a worker, a cache.": "服务是机器上正在运行的任何东西：应用、网站、数据库、工作进程或缓存。",
     "A service is running": "服务正在运行",

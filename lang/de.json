@@ -1069,6 +1069,8 @@
     "A regular expression, or leave it empty to keep every line of the service. Use * in the service for any characters.": "Ein regulärer Ausdruck, oder leer lassen, um jede Zeile des Dienstes zurückzuhalten. Verwenden Sie * im Dienst für beliebige Zeichen.",
     "A release for each deploy with its commit, rollbacks marked, and new issues on the Deploys card.": "Ein Release pro Deployment mit seinem Commit, markierte Rollbacks und neue Issues auf der Karte „Deployments“.",
     "A restore of :name worked :time.": "Eine Wiederherstellung von :name hat :time funktioniert.",
+    "A secret this app uses can’t be read in OpenBao (:secrets). Deploying it again fails until there’s a version to read.": "Ein Secret, das diese App verwendet, kann in OpenBao nicht gelesen werden (:secrets). Ein erneutes Deployment schlägt fehl, bis es eine lesbare Version gibt.",
+    "A secret this app uses changed in OpenBao (:secrets). Deploy it again to pick it up.": "Ein Secret, das diese App verwendet, wurde in OpenBao geändert (:secrets). Deployen Sie sie erneut, um es zu übernehmen.",
     "A sentence or two people read before they use it.": "Ein, zwei Sätze, die man liest, bevor man es nutzt.",
     "A service is anything running on a machine: an app, a site, a database, a worker, a cache.": "Ein Dienst ist alles, was auf einer Maschine läuft: eine App, eine Website, eine Datenbank, ein Worker, ein Cache.",
     "A service is running": "Ein Dienst läuft",

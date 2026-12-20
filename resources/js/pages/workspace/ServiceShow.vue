@@ -59,6 +59,7 @@ import ServiceCharts from '@/components/service/ServiceCharts.vue';
 import ServiceConsole from '@/components/service/ServiceConsole.vue';
 import ServiceDeploys from '@/components/service/ServiceDeploys.vue';
 import ServiceImage from '@/components/service/ServiceImage.vue';
+import ServiceSecrets from '@/components/service/ServiceSecrets.vue';
 import ServiceDetails from '@/components/service/ServiceDetails.vue';
 import ServiceDomain from '@/components/service/ServiceDomain.vue';
 import ServiceLogs from '@/components/service/ServiceLogs.vue';
@@ -1792,6 +1793,18 @@ onBeforeUnmount(() => {
                     :app="app.service"
                     :can-manage="canManage"
                     :online="online"
+                />
+                <ServiceSecrets
+                    v-if="
+                        app?.secrets?.newer.length || app?.secrets?.gone.length
+                    "
+                    :secrets="app.secrets"
+                    :can-manage="canManage"
+                    :can-redeploy="
+                        online && working === null && hasPlan && !!liveVersion
+                    "
+                    :redeploying="redeploying"
+                    @redeploy="redeploy"
                 />
                 <ServiceVariables
                     :variables="app?.variables ?? null"

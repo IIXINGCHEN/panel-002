@@ -1069,6 +1069,8 @@
     "A regular expression, or leave it empty to keep every line of the service. Use * in the service for any characters.": "एक रेगुलर एक्सप्रेशन, या सर्विस की हर लाइन मशीन पर रखने के लिए इसे खाली छोड़ें। किसी भी अक्षर के लिए सर्विस में * इस्तेमाल करें।",
     "A release for each deploy with its commit, rollbacks marked, and new issues on the Deploys card.": "हर डिप्लॉय के लिए उसके कमिट के साथ एक रिलीज़, रोलबैक पर निशान, और डिप्लॉय कार्ड पर नए issues।",
     "A restore of :name worked :time.": ":time :name का रीस्टोर सफल रहा।",
+    "A secret this app uses can’t be read in OpenBao (:secrets). Deploying it again fails until there’s a version to read.": "यह ऐप जिस सीक्रेट का उपयोग करता है, उसे OpenBao में पढ़ा नहीं जा सकता (:secrets)। पढ़ने लायक वर्ज़न आने तक इसे फिर से डिप्लॉय करना विफल होगा।",
+    "A secret this app uses changed in OpenBao (:secrets). Deploy it again to pick it up.": "इस ऐप का एक सीक्रेट OpenBao में बदल गया है (:secrets)। इसे लेने के लिए ऐप फिर से डिप्लॉय करें।",
     "A sentence or two people read before they use it.": "एक-दो वाक्य जो लोग इस्तेमाल से पहले पढ़ते हैं।",
     "A service is anything running on a machine: an app, a site, a database, a worker, a cache.": "सर्विस मशीन पर चलने वाली कोई भी चीज़ है: ऐप, साइट, डेटाबेस, वर्कर, कैश।",
     "A service is running": "कोई सर्विस चल रही है",

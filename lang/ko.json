@@ -1069,6 +1069,8 @@
     "A regular expression, or leave it empty to keep every line of the service. Use * in the service for any characters.": "정규식이에요. 비워 두면 서비스의 모든 줄을 유지해요. 서비스에 *를 쓰면 아무 문자나 뜻해요.",
     "A release for each deploy with its commit, rollbacks marked, and new issues on the Deploys card.": "배포마다 릴리스를 만들고, 커밋과 롤백 표시, 배포 카드의 새 이슈를 담아요.",
     "A restore of :name worked :time.": ":name 복원이 :time에 성공했어요.",
+    "A secret this app uses can’t be read in OpenBao (:secrets). Deploying it again fails until there’s a version to read.": "이 앱이 쓰는 시크릿을 OpenBao에서 읽을 수 없어요(:secrets). 읽을 수 있는 버전이 생길 때까지 다시 배포하면 실패해요.",
+    "A secret this app uses changed in OpenBao (:secrets). Deploy it again to pick it up.": "이 앱이 쓰는 시크릿이 OpenBao에서 바뀌었어요(:secrets). 다시 배포하면 반영돼요.",
     "A sentence or two people read before they use it.": "사람들이 쓰기 전에 읽는 한두 문장이에요.",
     "A service is anything running on a machine: an app, a site, a database, a worker, a cache.": "서비스는 머신에서 실행되는 모든 것이에요. 앱, 사이트, 데이터베이스, 워커, 캐시요.",
     "A service is running": "서비스 실행 중",

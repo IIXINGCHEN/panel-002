@@ -45,6 +45,11 @@ export type ServiceApp = ServiceDomainInfo & {
     versions: AppVersion[];
     variables: AppVariable[];
     limits: AppLimits;
+    secrets: {
+        newer: string[];
+        gone: string[];
+        account: string | null;
+    } | null;
 };
 
 export type ServiceUsage = {
