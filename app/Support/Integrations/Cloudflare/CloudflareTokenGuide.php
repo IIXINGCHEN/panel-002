@@ -50,7 +50,7 @@ final class CloudflareTokenGuide
             ['label' => 'Account › Load Balancing: Monitors and Pools › Edit', 'extra' => self::LOAD_BALANCERS, 'key' => null, 'type' => null, 'source' => null],
             ['label' => 'Zone › Load Balancers › Edit', 'extra' => self::LOAD_BALANCERS, 'key' => null, 'type' => null, 'source' => null],
             ['label' => 'Account › Workers Scripts › Edit', 'extra' => self::SERVERLESS, 'key' => 'workers_scripts', 'type' => 'edit', 'source' => self::TEMPLATES.' (Workers examples: workers_scripts, edit)'],
-            ['label' => 'Zone › Workers Routes › Edit', 'extra' => self::SERVERLESS, 'key' => 'workers_routes', 'type' => 'edit', 'source' => self::TEMPLATES.' (Workers full access example: workers_routes, edit)'],
+            ['label' => 'Zone › Workers Routes › Edit', 'extra' => self::SERVERLESS, 'key' => 'workers_routes', 'type' => 'edit', 'source' => self::TEMPLATES.' (Workers full access example: workers_routes, edit). Custom domains need it: https://developers.cloudflare.com/workers/authorization/workers/#routes-and-custom-domains'],
         ];
     }
 
@@ -112,17 +112,35 @@ final class CloudflareTokenGuide
     }
 
     /**
-     * What the dialog says under the buttons. The link opens the form set to
-     * all zones (and all accounts), so it says that plainly and where to
-     * narrow it, as Cloudflare names the sections of the form.
+     * What the dialog says under the buttons, in the order the person acts:
+     * the link fills in what it can, the permissions it can't are added by
+     * hand (an account permission is what makes the account scope show up),
+     * then the scope is narrowed (the form opens on all zones, and all
+     * accounts with an account permission; Cloudflare's docs call that part
+     * of the form Policies), then the token is created.
      *
      * @param  list<string>  $extras
      */
     public static function hint(array $extras): string
     {
-        return self::needsAccount($extras)
-            ? __('Cloudflare opens with the permissions filled in and the token set to all accounts and all zones. Under Account Resources, choose the account, and under Zone Resources, only the zones ServerOS may change. Then create the token. Or copy a prompt for your own AI agent.')
-            : __('Cloudflare opens with the permissions filled in and the token set to all zones. Under Zone Resources, choose only the zones ServerOS may change, then create the token. Or copy a prompt for your own AI agent.');
+        $byHand = self::byHand($extras);
+
+        $sentences = array_filter([
+            __('Cloudflare opens with the permissions filled in.'),
+            $byHand === [] ? null : __('The link can’t fill in :permissions. Add them by hand in Cloudflare.', ['permissions' => implode(', ', $byHand)]),
+            self::needsAccount($extras)
+                ? __('The token is set to all accounts and all zones. Under Policies, set the scope to the account, and to only the zones ServerOS may change.')
+                : __('The token is set to all zones. Under Policies, set the scope to only the zones ServerOS may change.'),
+            __('Then create the token. Or copy a prompt for your own AI agent.'),
+        ]);
+
+        // Chinese and Japanese sentences end in a full-width mark that already leaves room, so no space follows it.
+        $hint = '';
+        foreach ($sentences as $sentence) {
+            $hint .= ($hint === '' || preg_match('/[。！？]$/u', $hint) ? '' : ' ').$sentence;
+        }
+
+        return $hint;
     }
 
     /**

@@ -69,7 +69,7 @@ async function copyPrompt(): Promise<void> {
             v-if="showPrompt"
             class="max-h-[200px] overflow-auto rounded-[8px] border-[0.5px] border-edge-field bg-surface-field px-3 py-2.5 font-ui-mono text-[11.5px]/[17px] break-words whitespace-pre-wrap text-fg-secondary select-all"
             >{{ variant.prompt }}</pre>
-        <p class="text-[12px]/4 text-fg-muted">
+        <p aria-live="polite" class="text-[12px]/4 text-fg-muted">
             {{ variant.hint }}
         </p>
 
@@ -92,17 +92,6 @@ async function copyPrompt(): Promise<void> {
                 {{ extra.label }}
             </label>
         </fieldset>
-
-        <div aria-live="polite">
-            <p v-if="variant.byHand.length" class="text-[12px]/4 text-fg-muted">
-                {{
-                    $t(
-                        'The link can’t fill in :permissions. Add them by hand in Cloudflare.',
-                        { permissions: variant.byHand.join(', ') },
-                    )
-                }}
-            </p>
-        </div>
 
         <details class="group">
             <summary
