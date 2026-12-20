@@ -20,6 +20,7 @@ import {
     computed,
     nextTick,
     onBeforeUnmount,
+    onMounted,
     ref,
     useTemplateRef,
     watch,
@@ -27,8 +28,11 @@ import {
 import type { Directive, DirectiveBinding } from 'vue';
 import type { AssistantStep } from '@/composables/useAssistant';
 import { useAssistant } from '@/composables/useAssistant';
+import { useFileDrop } from '@/composables/useFileDrop';
 import AssistantModelPicker from '@/components/workspace/AssistantModelPicker.vue';
+import { listenForAssistantDrops } from '@/lib/fileDrag';
 import { imageForAi } from '@/lib/imageForAi';
+import { attachImages } from '@/lib/imageAttach';
 import { createCodeCopier, showAnswer } from '@/lib/codeCopy';
 import { renderMarkdownNodes } from '@/lib/markdown';
 
@@ -53,7 +57,6 @@ const filePicker = useTemplateRef<HTMLInputElement>('filePicker');
 const MAX_IMAGES = 4;
 const attachments = ref<string[]>([]);
 const attachNote = ref<string | null>(null);
-const dropping = ref(false);
 const scroller = useTemplateRef<HTMLElement>('scroller');
 const copied = ref<number | null>(null);
 
@@ -119,20 +122,25 @@ function ask(text = draft.value) {
 // Reference images: picked, pasted or dropped, shrunk to what a model reads.
 async function attach(files: Iterable<File>) {
     attachNote.value = null;
-    for (const file of files) {
-        if (!file.type.startsWith('image/')) continue;
-        if (attachments.value.length >= MAX_IMAGES) {
-            attachNote.value = trans('Up to :count images a message.', {
-                count: String(MAX_IMAGES),
-            });
-            break;
-        }
-        try {
-            attachments.value.push(await imageForAi(file));
-        } catch {
-            attachNote.value = trans('That image couldn’t be read.');
-        }
-    }
+    const note = await attachImages(
+        files,
+        {
+            count: () => attachments.value.length,
+            add: (src) => {
+                attachments.value.push(src);
+            },
+        },
+        MAX_IMAGES,
+        imageForAi,
+    );
+    if (note === 'only-images')
+        attachNote.value = trans('Only images can be attached here.');
+    else if (note === 'limit')
+        attachNote.value = trans('Up to :count images a message.', {
+            count: String(MAX_IMAGES),
+        });
+    else if (note === 'unreadable')
+        attachNote.value = trans('That image couldn’t be read.');
 }
 
 function onPick(event: Event) {
@@ -150,10 +158,18 @@ function onPaste(event: ClipboardEvent) {
     void attach(files);
 }
 
-function onDrop(event: DragEvent) {
-    dropping.value = false;
-    void attach(Array.from(event.dataTransfer?.files ?? []));
-}
+// Dropped anywhere on the panel or in the gap beside it; the page's deploy drop leaves both alone.
+const panel = useTemplateRef<HTMLElement>('panel');
+const {
+    over: dropping,
+    refused: dropRefused,
+    listen,
+} = useFileDrop((files) => void attach(files), { imagesOnly: true });
+let stopDrops: (() => void) | undefined;
+onMounted(() => {
+    if (panel.value) stopDrops = listenForAssistantDrops(panel.value, listen);
+});
+onBeforeUnmount(() => stopDrops?.());
 
 function onKeydown(event: KeyboardEvent) {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -305,6 +321,7 @@ const focusRing =
 
 <template>
     <section
+        ref="panel"
         class="relative isolate flex h-full min-h-0 flex-col overflow-hidden font-ui text-(--ds-text)"
         :aria-label="$t('Ask AI')"
     >
@@ -706,9 +723,6 @@ const focusRing =
         <form
             class="mx-auto w-full max-w-[744px] shrink-0 px-3 pt-1 pb-3"
             @submit.prevent="ask()"
-            @dragover.prevent="dropping = true"
-            @dragleave="dropping = false"
-            @drop.prevent="onDrop"
         >
             <div
                 v-if="attachments.length"
@@ -746,9 +760,20 @@ const focusRing =
                 {{ attachNote }}
             </p>
             <div
-                class="assistant-input rounded-[10px] px-3 pt-2 pb-1.5"
+                class="assistant-input relative rounded-[10px] px-3 pt-2 pb-1.5"
                 :class="{ 'outline-2 outline-(--ds-ring)': dropping }"
             >
+                <span
+                    v-if="dropping"
+                    class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[10px] bg-(--ds-frame) text-[13px]/5 font-medium text-(--ds-text)"
+                    aria-hidden="true"
+                >
+                    {{
+                        dropRefused
+                            ? $t('Only images can be attached here.')
+                            : $t('Drop images to attach')
+                    }}
+                </span>
                 <label for="assistant-input" class="sr-only">{{
                     $t('Ask or tell Ask AI what to do')
                 }}</label>
