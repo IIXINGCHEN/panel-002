@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * A Telegram or Discord account that a workspace member linked to
@@ -35,5 +37,17 @@ class ChatIdentity extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Only people who are still members of the workspace they linked in.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOfMembers(Builder $query): void
+    {
+        $query->whereExists(fn (QueryBuilder $q) => $q->from('user_workspace')
+            ->whereColumn('user_workspace.workspace_id', 'chat_identities.workspace_id')
+            ->whereColumn('user_workspace.user_id', 'chat_identities.user_id'));
     }
 }

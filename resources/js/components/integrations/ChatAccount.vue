@@ -9,14 +9,20 @@ import StatusBadge from '@/components/dash/StatusBadge.vue';
 import type { DashStatus } from '@/components/dash/StatusBadge.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type {
+    ChatAccountProps,
     ChatPostRow,
+    DiscordAccount,
     SlackAccount,
     TeamsAccount,
 } from '@/components/integrations/chat';
+import { jsonRequest } from '@/components/integrations/request';
 import { SelectMenu } from '@/components/ui/select';
+import { errorMessage } from '@/lib/errors';
 import { timeAgo } from '@/lib/timeAgo';
+import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import channelRoutes from '@/routes/workspace/integrations/channels';
+import discordRoutes from '@/routes/workspace/integrations/discord';
 import type { Workspace } from '@/types';
 
 const {
@@ -24,7 +30,7 @@ const {
     integrationId,
     disabled = false,
 } = defineProps<{
-    account: SlackAccount | TeamsAccount | undefined;
+    account: ChatAccountProps | undefined;
     integrationId: number;
     disabled?: boolean;
 }>();
@@ -40,9 +46,13 @@ const slack = computed(() =>
 const teams = computed(() =>
     account?.kind === 'teams' ? (account as TeamsAccount) : null,
 );
+const discord = computed(() =>
+    account?.kind === 'discord' ? (account as DiscordAccount) : null,
+);
 
 const slackForm = useForm({ alerts: '', deploys: '' });
 const teamsForm = useForm({ alerts: true, deploys: true });
+const discordForm = useForm({ alerts: '', deploys: '' });
 
 watch(
     () => account,
@@ -61,17 +71,32 @@ watch(
             });
             teamsForm.reset();
         }
+        if (discord.value) {
+            discordForm.defaults({
+                alerts: discord.value.alerts ?? '',
+                deploys: discord.value.deploys ?? '',
+            });
+            discordForm.reset();
+        }
     },
     { immediate: true },
 );
 
-const form = computed(() => (slack.value ? slackForm : teamsForm));
+const picker = computed(() => (discord.value ? discordForm : slackForm));
+const form = computed(() => (teams.value ? teamsForm : picker.value));
+const channelsError = computed(
+    () => slack.value?.channelsError ?? discord.value?.error ?? null,
+);
 
 const channelOptions = computed(() => [
     { value: '', label: trans('No channel') },
     ...(slack.value?.channels ?? []).map((channel) => ({
         value: channel.id,
         label: `${channel.private ? '🔒 ' : '#'}${channel.name}`,
+    })),
+    ...(discord.value?.channels ?? []).map((channel) => ({
+        value: channel.id,
+        label: `#${channel.name}`,
     })),
 ]);
 
@@ -82,6 +107,18 @@ function outside(id: string): string | null {
 }
 
 function save(): void {
+    if (discord.value) {
+        discordForm
+            .transform((data) => ({
+                alerts: data.alerts || null,
+                deploys: data.deploys || null,
+            }))
+            .put(onWorkspace(discordRoutes.channels(args.value)).url, {
+                preserveScroll: true,
+            });
+
+        return;
+    }
     const url = onWorkspace(channelRoutes.update(args.value)).url;
     if (slack.value) {
         slackForm
@@ -97,7 +134,27 @@ function save(): void {
 
 const testing = ref(false);
 
-function sendTest(): void {
+async function sendTest(): Promise<void> {
+    if (discord.value) {
+        testing.value = true;
+        try {
+            const sent = await jsonRequest<{
+                ok: boolean;
+                error: string | null;
+            }>(onWorkspace(discordRoutes.test(args.value)).url, 'POST');
+            if (sent.ok) {
+                toast.success(trans('Sent. Check the channel.'));
+            } else {
+                toast.error(sent.error ?? trans('The test didn’t go through.'));
+            }
+        } catch (cause) {
+            toast.error(errorMessage(cause));
+        } finally {
+            testing.value = false;
+        }
+
+        return;
+    }
     router.post(
         onWorkspace(channelRoutes.test(args.value)).url,
         {},
@@ -129,7 +186,7 @@ const tone: Record<ChatPostRow['state'], DashStatus> = {
     failed: 'down',
 };
 
-function stateLabel(post: ChatPostRow): string {
+function stateLabel(post: Pick<ChatPostRow, 'state'>): string {
     switch (post.state) {
         case 'open':
             return trans('Open');
@@ -141,6 +198,26 @@ function stateLabel(post: ChatPostRow): string {
             return trans('Posted');
     }
 }
+
+const discordCommands = computed(() => [
+    {
+        text: 'status',
+        help: trans('What’s down: machines, services and monitors'),
+    },
+    { text: 'machine web-1', help: trans('How one machine is doing') },
+    { text: 'checknow homepage', help: trans('Checks a monitor now') },
+    {
+        text: 'mute homepage',
+        help: trans('Mutes a monitor’s alerts for a while'),
+    },
+    {
+        text: 'link',
+        help: trans(
+            'Links your Discord account, with the code from your ServerOS profile',
+        ),
+    },
+    { text: 'help', help: trans('What ServerOS can do here') },
+]);
 
 const commands = computed(() =>
     slack.value
@@ -202,7 +279,7 @@ const rowHelp = 'text-[12px]/4 tracking-[-0.005em] text-fg-muted';
         >
             <template #actions>
                 <DashButton
-                    v-if="slack"
+                    v-if="slack || discord"
                     size="sm"
                     icon="history"
                     :aria-label="$t('Look for channels again')"
@@ -219,18 +296,18 @@ const rowHelp = 'text-[12px]/4 tracking-[-0.005em] text-fg-muted';
             </template>
 
             <form class="flex flex-col" @submit.prevent="save">
-                <template v-if="slack">
+                <template v-if="slack || discord">
                     <p
-                        v-if="slack.channelsError"
+                        v-if="channelsError"
                         class="px-3.5 py-2.5 text-[12.5px]/[18px] text-status-down"
                         role="alert"
                     >
-                        {{ slack.channelsError }}
+                        {{ channelsError }}
                     </p>
                     <div
                         v-for="purpose in ['alerts', 'deploys'] as const"
                         :key="purpose"
-                        :class="row"
+                        :class="[row, 'max-sm:flex-col max-sm:items-stretch']"
                     >
                         <span class="flex min-w-0 flex-col gap-0.5">
                             <span :class="rowTitle">{{
@@ -243,28 +320,31 @@ const rowHelp = 'text-[12px]/4 tracking-[-0.005em] text-fg-muted';
                                     ? $t(
                                           'Each alert, with Check now, Restart and Mute 1 hour where they fit. A monitor or machine alert changes to fixed when it’s back.',
                                       )
-                                    : $t(
-                                          'Each finished deploy, with a button to roll back to the version before. Failed deploys go here instead of to alerts.',
-                                      )
+                                    : discord
+                                      ? $t(
+                                            'Each finished deploy. Failed deploys go here instead of to alerts.',
+                                        )
+                                      : $t(
+                                            'Each finished deploy, with a button to roll back to the version before. Failed deploys go here instead of to alerts.',
+                                        )
                             }}</span>
                             <span
-                                v-if="outside(slackForm[purpose])"
+                                v-if="outside(picker[purpose])"
                                 class="text-[12px]/4 text-status-pending"
                                 >{{
                                     $t(
                                         'The app isn’t in #:channel yet. Type /invite @ServerOS there, or posts won’t arrive.',
                                         {
                                             channel:
-                                                outside(slackForm[purpose]) ??
-                                                '',
+                                                outside(picker[purpose]) ?? '',
                                         },
                                     )
                                 }}</span
                             >
                         </span>
                         <SelectMenu
-                            v-model="slackForm[purpose]"
-                            class="ds-raised-button h-8 w-52 shrink-0 text-[13px]"
+                            v-model="picker[purpose]"
+                            class="ds-raised-button h-8 w-52 shrink-0 text-[13px] max-sm:w-full"
                             :options="channelOptions"
                             :placeholder="$t('No channel')"
                             :disabled="disabled"
@@ -409,6 +489,83 @@ const rowHelp = 'text-[12px]/4 tracking-[-0.005em] text-fg-muted';
                     <code
                         class="font-ui-mono text-[12px]/5 whitespace-nowrap text-fg-primary"
                         >{{ command.text }}</code
+                    >
+                    <span class="min-w-0 text-[12.5px]/[18px] text-fg-muted">{{
+                        command.help
+                    }}</span>
+                </li>
+            </ul>
+        </DashTray>
+
+        <DashTray
+            v-if="discord"
+            icon="user-fill"
+            :title="$t('People')"
+            :meta="
+                discord.members.length
+                    ? String(discord.members.length)
+                    : $t('Nobody linked yet')
+            "
+            panel-class="py-0.5"
+        >
+            <p
+                class="px-3.5 py-2.5 text-[12.5px]/[18px] text-fg-muted"
+                :class="{
+                    'border-b-[0.5px] border-edge-tray-panel':
+                        discord.members.length,
+                }"
+            >
+                {{
+                    $t(
+                        'Buttons and commands run as the person who uses them. Each member links their Discord account once, with /link and the code from their ServerOS profile.',
+                    )
+                }}
+            </p>
+            <ul v-if="discord.members.length" class="flex flex-col">
+                <li
+                    v-for="member in discord.members"
+                    :key="member.id"
+                    class="flex min-w-0 items-center gap-2.5 border-t-[0.5px] border-edge-tray-panel px-3.5 py-2.5 first:border-t-0"
+                >
+                    <span
+                        class="min-w-0 flex-1 truncate text-[13px]/5 text-fg-primary"
+                        >{{ member.name }}</span
+                    >
+                    <span
+                        class="truncate font-ui-mono text-[12px]/4 text-fg-tertiary"
+                        >@{{ member.discord ?? '?' }}</span
+                    >
+                    <span
+                        class="w-24 shrink-0 text-right text-[12px]/4 text-fg-muted max-sm:hidden"
+                        >{{ timeAgo(member.linkedAt) }}</span
+                    >
+                </li>
+            </ul>
+        </DashTray>
+
+        <DashTray
+            v-if="discord"
+            icon="terminal-fill"
+            :title="$t('Commands')"
+            :stacked="!discord.commands"
+            :meta="
+                discord.commands
+                    ? $t('Only the person who types it sees the answer')
+                    : $t(
+                          'The server’s commands aren’t registered. Check again to register them.',
+                      )
+            "
+            panel-class="py-0.5"
+        >
+            <ul class="flex flex-col">
+                <li
+                    v-for="command in discordCommands"
+                    :key="command.text"
+                    class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 border-t-[0.5px] border-edge-tray-panel px-3.5 py-2.5 first:border-t-0"
+                >
+                    <code
+                        class="font-ui-mono text-[12px]/5 whitespace-nowrap text-fg-primary"
+                        >/{{ command.text }}</code
                     >
                     <span class="min-w-0 text-[12.5px]/[18px] text-fg-muted">{{
                         command.help

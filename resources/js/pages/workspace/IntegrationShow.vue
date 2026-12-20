@@ -44,10 +44,7 @@ import type { BackupStorageAccount } from '@/components/integrations/storage';
 import { STORAGE_PROVIDERS } from '@/components/integrations/storage';
 import { isAiAccount } from '@/components/integrations/ai';
 import ChatAccount from '@/components/integrations/ChatAccount.vue';
-import type {
-    SlackAccount,
-    TeamsAccount,
-} from '@/components/integrations/chat';
+import type { ChatAccountProps } from '@/components/integrations/chat';
 import ImportServerDialog from '@/components/integrations/ImportServerDialog.vue';
 import IntegrationLogo from '@/components/integrations/IntegrationLogo.vue';
 import type {
@@ -629,12 +626,11 @@ const fieldClass =
                 <ChatAccount
                     v-if="
                         (integration.provider === 'slack' ||
-                            integration.provider === 'teams') &&
+                            integration.provider === 'teams' ||
+                            integration.provider === 'discord') &&
                         account !== null
                     "
-                    :account="
-                        account as SlackAccount | TeamsAccount | undefined
-                    "
+                    :account="account as ChatAccountProps | undefined"
                     :integration-id="integration.id"
                     :disabled="failing"
                 />

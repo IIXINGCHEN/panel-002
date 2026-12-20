@@ -171,6 +171,6 @@ final class DiscordProvider extends Provider implements HasAccountPage
 
     private static function linked(Integration $integration): int
     {
-        return ChatIdentity::query()->where('workspace_id', $integration->workspace_id)->where('chat', 'discord')->count();
+        return ChatIdentity::query()->where('workspace_id', $integration->workspace_id)->where('chat', 'discord')->ofMembers()->count();
     }
 }

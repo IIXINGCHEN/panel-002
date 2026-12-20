@@ -129,12 +129,13 @@ final class DiscordChat extends ThreadedChat
         }
 
         return [
+            'kind' => 'discord',
             'channels' => $channels,
             'error' => $error,
             'alerts' => $integration->setting('alerts'),
             'deploys' => $integration->setting('deploys'),
             'commands' => (int) ($integration->meta['commands'] ?? 0) > 0,
-            'members' => ChatIdentity::query()->where('workspace_id', $integration->workspace_id)->where('chat', 'discord')
+            'members' => ChatIdentity::query()->where('workspace_id', $integration->workspace_id)->where('chat', 'discord')->ofMembers()
                 ->with('user:id,name,email')->orderBy('created_at')->get()
                 ->map(fn (ChatIdentity $identity) => [
                     'id' => $identity->id,

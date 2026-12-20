@@ -13,6 +13,7 @@ use App\Models\Workspace;
 use App\Support\Health\JobAlerts;
 use App\Support\Integrations\Chat\ChatLinks;
 use App\Support\Integrations\Discord\DiscordClient;
+use App\Support\Integrations\Discord\DiscordProvider;
 use App\Support\Integrations\Discord\DiscordSignature;
 use App\Support\Integrations\WorkspaceIntegrations;
 use App\Support\Monitors\MonitorAlerts;
@@ -136,6 +137,7 @@ test('the account page lists the server’s channels, and the picked ones must b
     $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
         ->assertInertia(fn (Assert $p) => $p->component('workspace/IntegrationShow')
             ->loadDeferredProps(fn (Assert $p) => $p
+                ->where('account.kind', 'discord')
                 ->where('account.channels', [['id' => FakeDiscord::ALERTS, 'name' => 'alerts'], ['id' => FakeDiscord::DEPLOYS, 'name' => 'deploys']])
                 ->where('account.alerts', null)
                 ->where('account.commands', true)));
@@ -152,6 +154,26 @@ test('the account page lists the server’s channels, and the picked ones must b
 
     $this->actingAs($workspace->owner)->postJson($workspace->url('/integrations/'.$integration->id.'/discord/test'))->assertOk()->assertJson(['ok' => true]);
     expect(collect($discord->messages)->last()['channel'])->toBe(FakeDiscord::ALERTS);
+});
+
+test('the account page lists linked members, without people who left the workspace', function () {
+    FakeDiscord::install();
+    $workspace = dcWorkspace();
+    $integration = dcAccount($workspace);
+    $left = User::factory()->create(['name' => 'Lee']);
+    ChatIdentity::query()->create(['workspace_id' => $workspace->id, 'user_id' => $workspace->owner->id, 'chat' => 'discord', 'external_id' => '9001', 'external_name' => 'dana']);
+    ChatIdentity::query()->create(['workspace_id' => $workspace->id, 'user_id' => $left->id, 'chat' => 'discord', 'external_id' => '9002', 'external_name' => 'lee']);
+
+    $this->actingAs($workspace->owner)->get($workspace->url('/integrations/'.$integration->id))
+        ->assertInertia(fn (Assert $p) => $p->component('workspace/IntegrationShow')
+            ->loadDeferredProps(fn (Assert $p) => $p
+                ->has('account.members', 1)
+                ->where('account.members.0.name', 'Dana')
+                ->where('account.members.0.discord', 'dana')));
+
+    $provider = new DiscordProvider;
+    expect(collect($provider->facts($integration))->firstWhere('label', 'Linked members')['value'])->toBe('1')
+        ->and($provider->usage($integration))->toContain('1 member has linked their Discord account.');
 });
 
 test('interactions are checked against the app’s Ed25519 key before anything is read', function () {

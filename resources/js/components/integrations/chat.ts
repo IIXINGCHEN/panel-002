@@ -45,10 +45,33 @@ export type TeamsAccount = {
     posts: ChatPostRow[];
 };
 
-export function isChatAccount(
-    account: unknown,
-): account is SlackAccount | TeamsAccount {
+export type DiscordPostRow = Pick<
+    ChatPostRow,
+    'id' | 'subject' | 'state' | 'error' | 'at'
+> & { url?: null };
+
+export type DiscordMember = {
+    id: number;
+    name: string;
+    discord: string | null;
+    linkedAt: string | null;
+};
+
+export type DiscordAccount = {
+    kind: 'discord';
+    channels: { id: string; name: string }[];
+    error: string | null;
+    alerts: string | null;
+    deploys: string | null;
+    commands: boolean;
+    members: DiscordMember[];
+    posts: DiscordPostRow[];
+};
+
+export type ChatAccountProps = SlackAccount | TeamsAccount | DiscordAccount;
+
+export function isChatAccount(account: unknown): account is ChatAccountProps {
     const kind = (account as { kind?: unknown } | null | undefined)?.kind;
 
-    return kind === 'slack' || kind === 'teams';
+    return kind === 'slack' || kind === 'teams' || kind === 'discord';
 }
