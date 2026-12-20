@@ -8366,6 +8366,7 @@
     "Used": "사용 중",
     "Used :n tools": "도구 :n개 사용",
     "Used by": "사용자",
+    "Used by :count apps": "앱 :count개에서 사용",
     "Used by :count workflows": "워크플로 :count개에서 사용",
     "Used by :feature": ":feature에서 사용 중",
     "Used by :first and :count more": ":first와 :count개 더에서 사용 중",

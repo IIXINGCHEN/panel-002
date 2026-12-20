@@ -8366,6 +8366,7 @@
     "Used": "Verwendet",
     "Used :n tools": ":n Tools verwendet",
     "Used by": "Verwendet von",
+    "Used by :count apps": "Genutzt von :count Apps",
     "Used by :count workflows": "Genutzt von :count Workflows",
     "Used by :feature": "Used by :feature",
     "Used by :first and :count more": "Used by :first and :count more",

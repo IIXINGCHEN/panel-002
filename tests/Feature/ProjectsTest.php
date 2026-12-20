@@ -1297,6 +1297,27 @@ test('the projects list shows each environment’s app, stack, machine, domain, 
         ->where('projects.0.environments.1.stack', []));
 });
 
+test('a shared database lists each app even if only one has a service page', function () {
+    [$workspace, $web, $db, $base] = projectSetup();
+    $project = $workspace->projects()->create(['name' => 'Shop']);
+    $env = $project->production();
+    $resource = $project->nodes()->create(['environment_id' => $env->id, 'machine_id' => $db->id, 'name' => 'shop-db', 'kind' => 'database', 'template' => 'postgres']);
+    foreach (['shop', 'worker', 'reports'] as $name) {
+        $app = $project->nodes()->create(['environment_id' => $env->id, 'machine_id' => $web->id, 'name' => $name, 'kind' => 'app']);
+        $project->links()->create(['app_node_id' => $app->id, 'resource_node_id' => $resource->id]);
+    }
+
+    $page = $this->actingAs($workspace->owner)->get($base."/projects/{$project->uid}")->assertOk();
+    $nodes = collect($page->inertiaProps('nodes'))->keyBy('id');
+    $apps = collect($page->inertiaProps('links'))->where('resource', $resource->id)
+        ->mapWithKeys(fn ($link) => [$nodes[$link['app']]['name'] => $nodes[$link['app']]['href']]);
+
+    expect($apps->keys()->all())->toEqualCanonicalizing(['shop', 'worker', 'reports'])
+        ->and($apps['shop'])->toBe($workspace->url("machines/{$web->id}/services/docker:shop"))
+        ->and($apps['worker'])->toBeNull()
+        ->and($apps['reports'])->toBeNull();
+});
+
 test('the project list and map use the same service icons as the service pages', function () {
     Storage::fake('public');
     [$workspace, $web, , $base] = projectSetup();

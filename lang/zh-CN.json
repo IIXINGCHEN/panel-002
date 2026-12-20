@@ -8366,6 +8366,7 @@
     "Used": "使用了",
     "Used :n tools": "使用了 :n 个工具",
     "Used by": "使用者",
+    "Used by :count apps": "由 :count 个应用使用",
     "Used by :count workflows": "由 :count 个工作流使用",
     "Used by :feature": "Used by :feature",
     "Used by :first and :count more": "Used by :first and :count more",

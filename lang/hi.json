@@ -8366,6 +8366,7 @@
     "Used": "इस्तेमाल किया",
     "Used :n tools": ":n टूल इस्तेमाल किए",
     "Used by": "इनके द्वारा इस्तेमाल",
+    "Used by :count apps": ":count ऐप इसका उपयोग करते हैं",
     "Used by :count workflows": ":count वर्कफ़्लो इस्तेमाल करते हैं",
     "Used by :feature": "Used by :feature",
     "Used by :first and :count more": "Used by :first and :count more",
