@@ -21,6 +21,8 @@ final class FakeS3Bucket
     /** @var list<string> */
     public array $requests = [];
 
+    private int $uploadIds = 0;
+
     /** @var (callable(Request, array<string, string>): mixed)|null */
     public $fail = null;
 
@@ -44,10 +46,14 @@ final class FakeS3Bucket
         }
 
         if ($request->method() === 'POST' && array_key_exists('uploads', $query)) {
-            $id = 'upload-'.count($this->uploads);
+            $id = 'upload-'.$this->uploadIds++;
             $this->uploads[$id] = [];
 
             return Http::response("<InitiateMultipartUploadResult><UploadId>{$id}</UploadId></InitiateMultipartUploadResult>");
+        }
+        if (isset($query['uploadId']) && ! isset($this->uploads[$query['uploadId']])) {
+            // Finished or called off: S3 no longer knows the upload.
+            return Http::response('<Error><Code>NoSuchUpload</Code></Error>', 404);
         }
         if ($request->method() === 'PUT' && isset($query['partNumber'])) {
             $this->uploads[$query['uploadId']][(int) $query['partNumber']] = $request->body();
@@ -71,7 +77,7 @@ final class FakeS3Bucket
             $keys = array_filter(array_keys($this->objects), fn (string $k) => str_starts_with($k, $query['prefix'] ?? ''));
 
             return Http::response('<ListBucketResult><IsTruncated>false</IsTruncated>'
-                .implode('', array_map(fn (string $k) => '<Contents><Key>'.htmlspecialchars($k, ENT_XML1).'</Key></Contents>', $keys))
+                .implode('', array_map(fn (string $k) => '<Contents><Key>'.htmlspecialchars($k, ENT_XML1).'</Key><Size>'.strlen($this->objects[$k]).'</Size></Contents>', $keys))
                 .'</ListBucketResult>');
         }
         if ($request->method() === 'DELETE' && isset($query['uploadId'])) {

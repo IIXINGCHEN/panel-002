@@ -142,6 +142,17 @@ test('an endpoint typed with :443 is saved without it, so its requests sign the 
         ->and($sent[0]->header('Authorization')[0])->toBe(signedAsSent($sent[0]));
 });
 
+test('an object’s size is read from the list, for its exact key only', function () {
+    $fake = FakeS3Bucket::fake();
+    $bucket = new S3Bucket(bucketSettings(), app(HostResolver::class));
+    $fake->objects = ['team/a.tar.enc.old' => 'a longer one', 'team/a&b.tar.enc' => 'four', 'team/c.tar.enc' => ''];
+
+    expect($bucket->size('team/a.tar.enc'))->toBeNull()
+        ->and($bucket->size('team/a&b.tar.enc'))->toBe(4)
+        ->and($bucket->size('team/c.tar.enc'))->toBe(0)
+        ->and($fake->requests[0])->toBe('GET /?list-type=2&prefix=team%2Fa.tar.enc');
+});
+
 test('listing follows continuation tokens, and stops if the storage sends one it sent before', function () {
     $fake = FakeS3Bucket::fake();
     $bucket = new S3Bucket(bucketSettings(), app(HostResolver::class));

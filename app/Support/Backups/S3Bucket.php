@@ -112,6 +112,21 @@ final class S3Bucket
         return $keys;
     }
 
+    /** The size of the object at $key exactly, or null when there's none. */
+    public function size(string $key): ?int
+    {
+        // Listed by $key as the prefix: $key sorts first, before any longer key that starts with it.
+        $body = $this->send('GET', '', ['list-type' => '2', 'prefix' => $key])->body();
+        preg_match_all('/<Contents>(.*?)<\/Contents>/s', $body, $m);
+        foreach ($m[1] as $object) {
+            if (preg_match('/<Key>([^<]*)<\/Key>/', $object, $k) === 1 && html_entity_decode($k[1], ENT_XML1 | ENT_QUOTES) === $key) {
+                return preg_match('/<Size>(\d{1,19})<\/Size>/', $object, $size) === 1 ? (int) $size[1] : null;
+            }
+        }
+
+        return null;
+    }
+
     public function delete(string $key): void
     {
         $this->send('DELETE', $key, []);

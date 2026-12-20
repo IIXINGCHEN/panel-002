@@ -60,7 +60,7 @@ final class PanelOffsite
                 $bytes += strlen($piece);
                 // A full part goes once more follows it, so the last part is never empty.
                 while (strlen($buffer) > $this->partBytes) {
-                    $uploadId ??= $bucket->startUpload($key);
+                    $uploadId ??= $this->retry(fn () => $bucket->startUpload($key));
                     $number = count($etags) + 1;
                     $etags[$number] = $this->retry(fn () => $bucket->uploadPart($key, $uploadId, $number, substr($buffer, 0, $this->partBytes)));
                     $buffer = substr($buffer, $this->partBytes);
@@ -78,9 +78,17 @@ final class PanelOffsite
                 $number = count($etags) + 1;
                 $etags[$number] = $this->retry(fn () => $bucket->uploadPart($key, $uploadId, $number, $buffer));
                 // Tried again like each part, so a passing error here doesn't waste the parts sent.
-                $this->retry(function () use ($bucket, $key, $uploadId, $etags): void {
-                    $bucket->finishUpload($key, $uploadId, $etags);
-                });
+                try {
+                    $this->retry(function () use ($bucket, $key, $uploadId, $etags): void {
+                        $bucket->finishUpload($key, $uploadId, $etags);
+                    });
+                } catch (RuntimeException $e) {
+                    // The answer to one that finished can get lost, and trying again then
+                    // gets NoSuchUpload: the backup is there, at its size, so it was sent.
+                    if (! $this->arrived($bucket, $key, $bytes)) {
+                        throw $e;
+                    }
+                }
             }
         } catch (Throwable $e) {
             if ($uploadId !== null) {
@@ -134,7 +142,17 @@ final class PanelOffsite
     public function discard(array $settings, string $folder, string $stamp): void
     {
         $bucket = new S3Bucket($settings, $this->resolver);
-        $bucket->delete(self::object($bucket, $folder, $stamp));
+        $key = self::object($bucket, $folder, $stamp);
+        $this->retry(fn () => $bucket->delete($key));
+    }
+
+    private function arrived(S3Bucket $bucket, string $key, int $bytes): bool
+    {
+        try {
+            return $bucket->size($key) === $bytes;
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 
     private static function object(S3Bucket $bucket, string $folder, string $stamp): string
