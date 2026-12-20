@@ -479,7 +479,11 @@ final class ActivityLine
                 : '(:secrets). Its sign-in can’t read their metadata, or OpenBao didn’t answer, so a change to them isn’t noticed until it can.', [
                     'secrets' => implode(', ', array_map('strval', (array) ($meta['secrets'] ?? []))),
                 ]), 'warn'),
-            'secret.unreadable' => $set('noticed a secret can’t be read in OpenBao for', $t('(:secrets). Its newest version was deleted, so deploying it again fails until there is one to read.', [
+            'secret.unreadable' => $set('noticed a secret can’t be read in OpenBao for', $t(match ($meta['reason'] ?? null) {
+                'destroyed' => '(:secrets). Its newest version was destroyed, so deploying it again fails until there is a newer one.',
+                'missing' => '(:secrets). The secret no longer exists, so deploying it again fails until it’s made again.',
+                default => '(:secrets). Its newest version was deleted, so deploying it again fails until there is one to read.',
+            }, [
                 'secrets' => implode(', ', array_map('strval', (array) ($meta['secrets'] ?? []))),
             ]), 'warn'),
             'integration.connect' => $set('connected', isset($meta['provider']) ? $t('(:provider)', ['provider' => (string) $meta['provider']]) : null, 'good'),

@@ -652,7 +652,7 @@ final class SecretReferences
      * OpenBao didn't answer): knowing it is never worth failing a deploy for.
      *
      * @param  string  $path  the secret as people write it or its API path
-     * @return array{version: int, created: string|null, readable: bool}|null
+     * @return array{version: int, created: string|null, readable: bool, destroyed: bool}|null
      */
     public static function metadataOf(OpenBaoClient $client, string $mount, string $path): ?array
     {

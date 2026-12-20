@@ -224,12 +224,13 @@ final class OpenBaoClient extends ProviderClient
      * A secret's metadata on a version 2 mount, which holds no values: its
      * newest version, when the secret was made (created_time, new when it's
      * deleted and made again, though its versions start at 1 again), and
-     * whether that version can be read (not deleted or destroyed). Version
-     * 0 when there is no such secret. Null when the sign-in can't read the
-     * metadata, so none of it is known.
+     * whether that version can be read (not deleted or destroyed), and
+     * whether it was destroyed, which can't be undone. Version 0 when there
+     * is no such secret. Null when the sign-in can't read the metadata, so
+     * none of it is known.
      *
      * @param  string  $path  the metadata's API path, like secret/metadata/shop
-     * @return array{version: int, created: string|null, readable: bool}|null
+     * @return array{version: int, created: string|null, readable: bool, destroyed: bool}|null
      *
      * @throws IntegrationFailed when OpenBao can't be asked at all
      */
@@ -239,7 +240,7 @@ final class OpenBaoClient extends ProviderClient
             $data = $this->get($path)['data'] ?? null;
         } catch (IntegrationFailed $e) {
             if (in_array($e->status, [403, 404], true) && $e->field === null) {
-                return $e->status === 404 ? ['version' => 0, 'created' => null, 'readable' => false] : null;
+                return $e->status === 404 ? ['version' => 0, 'created' => null, 'readable' => false, 'destroyed' => false] : null;
             }
             throw $e;
         }
@@ -250,7 +251,7 @@ final class OpenBaoClient extends ProviderClient
         $created = is_string($data['created_time'] ?? null) && $data['created_time'] !== '' ? $data['created_time'] : null;
         // Metadata with no version written yet: there's nothing to read.
         if ($version < 1) {
-            return ['version' => 0, 'created' => $created, 'readable' => false];
+            return ['version' => 0, 'created' => $created, 'readable' => false, 'destroyed' => false];
         }
         $newest = is_array($data['versions'][(string) $version] ?? null) ? $data['versions'][(string) $version] : [];
         $deleted = false;
@@ -263,10 +264,13 @@ final class OpenBaoClient extends ProviderClient
             }
         }
 
+        $destroyed = ($newest['destroyed'] ?? false) === true;
+
         return [
             'version' => $version,
             'created' => $created,
-            'readable' => ! $deleted && ($newest['destroyed'] ?? false) !== true,
+            'readable' => ! $deleted && ! $destroyed,
+            'destroyed' => $destroyed,
         ];
     }
 
