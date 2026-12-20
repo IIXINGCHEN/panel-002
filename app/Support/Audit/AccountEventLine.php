@@ -52,6 +52,8 @@ final class AccountEventLine
                 default => ['Signed out everywhere', []],
             },
             'mcp_terms.accepted' => ['Accepted the MCP terms', []],
+            'marketing_emails.on' => ['Turned on emails about ServerOS updates and offers', []],
+            'marketing_emails.off' => ['Turned off emails about ServerOS updates and offers', []],
             'account.deleted' => ['Deleted the account', []],
             'account.suspended' => ['Suspended your account', []],
             'account.unsuspended' => ['Lifted the suspension on your account', []],

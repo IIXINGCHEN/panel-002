@@ -4,6 +4,7 @@ import { Form, Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     SolarBell as Bell,
     SolarEyeOff as EyeOff,
+    SolarMail as Mail,
     SolarTriangleAlert as TriangleAlert,
     SolarUserRound as UserRound,
 } from '@/lib/solarIcons';
@@ -19,6 +20,7 @@ import DangerButton from '@/components/workspace/DangerButton.vue';
 import { appButtonClasses } from '@/lib/appButton';
 import { setBlurIps } from '@/lib/blurIps';
 import blurIpsRoutes from '@/routes/blur-ips';
+import marketingEmailsRoutes from '@/routes/marketing-emails';
 import { destroy as destroyProfile } from '@/routes/profile';
 import { toast } from '@/lib/toast';
 import { computed, ref } from 'vue';
@@ -47,6 +49,8 @@ const props = defineProps<{
         weeklySummary: boolean;
         getsAlerts: boolean;
     };
+    /** Whether they get ServerOS's emails about updates and offers; null where it isn't asked (self-hosted). */
+    marketingEmails: boolean | null;
     /** Sample phone alerts, with the phone layout on (SERVEROS_MOBILE). */
     pushTests?: { key: string; message: PhoneNotification }[] | null;
     deleteAccount: {
@@ -106,6 +110,25 @@ function saveBlurIps(on: boolean): void {
             onError: () => {
                 blurIps.value = !on;
                 setBlurIps(!on);
+                toast.error(trans('Couldn’t save that. Try again.'));
+            },
+        },
+    );
+}
+
+const marketingEmails = ref(props.marketingEmails === true);
+
+function saveMarketingEmails(on: boolean): void {
+    marketingEmails.value = on;
+    router.put(
+        marketingEmailsRoutes.update.url(),
+        { on },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => toast.success(trans('Saved')),
+            onError: () => {
+                marketingEmails.value = !on;
                 toast.error(trans('Couldn’t save that. Try again.'));
             },
         },
@@ -303,6 +326,34 @@ function saveBlurIps(on: boolean): void {
                     "
                 />
             </div>
+        </div>
+    </Tile>
+
+    <Tile
+        v-if="props.marketingEmails !== null"
+        id="news"
+        :title="$t('Emails from ServerOS')"
+        :description="$t('Only for you, in every workspace.')"
+        :icon="Mail"
+    >
+        <div class="flex items-center justify-between gap-4">
+            <span class="flex flex-col">
+                <span class="text-[13px]/5 font-medium">{{
+                    $t('Updates and offers')
+                }}</span>
+                <span class="text-xs/4 text-(--ds-text-muted)">
+                    {{
+                        $t(
+                            'Occasional emails about ServerOS updates, new features, community events and exclusive offers.',
+                        )
+                    }}
+                </span>
+            </span>
+            <ToggleSwitch
+                :model-value="marketingEmails"
+                :label="$t('Updates and offers')"
+                @update:model-value="saveMarketingEmails"
+            />
         </div>
     </Tile>
 

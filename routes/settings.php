@@ -6,6 +6,7 @@ use App\Http\Controllers\Settings\AppearanceModeController;
 use App\Http\Controllers\Settings\AvatarController;
 use App\Http\Controllers\Settings\BlurIpsController;
 use App\Http\Controllers\Settings\DashboardDesignController;
+use App\Http\Controllers\Settings\MarketingEmailsController;
 use App\Http\Controllers\Settings\McpTermsController;
 use App\Http\Controllers\Settings\NavLayoutController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -62,6 +63,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('settings/profile/blur-ips', BlurIpsController::class)
         ->middleware('throttle:30,1')
         ->name('blur-ips.update');
+    Route::put('settings/profile/marketing-emails', MarketingEmailsController::class)
+        ->middleware('throttle:30,1')
+        ->name('marketing-emails.update');
 
     Route::post('settings/mcp-terms', McpTermsController::class)
         ->middleware('throttle:10,1')

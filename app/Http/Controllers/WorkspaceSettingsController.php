@@ -21,6 +21,7 @@ use App\Support\Extensions\Extensions;
 use App\Support\GitHub\GitHubApp;
 use App\Support\Health\PanelHealth;
 use App\Support\Mail\MailHealth;
+use App\Support\Mail\MarketingEmails;
 use App\Support\Mobile\MobileLayout;
 use App\Support\Monitors\AlertKinds;
 use App\Support\Push\TestPushes;
@@ -230,6 +231,7 @@ class WorkspaceSettingsController extends Controller
             'pushTests' => MobileLayout::enabled($request->user()) ? TestPushes::for($workspace) : null,
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            'marketingEmails' => MarketingEmails::offered() ? $request->user()->marketing_emails_at !== null : null,
             'deleteAccount' => [
                 'hasPassword' => $request->user()->password_set_at !== null,
                 'email' => $request->user()->email,

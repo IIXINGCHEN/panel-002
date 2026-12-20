@@ -204,6 +204,15 @@ function onPassword(event: Event): void {
                 </p>
             </div>
 
+            <label v-if="!selfHosted" class="au-check mt-1">
+                <input type="checkbox" name="marketing_emails" value="1" />
+                <span>{{
+                    $t(
+                        'Send me occasional emails about ServerOS updates, new features, community events and exclusive offers.',
+                    )
+                }}</span>
+            </label>
+
             <button
                 type="submit"
                 class="au-btn au-btn-primary mt-1"

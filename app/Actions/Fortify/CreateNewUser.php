@@ -11,6 +11,7 @@ use App\Support\Auth\Turnstile;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use App\Support\Install\SetupCode;
+use App\Support\Mail\MarketingEmails;
 use App\Support\TeamPush;
 use App\Support\WorkspaceSlugs;
 use Illuminate\Support\Facades\Cache;
@@ -88,6 +89,10 @@ class CreateNewUser implements CreatesNewUsers
                 'dashboard_design' => User::NEW_ACCOUNT_DASHBOARD,
                 ...($owner ? ['email_verified_at' => now()] : []),
             ])->save();
+
+            if (MarketingEmails::offered() && filter_var($input['marketing_emails'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                MarketingEmails::set($user, true, 'signup');
+            }
 
             $extensions = app(Extensions::class);
             $extensions->signedUp(request(), $user);

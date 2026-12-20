@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Console\Dev\DevAgents;
 use App\Console\Dev\DevDaemon;
 use App\Console\Dev\DevNode;
+use App\Events\EmailUnsubscribed;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetLocale;
 use App\Listeners\RecordAccountEvents;
@@ -37,6 +38,7 @@ use App\Support\Heartbeat;
 use App\Support\Licensing\CommunityLicense;
 use App\Support\Mail\BrandMail;
 use App\Support\Mail\MailHealth;
+use App\Support\Mail\MarketingEmails;
 use App\Support\Mcp\McpAnalytics;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\CurrentDeviceLogout;
@@ -107,6 +109,13 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Event::listen(MessageSent::class, fn () => MailHealth::sent());
+
+        // Unsubscribing from every email ends a yes to ServerOS's updates and offers too.
+        Event::listen(EmailUnsubscribed::class, fn (EmailUnsubscribed $event) => User::query()
+            ->whereRaw('lower(email) = ?', [$event->email])->whereNotNull('marketing_emails_at')
+            ->each(function (User $user): void {
+                MarketingEmails::set($user, false, 'unsubscribe');
+            }));
 
         // Check even on an empty queue. queue:listen uses queue:work --once,
         // which skips Looping, so Settings also checks the scheduler.
