@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\PanelHealthController;
 use App\Models\WorkspaceDomain;
 use App\Support\Domains\CustomDomains;
 use App\Support\Workspaces\Dashboard;
@@ -13,6 +14,12 @@ class ResolveCustomDomain
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // The restarting screen's health probe: the same answer on every host,
+        // not a page of a status page or of the dashboard.
+        if (in_array($request->getMethod(), ['GET', 'HEAD'], true) && $request->getPathInfo() === PanelHealthController::PATH) {
+            return $next($request);
+        }
+
         $host = strtolower($request->getHost());
         $target = CustomDomains::resolve($host);
         if ($target === null) {

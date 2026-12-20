@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PanelHealthController;
 use App\Http\Middleware\AccountGuard;
 use App\Http\Middleware\AdminOnMainDomain;
 use App\Http\Middleware\AllowWorkspacePasskeys;
@@ -42,6 +43,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function () {
             Route::middleware('api')->group(base_path('routes/mcp.php'));
+            // No session or sign-in: the restarting screen asks it while the panel comes back.
+            Route::get(PanelHealthController::PATH, PanelHealthController::class)->name('panel.health');
             if (Edition::selfHosted()) {
                 require base_path('routes/installer.php');
             }
