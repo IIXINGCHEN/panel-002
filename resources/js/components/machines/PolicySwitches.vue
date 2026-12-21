@@ -206,6 +206,27 @@ const focusRing =
             />
         </div>
 
+        <div :class="row">
+            <div class="flex grow flex-col">
+                <span :class="title">{{ $t('Docker clean-up') }}</span>
+                <span :class="body">{{
+                    settings.docker_cleanup
+                        ? $t(
+                              'People can remove unused images, volumes and build cache from the machine’s page.',
+                          )
+                        : $t(
+                              'Off: clean-up is refused, so images no container uses stay.',
+                          )
+                }}</span>
+            </div>
+            <ToggleSwitch
+                :model-value="settings.docker_cleanup"
+                :label="$t('Docker clean-up')"
+                :disabled="disabled"
+                @update:model-value="set('docker_cleanup', $event)"
+            />
+        </div>
+
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-3">
             <div class="flex min-w-48 grow basis-0 flex-col">
                 <span :class="title">{{ $t('Daemon updates') }}</span>

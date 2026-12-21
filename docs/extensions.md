@@ -345,6 +345,27 @@ $extensions->addLoadBalancerDriver(new MyLoadBalancerDriver);
 
 Extend `App\Support\Deploys\LoadBalancing\LoadBalancerDriver` and return its key, name, description, `available()`, `sync()` and `remove()`. It appears alongside the built-in drivers on every app's Scaling tab.
 
+## Setup profiles
+
+A setup profile is something a new cloud server installs on its first start, after ServerOS. The panel ships none. A package adds one, and `create_cloud_server` (`POST /api/v1/cloud-servers`) takes it as `setup`:
+
+```php
+use App\Support\Servers\SetupField;
+use App\Support\Servers\SetupProfile;
+
+$extensions->addSetupProfile(new SetupProfile(
+    key: 'my-agent', label: 'My agent', description: 'Installs my agent and signs it in.',
+    fields: [new SetupField('token', 'The agent’s one-time token.', ['regex:/^agt_[a-z0-9]{32}$/D'])],
+    lines: fn (array $values) => ["curl -fsSL https://example.com/agent.sh | bash -s -- --token {$values['token']}"],
+));
+```
+
+- `lines` gives shell lines, which cloud-init runs as root in the script that installed ServerOS, so a failed line stops the rest.
+- Each value is checked with its field's rules, and refused if it has a line break or another control character. `lines` gets the values already quoted for the shell: put them in as they are, never inside quotes of your own. An optional field that was left out isn't there.
+- The panel doesn't keep the values. They're in the server's user data at its provider, which programs on the server can read, so ask for tokens that work once.
+
+`list_setup_profiles` (`GET /api/v1/setup-profiles`) shows every workspace the profiles and their fields.
+
 ## Everything else
 
 Use Laravel's own package tools: `loadMigrationsFrom`, `mergeConfigFrom`, `commands`, and `callAfterResolving(Schedule::class, ...)` for scheduled jobs.

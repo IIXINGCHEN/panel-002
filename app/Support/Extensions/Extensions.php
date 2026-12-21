@@ -10,6 +10,7 @@ use App\Support\Deploys\LoadBalancing\LoadBalancerDriver;
 use App\Support\InstallPing;
 use App\Support\Mcp\OAuthAudience;
 use App\Support\Mcp\WorkspaceAudience;
+use App\Support\Servers\SetupProfile;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -114,6 +115,9 @@ final class Extensions
 
     /** @var array<string, LoadBalancerDriver> */
     private array $loadBalancerDrivers = [];
+
+    /** @var array<string, SetupProfile> */
+    private array $setupProfiles = [];
 
     /** @param  'pages'|'marketing/pages'  $folder */
     public static function pageEntry(string $component, string $folder, string $extension): string
@@ -587,5 +591,16 @@ final class Extensions
     public function loadBalancerDrivers(): array
     {
         return $this->loadBalancerDrivers;
+    }
+
+    public function addSetupProfile(SetupProfile $profile): void
+    {
+        $this->setupProfiles[$profile->key] = $profile;
+    }
+
+    /** @return array<string, SetupProfile> */
+    public function setupProfiles(): array
+    {
+        return $this->setupProfiles;
     }
 }

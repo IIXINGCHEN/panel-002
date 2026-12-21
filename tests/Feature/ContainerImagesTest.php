@@ -7,6 +7,7 @@ use App\Models\ImageVulnerability;
 use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\DaemonJobQueue;
 use App\Support\Images\ImageReference;
 use App\Support\Images\ImageScanner;
 use App\Support\Images\ImageUpdates;
@@ -256,6 +257,33 @@ test('the machine lists Docker’s images and volumes and removes only what was 
 
     [$old, $oldMachine] = imageMachine([], 'v0.1.1-pre.48');
     $this->actingAs($old->owner)->postJson($old->url().'/machines/'.$oldMachine->id.'/docker')->assertConflict();
+});
+
+test('a machine whose policy keeps Docker images can list them, but nothing can clean them up', function () {
+    Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
+    [$workspace, $machine] = imageMachine();
+    $url = $workspace->url().'/machines/'.$machine->id;
+    $keeps = $workspace->machinePolicies()->create(['name' => 'Hosts', 'docker_cleanup' => false]);
+    $page = fn () => $this->actingAs($workspace->owner)->get($url)->assertOk();
+
+    $page()->assertInertia(fn ($page) => $page->where('dockerCleanup', true)->etc());
+    $machine->forceFill(['machine_policy_id' => $keeps->id])->save();
+    $page()->assertInertia(fn ($page) => $page->where('dockerCleanup', false)->etc());
+
+    $this->actingAs($workspace->owner)->postJson("{$url}/docker")->assertAccepted();
+    $this->actingAs($workspace->owner)->postJson("{$url}/docker/prune", ['images' => [OLD_PG], 'build_cache' => true])
+        ->assertConflict()
+        ->assertExactJson(['error' => 'This machine’s policy keeps its Docker images, so clean-up is off.']);
+
+    $prune = ['type' => 'docker_prune', 'images' => [OLD_PG], 'volumes' => [], 'build_cache' => false];
+    $queue = app(DaemonJobQueue::class);
+    expect(fn () => $queue->queue($machine->fresh(), $workspace->owner, 'docker_prune', $prune, null))->toThrow(RuntimeException::class, 'clean-up is off')
+        ->and(fn () => $queue->queue($machine->fresh(), $workspace->owner, 'discover', ['type' => 'discover'], null, then: ['kind' => 'docker_prune', 'job' => $prune, 'service' => null]))->toThrow(RuntimeException::class, 'clean-up is off')
+        ->and(DaemonJob::query()->pluck('kind')->all())->toBe(['docker_resources'])
+        ->and(Activity::query()->where('action', 'machine.docker_prune')->count())->toBe(0);
+
+    $keeps->update(['docker_cleanup' => true]);
+    $this->actingAs($workspace->owner)->postJson("{$url}/docker/prune", ['build_cache' => true])->assertAccepted();
 });
 
 test('an image’s packages are matched against OSV, keeping only what its distribution has fixed', function () {

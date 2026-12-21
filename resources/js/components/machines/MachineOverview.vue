@@ -130,6 +130,7 @@ const props = defineProps<{
     canManage: boolean;
     online: boolean;
     cloudServer?: MachineCloudServer | null;
+    dockerCleanup: boolean;
     tailnet?: MachineTailnet | null;
     settingsUrl?: string | null;
 }>();
@@ -1034,6 +1035,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                     :machine-id="machine.id"
                     :can-manage="canManage"
                     :online="online"
+                    :cleanup="dockerCleanup"
                 />
             </DashTray>
         </div>

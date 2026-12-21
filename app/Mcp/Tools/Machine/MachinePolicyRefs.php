@@ -48,6 +48,7 @@ final class MachinePolicyRefs
             'securityWatch' => $policy->security_watch,
             'errorReports' => $policy->error_reports,
             'statusPageNewServices' => $policy->status_page_new,
+            'dockerCleanup' => $policy->docker_cleanup,
             'updates' => $policy->updates,
             'pinnedVersion' => $policy->updates === 'pinned' ? $policy->pinned_version : null,
             'appliesTo' => $policy->applies_to === null ? null : array_map(fn (array $rule) => MachinePolicies::describeRule($policy->workspace, $rule), $policy->applies_to),

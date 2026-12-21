@@ -343,3 +343,29 @@ test('error reports can be turned off by policy: a daemon that reports them on i
     expect(MachinePolicies::defaultFor($workspace)->toDaemon())->toHaveKey('error_reports', false)
         ->and(MachinePolicies::defaultFor($workspace)->toPageProps())->toHaveKey('error_reports', false);
 });
+
+test('Docker clean-up is set on the policies page and through the API, and stays out of what machines are sent', function () {
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    policyMachine($workspace);
+    $default = MachinePolicies::defaultFor($workspace);
+    [, $key] = McpToken::issueKey($workspace, $workspace->owner, 'CI', Scopes::ALL, McpToken::API);
+    expect($default->docker_cleanup)->toBeTrue();
+
+    $this->actingAs($workspace->owner)->put(policyUrl($workspace, '/'.$default->id), policyForm($default, ['docker_cleanup' => false]))->assertSessionHasNoErrors();
+    $older = policyForm($default);
+    unset($older['docker_cleanup']);
+    $this->actingAs($workspace->owner)->put(policyUrl($workspace, '/'.$default->id), [...$older, 'name' => 'Ours'])->assertSessionHasNoErrors();
+    expect($default->fresh())->name->toBe('Ours')->docker_cleanup->toBeFalse();
+    $this->actingAs($workspace->owner)->get(policyUrl($workspace))->assertInertia(fn (Assert $page) => $page->where('policies.0.docker_cleanup', false));
+
+    $this->withToken($key);
+    $this->patchJson('/api/v1/machine-policies/default', ['dockerCleanup' => true])->assertOk()
+        ->assertJsonPath('data.policy.dockerCleanup', true)->assertJsonPath('data.note', null);
+    $id = $this->postJson('/api/v1/machine-policies', ['name' => 'Hosts', 'dockerCleanup' => false])->assertOk()
+        ->assertJsonPath('data.policy.dockerCleanup', false)->json('data.policy.id');
+    $this->postJson('/api/v1/machine-policies', ['name' => 'Web'])->assertOk()->assertJsonPath('data.policy.dockerCleanup', true);
+    $this->patchJson("/api/v1/machine-policies/{$id}", ['name' => 'Hosts 2'])->assertOk()->assertJsonPath('data.policy.dockerCleanup', false);
+    $this->patchJson("/api/v1/machine-policies/{$id}", ['dockerCleanup' => 'maybe'])->assertUnprocessable();
+    expect(collect($this->getJson('/api/v1/machine-policies')->assertOk()->json('data.policies'))->pluck('dockerCleanup', 'name')->all())->toBe(['Ours' => true, 'Hosts 2' => false, 'Web' => true])
+        ->and(policyControls())->toBe([]);
+});

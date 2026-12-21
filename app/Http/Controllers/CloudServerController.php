@@ -53,7 +53,7 @@ class CloudServerController extends Controller
         }
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:63', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i'],
+            'name' => ['required', 'string', 'max:63', 'regex:'.NewServer::NAME],
             'location' => ['required', 'string', 'max:40'],
             'type' => ['required', 'string', 'max:40'],
             'image' => ['required', 'string', 'max:80'],
@@ -67,16 +67,9 @@ class CloudServerController extends Controller
             throw ValidationException::withMessages(['form' => $e->getMessage()]);
         }
         $type = $plans->type($data['type']);
-        $image = $plans->image($data['image'], $type?->architecture);
         $location = $plans->location($data['location']);
-        $keys = array_column(array_map(fn ($k) => $k->toArray(), $plans->keys), 'id');
-        $errors = array_filter([
-            'location' => $location === null ? __('Pick a location from the list.') : null,
-            'type' => $type === null || ! in_array($data['location'], $type->locations, true) ? __('That server type can’t be made in this location. Pick another.') : null,
-            'image' => $image === null || ($type !== null && $image->architecture !== $type->architecture) ? __('That system doesn’t run on this server type. Pick another.') : null,
-            'keys' => array_diff($data['keys'] ?? [], $keys) !== [] ? __('One of the SSH keys isn’t in this project any more.') : null,
-        ]);
-        if ($errors !== []) {
+        $errors = $plans->refusals($data['location'], $data['type'], $data['image'], array_values($data['keys'] ?? []));
+        if ($errors !== [] || $type === null || $location === null) {
             throw ValidationException::withMessages($errors);
         }
 
@@ -106,7 +99,7 @@ class CloudServerController extends Controller
     private function storeSized(Request $request, Workspace $workspace, Integration $integration, ManagesServers $manager, ServerOperations $operations): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:63', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i'],
+            'name' => ['required', 'string', 'max:63', 'regex:'.NewServer::NAME],
             'image' => ['required', 'string', 'max:80'],
             'cores' => ['required', 'integer', 'min:1', 'max:512'],
             'memory_gb' => ['required', 'numeric', 'min:0.5', 'max:4096'],

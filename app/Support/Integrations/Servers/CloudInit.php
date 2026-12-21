@@ -4,11 +4,12 @@ namespace App\Support\Integrations\Servers;
 
 /**
  * The cloud-init a server made from ServerOS starts with: Docker, then the
- * panel's install command, so the machine joins on its own.
+ * panel's install command, so the machine joins on its own, then the lines
+ * of a package's setup profile (SetupProfile), if one was picked.
  */
 final class CloudInit
 {
-    public static function userData(string $hostname, string $install): string
+    public static function userData(string $hostname, string $install, #[\SensitiveParameter] ?string $setup = null): string
     {
         // The script holds the machine's join token, so it deletes itself however the install ends,
         // not only when every step worked.
@@ -18,6 +19,7 @@ final class CloudInit
             'set -e',
             'curl -fsSL https://get.docker.com | sh',
             $install,
+            ...self::lines($setup),
         ]));
 
         return <<<YAML
@@ -37,7 +39,7 @@ final class CloudInit
      * The same install as a script to run in a server that's already up
      * (through a guest agent), once cloud-init has finished with it.
      */
-    public static function script(string $install): string
+    public static function script(string $install, #[\SensitiveParameter] ?string $setup = null): string
     {
         return implode("\n", [
             '#!/bin/bash',
@@ -45,7 +47,14 @@ final class CloudInit
             'cloud-init status --wait >/dev/null 2>&1 || true',
             'command -v docker >/dev/null 2>&1 || curl -fsSL https://get.docker.com | sh',
             $install,
+            ...self::lines($setup),
         ])."\n";
+    }
+
+    /** @return list<string> */
+    private static function lines(#[\SensitiveParameter] ?string $setup): array
+    {
+        return $setup === null || $setup === '' ? [] : explode("\n", $setup);
     }
 
     /** The same install as one line to paste into a root shell. */

@@ -10,6 +10,8 @@ namespace App\Support\Integrations\Servers;
  */
 final readonly class NewServer
 {
+    public const string NAME = '/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/iD';
+
     /**
      * @param  list<string>  $keys  SSH key ids
      * @param  list<string>  $publicKeys  SSH public keys, one per item

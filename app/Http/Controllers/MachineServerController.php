@@ -256,10 +256,8 @@ class MachineServerController extends Controller
     {
         abort_unless($machine->workspace_id === $workspace->id, 404);
         Gate::authorize('manageMachines', $workspace);
-        $linked = CloudServers::of($machine);
-        abort_if($linked === null || ! in_array($capability, CloudServers::capabilities($linked[0]->integration, Server::fromArray($linked[0]->details ?? [])), true), 404);
 
-        return $linked;
+        return CloudServers::able($machine, $capability) ?? abort(404);
     }
 
     /**

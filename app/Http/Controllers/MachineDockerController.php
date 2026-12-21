@@ -11,6 +11,7 @@ use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\Audit\NotAudited;
 use App\Support\DaemonJobQueue;
+use App\Support\Machines\MachinePolicies;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -60,6 +61,9 @@ class MachineDockerController extends Controller
         $cache = (bool) ($data['build_cache'] ?? false);
         if ($images === [] && $volumes === [] && ! $cache) {
             return response()->json(['error' => __('Pick something to remove first.')], 422);
+        }
+        if (! MachinePolicies::for($machine)->docker_cleanup) {
+            return response()->json(['error' => __(MachinePolicies::KEEPS_DOCKER)], 409);
         }
         if (($reason = self::unavailable($machine, $queue)) !== null) {
             return response()->json(['error' => $reason], 409);

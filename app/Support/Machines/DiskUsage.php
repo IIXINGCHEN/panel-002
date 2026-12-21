@@ -50,7 +50,7 @@ final class DiskUsage
             'dirs' => array_map(fn (array $dir) => ['path' => $dir['path'], 'bytes' => $dir['bytes']], $dirs),
             'journal' => is_int($result['journal'] ?? null) ? $result['journal'] : null,
             'docker' => $docker,
-            'suggestions' => $result === [] ? [] : self::suggestions($dirs, $result['journal'] ?? null, $docker),
+            'suggestions' => $result === [] ? [] : self::suggestions($dirs, $result['journal'] ?? null, MachinePolicies::for($job->machine)->docker_cleanup ? $docker : []),
         ];
     }
 

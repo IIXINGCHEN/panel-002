@@ -16,6 +16,8 @@ use RuntimeException;
 
 final class MachinePolicies
 {
+    public const string KEEPS_DOCKER = 'This machine’s policy keeps its Docker images, so clean-up is off.';
+
     /** @var array<int, true>|null machines whose policy changed, while a change is being made */
     private static ?array $changed = null;
 

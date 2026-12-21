@@ -23,6 +23,7 @@ use App\Support\Imports\Installs;
 use App\Support\Integrations\Servers\CloudServers;
 use App\Support\Integrations\Tailscale\TailscaleDevices;
 use App\Support\Machines\MachineMoves;
+use App\Support\Machines\MachinePolicies;
 use App\Support\Machines\PackageUpdates;
 use App\Support\Machines\Readme\MachineReadmes;
 use App\Support\Machines\SshAccess;
@@ -107,6 +108,7 @@ class MachineController extends Controller
             'readme' => $onReadme ? $readme : Inertia::optional($readme),
             'access' => fn () => SshAccess::view($workspace, $machine, $request->user()),
             'cloudServer' => fn () => $seesConsole ? CloudServers::machineProps($machine) : null,
+            'dockerCleanup' => fn () => MachinePolicies::for($machine)->docker_cleanup,
             'tailnet' => fn () => $seesConsole ? TailscaleDevices::machineProps($machine) : null,
             'importPlatform' => fn () => Gate::allows('manageSettings', $workspace) ? Installs::on($machine) : null,
             'serviceGroups' => fn () => $machine->serviceGroups()->orderBy('name')->get()

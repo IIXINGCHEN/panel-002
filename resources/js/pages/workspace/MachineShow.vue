@@ -131,6 +131,7 @@ const props = defineProps<{
     defaultTab?: 'overview' | 'readme';
     readme?: MachineReadmeData;
     cloudServer?: MachineCloudServer | null;
+    dockerCleanup: boolean;
     tailnet?: MachineTailnet | null;
     importPlatform?: ImportPlatform | null;
 }>();
@@ -854,6 +855,7 @@ onBeforeUnmount(() => {
             :online="online"
             @tab="go"
             :cloud-server="canManage ? cloudServer : null"
+            :docker-cleanup="dockerCleanup"
             :tailnet="canManage ? tailnet : null"
             :settings-url="settingsUrl"
             @range="loadHistory"

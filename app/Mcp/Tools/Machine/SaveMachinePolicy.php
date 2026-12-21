@@ -30,7 +30,7 @@ abstract class SaveMachinePolicy extends Tool
 
     public function description(): string
     {
-        $what = 'discovery (true: the daemon finds running services on its own), logs (true: service logs are sent), logIpMasking (off, partial: the last part of each IP removed, or hash: each IP swapped for a code), securityWatch (true: SSH settings and failed sign-ins are read), errorReports (true: the daemon sends its crash and error reports to ServerOS, scrubbed of secrets, hostnames and IPs), statusPageNewServices (true: a machine’s new status page shows services as they’re found) updates (automatic; approve: each daemon update waits for someone to install it; or pinned, with pinnedVersion, to stay on one release), and appliesTo: rules picking machines by their details, a list like [{"field": "tier", "value": "performance"}] with field provider, region, tier or tag (value: the tag’s id or name; a machine with any of them follows the policy unless it picked one itself; not on the default), and position: when a machine matches more than one policy, it follows the one with the lowest position.';
+        $what = 'discovery (true: the daemon finds running services on its own), logs (true: service logs are sent), logIpMasking (off, partial: the last part of each IP removed, or hash: each IP swapped for a code), securityWatch (true: SSH settings and failed sign-ins are read), errorReports (true: the daemon sends its crash and error reports to ServerOS, scrubbed of secrets, hostnames and IPs), statusPageNewServices (true: a machine’s new status page shows services as they’re found), dockerCleanup (true: people may remove unused Docker images, volumes and build cache from the machine’s page; false: that’s refused on every machine that follows it, for machines that keep images no container uses), updates (automatic; approve: each daemon update waits for someone to install it; or pinned, with pinnedVersion, to stay on one release), and appliesTo: rules picking machines by their details, a list like [{"field": "tier", "value": "performance"}] with field provider, region, tier or tag (value: the tag’s id or name; a machine with any of them follows the policy unless it picked one itself; not on the default), and position: when a machine matches more than one policy, it follows the one with the lowest position.';
 
         return $this->creating
             ? 'Creates a machine policy: a name (up to 60 characters) and any of '.$what.' What you leave out starts as the workspace’s default policy has it. Give it to machines with add_machine or update_machine, or by its rules. Returns the policy.'
@@ -47,6 +47,7 @@ abstract class SaveMachinePolicy extends Tool
             'securityWatch' => Schema::boolean('Read SSH settings, failed sign-ins and whether security updates are on.'),
             'errorReports' => Schema::boolean('Send the daemon’s crash and error reports to ServerOS, scrubbed of secrets, hostnames and IPs.'),
             'statusPageNewServices' => Schema::boolean('A new status page for a machine shows its services as they’re found.'),
+            'dockerCleanup' => Schema::boolean('Allow Docker clean-up on its machines. Off keeps images, volumes and build cache no container uses.'),
             'updates' => Schema::string('automatic; approve to wait for someone to install each daemon update; pinned to stay on pinnedVersion.', MachinePolicy::UPDATES),
             'pinnedVersion' => Schema::string('With updates pinned: the release to stay on, like v0.1.1-pre.24.', maxLength: 40),
             'appliesTo' => Schema::array(Schema::object([
@@ -83,6 +84,7 @@ abstract class SaveMachinePolicy extends Tool
             'securityWatch' => ['sometimes', 'boolean'],
             'errorReports' => ['sometimes', 'boolean'],
             'statusPageNewServices' => ['sometimes', 'boolean'],
+            'dockerCleanup' => ['sometimes', 'boolean'],
             'updates' => ['sometimes', Rule::in(MachinePolicy::UPDATES)],
             'pinnedVersion' => ['sometimes', 'nullable', 'string', Rule::exists('daemon_releases', 'version')->where('channel', 'stable')],
             'appliesTo' => ['sometimes', 'nullable', 'array', 'max:20'],
@@ -99,6 +101,7 @@ abstract class SaveMachinePolicy extends Tool
             'security_watch' => $data['securityWatch'] ?? null,
             'error_reports' => $data['errorReports'] ?? null,
             'status_page_new' => $data['statusPageNewServices'] ?? null,
+            'docker_cleanup' => $data['dockerCleanup'] ?? null,
             'updates' => $data['updates'] ?? null,
             'pinned_version' => $data['pinnedVersion'] ?? null,
             'position' => $data['position'] ?? null,
@@ -151,7 +154,7 @@ abstract class SaveMachinePolicy extends Tool
 
         return [
             'policy' => MachinePolicyRefs::present($policy, $machines->count()),
-            'note' => $machines->isEmpty() ? null : 'Sent to the machines that follow it. Offline ones get it when they reconnect.',
+            'note' => $machines->isEmpty() || ! $settingsChanged ? null : 'Sent to the machines that follow it. Offline ones get it when they reconnect.',
         ];
     }
 }

@@ -9,6 +9,8 @@ use App\Models\Integration;
 use App\Models\IntegrationOperation;
 use App\Models\IntegrationServer;
 use App\Models\Machine;
+use App\Models\MachinePolicy;
+use App\Models\Tag;
 use App\Models\User;
 use App\Support\Integrations\IntegrationFailed;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -69,14 +71,17 @@ final class ServerOperations
      * Makes the server now, so a refusal shows in the form, and follows its
      * start and install in the background.
      *
+     * @param  string|null  $setup  a SetupProfile's script, which holds secrets: only ever kept encrypted
+     * @param  list<Tag>  $tags
+     *
      * @throws IntegrationFailed
      */
-    public function create(Integration $integration, User $user, NewServer $spec): IntegrationOperation
+    public function create(Integration $integration, User $user, NewServer $spec, #[\SensitiveParameter] ?string $setup = null, ?MachinePolicy $policy = null, array $tags = []): IntegrationOperation
     {
         $manager = CloudServers::manager($integration) ?? throw new IntegrationFailed(self::t('This account can’t make servers.'));
 
         try {
-            $joined = $this->join->create($integration->workspace, $user, minutes: 60);
+            $joined = $this->join->create($integration->workspace, $user, minutes: 60, policy: $policy, tags: $tags);
         } catch (RuntimeException $e) {
             throw new IntegrationFailed($e->getMessage(), IntegrationFailed::UNAVAILABLE);
         }
@@ -85,7 +90,7 @@ final class ServerOperations
         }
 
         try {
-            $started = $manager->create($integration, $spec, CloudInit::userData(CloudInit::hostname($spec->name), $joined['command']));
+            $started = $manager->create($integration, $spec, CloudInit::userData(CloudInit::hostname($spec->name), $joined['command'], $setup));
         } catch (IntegrationFailed $e) {
             $joined['enrolment']->update(['expires_at' => now()]);
             throw $e;
@@ -104,7 +109,7 @@ final class ServerOperations
             $input['type_label'] = $spec->size->label();
         }
         if ($manager instanceof RunsCommands) {
-            $input['install'] = Crypt::encryptString(CloudInit::script($joined['command']));
+            $input['install'] = Crypt::encryptString(CloudInit::script($joined['command'], $setup));
             $input['command'] = Crypt::encryptString(CloudInit::oneLine($joined['command']));
         }
         $operation = $integration->operations()->create([

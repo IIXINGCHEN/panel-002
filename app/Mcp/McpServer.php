@@ -25,7 +25,7 @@ final class McpServer
 
     public const VERSION = '1.0.0';
 
-    private const SECRET_ARGUMENTS = ['env', 'extra_env', 'set', 'password', 'secret', 'token', 'authorization', 'headers', 'access_key', 'secret_key', 'webhook', 'webhook_url', 'origin_ca_key', 'origin_ca_cert'];
+    private const SECRET_ARGUMENTS = ['env', 'extra_env', 'set', 'password', 'secret', 'token', 'authorization', 'headers', 'access_key', 'secret_key', 'webhook', 'webhook_url', 'origin_ca_key', 'origin_ca_cert', 'values'];
 
     private const SECRET_NAME = '/(pass(word|wd)?|secret|token|api_?key|private_?key|credential|auth)/i';
 

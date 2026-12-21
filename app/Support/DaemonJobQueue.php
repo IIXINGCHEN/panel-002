@@ -29,6 +29,7 @@ use App\Support\Integrations\OpenBao\SecretReferences;
 use App\Support\Integrations\OpenBao\SecretRotation;
 use App\Support\Integrations\Sentry\SentryReleases;
 use App\Support\Machines\MachineMoves;
+use App\Support\Machines\MachinePolicies;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -210,6 +211,9 @@ class DaemonJobQueue
     {
         if (($reason = self::needsPlan($machine, $kind, $job)) !== null) {
             throw new RuntimeException($reason);
+        }
+        if (in_array('docker_prune', [$kind, $then['kind'] ?? null], true) && ! MachinePolicies::for($machine)->docker_cleanup) {
+            throw new RuntimeException(MachinePolicies::KEEPS_DOCKER);
         }
         // Copies of another machine's app change only with that app.
         if ($trigger !== AppNodes::TRIGGER && (($reason = AppNodes::copyRefusal($machine, $kind, $job, $service)) !== null

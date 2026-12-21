@@ -54,6 +54,30 @@ final readonly class ServerPlans
         return null;
     }
 
+    /**
+     * Why a server can't be made like this, by the choice to change.
+     *
+     * @param  list<string>  $keys
+     * @return array{location?: string, type?: string, image?: string, keys?: string}
+     */
+    public function refusals(string $location, string $type, string $image, array $keys = []): array
+    {
+        $picked = $this->type($type);
+        $system = $this->image($image, $picked?->architecture);
+
+        return array_filter([
+            'location' => $this->location($location) === null ? self::t('Pick a location from the list.') : null,
+            'type' => $picked === null || ! in_array($location, $picked->locations, true) ? self::t('That server type can’t be made in this location. Pick another.') : null,
+            'image' => $system === null || ($picked !== null && $system->architecture !== $picked->architecture) ? self::t('That system doesn’t run on this server type. Pick another.') : null,
+            'keys' => array_diff($keys, array_map(fn (SshKey $key) => $key->id, $this->keys)) !== [] ? self::t('One of the SSH keys isn’t in this project any more.') : null,
+        ]);
+    }
+
+    private static function t(string $text): string
+    {
+        return is_string($line = __($text)) ? $line : $text;
+    }
+
     /** @param  array<string, mixed>  $data */
     public static function fromArray(array $data): self
     {

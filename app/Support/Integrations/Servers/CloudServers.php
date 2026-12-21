@@ -212,6 +212,14 @@ final class CloudServers
         return $provider instanceof LimitsServers ? $provider->capabilitiesOf($server) : $provider->capabilities();
     }
 
+    /** @return array{0: IntegrationServer, 1: ManagesServers}|null a machine's server, if its provider can do this to it */
+    public static function able(Machine $machine, Capability $capability): ?array
+    {
+        $linked = self::of($machine);
+
+        return $linked !== null && in_array($capability, self::capabilities($linked[0]->integration, Server::fromArray($linked[0]->details ?? [])), true) ? $linked : null;
+    }
+
     /** @return array{0: IntegrationServer, 1: ManagesServers}|null */
     public static function of(Machine $machine): ?array
     {

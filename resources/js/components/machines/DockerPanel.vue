@@ -14,6 +14,7 @@ const props = defineProps<{
     machineId: number;
     canManage: boolean;
     online: boolean;
+    cleanup: boolean;
 }>();
 
 type DockerImage = {
@@ -329,9 +330,13 @@ const focusRing =
                 {{
                     listing
                         ? summary
-                        : $t(
-                              'See the images and volumes Docker keeps, what each takes, and remove the ones no container uses.',
-                          )
+                        : cleanup
+                          ? $t(
+                                'See the images and volumes Docker keeps, what each takes, and remove the ones no container uses.',
+                            )
+                          : $t(
+                                'See the images and volumes Docker keeps, and what each takes.',
+                            )
                 }}
             </p>
             <AppButton
@@ -354,6 +359,17 @@ const focusRing =
                 }}
             </AppButton>
         </div>
+
+        <p
+            v-if="!cleanup"
+            class="text-[13px]/5 text-pretty text-(--ds-text-muted)"
+        >
+            {{
+                $t(
+                    'This machine’s policy keeps its Docker images, so clean-up is off.',
+                )
+            }}
+        </p>
 
         <p v-if="problem" class="text-sm text-(--ds-red)" role="alert">
             {{ problem }}
@@ -414,7 +430,7 @@ const focusRing =
                     </button>
                 </div>
                 <label
-                    v-if="listing.buildCache.reclaimable > 0"
+                    v-if="cleanup && listing.buildCache.reclaimable > 0"
                     class="ml-auto flex cursor-pointer items-center gap-2 text-[13px]/5"
                 >
                     <TickBox v-model="clearCache" />
@@ -434,6 +450,7 @@ const focusRing =
                         >
                             <th class="w-10 py-2 pl-4">
                                 <TickBox
+                                    v-if="cleanup"
                                     :model-value="allPicked"
                                     :disabled="
                                         kind === 'images'
@@ -465,7 +482,7 @@ const focusRing =
                         <tr v-for="image in shownImages" :key="image.id">
                             <td class="py-2 pl-4">
                                 <TickBox
-                                    v-if="!image.containers.length"
+                                    v-if="cleanup && !image.containers.length"
                                     :model-value="
                                         pickedImages.includes(image.id)
                                     "
@@ -538,7 +555,7 @@ const focusRing =
                         <tr v-for="volume in shownVolumes" :key="volume.name">
                             <td class="py-2 pl-4">
                                 <TickBox
-                                    v-if="!volume.containers.length"
+                                    v-if="cleanup && !volume.containers.length"
                                     :model-value="
                                         pickedVolumes.includes(volume.name)
                                     "
@@ -616,7 +633,7 @@ const focusRing =
             </div>
 
             <div
-                v-if="picked"
+                v-if="cleanup && picked"
                 class="flex flex-wrap items-center justify-end gap-2 text-[13px]/5"
             >
                 <template v-if="confirming">

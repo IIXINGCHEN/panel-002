@@ -17,6 +17,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceStatusPage;
+use App\Support\Machines\MachinePolicies;
 use App\Support\Machines\PackageUpdates;
 use App\Support\Monitors\HostResolver;
 use Illuminate\Support\Facades\Http;
@@ -87,8 +88,9 @@ test('tools are listed by what the connection and role allow', function () {
         'install_updates', 'install_packages', 'reboot_machine', 'add_machine', 'get_machine_connection_status', 'remove_machine',
         'get_firewall', 'open_port', 'close_port', 'get_disk_usage', 'clear_machine_data',
         'list_package_updates', 'create_package_rollout', 'get_package_rollout', 'list_vulnerabilities',
+        'list_cloud_accounts', 'get_cloud_account_options', 'list_setup_profiles', 'create_cloud_server', 'get_cloud_server_operation', 'delete_cloud_server',
     ]);
-    foreach (['remove_machine', 'reboot_machine', 'delete_machine_group', 'install_updates', 'close_port', 'clear_machine_data', 'create_package_rollout'] as $name) {
+    foreach (['remove_machine', 'delete_cloud_server', 'reboot_machine', 'delete_machine_group', 'install_updates', 'close_port', 'clear_machine_data', 'create_package_rollout'] as $name) {
         expect($all[$name]['annotations']['destructiveHint'])->toBeTrue()
             ->and($all[$name]['inputSchema']['required'])->toContain('confirm');
     }
@@ -99,7 +101,7 @@ test('tools are listed by what the connection and role allow', function () {
         ->and($all['update_machine']['annotations']['readOnlyHint'])->toBeFalse();
 
     $read = collect(mcpRequest($workspace, mcpKey($workspace, scopes: [Scopes::READ]), 'tools/list')->json('result.tools'))->pluck('name');
-    expect($read->all())->toEqualCanonicalizing(['list_machines', 'get_machine', 'list_machine_groups', 'list_machine_policies', 'rescan_machine', 'get_updates_result', 'get_machine_connection_status', 'get_firewall', 'list_package_updates', 'get_package_rollout', 'list_vulnerabilities'])
+    expect($read->all())->toEqualCanonicalizing(['list_machines', 'get_machine', 'list_machine_groups', 'list_machine_policies', 'rescan_machine', 'get_updates_result', 'get_machine_connection_status', 'get_firewall', 'list_package_updates', 'get_package_rollout', 'list_vulnerabilities', 'list_cloud_accounts', 'get_cloud_account_options', 'list_setup_profiles', 'get_cloud_server_operation'])
         ->and($all['check_updates']['annotations']['readOnlyHint'])->toBeFalse();
 
     $viewer = collect(mcpRequest($workspace, machineToolsViewer($workspace), 'tools/list')->json('result.tools'))->pluck('name');
@@ -790,6 +792,11 @@ test('a disk scan says what\'s using the disk and what\'s safe to clear', functi
         ->and($result['data']['suggestions'][1]['detail'])->toStartWith('Images: 1.371GB.')
         ->and($result['data']['suggestions'][3]['title'])->toStartWith('Postgres data takes')
         ->and(mcpCall($workspace, $key, 'get_disk_usage', ['machine' => machineToolsMachine($workspace, 'db-1')->id, 'job' => $scan['data']['jobId']])['text'])->toContain('No disk scan');
+
+    MachinePolicies::defaultFor($workspace)->update(['docker_cleanup' => false]);
+    $kept = mcpCall($workspace, $key, 'get_disk_usage', ['machine' => 'web-1', 'job' => $scan['data']['jobId']]);
+    expect(array_column($kept['data']['suggestions'], 'command'))->toBe(['journalctl --vacuum-size=200M', 'apt-get clean', null])
+        ->and($kept['data']['docker'])->toHaveCount(2);
 
     mcpCall($workspace, $key, 'get_disk_usage', ['machine' => 'web-1', 'path' => '/var/lib']);
     expect(machineToolsSent()[1]['command']['job'])->toBe(['type' => 'disk_usage', 'path' => '/var/lib'])
