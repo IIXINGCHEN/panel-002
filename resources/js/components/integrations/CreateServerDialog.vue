@@ -634,11 +634,13 @@ const labelClass = 'text-[12.5px]/4 text-fg-tertiary';
                     </div>
 
                     <label v-if="!custom" class="flex flex-col gap-1.5">
-                        <span :class="labelClass">{{ $t('System') }}</span>
+                        <span :class="labelClass">{{
+                            $t('Operating system')
+                        }}</span>
                         <SelectMenu
                             v-model="image"
                             :options="imageOptions"
-                            :aria-label="$t('System')"
+                            :aria-label="$t('Operating system')"
                             class="h-8 rounded-[7px] border-[0.5px] border-edge-field bg-surface-field px-2.5 text-[13px]/5 text-fg-primary shadow-field"
                         />
                         <span
