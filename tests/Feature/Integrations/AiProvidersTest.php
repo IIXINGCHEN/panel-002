@@ -24,6 +24,7 @@ use App\Support\Workflows\AgentSpec;
 use App\Support\Workflows\WorkflowSteps;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -240,6 +241,55 @@ test('model lists come live from the provider and are kept for an hour', functio
         ->and($fake->callsTo('openai', '/v1/models'))->toHaveCount(1)
         ->and(app(AiProviders::class)->models($key, fresh: true))->toHaveCount(2)
         ->and($fake->callsTo('openai', '/v1/models'))->toHaveCount(2);
+});
+
+/** A provider's model list, newest first: model-0 is the newest. */
+function aipList(int $count, bool $named = true): array
+{
+    return array_map(fn (int $i) => ['id' => "vendor/model-{$i}", 'name' => "Vendor: Model {$i}", 'created' => 1790000000 - $i], range(0, $count - 1));
+}
+
+test('every model OpenRouter lists is kept up to a limit, so a search finds one past the first 200 and it can be picked', function () {
+    Cache::flush();
+    Http::fake(['openrouter.ai/*' => Http::response(['data' => aipList(1200)])]);
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    $key = aipKey($workspace, 'openrouter', FakeAiProviders::OPENROUTER);
+
+    $ids = array_column(app(AiProviders::class)->modelOptions($workspace)[0]['models'], 'id');
+
+    expect($ids)->toHaveCount(1001)->and($ids)->toContain('vendor/model-480', 'vendor/model-999')->and($ids)->not->toContain('vendor/model-1000')
+        ->and(Cache::get("ai-models:{$workspace->id}:openrouter:".substr(hash('sha256', $key->key.'|'), 0, 16)))->toHaveCount(1000);
+
+    $this->actingAs($workspace->owner)->put($workspace->url('/settings/ai/models'), ['feature' => 'assistant', 'choice' => 'openrouter:vendor/model-480'])->assertSessionHasNoErrors();
+    expect(AiFeatures::choice($workspace, 'assistant'))->toBe(['provider' => 'openrouter', 'model' => 'vendor/model-480']);
+});
+
+test('an OpenAI-compatible gateway keeps more than 30 models, and Ollama more than 100', function () {
+    Cache::flush();
+    Http::fake([
+        'gateway.example.com/*' => Http::response(['data' => aipList(250)]),
+        'ollama.acme.dev/*' => Http::response(['models' => array_map(fn (int $i) => ['name' => "tiny-{$i}:latest", 'modified_at' => '2026-10-01T10:00:00Z'], range(0, 149))]),
+    ]);
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    aipKey($workspace, 'custom', 'gateway-key-for-tests', 'https://gateway.example.com/v1', 'vendor/model-0');
+    aipKey($workspace, 'ollama', '', FakeAiProviders::OLLAMA);
+
+    $options = collect(app(AiProviders::class)->modelOptions($workspace))->keyBy('provider');
+
+    expect($options['custom']['models'])->toHaveCount(250)->and($options['ollama']['models'])->toHaveCount(150);
+});
+
+test('Ask AI runs a message on an OpenRouter or Ollama model picked in its chat', function () {
+    $fake = FakeAiProviders::install();
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    aipKey($workspace, 'openrouter', FakeAiProviders::OPENROUTER);
+    aipKey($workspace, 'ollama', '', FakeAiProviders::OLLAMA);
+
+    $this->actingAs($workspace->owner)->post($workspace->url('/assistant'), ['message' => 'Hi', 'model' => 'openrouter:vendor/model-300'])->assertOk()->streamedContent();
+    $this->actingAs($workspace->owner)->post($workspace->url('/assistant'), ['message' => 'Hi', 'model' => 'ollama:qwen3-coder:30b'])->assertOk()->streamedContent();
+
+    expect($fake->callsTo('openrouter', '/api/v1/chat/completions')[0]['body']['model'])->toBe('vendor/model-300')
+        ->and($fake->callsTo('ollama', '/v1/chat/completions')[0]['body']['model'])->toBe('qwen3-coder:30b');
 });
 
 test('each feature runs on the provider and model picked for it', function () {

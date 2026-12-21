@@ -6,8 +6,9 @@ import type {
     AiFeatureRow,
     AiProviderModels,
 } from '@/components/integrations/ai';
-import { SelectMenu } from '@/components/ui/select';
-import type { SelectMenuGroup, SelectMenuOption } from '@/components/ui/select';
+import AiModelPicker from '@/components/integrations/AiModelPicker.vue';
+import type { ModelChoice } from '@/components/integrations/AiModelPicker.vue';
+import type { ModelGroup } from '@/lib/modelSearch';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import aiRoutes from '@/routes/workspace/settings/ai';
 
@@ -26,15 +27,14 @@ const {
 const saving = ref<string | null>(null);
 const errors = ref<Record<string, string>>({});
 
-function choicesFor(
-    feature: AiFeatureRow,
-): (SelectMenuOption<string> | SelectMenuGroup<string>)[] {
-    const groups: SelectMenuGroup<string>[] = options
+function choicesFor(feature: AiFeatureRow): ModelGroup<ModelChoice>[] {
+    const groups: ModelGroup<ModelChoice>[] = options
         .filter((option) => feature.providers.includes(option.provider))
         .map((option) => {
-            const models = option.models.map((model) => ({
+            const models: ModelChoice[] = option.models.map((model) => ({
                 value: `${option.provider}:${model.id}`,
                 label: model.label,
+                id: model.id,
                 hint: model.label === model.id ? undefined : model.id,
             }));
             const chosen = feature.choice?.startsWith(`${option.provider}:`)
@@ -53,9 +53,16 @@ function choicesFor(
 
     return [
         {
-            value: '',
-            label: trans('Automatic'),
-            hint: trans('The first key connected, or ServerOS’s own model'),
+            label: null,
+            options: [
+                {
+                    value: '',
+                    label: trans('Automatic'),
+                    hint: trans(
+                        'The first key connected, or ServerOS’s own model',
+                    ),
+                },
+            ],
         },
         ...groups,
     ];
@@ -118,12 +125,10 @@ function choose(feature: AiFeatureRow, value: string | null): void {
                     >{{ errors[feature.key] }}</span
                 >
             </div>
-            <SelectMenu
+            <AiModelPicker
                 :model-value="feature.choice ?? ''"
-                :options="choicesFor(feature)"
-                :aria-label="
-                    $t('Model for :feature', { feature: feature.label })
-                "
+                :groups="choicesFor(feature)"
+                :label="$t('Model for :feature', { feature: feature.label })"
                 :disabled="!canManage || saving === feature.key"
                 align="end"
                 class="h-8 w-full max-w-[260px] min-w-[200px] rounded-[7px] border-[0.5px] border-edge-field bg-surface-field px-2.5 text-[13px]/5 text-fg-primary shadow-field sm:w-[260px]"

@@ -3,21 +3,25 @@ import { trans } from 'laravel-vue-i18n';
 import { computed, ref } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashTray from '@/components/dash/DashTray.vue';
+import type { ModelChoice } from '@/components/integrations/AiModelPicker.vue';
 import type { AiModelOption } from '@/components/integrations/ai';
 import { tokens } from '@/components/integrations/ai';
 import { sendJson } from '@/components/integrations/integrations';
-import { SelectMenu } from '@/components/ui/select';
+import AiModelPicker from '@/components/integrations/AiModelPicker.vue';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import aiRoutes from '@/routes/workspace/settings/ai';
 
 const {
     provider,
+    providerName = null,
     models,
     defaultModel = null,
     workspaceSlug,
     disabled = false,
 } = defineProps<{
     provider: string;
+    /** What the provider is called ('OpenRouter'): the search finds its models by it. */
+    providerName?: string | null;
     models: AiModelOption[];
     defaultModel?: string | null;
     workspaceSlug: string;
@@ -40,9 +44,10 @@ const answer = ref<Answer | null>(null);
 const error = ref<{ message: string; ms: number | null } | null>(null);
 
 const choices = computed(() => {
-    const list = models.map((m) => ({
+    const list: ModelChoice[] = models.map((m) => ({
         value: m.id,
         label: m.label,
+        id: m.id,
         hint: m.label === m.id ? undefined : m.id,
     }));
     if (model.value && !list.some((m) => m.value === model.value)) {
@@ -53,7 +58,7 @@ const choices = computed(() => {
         });
     }
 
-    return list;
+    return [{ label: null, name: providerName ?? provider, options: list }];
 });
 
 async function send(): Promise<void> {
@@ -90,11 +95,11 @@ async function send(): Promise<void> {
         panel-class="py-0.5"
     >
         <div class="flex flex-wrap items-center gap-2 px-3.5 py-3">
-            <SelectMenu
+            <AiModelPicker
                 v-model="model"
-                :options="choices"
-                :aria-label="$t('Model to test')"
-                :disabled="disabled || sending || choices.length === 0"
+                :groups="choices"
+                :label="$t('Model to test')"
+                :disabled="disabled || sending || !choices[0]?.options.length"
                 class="h-8 min-w-[200px] flex-1 rounded-[7px] border-[0.5px] border-edge-field bg-surface-field px-2.5 text-[13px]/5 text-fg-primary shadow-field sm:max-w-[320px]"
             />
             <DashButton

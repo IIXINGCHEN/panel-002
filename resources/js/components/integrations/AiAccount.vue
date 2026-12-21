@@ -38,6 +38,9 @@ function tested(): void {
 
     <AiTest
         :provider="account.provider"
+        :provider-name="
+            account.options.find((o) => o.provider === account.provider)?.label
+        "
         :models="account.models"
         :default-model="account.defaultModel"
         :workspace-slug="workspaceSlug"

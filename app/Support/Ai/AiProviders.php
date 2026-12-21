@@ -44,7 +44,10 @@ class AiProviders
 
     private const ANTHROPIC_VERSION = '2023-06-01';
 
-    private const MAX_MODELS = ['openrouter' => 200, 'ollama' => 100];
+    /** How many models of a provider's list are kept, newest first: all of OpenRouter's (about 500) with room to grow. */
+    private const MAX_MODELS = ['openrouter' => 1000, 'custom' => 500, 'ollama' => 200];
+
+    private const MAX_MODELS_OTHER = 100;
 
     public function __construct(private readonly CompatibleEndpoint $endpoint) {}
 
@@ -253,7 +256,7 @@ class AiProviders
             return [];
         }
 
-        return array_slice(self::readModels($provider, $response), 0, self::MAX_MODELS[$provider] ?? 30);
+        return array_slice(self::readModels($provider, $response), 0, self::MAX_MODELS[$provider] ?? self::MAX_MODELS_OTHER);
     }
 
     /**
@@ -534,7 +537,7 @@ class AiProviders
             default => ['meta' => ['models' => count($listed)], 'models' => $listed],
         };
 
-        return ['meta' => $found['meta'], 'models' => array_slice($found['models'], 0, self::MAX_MODELS[$provider] ?? 30)];
+        return ['meta' => $found['meta'], 'models' => array_slice($found['models'], 0, self::MAX_MODELS[$provider] ?? self::MAX_MODELS_OTHER)];
     }
 
     /** @return array{meta: array<string, string|int|float|bool|null>, models: list<ModelOption>} */
