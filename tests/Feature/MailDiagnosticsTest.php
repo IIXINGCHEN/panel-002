@@ -9,6 +9,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\SelfHostedEntitlements;
 use App\Support\Mail\MailHealth;
 use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -105,6 +106,13 @@ test('a test email goes to the admin who asked, and counts as the last send', fu
         ->and(MailHealth::props()['lastSentAt'])->not->toBeNull()
         ->and(MailFailure::query()->count())->toBe(0)
         ->and(Activity::query()->where('action', 'panel.mail_test')->sole()->meta)->toMatchArray(['failed' => false]);
+});
+
+test('a last send time cached as a string still counts as sent', function () {
+    config()->set('mail.default', 'smtp');
+    Cache::put('mail-health:last-sent', (string) now()->timestamp, now()->addHour());
+
+    expect(MailHealth::props()['lastSentAt'])->not->toBeNull();
 });
 
 test('a test email that fails shows the error and is kept in recent failures, without the password', function () {

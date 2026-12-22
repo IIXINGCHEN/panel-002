@@ -73,7 +73,8 @@ class MailHealth
             'routes' => $routes,
             'delivers' => collect($routes)->contains(fn (array $route) => ! in_array($route['transport'], ['log', 'array', ''], true)),
             'from' => ((string) config('mail.from.address')) ?: null,
-            'lastSentAt' => is_int($lastSent) ? now()->setTimestamp($lastSent)->toIso8601String() : null,
+            // Redis (and some other stores) return the timestamp as a numeric string rather than an int.
+            'lastSentAt' => is_numeric($lastSent) ? now()->setTimestamp((int) $lastSent)->toIso8601String() : null,
             'failures' => array_values(MailFailure::query()->latest('id')->limit(self::SHOWN)->get()
                 ->map(fn (MailFailure $failure) => [
                     'id' => $failure->id,
