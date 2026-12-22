@@ -36,6 +36,7 @@ final class DashboardTheme
 
         return [
             'css' => $off ? null : self::nonEmpty($draft ? $workspace->theme_draft_css : $workspace->theme_css),
+            'bridgeMap' => ThemeBridge::MAP,
             'draft' => $draft,
             'published' => $workspace->theme_css !== null,
             'off' => $off,

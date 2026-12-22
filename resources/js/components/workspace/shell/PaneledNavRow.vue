@@ -94,7 +94,7 @@ const Plain: FunctionalComponent = (_, { slots }) => slots.default?.();
             />
             <span
                 v-if="leaf.badge && !collapsed"
-                class="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-dash-blue px-1.5 text-[10.5px]/3 font-semibold text-white tabular-nums"
+                class="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-(--dash-blue-to) px-1.5 text-[10.5px]/3 font-semibold text-(--dash-blue-text) tabular-nums"
                 :aria-label="$t(':count left', { count: String(leaf.badge) })"
                 >{{ leaf.badge }}</span
             >

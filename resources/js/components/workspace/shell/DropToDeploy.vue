@@ -205,7 +205,7 @@ onBeforeUnmount(() => {
                 class="flex h-full max-h-[420px] w-full max-w-[640px] flex-col items-center justify-center gap-3 rounded-[18px] border-2 border-dashed border-dash-blue/70 bg-surface-main/95 text-center shadow-[0_24px_64px_-12px_rgb(0_0_0/0.45)]"
             >
                 <span
-                    class="flex size-12 items-center justify-center rounded-[12px] bg-dash-blue text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]"
+                    class="flex size-12 items-center justify-center rounded-[12px] bg-(--dash-blue-to) text-(--dash-blue-text) shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]"
                 >
                     <ReIcon name="upload" :size="22" />
                 </span>

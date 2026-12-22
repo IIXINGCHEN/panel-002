@@ -902,10 +902,12 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
     --dash-underline: #151515;
 
     --dash-blue: #3361ff;
+    --dash-blue-text: #ffffff;
     --dash-blue-from: #3d68ff;
     --dash-blue-to: #2c57f2;
     --dash-blue-hover-from: #4a73ff;
     --dash-blue-hover-to: #3561f7;
+    --dash-button-text: var(--dash-fg-primary);
     --dash-button-from: #ffffff;
     --dash-button-to: #f6f6f6;
     --dash-button-hover-from: #fafafa;
@@ -1124,7 +1126,7 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
             var(--dash-blue-from),
             var(--dash-blue-to)
         );
-        color: #ffffff;
+        color: var(--dash-blue-text);
         box-shadow:
             inset 0 1px 0 rgb(255 255 255 / 0.14),
             0 2px 5px rgb(0 0 0 / 0.4);
@@ -1144,7 +1146,7 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
             var(--dash-button-from),
             var(--dash-button-to)
         );
-        color: var(--dash-fg-primary);
+        color: var(--dash-button-text);
         box-shadow: var(--dash-button-inset), var(--dash-button-shadow);
 
         &:hover:not(:disabled, [aria-disabled='true']) {

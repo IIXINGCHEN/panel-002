@@ -135,6 +135,10 @@
         @vite(['resources/css/app.css', 'resources/js/app.ts', \App\Support\Extensions\Extensions::pageEntry($page['component'], 'pages', 'vue')])
         @if (! empty($page['props']['workspaceTheme']['css']))
             {{-- Safe raw output: ThemeCss refuses any "<", so the CSS can't close this tag. --}}
+            @php($themeBridge = \App\Support\Theme\ThemeBridge::css($page['props']['workspaceTheme']['css']))
+            @if ($themeBridge !== '')
+                <style id="workspace-theme-bridge">{!! $themeBridge !!}</style>
+            @endif
             <style id="workspace-theme">{!! str_replace('<', '\\3c ', $page['props']['workspaceTheme']['css']) !!}</style>
         @endif
         @php($panelLines = app()->getLocale() !== 'en' && ! Vite::isRunningHot() && is_file(lang_path(app()->getLocale().'.json')) ? rescue(fn () => Vite::asset('lang/'.app()->getLocale().'.json'), null, false) : null)

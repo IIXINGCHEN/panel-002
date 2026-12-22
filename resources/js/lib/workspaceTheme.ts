@@ -1,18 +1,19 @@
 import { router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { getStoredAppearance, updateTheme } from '@/composables/useAppearance';
+import { applyThemeStyles, themeBridgeCss } from './themeBridge';
 
 export type WorkspaceTheme = {
     css: string | null;
+    bridgeMap?: Record<string, string>;
     draft: boolean;
     published: boolean;
     off: boolean;
     settingsUrl: string;
 };
 
-const STYLE_ID = 'workspace-theme';
-
 let pageCss: string | null = null;
+let bridgeMap: Record<string, string> = {};
 
 /** CSS being typed in Settings › Theme, shown before it's saved. */
 export const themePreview = ref<string | null>(null);
@@ -36,23 +37,13 @@ function apply(): void {
     if (typeof document === 'undefined') return;
     const css = themePreview.value ?? pageCss;
     applyAppearance(css);
-    let style = document.getElementById(STYLE_ID);
-    if (!css) {
-        style?.remove();
-        return;
-    }
-    if (!style) {
-        style = document.createElement('style');
-        style.id = STYLE_ID;
-    }
-    if (style.textContent !== css) style.textContent = css;
-    // Last in <head>, so it wins over stylesheets Vite adds later.
-    if (style !== document.head.lastElementChild) document.head.append(style);
+    applyThemeStyles(document, css, themeBridgeCss(css, bridgeMap));
 }
 
 function fromPage(props: Record<string, unknown>): void {
     const theme = props.workspaceTheme as WorkspaceTheme | null | undefined;
     pageCss = theme && !theme.off ? theme.css : null;
+    bridgeMap = theme?.bridgeMap ?? {};
     apply();
 }
 
