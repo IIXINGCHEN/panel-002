@@ -7,7 +7,14 @@ import type {
 } from '@/components/machines/serviceFormat';
 
 export type StatusFilter = ServiceFilter;
-export type ServiceSortKey = 'cpu' | 'memory' | 'uptime' | 'name';
+export type ServiceSortKey =
+    | 'name'
+    | 'status'
+    | 'cpu'
+    | 'memory'
+    | 'uptime'
+    | 'ports';
+export type ServiceSortDir = 'asc' | 'desc';
 
 export type WorkspaceService = Service & {
     machine: { id: number; name: string };
@@ -32,9 +39,17 @@ export function statusTabs(
     }));
 }
 
-export const serviceSortOptions: { value: ServiceSortKey; label: string }[] = [
-    { value: 'cpu', label: trans('CPU usage') },
-    { value: 'memory', label: trans('Memory') },
-    { value: 'uptime', label: trans('Uptime') },
-    { value: 'name', label: trans('Name') },
+/** The columns the table can be sorted by, in the order the Sort menu lists them. */
+export const serviceSortOptions: {
+    value: ServiceSortKey;
+    label: string;
+    /** The direction the column starts in when picked from the menu. */
+    dir: ServiceSortDir;
+}[] = [
+    { value: 'cpu', label: trans('CPU usage'), dir: 'desc' },
+    { value: 'memory', label: trans('Memory'), dir: 'desc' },
+    { value: 'uptime', label: trans('Uptime'), dir: 'desc' },
+    { value: 'name', label: trans('Name'), dir: 'asc' },
+    { value: 'status', label: trans('Status'), dir: 'asc' },
+    { value: 'ports', label: trans('Ports'), dir: 'asc' },
 ];

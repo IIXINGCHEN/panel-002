@@ -31,13 +31,24 @@ import type {
     StatusFilter,
     WorkspaceService,
 } from '@/components/machines/serviceFilters';
+import {
+    lowestPort,
+    nextSort,
+    sortRows,
+    statusRank,
+} from '@/components/machines/serviceSort';
+import type { SortState } from '@/components/machines/serviceSort';
 import { isManaged, passes } from '@/components/machines/serviceFormat';
 import type { ServiceGroup } from '@/components/machines/ServicesTable.vue';
 import ServiceListBuildingRow from '@/components/services/ServiceListBuildingRow.vue';
 import ServiceListGroupRow from '@/components/services/ServiceListGroupRow.vue';
 import type { StackAction } from '@/components/services/ServiceListGroupRow.vue';
 import ServiceListRow from '@/components/services/ServiceListRow.vue';
-import { displayName, imageLabel } from '@/components/services/serviceList';
+import {
+    displayName,
+    imageLabel,
+    memoryOf,
+} from '@/components/services/serviceList';
 import type { AdoptJob, ListMachine } from '@/components/services/serviceList';
 import StatusTab from '@/components/services/StatusTab.vue';
 import type { StatusTabIcon } from '@/components/services/StatusTab.vue';
@@ -146,7 +157,7 @@ function deployTo(id: number): void {
 
 const filter = ref<StatusFilter>('all');
 const search = ref('');
-const sort = ref<ServiceSortKey>('cpu');
+const sort = ref<SortState>({ key: 'cpu', dir: 'desc' });
 const machineFilter = ref<number | null>(null);
 const grouping = ref<'groups' | 'none'>('groups');
 const searchWell =
@@ -178,8 +189,32 @@ const tabIcons: Record<StatusFilter, StatusTabIcon> = {
 const tabs = computed(() => statusTabs(shown.value));
 
 const sortLabel = computed(
-    () => serviceSortOptions.find((o) => o.value === sort.value)?.label ?? '',
+    () =>
+        serviceSortOptions.find((o) => o.value === sort.value.key)?.label ?? '',
 );
+
+/** Picking a column from the Sort menu starts it in its natural direction. */
+function chooseSort(key: ServiceSortKey): void {
+    const option = serviceSortOptions.find((o) => o.value === key);
+    sort.value = { key, dir: option?.dir ?? 'asc' };
+}
+
+/** Clicking a column header sorts by it, or flips the direction when it already is. */
+function toggleSort(key: ServiceSortKey): void {
+    sort.value = nextSort(sort.value, key);
+}
+
+/** The Sort menu's Ascending/Descending item: the opposite direction for the same column. */
+function flipSort(): void {
+    sort.value = {
+        key: sort.value.key,
+        dir: sort.value.dir === 'asc' ? 'desc' : 'asc',
+    };
+}
+
+function sortDirOf(key: ServiceSortKey): 'asc' | 'desc' | null {
+    return sort.value.key === key ? sort.value.dir : null;
+}
 
 const machineOptions = computed(() =>
     props.machines.filter((m) =>
@@ -212,26 +247,86 @@ function onKeydown(event: KeyboardEvent): void {
 
 const needle = computed(() => search.value.trim().toLowerCase());
 
+/** A service's value for the sorted column, as its row shows it; null is an empty cell, sorted last. */
+function sortValueOf(
+    service: WorkspaceService,
+    key: ServiceSortKey,
+    now: number,
+): number | string | null {
+    const machine = machineById.value.get(service.machine.id);
+    const offline = machine?.connection === 'offline';
+    switch (key) {
+        case 'name':
+            return displayName(service).toLocaleLowerCase();
+        case 'status':
+            return offline ? null : statusRank(service.status);
+        case 'cpu':
+            return offline ? null : (service.stat?.cpu ?? null);
+        case 'memory':
+            return offline ? null : (service.stat?.memUsed ?? null);
+        case 'uptime':
+            return offline || !service.stat?.startedAt
+                ? null
+                : Math.max(0, now - service.stat.startedAt);
+        case 'ports':
+            return lowestPort(service.ports);
+    }
+}
+
+/** A group's or stack's value for the sorted column: its members' aggregate, as its row shows it. */
+function groupSortValueOf(
+    entry: GroupEntry,
+    key: ServiceSortKey,
+    now: number,
+): number | string | null {
+    const machine = machineById.value.get(entry.machineId);
+    const offline = machine?.connection === 'offline';
+    const stats = entry.services.map((service) => service.stat);
+    switch (key) {
+        case 'name':
+            return entry.name.toLocaleLowerCase();
+        case 'status':
+            return offline || entry.services.length === 0
+                ? null
+                : Math.min(
+                      ...entry.services.map((service) =>
+                          statusRank(service.status),
+                      ),
+                  );
+        case 'cpu': {
+            if (offline) return null;
+            // Summed raw, not rounded (cpuOf rounds for display): a 10.4%
+            // group must not sort below a 10.2% service.
+            const values = stats
+                .map((stat) => stat?.cpu)
+                .filter((value): value is number => typeof value === 'number');
+            return values.length
+                ? values.reduce((sum, value) => sum + value, 0)
+                : null;
+        }
+        case 'memory':
+            return offline
+                ? null
+                : (memoryOf(stats, machine?.memoryBytes ?? null)?.used ?? null);
+        case 'uptime': {
+            // Same rule as a machine's Services tab: uptime from the newest start.
+            const starts = entry.services
+                .map((service) => service.stat?.startedAt)
+                .filter((value): value is number => typeof value === 'number');
+            return offline || starts.length === 0
+                ? null
+                : Math.max(0, now - Math.max(...starts));
+        }
+        case 'ports':
+            return lowestPort(
+                entry.services.flatMap((service) => service.ports),
+            );
+    }
+}
+
 const visible = computed(() => {
     const now = Date.now() / 1000;
-    const value = (service: WorkspaceService): number => {
-        if (machineById.value.get(service.machine.id)?.connection === 'offline')
-            return -2;
-        switch (sort.value) {
-            case 'cpu':
-                return service.stat?.cpu ?? -1;
-            case 'memory':
-                return service.stat?.memUsed ?? -1;
-            case 'uptime':
-                return service.stat?.startedAt
-                    ? now - service.stat.startedAt
-                    : -1;
-            default:
-                return 0;
-        }
-    };
-
-    return shown.value
+    const filtered = shown.value
         .filter((s) => passes(s, filter.value))
         .filter(
             (s) =>
@@ -253,12 +348,14 @@ const visible = computed(() => {
                     .join(' ')
                     .toLowerCase()
                     .includes(needle.value),
-        )
-        .sort((a, b) =>
-            sort.value === 'name'
-                ? displayName(a).localeCompare(displayName(b))
-                : value(b) - value(a),
         );
+
+    return sortRows(
+        filtered,
+        (service) => sortValueOf(service, sort.value.key, now),
+        (service) => displayName(service),
+        sort.value,
+    );
 });
 
 const building = computed(() =>
@@ -315,6 +412,7 @@ const rows = computed<Row[]>(() => {
         }));
     }
 
+    const now = Date.now() / 1000;
     const owner = new Map<WorkspaceService, string>();
     const groups = new Map<string, GroupEntry>();
 
@@ -363,23 +461,45 @@ const rows = computed<Row[]>(() => {
         });
     }
 
-    const result: Row[] = [];
+    // Sort the rows the same way as the services: groups by their aggregate,
+    // and the services inside a group by the same column.
+    const sortable: (Row & { sortKey: string })[] = [];
     const placed = new Set<string>();
     for (const service of visible.value) {
         const id = owner.get(service);
         if (id === undefined) {
-            result.push({
+            sortable.push({
                 type: 'service',
                 id: `${service.machine.id}:${service.key}`,
                 service,
+                sortKey: displayName(service),
             });
         } else if (!placed.has(id)) {
             placed.add(id);
-            result.push({ type: 'group', ...groups.get(id)! });
+            const entry = groups.get(id)!;
+            sortable.push({
+                type: 'group',
+                ...entry,
+                services: sortRows(
+                    entry.services,
+                    (member) => sortValueOf(member, sort.value.key, now),
+                    (member) => displayName(member),
+                    sort.value,
+                ),
+                sortKey: entry.name,
+            });
         }
     }
 
-    return result;
+    return sortRows(
+        sortable,
+        (row) =>
+            row.type === 'group'
+                ? groupSortValueOf(row, sort.value.key, now)
+                : sortValueOf(row.service, sort.value.key, now),
+        (row) => row.sortKey,
+        sort.value,
+    ).map(({ sortKey: _sortKey, ...row }) => row as Row);
 });
 
 // A group is one row here, so a page never splits one.
@@ -1065,13 +1185,21 @@ onBeforeUnmount(() => {
                     <DropdownMenuItem
                         v-for="option in serviceSortOptions"
                         :key="option.value"
-                        @select="sort = option.value"
+                        @select="chooseSort(option.value)"
                     >
                         {{ option.label }}
                         <Check
-                            v-if="sort === option.value"
+                            v-if="sort.key === option.value"
                             class="ml-auto size-3.5"
                         />
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem @select="flipSort()">
+                        {{
+                            sort.dir === 'asc'
+                                ? $t('Descending')
+                                : $t('Ascending')
+                        }}
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
@@ -1108,7 +1236,13 @@ onBeforeUnmount(() => {
 
         <DashTable>
             <template #head>
-                <DashTh first fill>
+                <DashTh
+                    first
+                    fill
+                    sortable
+                    :sort-dir="sortDirOf('name')"
+                    @sort="toggleSort('name')"
+                >
                     <template #lead>
                         <FilledIcon
                             name="layers-fill"
@@ -1117,21 +1251,45 @@ onBeforeUnmount(() => {
                     </template>
                     {{ $t('Service') }}
                 </DashTh>
-                <DashTh icon="monitors-fill" :width="168">{{
-                    $t('Status')
-                }}</DashTh>
+                <DashTh
+                    icon="monitors-fill"
+                    :width="168"
+                    sortable
+                    :sort-dir="sortDirOf('status')"
+                    @sort="toggleSort('status')"
+                >
+                    {{ $t('Status') }}
+                </DashTh>
                 <DashTh icon="machines-fill" :width="124">{{
                     $t('Machine')
                 }}</DashTh>
-                <DashTh icon="monitors-fill" :width="112">{{
-                    $t('CPU')
-                }}</DashTh>
-                <DashTh icon="package-fill" :width="150">{{
-                    $t('Memory')
-                }}</DashTh>
-                <DashTh icon="globe-fill" :width="128">{{
-                    $t('Ports')
-                }}</DashTh>
+                <DashTh
+                    icon="monitors-fill"
+                    :width="112"
+                    sortable
+                    :sort-dir="sortDirOf('cpu')"
+                    @sort="toggleSort('cpu')"
+                >
+                    {{ $t('CPU') }}
+                </DashTh>
+                <DashTh
+                    icon="package-fill"
+                    :width="150"
+                    sortable
+                    :sort-dir="sortDirOf('memory')"
+                    @sort="toggleSort('memory')"
+                >
+                    {{ $t('Memory') }}
+                </DashTh>
+                <DashTh
+                    icon="globe-fill"
+                    :width="128"
+                    sortable
+                    :sort-dir="sortDirOf('ports')"
+                    @sort="toggleSort('ports')"
+                >
+                    {{ $t('Ports') }}
+                </DashTh>
                 <DashTh :width="92" class="border-r-0!">
                     <span class="sr-only">{{ $t('Actions') }}</span>
                 </DashTh>

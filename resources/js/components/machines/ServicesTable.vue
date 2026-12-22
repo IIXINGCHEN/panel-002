@@ -26,10 +26,22 @@ import ServiceGroupRow from '@/components/machines/ServiceGroupRow.vue';
 import BuildingServiceRow from '@/components/machines/BuildingServiceRow.vue';
 import type { BuildingService } from '@/components/machines/buildingServices';
 import ServiceRow from '@/components/machines/ServiceRow.vue';
+import SortHeader from '@/components/machines/SortHeader.vue';
+import {
+    groupValue,
+    nextSort,
+    serviceValue,
+    sortRows,
+} from '@/components/machines/serviceSort';
+import type {
+    ServiceSortKey,
+    SortState,
+} from '@/components/machines/serviceSort';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import GroupDialog from '@/components/workspace/GroupDialog.vue';
@@ -65,11 +77,10 @@ const page = usePage<{ workspace: { slug: string } }>();
 const emit = defineEmits<{ 'open-log': [jobId: string] }>();
 
 type StatusFilter = ServiceFilter;
-type SortKey = 'cpu' | 'memory' | 'uptime' | 'name';
 
 const filter = ref<StatusFilter>('all');
 const search = ref('');
-const sort = ref<SortKey>('cpu');
+const sort = ref<SortState>({ key: 'cpu', dir: 'desc' });
 
 const showHidden = ref(false);
 const hiddenCount = computed(
@@ -141,47 +152,86 @@ const tabs = computed(() =>
     })),
 );
 
-const sortOptions: { value: SortKey; label: string }[] = [
-    { value: 'cpu', label: trans('CPU usage') },
-    { value: 'memory', label: trans('Memory') },
-    { value: 'uptime', label: trans('Uptime') },
-    { value: 'name', label: trans('Name') },
+const sortOptions: {
+    value: ServiceSortKey;
+    label: string;
+    dir: 'asc' | 'desc';
+}[] = [
+    { value: 'cpu', label: trans('CPU usage'), dir: 'desc' },
+    { value: 'memory', label: trans('Memory'), dir: 'desc' },
+    { value: 'uptime', label: trans('Uptime'), dir: 'desc' },
+    { value: 'name', label: trans('Name'), dir: 'asc' },
+    { value: 'status', label: trans('Status'), dir: 'asc' },
+    { value: 'ports', label: trans('Ports'), dir: 'asc' },
 ];
 
 const sortLabel = computed(
-    () => sortOptions.find((o) => o.value === sort.value)?.label ?? '',
+    () => sortOptions.find((o) => o.value === sort.value.key)?.label ?? '',
 );
 
-function sortValue(services: Service[]): number {
-    const now = Date.now() / 1000;
-    const stats = services.map(statFor);
-
-    switch (sort.value) {
-        case 'cpu':
-            return stats.reduce((sum, stat) => sum + (stat?.cpu ?? 0), 0) || -1;
-        case 'memory':
-            return (
-                stats.reduce((sum, stat) => sum + (stat?.memUsed ?? 0), 0) || -1
-            );
-        case 'uptime': {
-            const started = stats
-                .map((stat) => stat?.startedAt)
-                .filter((value): value is number => !!value);
-
-            return started.length ? now - Math.max(...started) : -1;
-        }
-        default:
-            return 0;
-    }
+/** Picking a column from the Sort menu starts it in its natural direction. */
+function chooseSort(key: ServiceSortKey): void {
+    const option = sortOptions.find((o) => o.value === key);
+    sort.value = { key, dir: option?.dir ?? 'asc' };
 }
 
-function compare(
-    a: { name: string; services: Service[] },
-    b: { name: string; services: Service[] },
-): number {
-    return sort.value === 'name'
-        ? a.name.localeCompare(b.name)
-        : sortValue(b.services) - sortValue(a.services);
+/** Clicking a column header sorts by it, or flips the direction when it already is. */
+function toggleSort(key: ServiceSortKey): void {
+    sort.value = nextSort(sort.value, key);
+}
+
+/** The Sort menu's Ascending/Descending item: the opposite direction for the same column. */
+function flipSort(): void {
+    sort.value = {
+        key: sort.value.key,
+        dir: sort.value.dir === 'asc' ? 'desc' : 'asc',
+    };
+}
+
+function sortDirOf(key: ServiceSortKey): 'asc' | 'desc' | null {
+    return sort.value.key === key ? sort.value.dir : null;
+}
+
+/** The service's own name as its row shows it (label, then app, found, name). */
+function shownName(service: Service): string {
+    return service.label ?? service.app ?? service.found ?? service.name;
+}
+
+function sortedServices(list: Service[], now: number): Service[] {
+    return sortRows(
+        list,
+        (service) =>
+            serviceValue(
+                { ...service, name: shownName(service) },
+                statFor(service),
+                sort.value.key,
+                false,
+                now,
+            ),
+        shownName,
+        sort.value,
+    );
+}
+
+function sortedGroups<T extends { name: string; services: Service[] }>(
+    entries: T[],
+    now: number,
+): T[] {
+    return sortRows(
+        entries,
+        (entry) =>
+            sort.value.key === 'name'
+                ? entry.name.toLocaleLowerCase()
+                : groupValue(
+                      entry.services,
+                      entry.services.map(statFor),
+                      sort.value.key,
+                      false,
+                      now,
+                  ),
+        (entry) => entry.name,
+        sort.value,
+    );
 }
 
 const needle = computed(() => search.value.trim().toLowerCase());
@@ -277,47 +327,44 @@ const grouping = computed(() => {
 
 const groupRows = computed<Entry[]>(() => {
     const { entries, members } = grouping.value;
+    const now = Date.now() / 1000;
 
-    return entries
-        .map((entry) => {
-            const all = members.get(entry.id) ?? [];
-            const nameHit =
-                !!needle.value &&
-                entry.name.toLowerCase().includes(needle.value);
+    return sortedGroups(
+        entries
+            .map((entry) => {
+                const all = members.get(entry.id) ?? [];
+                const nameHit =
+                    !!needle.value &&
+                    entry.name.toLowerCase().includes(needle.value);
 
-            return {
-                ...entry,
-                services: (nameHit
-                    ? all.filter((s) => passes(s, filter.value))
-                    : all.filter(matches)
-                ).sort((a, b) =>
-                    compare(
-                        { name: a.name, services: [a] },
-                        { name: b.name, services: [b] },
+                return {
+                    ...entry,
+                    services: sortedServices(
+                        nameHit
+                            ? all.filter((s) => passes(s, filter.value))
+                            : all.filter(matches),
+                        now,
                     ),
-                ),
-            };
-        })
-        .filter(
-            (entry) =>
-                entry.services.length > 0 ||
-                (entry.kind === 'group' &&
-                    !needle.value &&
-                    filter.value === 'all'),
-        )
-        .sort(compare);
+                };
+            })
+            .filter(
+                (entry) =>
+                    entry.services.length > 0 ||
+                    (entry.kind === 'group' &&
+                        !needle.value &&
+                        filter.value === 'all'),
+            ),
+        now,
+    );
 });
 
 const loose = computed(() =>
-    services.value
-        .filter((service) => !grouping.value.taken.has(service.key))
-        .filter(matches)
-        .sort((a, b) =>
-            compare(
-                { name: a.name, services: [a] },
-                { name: b.name, services: [b] },
-            ),
-        ),
+    sortedServices(
+        services.value
+            .filter((service) => !grouping.value.taken.has(service.key))
+            .filter(matches),
+        Date.now() / 1000,
+    ),
 );
 
 const empty = computed(
@@ -677,13 +724,21 @@ defineExpose({ startNew });
                         <DropdownMenuItem
                             v-for="option in sortOptions"
                             :key="option.value"
-                            @select="sort = option.value"
+                            @select="chooseSort(option.value)"
                         >
                             {{ option.label }}
                             <Check
-                                v-if="sort === option.value"
+                                v-if="sort.key === option.value"
                                 class="ml-auto size-3.5"
                             />
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem @select="flipSort()">
+                            {{
+                                sort.dir === 'asc'
+                                    ? $t('Descending')
+                                    : $t('Ascending')
+                            }}
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -791,12 +846,36 @@ defineExpose({ startNew });
                 :class="serviceColumns"
                 role="row"
             >
-                <span role="columnheader">{{ $t('Service') }}</span>
-                <span role="columnheader">{{ $t('Status') }}</span>
-                <span role="columnheader">{{ $t('CPU') }}</span>
-                <span role="columnheader">{{ $t('Memory') }}</span>
-                <span role="columnheader">{{ $t('Uptime') }}</span>
-                <span role="columnheader">{{ $t('Ports') }}</span>
+                <SortHeader
+                    :label="$t('Service')"
+                    :dir="sortDirOf('name')"
+                    @sort="toggleSort('name')"
+                />
+                <SortHeader
+                    :label="$t('Status')"
+                    :dir="sortDirOf('status')"
+                    @sort="toggleSort('status')"
+                />
+                <SortHeader
+                    :label="$t('CPU')"
+                    :dir="sortDirOf('cpu')"
+                    @sort="toggleSort('cpu')"
+                />
+                <SortHeader
+                    :label="$t('Memory')"
+                    :dir="sortDirOf('memory')"
+                    @sort="toggleSort('memory')"
+                />
+                <SortHeader
+                    :label="$t('Uptime')"
+                    :dir="sortDirOf('uptime')"
+                    @sort="toggleSort('uptime')"
+                />
+                <SortHeader
+                    :label="$t('Ports')"
+                    :dir="sortDirOf('ports')"
+                    @sort="toggleSort('ports')"
+                />
                 <span role="columnheader"
                     ><span class="sr-only">{{ $t('Details') }}</span></span
                 >
