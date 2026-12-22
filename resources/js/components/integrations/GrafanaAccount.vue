@@ -337,7 +337,9 @@ const labelClass = 'text-[12.5px]/4 text-fg-tertiary';
                             autocomplete="off"
                             spellcheck="false"
                             :placeholder="
-                                account.push
+                                account.push &&
+                                pushForm.endpoint.trim() ===
+                                    account.push.endpoint
                                     ? $t('Leave empty to keep the token')
                                     : $t('Paste the token')
                             "

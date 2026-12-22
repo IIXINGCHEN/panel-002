@@ -170,7 +170,7 @@ test('a redirect isn’t followed, a missing API says where to look, and a refus
     Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '169.254.169.254'));
 });
 
-test('moving to another address checks the saved key there first', function () {
+test('moving to another address needs the key again, and checks it there first', function () {
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     customAiKey($workspace);
     Http::fake([
@@ -178,14 +178,18 @@ test('moving to another address checks the saved key there first', function () {
         'api.together.xyz/*' => Http::response(['error' => ['message' => 'no']], 401),
     ]);
 
-    $this->actingAs($workspace->owner)->put(customAiUrl($workspace, '/settings/ai/custom'), ['url' => 'https://api.together.xyz/v1', 'model' => 'deepseek-chat'])
+    $this->actingAs($workspace->owner)->put(customAiUrl($workspace, '/settings/ai/custom'), ['url' => 'https://api.deepseek.com', 'model' => 'deepseek-chat'])
+        ->assertSessionHasErrors(['key' => 'Enter the key again when you change the address.']);
+    Http::assertNothingSent();
+
+    $this->actingAs($workspace->owner)->put(customAiUrl($workspace, '/settings/ai/custom'), ['url' => 'https://api.together.xyz/v1', 'key' => 'sk-new', 'model' => 'deepseek-chat'])
         ->assertSessionHasErrors('key');
     expect(WorkspaceAiKey::query()->sole()->base_url)->toBe('https://openrouter.ai/api/v1');
 
-    $this->actingAs($workspace->owner)->put(customAiUrl($workspace, '/settings/ai/custom'), ['url' => 'https://api.deepseek.com', 'model' => 'deepseek-chat'])
+    $this->actingAs($workspace->owner)->put(customAiUrl($workspace, '/settings/ai/custom'), ['url' => 'https://api.deepseek.com', 'key' => 'sk-new', 'model' => 'deepseek-chat'])
         ->assertSessionHasNoErrors();
-    expect(WorkspaceAiKey::query()->sole()->only(['base_url', 'model', 'key']))->toBe(['base_url' => 'https://api.deepseek.com', 'model' => 'deepseek-chat', 'key' => 'sk-or-v1-theirs']);
-    Http::assertSent(fn (Request $r) => $r->url() === 'https://api.deepseek.com/models' && $r->header('Authorization')[0] === 'Bearer sk-or-v1-theirs');
+    expect(WorkspaceAiKey::query()->sole()->only(['base_url', 'model', 'key']))->toBe(['base_url' => 'https://api.deepseek.com', 'model' => 'deepseek-chat', 'key' => 'sk-new']);
+    Http::assertSent(fn (Request $r) => $r->url() === 'https://api.deepseek.com/models' && $r->header('Authorization')[0] === 'Bearer sk-new');
 });
 
 test('server fixes run on the OpenAI-compatible API, not on ServerOS’s model', function () {

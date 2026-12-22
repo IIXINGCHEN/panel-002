@@ -88,7 +88,7 @@ class WorkspaceMemberController extends Controller
         return Inertia::render('workspace/settings/Members', [
             'workspace' => $workspace->toPageProps(),
             'members' => $members,
-            'serviceAccounts' => WorkspaceServiceAccountController::list($workspace),
+            'serviceAccounts' => WorkspaceServiceAccountController::list($workspace, $request->user()),
             'invitations' => $invitations,
             'roles' => array_map(fn (WorkspaceRole $role) => $role->toPageProps(), WorkspaceRole::cases()),
             'canManageMembers' => $canManage,

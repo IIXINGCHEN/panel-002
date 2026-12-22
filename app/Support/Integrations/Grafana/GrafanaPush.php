@@ -54,18 +54,25 @@ final class GrafanaPush
     /**
      * Saves where to send metrics and sends them once now, so a wrong
      * address or token is said straight away. An empty token keeps the one
-     * kept already.
+     * kept already, but only for the same address: a saved token is never
+     * sent anywhere new.
      *
      * @throws IntegrationFailed
      */
     public function configure(Integration $integration, string $endpoint, string $instance, ?string $token): void
     {
         $base = self::normalise($endpoint) ?? throw new IntegrationFailed(self::t('That isn’t an OTLP address. Use the https:// one from your stack’s OpenTelemetry page, like https://otlp-gateway-prod-eu-west-2.grafana.net/otlp.'), field: 'endpoint');
-        $token = $token === null || trim($token) === '' ? $integration->credential('otlp_token') : trim($token);
+        $was = self::of($integration);
+        $token = trim((string) $token);
+        if ($token === '' && $was !== null) {
+            if ($base !== $was['endpoint']) {
+                throw new IntegrationFailed(self::t('Enter the token again when you change the address.'), field: 'token');
+            }
+            $token = $integration->credential('otlp_token');
+        }
         if ($token === '') {
             throw new IntegrationFailed(self::t('Paste an access policy token with the metrics:write scope.'), field: 'token');
         }
-        $was = self::of($integration);
 
         $sent = $this->send($integration, $base, trim($instance), $token);
 

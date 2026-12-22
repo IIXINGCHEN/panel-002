@@ -146,7 +146,7 @@ class MachineController extends Controller
     {
         $jobs = DaemonJob::query()
             ->where('machine_id', $machine->id)
-            ->whereNotIn('kind', ['discover', 'database_query', ...FileJobs::KINDS])
+            ->whereNotIn('kind', ['discover', ...DaemonJob::PRIVATE_KINDS])
             ->latest()
             ->limit(20)
             ->get([

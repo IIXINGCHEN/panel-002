@@ -454,7 +454,9 @@ const field =
                             spellcheck="false"
                             :class="field"
                             :placeholder="
-                                current.connected
+                                current.connected &&
+                                (!addressed(current) ||
+                                    form.url.trim() === current.baseUrl)
                                     ? $t('Leave empty to keep it')
                                     : about[current.provider].placeholder
                             "

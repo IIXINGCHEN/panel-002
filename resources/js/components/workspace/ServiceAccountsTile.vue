@@ -28,6 +28,7 @@ export type ServiceAccount = {
     keys: number;
     lastUsed: string | null;
     createdAt: string | null;
+    canManage: boolean;
 };
 
 const props = defineProps<{
@@ -215,7 +216,7 @@ function line(account: ServiceAccount): string {
                         >{{ line(account) }}</span
                     >
                 </div>
-                <template v-if="canManage">
+                <template v-if="canManage && account.canManage">
                     <AppButton size="sm" @click="newKey(account)">
                         {{ $t('New key') }}
                     </AppButton>

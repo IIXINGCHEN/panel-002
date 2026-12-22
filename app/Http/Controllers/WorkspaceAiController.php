@@ -79,11 +79,15 @@ class WorkspaceAiController extends Controller
             }
         }
         $moved = $addressed && $existing !== null && $url !== $existing->base_url;
+        // The saved key is never sent to a new address. Ollama often has none, so there it's asked without one.
+        if ($moved && $custom && $key === '') {
+            throw ValidationException::withMessages(['key' => __('Enter the key again when you change the address.')]);
+        }
         $checks = $key !== '' || $moved || $existing === null;
         $found = null;
         if ($checks) {
             try {
-                $found = $ai->account($provider, $key !== '' ? $key : (string) $existing?->key, $url);
+                $found = $ai->account($provider, $key, $url);
             } catch (RuntimeException $e) {
                 throw ValidationException::withMessages([$addressed && $e->getCode() !== 401 ? 'url' : 'key' => $e->getMessage()]);
             }
@@ -93,7 +97,7 @@ class WorkspaceAiController extends Controller
         if ($ollama && $model === null) {
             $model = $existing->model ?? ($found['models'][0]['id'] ?? null);
         }
-        $fresh = $key !== '' || $existing === null;
+        $fresh = $key !== '' || $moved || $existing === null;
         WorkspaceAiKey::query()->updateOrCreate(['workspace_id' => $workspace->id, 'provider' => $provider], [
             ...($fresh ? [
                 'key' => $key,

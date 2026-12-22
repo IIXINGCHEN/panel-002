@@ -130,7 +130,11 @@ final class DetectRepository extends Tool
                 : 'The machine couldn’t read it: '.(is_array($job->error) && is_string($job->error['message'] ?? null) ? $job->error['message'] : 'it failed.'));
         }
 
-        return $this->detector->fromInspect(is_array($job->result) ? $job->result : [], $repo, $baseDir);
+        $found = $this->detector->fromInspect(is_array($job->result) ? $job->result : [], $repo, $baseDir);
+        // Kept instead of the files the machine sent, so the job doesn't hold the repository's contents.
+        $job->forceFill(['result' => ['commit' => $found['commit'], 'detection' => $found]])->saveQuietly();
+
+        return $found;
     }
 
     /**

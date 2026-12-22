@@ -45,8 +45,8 @@ final class FixEvidence
             'jobs' => array_values(DaemonJob::query()
                 ->where('machine_id', $machine->id)
                 ->whereIn('state', ['failed', 'timed_out', 'refused'])
-                // A query someone ran isn't a fault in the machine, and its log is their data.
-                ->where('kind', '!=', 'database_query')
+                // A query someone ran or a file they opened isn't a fault in the machine, and what came back is their data.
+                ->whereNotIn('kind', DaemonJob::PRIVATE_KINDS)
                 ->where('created_at', '>=', now()->subDays(2))
                 ->latest()
                 ->limit(self::FAILED_JOBS)

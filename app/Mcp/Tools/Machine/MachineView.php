@@ -320,7 +320,7 @@ final class MachineView
     {
         return array_values(DaemonJob::query()
             ->where('machine_id', $machine->id)
-            ->whereNotIn('kind', ['discover', 'database_query'])
+            ->whereNotIn('kind', ['discover', ...DaemonJob::PRIVATE_KINDS])
             ->latest()
             ->limit(10)
             ->get()

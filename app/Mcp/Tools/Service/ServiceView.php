@@ -11,7 +11,6 @@ use App\Models\DeploySource;
 use App\Models\Machine;
 use App\Models\ServiceGroup;
 use App\Models\ServiceSample;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -129,17 +128,20 @@ final class ServiceView
     {
         $out = Present::job($job, $logLines);
         $spec = $job->command['job'] ?? [];
-        $private = in_array($job->kind, DaemonJob::CONSOLE_KINDS, true) && ! $context->can(WorkspacePermission::ManageMachines);
+        $manages = $context->can(WorkspacePermission::ManageMachines);
+        $private = $job->hidesOutput($manages);
+        $out['result'] = $job->shownResult($manages);
+        $out['error'] = $job->shownError($manages);
 
         if ($private) {
             $out['log'] = [];
-            $out['result'] = null;
-            $out['error'] = is_array($out['error'] ?? null) ? Arr::except($out['error'], ['output_tail']) : ($out['error'] ?? null);
-            $out['note'] = 'Console commands and their output are shown only to people who manage machines.';
-        }
-        if ($job->kind === 'database_query') {
-            $out['log'] = [];
-            $out['note'] = 'A database query from a service’s Database tab. Its rows go only to the person who ran it.';
+            $out['explanation'] = null;
+            $out['note'] = match (true) {
+                $job->kind === 'database_query' => 'A database query from a service’s Database tab. Its rows go only to the person who ran it.',
+                in_array($job->kind, DaemonJob::PRIVATE_KINDS, true) => 'A job from a machine’s Files tab. What it found goes only to the person who opened it.',
+                in_array($job->kind, DaemonJob::CONSOLE_KINDS, true) => 'Console commands and their output are shown only to people who manage machines.',
+                default => 'What this job found is shown only to people who manage machines.',
+            };
         }
 
         return [

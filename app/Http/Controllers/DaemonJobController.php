@@ -23,6 +23,7 @@ class DaemonJobController extends Controller
         abort_unless($machine->workspace_id === $workspace->id && $job->machine_id === $machine->id, 404);
         $seesConsole = Gate::allows('manageMachines', $workspace);
         abort_if($job->kind === 'service_exec' && ! $seesConsole, 404);
+        abort_if(in_array($job->kind, DaemonJob::PRIVATE_KINDS, true), 404);
 
         $job->setRelation('machine', $machine);
 

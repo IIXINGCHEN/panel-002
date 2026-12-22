@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\WorkspacePermission;
 use App\Enums\WorkspaceRole;
 use App\Mcp\Scopes;
 use App\Models\Activity;
@@ -32,8 +33,8 @@ class WorkspaceServiceAccountController extends Controller
 
     public const int MAX_KEYS = 5;
 
-    /** @return list<array{id: int, name: string, role: string, keys: int, lastUsed: string|null, createdAt: string|null}> */
-    public static function list(Workspace $workspace): array
+    /** @return list<array{id: int, name: string, role: string, keys: int, lastUsed: string|null, createdAt: string|null, canManage: bool}> */
+    public static function list(Workspace $workspace, User $viewer): array
     {
         $accounts = $workspace->members()->whereNotNull('users.service_for_workspace_id')->orderBy('name')->get();
         $keys = McpToken::query()->where('workspace_id', $workspace->id)->whereIn('user_id', $accounts->pluck('id'))
@@ -48,6 +49,7 @@ class WorkspaceServiceAccountController extends Controller
             'keys' => (int) ($keys[$account->id]->n ?? 0),
             'lastUsed' => isset($keys[$account->id]->used) ? (string) $keys[$account->id]->used : null,
             'createdAt' => $account->created_at?->toIso8601String(),
+            'canManage' => $workspace->canGrant($viewer, $workspace->permissionsOf($account)),
         ])->all());
     }
 
@@ -93,10 +95,14 @@ class WorkspaceServiceAccountController extends Controller
     {
         Gate::authorize('manageMembers', $workspace);
         $this->ensureOwn($workspace, $account);
+        $this->ensureWithin($request, $workspace, $account);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'access' => ['required', Rule::in(['read', 'write'])],
         ]);
+        if ($data['access'] !== 'read' && ! $workspace->allows($request->user(), WorkspacePermission::ManageMachines)) {
+            return response()->json(['errors' => ['access' => ['Your role can only make read-only keys.']]], 422);
+        }
         $count = McpToken::query()->where('workspace_id', $workspace->id)->where('user_id', $account->id)
             ->where('audience', McpToken::API)->active()->count();
         if ($count >= self::MAX_KEYS) {
@@ -115,6 +121,7 @@ class WorkspaceServiceAccountController extends Controller
     {
         Gate::authorize('manageMembers', $workspace);
         $this->ensureOwn($workspace, $account);
+        $this->ensureWithin($request, $workspace, $account);
 
         DB::transaction(function () use ($workspace, $account) {
             McpToken::query()->where('user_id', $account->id)->whereNull('revoked_at')->get()->each->revoke();
@@ -131,5 +138,11 @@ class WorkspaceServiceAccountController extends Controller
     private function ensureOwn(Workspace $workspace, User $account): void
     {
         abort_unless($account->service_for_workspace_id === $workspace->id, 404);
+    }
+
+    /** A key acts with the account's role, so whoever makes one, or removes the account, needs everything that role can do. */
+    private function ensureWithin(Request $request, Workspace $workspace, User $account): void
+    {
+        abort_unless($workspace->canGrant($request->user(), $workspace->permissionsOf($account)), 403, 'This service account has access you don’t, so you can’t manage it.');
     }
 }
