@@ -607,7 +607,7 @@
     ":key is closed to the internet.": ":key 已对互联网关闭。",
     ":key is open to the internet.": ":key 已对互联网开放。",
     ":label and retry": ":label 并重试",
-    ":left of :limit messages left this hour": "本小时还剩 :left / :limit 条消息",
+    ":left of :limit messages left this hour.": "本小时还剩 :left / :limit 条消息。",
     ":length :valueValue without two-factor sign-in:value2": ":length :valueValue 未开启双重验证:value2",
     ":length of :limit monitors on this install.": "此安装中的监控为 :length / :limit。",
     ":length of :limit monitors on your plan.": "你的方案中有 :length / :limit 个监控。",

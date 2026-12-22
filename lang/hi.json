@@ -607,7 +607,7 @@
     ":key is closed to the internet.": ":key इंटरनेट के लिए बंद है।",
     ":key is open to the internet.": ":key इंटरनेट के लिए खुला है।",
     ":label and retry": ":label और फिर से कोशिश करें",
-    ":left of :limit messages left this hour": "इस घंटे :limit में से :left मैसेज बाकी",
+    ":left of :limit messages left this hour.": "इस घंटे :limit में से :left मैसेज बाकी हैं।",
     ":length :valueValue without two-factor sign-in:value2": ":length :valueValue बिना टू-फ़ैक्टर साइन-इन के:value2",
     ":length of :limit monitors on this install.": "इस install पर :limit में से :length monitors।",
     ":length of :limit monitors on your plan.": "आपके प्लान के :limit मॉनिटर में से :length।",

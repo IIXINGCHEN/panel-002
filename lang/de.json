@@ -607,7 +607,7 @@
     ":key is closed to the internet.": ":key ist für das Internet geschlossen.",
     ":key is open to the internet.": ":key ist offen für das Internet.",
     ":label and retry": ":label und erneut versuchen",
-    ":left of :limit messages left this hour": "Noch :left von :limit Nachrichten in dieser Stunde",
+    ":left of :limit messages left this hour.": "Noch :left von :limit Nachrichten in dieser Stunde.",
     ":length :valueValue without two-factor sign-in:value2": ":length :valueValue ohne Zwei-Faktor-Anmeldung:value2",
     ":length of :limit monitors on this install.": ":length von :limit Monitoren auf dieser Installation.",
     ":length of :limit monitors on your plan.": ":length von :limit Monitoren in Ihrem Tarif.",

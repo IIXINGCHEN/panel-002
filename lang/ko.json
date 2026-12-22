@@ -607,7 +607,7 @@
     ":key is closed to the internet.": ":key은 인터넷에 닫혀 있어요.",
     ":key is open to the internet.": ":key은 인터넷에 열려 있어요.",
     ":label and retry": ":label하고 다시 시도",
-    ":left of :limit messages left this hour": "이번 시간에 남은 메시지 :limit개 중 :left개",
+    ":left of :limit messages left this hour.": "이번 시간에 남은 메시지 :limit개 중 :left개예요.",
     ":length :valueValue without two-factor sign-in:value2": ":length :valueValue, 2단계 인증 없이:value2",
     ":length of :limit monitors on this install.": "이 설치의 모니터 :limit개 중 :length개.",
     ":length of :limit monitors on your plan.": "플랜의 모니터 :limit개 중 :length개.",
