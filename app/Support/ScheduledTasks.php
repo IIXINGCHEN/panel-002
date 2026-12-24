@@ -274,6 +274,7 @@ final class ScheduledTasks
             }
             $n = (int) $m[1];
             $unit = match ($m[2] ?? 's') {
+                'us' => 'microsecond', 'ms' => 'millisecond',
                 'min', 'm' => 'minute', 'h', 'hr' => 'hour', 'd' => 'day', 'w' => 'week', 'month' => 'month', 'y' => 'year',
                 default => 'second',
             };

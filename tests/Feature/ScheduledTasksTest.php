@@ -53,6 +53,33 @@ test('the machine page lists cron jobs and timers in plain words, linked to thei
             ->etc());
 });
 
+test('the machine page and get_machine keep millisecond and microsecond timer units', function () {
+    [$workspace, $machine] = scheduledMachine();
+    $inventory = $machine->inventory;
+    $inventory['scheduled'] = [
+        ['source' => 'systemd-timer', 'schedule' => 'OnUnitActiveSec=500ms', 'command' => 'frequent.service', 'unit' => 'frequent.timer'],
+        ['source' => 'systemd-timer', 'schedule' => 'OnBootSec=1ms', 'command' => 'once.service', 'unit' => 'once.timer'],
+        ['source' => 'systemd-timer', 'schedule' => 'OnBootSec=250us', 'command' => 'quick.service', 'unit' => 'quick.timer'],
+    ];
+    $machine->forceFill(['inventory' => $inventory])->save();
+
+    $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$machine->id)
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('scheduled', 3)
+            ->where('scheduled.0.when', 'every 500 milliseconds')
+            ->where('scheduled.1.when', 'millisecond after the machine starts')
+            ->where('scheduled.2.when', '250 microseconds after the machine starts')
+            ->etc());
+
+    config()->set('mcp.groups', [MachineTools::class]);
+    $tasks = mcpCall($workspace, mcpKey($workspace), 'get_machine', ['machine' => 'web-1'])['data']['scheduledTasks'];
+
+    expect($tasks)->toHaveCount(3)
+        ->and($tasks[0]['when'])->toBe('every 500 milliseconds')
+        ->and($tasks[1]['when'])->toBe('millisecond after the machine starts')
+        ->and($tasks[2]['when'])->toBe('250 microseconds after the machine starts');
+});
+
 test('get_machine includes the scheduled tasks', function () {
     config()->set('mcp.groups', [MachineTools::class]);
     [$workspace, $machine] = scheduledMachine();
