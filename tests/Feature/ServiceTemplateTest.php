@@ -47,10 +47,10 @@ function sentJob(): array
     return json_decode($command->body(), true)['command']['job'];
 }
 
-test('the catalog has four hundred and fifty-six valid templates and every compose variable is provided', function () {
+test('the catalog has four hundred and fifty-seven valid templates and every compose variable is provided', function () {
     $templates = app(ServiceTemplateCatalog::class)->all();
 
-    expect($templates)->toHaveCount(456);
+    expect($templates)->toHaveCount(457);
 
     foreach ($templates as $template) {
         expect(in_array($template->category, ServiceTemplate::CATEGORIES, true))->toBeTrue();
@@ -133,6 +133,42 @@ test('a database template runs another tag of its image when one is asked for, a
         ->toContain("image: postgres:18\n")->toContain("- data:/var/lib/postgresql\n")->not->toContain('/var/lib/postgresql/data')
         // Not a tag Docker takes.
         ->and($sent(new TemplateDeployment($template, $machine, ['service' => 'db', 'tag' => '16 && rm']))['files']['compose.yaml'])->toBe($template->files['compose.yaml']);
+});
+
+test('Mongonaut deploys with its own MongoDB and generated secrets', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'mongonaut',
+        'service' => 'mongo-ui',
+        'domain' => 'db.example.com',
+        'port' => 8081,
+    ])->assertAccepted();
+
+    $job = sentJob();
+
+    expect($job['env']['APP_URL'])->toBe('https://db.example.com')
+        ->and($job['env']['AUTH_SECRET'])->toHaveLength(48)
+        ->and($job['env']['MONGO_PASSWORD'])->toHaveLength(24)
+        ->and($job['health']['path'])->toBe('/api/ready')
+        ->and($job['files']['compose.yaml'])->toContain('ghcr.io/withzu/mongonaut:1', '127.0.0.1:${PORT}:8081');
+});
+
+test('Mongonaut encodes the database password before it goes into the connection URL', function () {
+    [$workspace, , $url] = templateMachine();
+
+    $this->actingAs($workspace->owner)->postJson($url, [
+        'template' => 'mongonaut',
+        'service' => 'mongo-ui',
+        'port' => 8081,
+        'env' => ['MONGO_PASSWORD' => 'pass/w@rd#1'],
+    ])->assertAccepted();
+
+    $job = sentJob();
+
+    expect($job['env']['MONGO_PASSWORD'])->toBe('pass/w@rd#1')
+        ->and($job['files']['compose.yaml'])->toContain('encodeURIComponent(process.env.MONGO_PASSWORD)')
+        ->and($job['files']['compose.yaml'])->not->toContain(':${MONGO_PASSWORD}@');
 });
 
 test('OrangePost offers Cloudflare setup and deploys a persistent local SMTP installation', function () {
