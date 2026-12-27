@@ -78,6 +78,14 @@ final class AppDeploys
             && Placement::containers($machine, $app) === [];
     }
 
+    /** Whether the app this deploy was for has been removed since (forget()): it has no page any more, and isn't in the lists. */
+    public static function removed(Machine $machine, DaemonJob $job): bool
+    {
+        $removed = $machine->app_settings[$job->service]['removed_after'] ?? null;
+
+        return $job->kind === 'deploy' && is_string($removed) && $job->created_at?->lessThanOrEqualTo($removed) === true;
+    }
+
     /**
      * Removes an app that never ran, unless it's deploying now (false then):
      * push deploys held for it are cancelled,

@@ -1940,6 +1940,7 @@
     "Change its :setting on its page, then deploy again.": "Ändern Sie die Einstellung „:setting“ auf seiner Seite und deployen Sie dann erneut.",
     "Change its cores, memory and disk at :provider. Everything on it stays.": "Change its cores, memory and disk at :provider. Everything on it stays.",
     "Change management": "Änderungsmanagement",
+    "Change or remove": "Ändern oder entfernen",
     "Change the :name backup destination: :what": "Das Backup-Ziel :name ändern: :what",
     "Change the :name monitor: :what": "Den Monitor :name ändern: :what",
     "Change the :name policy: :what": "Die Richtlinie :name ändern: :what",

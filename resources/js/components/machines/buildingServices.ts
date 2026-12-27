@@ -16,6 +16,8 @@ export type DeployJob = {
     phase: string | null;
     progress: number | null;
     createdAt?: string | null;
+    /** Its app was removed after this deploy. */
+    removed?: boolean;
 };
 
 // Deploys whose service isn't in the last scan yet: queued, building,
@@ -51,7 +53,7 @@ export function buildingServices(
         const created = new Date(job.createdAt ?? 0).getTime();
         const moving = ['queued', 'accepted', 'running'].includes(job.state);
         const recent = Date.now() - created < 10 * 60_000;
-        if (inScan.has(job.service) || (!moving && !recent)) {
+        if (job.removed || inScan.has(job.service) || (!moving && !recent)) {
             continue;
         }
 

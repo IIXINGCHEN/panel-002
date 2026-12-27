@@ -144,3 +144,31 @@ test('an app that never ran can be removed while its machine is offline', functi
 
     expect(AppDeploys::current($machine->refresh(), 'shop'))->toBeNull();
 });
+
+test('a failed first deploy leads to its app’s page, and leaves the lists once the app is removed', function () {
+    [$workspace, $machine, $actions] = neverRanApp();
+    $this->withoutVite();
+    $machinePage = $workspace->url()."/machines/{$machine->id}";
+    $servicesPage = $workspace->url().'/services';
+
+    $this->actingAs($workspace->owner)->get($machinePage)
+        ->assertInertia(fn (Assert $page) => $page->where('jobs.0.service', 'shop')->where('jobs.0.appPage', true)->where('jobs.0.removed', false));
+    $this->get($servicesPage)->assertInertia(fn (Assert $page) => $page->where('deploys.0.service', 'shop')->where('deploys.0.removed', false));
+
+    $this->postJson($actions, ['action' => 'remove', 'confirm' => 'shop'])->assertOk();
+
+    $this->get($machinePage)->assertInertia(fn (Assert $page) => $page->where('jobs.0.appPage', false)->where('jobs.0.removed', true));
+    $this->get($servicesPage)->assertInertia(fn (Assert $page) => $page->where('deploys.0.removed', true));
+});
+
+test('a failed template deploy has no app page to lead to', function () {
+    [$workspace, $machine] = neverRanApp();
+    $this->withoutVite();
+    $job = DaemonJob::query()->sole();
+    $command = $job->command;
+    unset($command['job']['repo']);
+    $job->forceFill(['command' => $command])->save();
+
+    $this->actingAs($workspace->owner)->get($workspace->url()."/machines/{$machine->id}")
+        ->assertInertia(fn (Assert $page) => $page->where('jobs.0.appPage', false)->where('jobs.0.removed', false));
+});

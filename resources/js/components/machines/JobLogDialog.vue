@@ -17,12 +17,13 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import AppButton from '@/components/workspace/AppButton.vue';
-import { usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { appButtonClasses } from '@/lib/appButton';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
 import { describe, errorMessage, jobReason } from '@/lib/errors';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import agentsRoutes from '@/routes/workspace/agents';
+import machinesRoutes from '@/routes/workspace/machines';
 
 export type DaemonJob = {
     id: string;
@@ -52,6 +53,10 @@ export type DaemonJob = {
     updatedAt: string | null;
     retryable: boolean;
     stale: boolean;
+    /** Its app was removed after this deploy. */
+    removed?: boolean;
+    /** Its app has a page, even if it never ran: settings and removing it are there. */
+    appPage?: boolean;
 };
 
 const props = defineProps<{
@@ -74,6 +79,18 @@ function fixWithAgentUrl(jobId: string): string {
         }),
     ).url;
 }
+
+const appUrl = computed(() =>
+    props.job?.appPage && props.job.service
+        ? onWorkspace(
+              machinesRoutes.services.show({
+                  workspace: agentsPage.props.workspace.slug,
+                  machine: props.machineId,
+                  service: `app:${props.job.service}`,
+              }),
+          ).url
+        : null,
+);
 
 const copiedInstall = ref(false);
 function copyInstall(): void {
@@ -640,6 +657,17 @@ async function stopWaiting(): Promise<void> {
                 >
                     {{ $t('Fix with an agent') }}
                 </a>
+                <Link
+                    v-if="appUrl"
+                    :href="appUrl"
+                    :class="appButtonClasses('secondary', 'sm')"
+                >
+                    {{
+                        canManage && failed
+                            ? $t('Change or remove')
+                            : $t('Open')
+                    }}
+                </Link>
                 <AppButton size="sm" variant="quiet" @click="open = false">
                     {{ ' ' + $t('Close') + ' ' }}
                 </AppButton>

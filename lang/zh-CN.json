@@ -1940,6 +1940,7 @@
     "Change its :setting on its page, then deploy again.": "在其页面上修改 :setting，然后重新部署。",
     "Change its cores, memory and disk at :provider. Everything on it stays.": "Change its cores, memory and disk at :provider. Everything on it stays.",
     "Change management": "变更管理",
+    "Change or remove": "更改或移除",
     "Change the :name backup destination: :what": "更改备份目标 :name：:what",
     "Change the :name monitor: :what": "更改监控项 :name：:what",
     "Change the :name policy: :what": "更改策略 :name：:what",

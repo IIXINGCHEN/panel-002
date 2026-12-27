@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\CreditsWhoStartedIt;
+use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\DeployFailure;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -150,6 +151,7 @@ class DaemonJob extends Model
     public function toPageProps(bool $seesConsole, bool $withLog): array
     {
         $hidden = in_array($this->kind, self::CONSOLE_KINDS, true) && ! $seesConsole;
+        $removed = AppDeploys::removed($this->machine, $this);
 
         return [
             'id' => $this->id,
@@ -167,6 +169,9 @@ class DaemonJob extends Model
             'updatedAt' => $this->updated_at?->toIso8601String(),
             'retryable' => $this->isRetryable(),
             'stale' => $this->isStale(),
+            'removed' => $removed,
+            // Whether its app has a page of its own, even when it never ran: where its settings are, and where it's removed.
+            'appPage' => $this->kind === 'deploy' && ! $removed && AppDeploys::isApp($this->command['job'] ?? null),
         ];
     }
 }

@@ -102,7 +102,7 @@ test('the services page sends this workspace’s deploys that are building or ju
             ->where('deploys', fn ($deploys) => collect($deploys)->pluck('id')->all() === [$building->id, $failed->id, $slow->id])
             ->where('deploys.0', [
                 'id' => $building->id, 'machineId' => $machine->id, 'service' => 'building', 'state' => 'running',
-                'phase' => null, 'progress' => null, 'createdAt' => $building->created_at->toIso8601String(),
+                'phase' => null, 'progress' => null, 'createdAt' => $building->created_at->toIso8601String(), 'removed' => false,
             ])
             ->etc());
 });

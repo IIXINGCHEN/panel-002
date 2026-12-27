@@ -1940,6 +1940,7 @@
     "Change its :setting on its page, then deploy again.": "해당 페이지에서 :setting을 바꾼 뒤 다시 배포하세요.",
     "Change its cores, memory and disk at :provider. Everything on it stays.": ":provider에서 코어, 메모리, 디스크를 변경하세요. 안에 있는 것은 그대로 남아요.",
     "Change management": "변경 관리",
+    "Change or remove": "변경 또는 삭제",
     "Change the :name backup destination: :what": ":name 백업 대상 변경: :what",
     "Change the :name monitor: :what": ":name 모니터 변경: :what",
     "Change the :name policy: :what": ":name 정책 변경: :what",

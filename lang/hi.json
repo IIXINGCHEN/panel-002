@@ -1940,6 +1940,7 @@
     "Change its :setting on its page, then deploy again.": "इसके पेज पर :setting बदलें, फिर दोबारा डिप्लॉय करें।",
     "Change its cores, memory and disk at :provider. Everything on it stays.": "Change its cores, memory and disk at :provider. Everything on it stays.",
     "Change management": "बदलाव प्रबंधन",
+    "Change or remove": "बदलें या हटाएँ",
     "Change the :name backup destination: :what": ":name बैकअप डेस्टिनेशन बदलें: :what",
     "Change the :name monitor: :what": ":name मॉनिटर बदलें: :what",
     "Change the :name policy: :what": ":name पॉलिसी बदलें: :what",

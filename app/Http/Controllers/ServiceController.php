@@ -8,6 +8,7 @@ use App\Models\Machine;
 use App\Models\ServiceGroup;
 use App\Models\Workspace;
 use App\Support\DaemonJobQueue;
+use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\AppReleases;
 use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use Illuminate\Support\Arr;
@@ -55,6 +56,7 @@ class ServiceController extends Controller
                 'phase' => $job->phase,
                 'progress' => $job->progress,
                 'createdAt' => $job->created_at?->toIso8601String(),
+                'removed' => AppDeploys::removed($machines->firstOrFail('id', $job->machine_id), $job),
             ])->values(),
             'adopts' => $machineIds === [] ? [] : self::adopts($machineIds)->map(fn (DaemonJob $job) => [
                 'id' => $job->id,
