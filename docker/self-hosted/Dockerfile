@@ -31,8 +31,8 @@ FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48
 # the release tag the panel is tested with, which must still be the commit
 # in DAEMON_COMMIT (a tag can be moved; bump both together).
 FROM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS gateway
-ARG DAEMON_REF=v0.1.1-pre.59
-ARG DAEMON_COMMIT=4f1353698e40553c300c288772ec7560a987d1ee
+ARG DAEMON_REF=v0.1.1-pre.67
+ARG DAEMON_COMMIT=78823f0c8e809c68dd230ec07df03429a6ada043
 RUN git clone --depth 1 --branch "${DAEMON_REF}" https://github.com/serveroshq/daemon.git /src \
     && { [ -z "${DAEMON_COMMIT}" ] || [ "$(git -C /src rev-parse HEAD)" = "${DAEMON_COMMIT}" ]; }
 WORKDIR /src
