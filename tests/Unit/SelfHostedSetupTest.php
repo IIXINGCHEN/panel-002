@@ -23,6 +23,12 @@ test('Redis asks for the password the install sets, and the panel sends it', fun
         ->and(selfHostedFile('docker/self-hosted/serveros-panel'))->toContain('set_env REDIS_PASSWORD');
 });
 
+test('the scheduler runs under an init, which collects its finished background tasks', function () {
+    $compose = Yaml::parse(selfHostedFile('docker/self-hosted/compose.yaml'));
+
+    expect($compose['services']['scheduler'])->toHaveKey('init', true);
+});
+
 test('the gateway is built from the daemon commit the panel is tested with', function () {
     expect(selfHostedFile('docker/self-hosted/Dockerfile'))->toMatch('/ARG DAEMON_COMMIT=[0-9a-f]{40}\n/')
         ->toContain('rev-parse HEAD)" = "${DAEMON_COMMIT}"');

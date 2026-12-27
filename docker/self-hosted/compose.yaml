@@ -114,6 +114,10 @@ services:
     scheduler:
         <<: *panel
         command: scheduler
+        # Tasks run in the background outlive the run that started them. Docker's
+        # init collects them when they finish; PHP as PID 1 never would, and
+        # they'd pile up until nothing on the schedule can start.
+        init: true
         depends_on:
             web:
                 condition: service_healthy
