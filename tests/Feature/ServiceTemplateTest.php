@@ -299,7 +299,7 @@ test('Next-Identity Server runs its migrations before a pinned release, on https
     $job = sentJob();
     $compose = $job['files']['compose.yaml'];
 
-    expect($compose)->toContain('image: ghcr.io/sajanv88/auth-server:v1.10.0')
+    expect($compose)->toContain('image: ghcr.io/sajanv88/auth-server:v1.12.0')
         ->and($compose)->not->toContain(':latest')
         ->and($compose)->toContain('node packages/db/dist/migrate.mjs && exec node apps/auth-server/server.js')
         ->and($compose)->toContain('DATABASE_URL: postgres://auth@db:5432/auth')
