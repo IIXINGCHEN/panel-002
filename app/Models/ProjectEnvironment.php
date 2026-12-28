@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Projects\ProjectIcons;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +29,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class ProjectEnvironment extends Model
 {
     public const array REFRESH = ['daily', 'weekly'];
+
+    protected static function booted(): void
+    {
+        // The database deletes its apps with it, so they have no event of their own.
+        static::deleted(fn (ProjectEnvironment $environment) => ProjectIcons::due($environment->project_id));
+    }
 
     protected function casts(): array
     {

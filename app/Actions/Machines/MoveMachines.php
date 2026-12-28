@@ -23,6 +23,7 @@ use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppNodes;
 use App\Support\Machines\MachineMoves;
 use App\Support\Machines\MachinePolicies;
+use App\Support\Projects\ProjectIcons;
 use App\Support\Projects\ProjectNetwork;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -123,6 +124,7 @@ class MoveMachines
             return [];
         }
 
+        ProjectIcons::machineLeaving($machine);
         ProjectLink::query()->whereIn('app_node_id', $nodeIds)->orWhereIn('resource_node_id', $nodeIds)->delete();
         ProjectNode::query()->whereIn('origin_id', $nodeIds)->update(['origin_id' => null]);
         ProjectNode::query()->whereIn('id', $nodeIds)->delete();

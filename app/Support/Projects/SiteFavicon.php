@@ -48,7 +48,7 @@ final class SiteFavicon
      *
      * @return array{bytes: string, extension: string}|null
      *
-     * @throws RuntimeException when the site can't be reached
+     * @throws RuntimeException when the site, or an icon it may have, can't be reached
      */
     public function find(string $host): ?array
     {
@@ -57,16 +57,22 @@ final class SiteFavicon
         $page = $this->get($home, self::PAGE_BYTES, 'text/html', $host);
         $links = $page === null ? [] : self::links($page['body'], $page['url']);
 
+        $failed = null;
         foreach ([...array_slice($links, 0, self::CANDIDATES), $home.'favicon.ico'] as $url) {
             try {
                 $bytes = str_starts_with($url, 'data:') ? self::inline($url) : $this->get($url, self::ICON_BYTES, 'image/*')['body'] ?? '';
-            } catch (RuntimeException) {
+            } catch (RuntimeException $e) {
+                $failed = $e;
+
                 continue;
             }
             $extension = self::extension($bytes);
             if ($extension !== null) {
                 return ['bytes' => $bytes, 'extension' => $extension];
             }
+        }
+        if ($failed !== null) {
+            throw $failed;
         }
 
         return null;

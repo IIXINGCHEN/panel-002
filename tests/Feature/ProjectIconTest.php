@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Machines\MoveMachines;
 use App\Jobs\FetchProjectIcon;
 use App\Models\DaemonJob;
 use App\Models\Machine;
@@ -7,6 +8,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Monitors\HostResolver;
+use App\Support\Projects\Environments;
 use App\Support\Projects\ProjectIcons;
 use App\Support\Projects\SiteFavicon;
 use Illuminate\Http\Client\ConnectionException;
@@ -212,6 +214,7 @@ test('a site that’s down is tried again, less and less often, and keeps its ic
     Storage::disk('local')->put('project-icons/1/a.png', iconPng());
     $project->forceFill(['icon_path' => 'project-icons/1/a.png', 'icon_host' => 'orbit.example.com'])->save();
     expect(lookUpIcon($project)->icon_path)->toBe('project-icons/1/a.png');
+    Storage::disk('local')->assertExists('project-icons/1/a.png');
 
     // Another domain: the old icon isn't this site's.
     $project->forceFill(['icon_host' => 'old.example.com'])->save();
@@ -279,6 +282,78 @@ test('a rollback asks for a lookup too, as the site shows its older icon again',
 
     expect($project->refresh()->icon_due_at)->not->toBeNull();
 });
+
+test('an icon that can’t be fetched right now keeps the one there was, one that’s gone doesn’t', function (string $page, Closure $icon, Closure $ico, bool $kept) {
+    $project = iconProject();
+    Storage::disk('local')->put('project-icons/1/a.png', iconPng());
+    $project->forceFill(['icon_path' => 'project-icons/1/a.png', 'icon_host' => 'orbit.example.com'])->save();
+    Http::fake([
+        'https://orbit.example.com/' => Http::response($page),
+        'https://orbit.example.com/a.png' => $icon,
+        'https://orbit.example.com/favicon.ico' => $ico,
+    ]);
+
+    expect(lookUpIcon($project)->icon_path)->toBe($kept ? 'project-icons/1/a.png' : null)
+        ->and(Storage::disk('local')->exists('project-icons/1/a.png'))->toBe($kept)
+        ->and(round(now()->diffInMinutes($project->icon_due_at)))->toEqual(5);
+})->with(function () {
+    $link = '<link rel="icon" href="/a.png">';
+    $timeout = fn () => throw new ConnectionException('Timed out');
+    $busy = fn () => Http::response('', 503);
+    $missing = fn () => Http::response('', 404);
+
+    return [
+        'the link answers 503, no favicon.ico' => [$link, $busy, $missing, true],
+        'the link times out, favicon.ico answers 503' => [$link, $timeout, $busy, true],
+        'the link is gone, favicon.ico times out' => [$link, $missing, $timeout, true],
+        'no link, favicon.ico times out' => ['', $missing, $timeout, true],
+        'both are gone' => [$link, $missing, $missing, false],
+    ];
+});
+
+test('a slow lookup never undoes a newer one', function (?string $slow) {
+    $project = iconProject();
+    Storage::disk('local')->put('project-icons/1/a.png', iconPng());
+    $project->forceFill(['icon_path' => 'project-icons/1/a.png', 'icon_host' => 'orbit.example.com', 'icon_due_at' => now()->addMinutes(30)])->save();
+    $newer = null;
+    Http::fake(function () use ($project, $slow, &$newer) {
+        if ($newer !== null) {
+            return Http::response('<link rel="icon" href="data:image/svg+xml,'.rawurlencode(ICON_SVG).'">');
+        }
+        // While the first lookup waits for the site, a deploy asks for another, and that one finishes first.
+        $newer = '';
+        ProjectIcons::due($project->id);
+        $newer = lookUpIcon(Project::query()->findOrFail($project->id))->icon_path;
+
+        return $slow === null ? throw new ConnectionException('Timed out') : Http::response($slow);
+    });
+
+    lookUpIcon($project);
+
+    expect($newer)->toEndWith('.svg')->and($project->icon_path)->toBe($newer)
+        ->and($project->icon_due_at->diffInDays(now(), true))->toBeGreaterThan(6.9)
+        ->and(Storage::disk('local')->allFiles())->toBe([$newer]);
+})->with([
+    'the slow one fails' => [null],
+    'the slow one finds an older icon' => fn () => '<link rel="icon" href="data:image/png;base64,'.base64_encode(iconPng()).'">',
+]);
+
+test('an app that leaves with its machine or environment asks for a lookup', function (Closure $leave) {
+    $project = iconProject();
+    $staging = $project->environments()->create(['name' => 'Staging', 'position' => 1]);
+    $machine = Machine::factory()->for($project->workspace)->create();
+    $project->nodes()->create(['machine_id' => $machine->id, 'environment_id' => $staging->id, 'name' => 'staging', 'kind' => 'app']);
+    $project->forceFill(['icon_due_at' => null, 'icon_misses' => 4])->save();
+
+    $leave($machine, $staging, $project->workspace->owner);
+
+    expect($project->nodes()->pluck('name')->all())->toBe(['web'])
+        ->and($project->refresh()->icon_due_at)->not->toBeNull()->and($project->icon_misses)->toBe(0);
+})->with([
+    'the machine moves to another workspace' => [fn (Machine $machine, $staging, User $user) => app(MoveMachines::class)->move(collect([$machine]), Workspace::factory()->create(), $user)],
+    'the machine is removed' => [fn (Machine $machine) => $machine->delete()],
+    'the environment is removed, its services stay' => [fn ($machine, $staging, User $user) => app(Environments::class)->remove($staging, false, $user)],
+]);
 
 test('a deleted project’s icon goes too', function () {
     $project = iconProject();

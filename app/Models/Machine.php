@@ -10,6 +10,7 @@ use App\Support\Deploys\ElasticNodes;
 use App\Support\Deploys\LoadBalancing\AppLoadBalancing;
 use App\Support\Machines\MachineDisks;
 use App\Support\Machines\MachineName;
+use App\Support\Projects\ProjectIcons;
 use Carbon\CarbonImmutable;
 use Database\Factories\MachineFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -123,6 +124,7 @@ class Machine extends Model
             app(AppLoadBalancing::class)->machineDeleting($machine);
             app(ElasticNodes::class)->machineDeleting($machine);
             app(AppNodes::class)->machineLeaving($machine, null, deleting: true);
+            ProjectIcons::machineLeaving($machine);
         });
     }
 

@@ -3,6 +3,7 @@
 namespace App\Support\Projects;
 
 use App\Models\DaemonJob;
+use App\Models\Machine;
 use App\Models\Project;
 use App\Models\ProjectNode;
 use App\Support\Deploys\AppDeploys;
@@ -43,6 +44,13 @@ final class ProjectIcons
             ->distinct()->pluck('project_id')->each(self::due(...));
     }
 
+    /** Before its apps leave their projects with it: they go without a ProjectNode event. */
+    public static function machineLeaving(Machine $machine): void
+    {
+        ProjectNode::query()->where('machine_id', $machine->id)->where('kind', 'app')
+            ->distinct()->pluck('project_id')->each(self::due(...));
+    }
+
     public function refresh(Project $project): void
     {
         $due = $project->icon_due_at;
@@ -68,15 +76,18 @@ final class ProjectIcons
         }
         $misses = $found === null ? min($project->icon_misses + 1, 255) : 0;
 
-        $saved = Project::query()->whereKey($project->id)->toBase()->update(['icon_path' => $path, 'icon_host' => $path === null ? null : $host]);
-        // Not when a deploy asked for another look in the meantime.
-        Project::query()->whereKey($project->id)->where('icon_due_at', $due)->toBase()->update([
+        // Not when a deploy asked for another look in the meantime: that one's
+        // answer counts, and it may have replaced the old icon already.
+        $saved = Project::query()->whereKey($project->id)->where('icon_due_at', $due)->toBase()->update([
+            'icon_path' => $path,
+            'icon_host' => $path === null ? null : $host,
             'icon_misses' => $misses,
             'icon_due_at' => $host === null ? null : now()->addMinutes($misses === 0 ? self::REFRESH : self::RETRY[$misses - 1] ?? self::REFRESH),
         ]);
 
-        $gone = $saved === 0 ? $path : ($old !== $path ? $old : null);
-        if ($gone !== null) {
+        // The file nothing points to now: the new one if it wasn't saved, else the one it replaced.
+        $gone = $saved === 0 ? $path : $old;
+        if ($gone !== null && $path !== $old) {
             self::disk()->delete($gone);
         }
     }
