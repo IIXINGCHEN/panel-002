@@ -276,6 +276,21 @@ test('email is tried, then saved to .env, and its password never comes back to t
     expect($page->getContent())->not->toContain('s3cret');
 });
 
+test('an unreachable mail server says which ports some hosts block', function () {
+    freshSelfHostedInstall();
+    enterSetupCode();
+    $this->post('/install/check');
+    $this->post('/install/address', ['url' => 'https://panel.example.test']);
+    config(['app.url' => 'https://serveros.test', 'app.domain' => 'serveros.test']);
+
+    // Nothing listens on port 1, so the connection is refused at once.
+    $this->postJson('/install/mail/test', ['host' => '127.0.0.1', 'port' => 1, 'from_address' => 'serveros@example.test', 'to' => 'ada@example.com'])
+        ->assertExactJson([
+            'ok' => false,
+            'message' => 'Couldn’t reach a mail server at 127.0.0.1:1. Check the host and port, and that this server may connect out on that port (some hosts block 25, 465 and 587).',
+        ]);
+});
+
 test('writing .env changes only the installer’s keys, keeps everything else, and is for its owner only', function () {
     $path = sys_get_temp_dir().'/serveros-env-'.bin2hex(random_bytes(4));
     File::put($path, implode("\n", [

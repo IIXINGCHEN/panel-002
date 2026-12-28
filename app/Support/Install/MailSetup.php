@@ -74,7 +74,7 @@ final class MailSetup
 
         $plain = match (true) {
             str_contains($lower, '535') || str_contains($lower, 'authentication') || str_contains($lower, 'credentials') => 'The mail server turned down that username and password.',
-            str_contains($lower, 'connection could not be established') || str_contains($lower, 'connection refused') || str_contains($lower, 'timed out') || str_contains($lower, 'getaddrinfo') || str_contains($lower, 'name or service not known') => "Couldn’t reach a mail server at {$where}. Check the host and port, and that this server may connect out on that port (some hosts block 25 and 587).",
+            str_contains($lower, 'connection could not be established') || str_contains($lower, 'connection refused') || str_contains($lower, 'timed out') || str_contains($lower, 'getaddrinfo') || str_contains($lower, 'name or service not known') => "Couldn’t reach a mail server at {$where}. Check the host and port, and that this server may connect out on that port (some hosts block 25, 465 and 587).",
             str_contains($lower, 'tls') || str_contains($lower, 'ssl') || str_contains($lower, 'certificate') => "Couldn’t start a secure connection with {$where}. Try port 587, or 465 if the server wants TLS from the start.",
             str_contains($lower, 'sender') || (str_contains($lower, 'from') && str_contains($lower, '55')) => 'The mail server won’t send from '.$settings['from_address'].'. Use an address it lets you send from.',
             default => null,
