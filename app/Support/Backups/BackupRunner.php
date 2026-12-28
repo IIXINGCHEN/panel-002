@@ -205,6 +205,20 @@ class BackupRunner
     }
 
     /**
+     * Where the machine's new backups go at the destination: a folder with
+     * its name, to find it by, and the id its daemon enrolled with, so two
+     * machines with one name never share it. Backups from before the id was
+     * in it stay in the folder with only the name; each one's `location`
+     * says where it is. The name is cut to fit a folder name (255 bytes).
+     */
+    private static function prefix(Machine $machine, BackupDestination $destination): string
+    {
+        $folder = trim(mb_strcut(MachineName::clean($machine->name), 0, 200)).'-'.$machine->uid;
+
+        return trim(($destination->settings['prefix'] ?? '').'/'.$machine->workspace->slug.'/'.$folder, '/');
+    }
+
+    /**
      * @param  string|null  $only  back up just this service
      *
      * @throws RuntimeException
@@ -217,7 +231,7 @@ class BackupRunner
 
         /** @var BackupDestination $destination */
         $destination = $machine->backupDestination;
-        $prefix = trim(($destination->settings['prefix'] ?? '').'/'.$machine->workspace->slug.'/'.MachineName::clean($machine->name), '/');
+        $prefix = self::prefix($machine, $destination);
         $started = 0;
 
         foreach ($machine->backupableServices() as $service) {

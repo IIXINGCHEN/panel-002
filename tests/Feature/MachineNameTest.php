@@ -84,6 +84,6 @@ test('a backup of a machine whose stored name has line breaks sends a one-line p
     expect($run['error'])->toBeFalse($run['text']);
 
     $prefix = DaemonJob::query()->where('kind', 'backup_to')->sole()->command['job']['prefix'];
-    expect($prefix)->toBe($workspace->slug.'/web-1 !echo marker -mkdir x')
+    expect($prefix)->toBe($workspace->slug."/web-1 !echo marker -mkdir x-{$machine->uid}")
         ->and(preg_match('/[\x00-\x1f\x7f]/', $prefix))->toBe(0);
 });

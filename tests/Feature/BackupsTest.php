@@ -302,7 +302,7 @@ test('backing up sends each managed service with the destination, and results la
     expect($sent)->toHaveCount(1)
         ->and($sent[0]['command']['job'])->toMatchArray([
             'type' => 'backup_to', 'service' => 'docker:mc', 'reason' => 'manual',
-            'prefix' => "serveros/{$workspace->slug}/game-box",
+            'prefix' => "serveros/{$workspace->slug}/game-box-{$machine->uid}",
         ])
         ->and($sent[0]['command']['job']['destination'])->toMatchArray(['type' => 's3', 'bucket' => 'worlds', 'secret_key' => 'shh-secret']);
 
@@ -535,6 +535,60 @@ test('only the backups still kept on the machine can be restored', function () {
 
     $failed = $machine->backups()->create(['service' => 'docker:mc', 'service_name' => 'serveros-mc-mc-1', 'trigger' => 'manual', 'state' => 'failed']);
     $this->actingAs($workspace->owner)->postJson($base."/backups/{$failed->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertStatus(409);
+});
+
+test('two machines with the same name send their backups to different folders', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $twin = onlineMachine($workspace, 'game-box', $machine->inventory['services']);
+    $long = onlineMachine($workspace, str_repeat('é', 255), $machine->inventory['services']);
+    $destination = s3Destination($workspace);
+
+    foreach ([$machine, $twin, $long] as $each) {
+        $each->forceFill(['backup_destination_id' => $destination->id])->save();
+        $this->actingAs($workspace->owner)->postJson($base."/machines/{$each->id}/backups/run")->assertAccepted();
+    }
+
+    $prefixes = array_map(fn (array $sent) => $sent['command']['job']['prefix'], commandsSent());
+    expect($prefixes)->toBe([
+        "serveros/{$workspace->slug}/game-box-{$machine->uid}",
+        "serveros/{$workspace->slug}/game-box-{$twin->uid}",
+        "serveros/{$workspace->slug}/".str_repeat('é', 100)."-{$long->uid}",
+    ]);
+});
+
+test('backups in the folder from before it had the machine’s id are still listed and restored, and removing the destination leaves them there', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $destination = s3Destination($workspace);
+    $machine->forceFill(['backup_destination_id' => $destination->id])->save();
+    $before = "s3://worlds/serveros/{$workspace->slug}/game-box/serveros-mc-mc-1/1760000000-manual";
+    $old = finishedBackup($machine, '1760000000-manual');
+    $old->forceFill(['backup_destination_id' => $destination->id, 'location' => $before])->save();
+
+    $this->actingAs($workspace->owner)->postJson($base."/machines/{$machine->id}/backups/run")->assertAccepted();
+    $new = Backup::query()->latest('id')->first();
+    $after = 's3://worlds/'.commandsSent()[0]['command']['job']['prefix'].'/serveros-mc-mc-1/1760000100-manual';
+    ingestJob($machine, DaemonJob::query()->findOrFail($new->daemon_job_id), ['state' => 'succeeded', 'result' => ['snapshot' => '1760000100-manual', 'bytes' => 10, 'location' => $after]]);
+
+    $this->actingAs($workspace->owner)->get($base.'/backups/history')
+        ->assertInertia(fn (Assert $page) => $page->has('history', 2)
+            ->where('history.0.location', $after)->where('history.0.cannotRestore', null)
+            ->where('history.1.location', $before)->where('history.1.cannotRestore', null)
+            ->etc());
+
+    foreach ([$old, $new] as $backup) {
+        $this->actingAs($workspace->owner)->postJson($base."/backups/{$backup->id}/restore", ['confirm' => 'serveros-mc-mc-1'])->assertAccepted();
+        $restore = DaemonJob::query()->findOrFail($backup->fresh()->restore_job_id);
+        expect($restore->command['job'])->toMatchArray(['type' => 'restore', 'snapshot' => $backup->fresh()->snapshot]);
+        ingestJob($machine, $restore, ['state' => 'succeeded', 'result' => []]);
+    }
+
+    $sent = count(commandsSent());
+    $this->actingAs($workspace->owner)->delete($base."/backup-destinations/{$destination->id}")->assertSessionHasNoErrors();
+    expect(BackupDestination::query()->count())->toBe(0)
+        ->and($old->fresh()->location)->toBe($before)
+        ->and($new->fresh()->location)->toBe($after)
+        ->and(commandsSent())->toHaveCount($sent);
+    Http::assertNotSent(fn (GatewayRequest $r) => $r->method() === 'DELETE');
 });
 
 test('while no daemon release can keep another number, the page doesn’t offer one and a request says it can’t be chosen yet', function () {

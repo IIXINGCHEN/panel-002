@@ -312,7 +312,7 @@ test('run_backup backs up the managed services like Back up now', function () {
 
     $sent = backupLogCommands();
     expect($sent)->toHaveCount(1)
-        ->and($sent[0]['command']['job'])->toMatchArray(['type' => 'backup_to', 'service' => 'docker:mc', 'reason' => 'manual', 'prefix' => "serveros/{$workspace->slug}/game-box"]);
+        ->and($sent[0]['command']['job'])->toMatchArray(['type' => 'backup_to', 'service' => 'docker:mc', 'reason' => 'manual', 'prefix' => "serveros/{$workspace->slug}/game-box-{$machine->uid}"]);
 
     $activity = Activity::query()->where('action', 'backup.run')->sole();
     expect($activity->subject)->toBe('game-box')
