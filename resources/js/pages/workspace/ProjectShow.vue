@@ -34,6 +34,7 @@ import {
     stackLabel,
     ago,
 } from '@/components/projects/format';
+import ProjectIcon from '@/components/projects/ProjectIcon.vue';
 import ProjectMap from '@/components/projects/ProjectMap.vue';
 import ProjectRail from '@/components/projects/ProjectRail.vue';
 import ProjectServices from '@/components/projects/ProjectServices.vue';
@@ -98,6 +99,7 @@ const props = defineProps<{
         id: number;
         uid: string;
         name: string;
+        icon: string | null;
         cidr: string;
         tags: Tag[];
     };
@@ -780,6 +782,7 @@ const pullRequestUrl = computed(() =>
                 label: project.name,
                 logo: mainLogo || undefined,
                 image: mainApp?.icon,
+                favicon: project.icon,
             },
         ]"
     >
@@ -881,7 +884,12 @@ const pullRequestUrl = computed(() =>
             <span
                 class="flex size-10 shrink-0 items-center justify-center rounded-[10px] border-[0.5px] border-edge-strong bg-surface-raised shadow-tile"
             >
-                <BrandLogo :name="mainLogo" :src="mainApp?.icon" :size="22" />
+                <ProjectIcon
+                    :name="mainLogo"
+                    :chosen="mainApp?.icon"
+                    :favicon="project.icon"
+                    :size="22"
+                />
             </span>
             <div class="flex min-w-0 flex-col gap-0.5">
                 <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Projects\ProjectIcons;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +33,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ProjectNode extends Model
 {
     public const array KINDS = ['app', 'database', 'cache', 'storage', 'websockets'];
+
+    protected static function booted(): void
+    {
+        static::created(fn (ProjectNode $node) => ProjectIcons::due($node->project_id));
+        static::deleted(fn (ProjectNode $node) => ProjectIcons::due($node->project_id));
+    }
 
     /** @return BelongsTo<Project, $this> */
     public function project(): BelongsTo

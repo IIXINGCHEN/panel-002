@@ -23,6 +23,7 @@ import FilledIcon from '@/components/icons/FilledIcon.vue';
 import ImportDialog from '@/components/imports/ImportDialog.vue';
 import type { ImportPlatform, ImportSetup } from '@/components/imports/types';
 import { ago, logoName, stackLabel } from '@/components/projects/format';
+import ProjectIcon from '@/components/projects/ProjectIcon.vue';
 import type { DashStatus, Summary } from '@/components/projects/types';
 import SavedViewCreate from '@/components/saved-views/SavedViewCreate.vue';
 import SavedViewTab from '@/components/saved-views/SavedViewTab.vue';
@@ -72,6 +73,7 @@ type ProjectRow = {
     id: number;
     uid: string;
     name: string;
+    icon: string | null;
     network: 'none' | 'pending' | 'up' | 'failed';
     createdAt: string | null;
     environments: EnvironmentRow[];
@@ -981,9 +983,10 @@ const countLabel = computed(() => {
                             </span>
                         </template>
                         <span class="flex min-w-0 items-center gap-2">
-                            <BrandLogo
+                            <ProjectIcon
                                 :name="projectLogo(row)"
-                                :src="row.env.icon"
+                                :chosen="row.env.icon"
+                                :favicon="row.project.icon"
                             />
                             <a
                                 :href="projectUrl(row)"

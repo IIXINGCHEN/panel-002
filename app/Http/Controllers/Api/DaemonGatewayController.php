@@ -47,6 +47,7 @@ use App\Support\Machines\Readme\MachineReadmes;
 use App\Support\Machines\SshAccess;
 use App\Support\Machines\StaleServices;
 use App\Support\Projects\ProjectData;
+use App\Support\Projects\ProjectIcons;
 use App\Support\Projects\ProjectLinks;
 use App\Support\Projects\ProjectNetwork;
 use App\Support\Serverless\ServerlessDeploys;
@@ -680,6 +681,7 @@ class DaemonGatewayController extends Controller
             }
             if (in_array($job->kind, ['deploy', 'rollback'], true) && is_string($job->service)) {
                 app(DeployOnPush::class)->release($job->machine, $job->service);
+                ProjectIcons::deployFinished($job);
             }
             // Copies on other machines move on; their trouble never stops what follows.
             if (in_array($job->kind, ['deploy', 'rollback', 'scale', 'upstreams', 'retire'], true)) {

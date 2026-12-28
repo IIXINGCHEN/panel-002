@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import separator from '@/components/dash/assets/crumb-separator.svg?raw';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
+import ProjectIcon from '@/components/projects/ProjectIcon.vue';
 import type { DashCrumb } from '@/composables/useDashShell';
 
 const { crumbs, leading = true } = defineProps<{
@@ -53,6 +54,12 @@ const { crumbs, leading = true } = defineProps<{
                     :src="crumb.image"
                     alt=""
                     class="size-4 shrink-0 rounded-[4px] object-cover"
+                />
+                <ProjectIcon
+                    v-else-if="crumb.favicon"
+                    :favicon="crumb.favicon"
+                    :name="crumb.logo"
+                    :fallback="false"
                 />
                 <BrandLogo
                     v-else-if="crumb.logo"

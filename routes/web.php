@@ -336,6 +336,7 @@ Route::domain(Dashboard::host())
         Route::post('imports/{import}/read', [ImportController::class, 'read'])->withoutScopedBindings()->middleware('throttle:10,1')->name('workspace.imports.read');
         Route::delete('imports/{import}', [ImportController::class, 'destroy'])->withoutScopedBindings()->name('workspace.imports.destroy');
         Route::get('projects/{project}', [ProjectController::class, 'show'])->withoutScopedBindings()->name('workspace.projects.show');
+        Route::get('projects/{project}/icon', [ProjectController::class, 'icon'])->withoutScopedBindings()->name('workspace.projects.icon');
         Route::patch('projects/{project}', [ProjectController::class, 'update'])->withoutScopedBindings()->name('workspace.projects.update');
         Route::delete('projects/{project}', [ProjectController::class, 'destroy'])->withoutScopedBindings()->name('workspace.projects.destroy');
         Route::post('projects/{project}/nodes', [ProjectController::class, 'addNode'])->withoutScopedBindings()->name('workspace.projects.nodes.store');

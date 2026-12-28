@@ -435,6 +435,12 @@ The app needs Contents and Pull requests set to Read and write, Metadata read-on
 
 To manage the app in `.env` instead, set `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` (the .pem file's contents, base64 encoded) and `GITHUB_APP_WEBHOOK_SECRET`. Those win over the one saved in Settings.
 
+## Project icons
+
+A project shows the favicon of its site. The panel asks the site itself, at the project's main domain, after a deploy or a rollback and once a week. No favicon service is used. It needs `https://` with a certificate the panel trusts.
+
+If the site is on a private network, the panel doesn't ask it and the project keeps its usual icon. To allow it, set `MONITORS_ALLOW_PRIVATE=true` in `/opt/serveros/.env`, which also lets monitors and integrations use private addresses.
+
 ## What your install sends
 
 Once a day, at a minute picked from its install id, your install sends serveros.com an anonymous ping, so we know how many installs there are, which versions they run and which one-click apps get used. It's a small JSON POST to `https://serveros.com/api/installs/ping`, and this is all of it:

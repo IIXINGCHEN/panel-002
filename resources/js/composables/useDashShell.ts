@@ -8,6 +8,7 @@ export type DashCrumb = {
     icon?: FilledIconName;
     logo?: string;
     image?: string | null;
+    favicon?: string | null;
 };
 
 export type DashSidebarMode = 'app' | 'none' | 'custom';

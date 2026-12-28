@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasTags;
+use App\Support\Projects\ProjectIcons;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -17,6 +18,10 @@ use Illuminate\Support\Str;
  * @property string $uid
  * @property string $name
  * @property array{enabled?: bool, repo?: string, machine_id?: int, copy_data?: bool, domain?: string|null, limit?: int, user_id?: int}|null $previews
+ * @property string|null $icon_path
+ * @property string|null $icon_host
+ * @property int $icon_misses
+ * @property CarbonImmutable|null $icon_due_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Workspace $workspace
@@ -31,13 +36,18 @@ class Project extends Model
 
     protected function casts(): array
     {
-        return ['previews' => 'array'];
+        return ['previews' => 'array', 'icon_misses' => 'integer', 'icon_due_at' => 'immutable_datetime'];
     }
 
     protected static function booted(): void
     {
         static::creating(function (Project $project) {
             $project->uid ??= strtolower(Str::random(10));
+        });
+        static::deleted(function (Project $project) {
+            if ($project->icon_path !== null) {
+                ProjectIcons::disk()->delete($project->icon_path);
+            }
         });
     }
 

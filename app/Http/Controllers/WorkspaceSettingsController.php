@@ -24,6 +24,7 @@ use App\Support\Mail\MailHealth;
 use App\Support\Mail\MarketingEmails;
 use App\Support\Mobile\MobileLayout;
 use App\Support\Monitors\AlertKinds;
+use App\Support\Projects\ProjectIcons;
 use App\Support\Push\TestPushes;
 use App\Support\Updates\PanelBackups;
 use App\Support\Updates\PanelUpdates;
@@ -91,6 +92,7 @@ class WorkspaceSettingsController extends Controller
             Storage::disk('public')->delete($logo);
         }
         Storage::disk('public')->deleteDirectory('workspace-themes/'.$workspace->id);
+        ProjectIcons::disk()->deleteDirectory(ProjectIcons::folder($workspace->id));
         foreach ($shares as $token) {
             Storage::disk('public')->deleteDirectory('theme-shares/'.$token);
         }

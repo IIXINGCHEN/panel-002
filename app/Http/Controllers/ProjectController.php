@@ -29,6 +29,7 @@ use App\Support\Projects\Previews;
 use App\Support\Projects\ProjectActions;
 use App\Support\Projects\ProjectData;
 use App\Support\Projects\ProjectFacts;
+use App\Support\Projects\ProjectIcons;
 use App\Support\Projects\ProjectLinks;
 use App\Support\Projects\ProjectNetwork;
 use App\Support\SavedViews\SavedViews;
@@ -36,11 +37,13 @@ use App\Support\Tags\Tags;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProjectController extends Controller
 {
@@ -60,7 +63,7 @@ class ProjectController extends Controller
 
         return Inertia::render('workspace/Projects', [
             'workspace' => $workspace->toPageProps(),
-            'projects' => $projects->map(function (Project $project) use ($facts, $known) {
+            'projects' => $projects->map(function (Project $project) use ($workspace, $facts, $known) {
                 $first = $project->environments->first();
                 $environments = $project->environments->isEmpty()
                     ? [['id' => null, 'name' => 'Production', 'preview' => false, ...$facts->summary($project->nodes, $known)]]
@@ -75,6 +78,7 @@ class ProjectController extends Controller
                     'id' => $project->id,
                     'uid' => $project->uid,
                     'name' => $project->name,
+                    'icon' => ProjectIcons::url($project->setRelation('workspace', $workspace)),
                     'network' => self::networkState($project->members->map(fn (ProjectMachine $member) => $member->state)->values()->all()),
                     'createdAt' => $project->created_at?->toIso8601String(),
                     'environments' => $environments,
@@ -115,6 +119,7 @@ class ProjectController extends Controller
                 'id' => $project->id,
                 'uid' => $project->uid,
                 'name' => $project->name,
+                'icon' => ProjectIcons::url($project),
                 'cidr' => $project->cidr(),
                 'tags' => Tags::of($project),
             ],
@@ -211,6 +216,19 @@ class ProjectController extends Controller
 
                 return $node?->isApp() ? $settings->read($node) : null;
             }),
+        ]);
+    }
+
+    public function icon(Workspace $workspace, Project $project): StreamedResponse
+    {
+        $this->owned($workspace, $project);
+        abort_if($project->icon_path === null || ! ProjectIcons::disk()->exists($project->icon_path), 404);
+
+        return Storage::disk('local')->response($project->icon_path, headers: [
+            'Content-Type' => ProjectIcons::TYPES[pathinfo($project->icon_path, PATHINFO_EXTENSION)],
+            'Cache-Control' => 'private, max-age=31536000, immutable',
+            // The file came from someone's site: opened on its own, an SVG can't run or load anything.
+            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox; frame-ancestors 'none'",
         ]);
     }
 
