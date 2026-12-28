@@ -9,6 +9,7 @@ use App\Models\Backup;
 use App\Models\MachineSshAccess;
 use App\Models\MachineVulnerability;
 use App\Models\McpToken;
+use App\Models\PastBackup;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Sso\Models\SsoIdentity;
@@ -31,18 +32,29 @@ final class EvidencePack
 {
     public const array FRAMEWORKS = ['soc2' => 'SOC 2', 'iso27001' => 'ISO 27001'];
 
-    /** How many days a fix may take, by severity: the targets the pack measures against. */
+    /** How many days a fix may take, by severity, until the workspace sets its own. */
     public const array TARGET_DAYS = ['critical' => 14, 'high' => 30, 'medium' => 90, 'low' => 180];
 
     private const array SEVERITIES = ['critical', 'high', 'medium', 'low', 'unknown'];
 
     private const array DEPLOYS = ['service.deploy', 'service.deploy_done', 'service.deploy_failed', 'service.rollback'];
 
+    /** @var array<string, int> the targets this pack measures against, by severity */
+    public readonly array $targets;
+
     public function __construct(
         public readonly Workspace $workspace,
         public readonly CarbonImmutable $from,
         public readonly CarbonImmutable $to,
-    ) {}
+    ) {
+        $this->targets = self::targetsFor($workspace);
+    }
+
+    /** @return array<string, int> */
+    public static function targetsFor(Workspace $workspace): array
+    {
+        return array_map(intval(...), array_replace(self::TARGET_DAYS, array_intersect_key($workspace->fix_targets ?? [], self::TARGET_DAYS)));
+    }
 
     /** The last :days days, ending now. */
     public static function lastDays(Workspace $workspace, int $days): self
@@ -50,6 +62,26 @@ final class EvidencePack
         $to = CarbonImmutable::now();
 
         return new self($workspace, $to->subDays($days)->startOfDay(), $to);
+    }
+
+    /** The first day a pack can cover: the record is kept for a year. */
+    public static function earliest(): CarbonImmutable
+    {
+        return CarbonImmutable::now('UTC')->subDays(Activity::KEEP_DAYS)->startOfDay();
+    }
+
+    /**
+     * From the start of one day to the end of another, in UTC like the times in the pack. Days before
+     * the record starts or after today come back to the nearest one that has something in it.
+     */
+    public static function between(Workspace $workspace, string $from, string $to): self
+    {
+        $now = CarbonImmutable::now('UTC');
+        $days = [CarbonImmutable::parse($from, 'UTC')->startOfDay(), CarbonImmutable::parse($to, 'UTC')->startOfDay()];
+        sort($days);
+        $clamp = fn (CarbonImmutable $day) => $day->max(self::earliest())->min($now->startOfDay());
+
+        return new self($workspace, $clamp($days[0]), $clamp($days[1])->endOfDay()->min($now));
     }
 
     /**
@@ -68,7 +100,7 @@ final class EvidencePack
             if ($done->isEmpty() && $waiting->isEmpty()) {
                 continue;
             }
-            $target = self::TARGET_DAYS[$severity] ?? null;
+            $target = $this->targets[$severity] ?? null;
             $severities[] = [
                 'severity' => $severity,
                 'target' => $target,
@@ -115,8 +147,8 @@ final class EvidencePack
                 'deploysFailed' => $this->activity()->where('action', 'service.deploy_failed')->count(),
             ],
             'backups' => [
-                'runs' => $this->backups()->where('state', 'succeeded')->count(),
-                'failed' => $this->backups()->where('state', 'failed')->count(),
+                'runs' => $this->backups()->where('state', 'succeeded')->count() + $this->pastBackups()->where('state', 'succeeded')->count(),
+                'failed' => $this->backups()->where('state', 'failed')->count() + $this->pastBackups()->where('state', 'failed')->count(),
                 'restores' => $this->activity()->where('action', 'backup.restore_done')->count(),
                 'restoresFailed' => $this->activity()->where('action', 'backup.restore_failed')->count(),
                 'covered' => $this->backups()->where('state', 'succeeded')->distinct()->count('machine_id'),
@@ -278,6 +310,7 @@ final class EvidencePack
             'to' => $this->to->utc()->toIso8601String(),
             'generated_at' => now()->utc()->toIso8601String(),
             'generated_by' => $by?->name,
+            'fix_targets_days' => $this->targets,
             'files' => $manifest,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         $zip->close();
@@ -296,6 +329,18 @@ final class EvidencePack
     private function backups(): Builder
     {
         return Backup::query()->whereIn('machine_id', $this->workspace->machines()->select('id'))
+            ->whereBetween('created_at', [$this->from, $this->to]);
+    }
+
+    /**
+     * Backups of machines that were in the workspace then and aren't now.
+     *
+     * @return Builder<PastBackup>
+     */
+    private function pastBackups(): Builder
+    {
+        return PastBackup::query()->where('workspace_id', $this->workspace->id)
+            ->whereNotIn('machine_id', $this->workspace->machines()->select('id'))
             ->whereBetween('created_at', [$this->from, $this->to]);
     }
 
@@ -320,7 +365,7 @@ final class EvidencePack
                     'found' => is_string($cve['found'] ?? null) ? CarbonImmutable::parse($cve['found'])->utc()->format('Y-m-d H:i') : '',
                     'fixed' => $entry->created_at->utc()->format('Y-m-d H:i'),
                     'days' => (float) ($cve['days'] ?? 0),
-                    'target' => self::TARGET_DAYS[$severity] ?? null,
+                    'target' => $this->targets[$severity] ?? null,
                     'exploited' => (bool) ($cve['exploited'] ?? false),
                 ];
             }
@@ -330,20 +375,22 @@ final class EvidencePack
     }
 
     /**
-     * What's still waiting on a fix today, and whether it's past its target.
+     * What was still waiting on a fix when the period ended, and whether it was past its target by then.
      *
      * @return list<array{machine: string, cve: string, severity: string, found: string, days: float, target: int|null, overdue: bool}>
      */
     private function openRows(): array
     {
-        return array_values(MachineVulnerability::query()->open()
+        return array_values(MachineVulnerability::query()
+            ->where('detected_at', '<=', $this->to)
+            ->where(fn (Builder $q) => $q->whereNull('resolved_at')->orWhere('resolved_at', '>', $this->to))
             ->whereIn('machine_id', $this->workspace->machines()->select('id'))
             ->with(['vulnerability:id,cve,severity', 'machine:id,name'])
             ->orderBy('detected_at')->get()
             ->map(function (MachineVulnerability $f) {
                 $severity = in_array($f->vulnerability->severity, self::SEVERITIES, true) ? $f->vulnerability->severity : 'unknown';
-                $days = round($f->detected_at->diffInHours(now()) / 24, 1);
-                $target = self::TARGET_DAYS[$severity] ?? null;
+                $days = round($f->detected_at->diffInHours($this->to) / 24, 1);
+                $target = $this->targets[$severity] ?? null;
 
                 return [
                     'machine' => $f->machine->name,
@@ -360,8 +407,10 @@ final class EvidencePack
     /** @return list<list<string|int|float|null>> */
     private function backupRows(): array
     {
-        $rows = $this->backups()->with('machine:id,name')->orderBy('id')->get()->map(fn (Backup $b) => [
-            $b->created_at?->utc()->format('Y-m-d H:i:s'), $b->machine->name, $b->service_name, 'Backup',
+        $backups = $this->backups()->with('machine:id,name')->orderBy('id')->get()->toBase()
+            ->concat($this->pastBackups()->orderBy('id')->get());
+        $rows = $backups->map(fn (Backup|PastBackup $b) => [
+            $b->created_at?->utc()->format('Y-m-d H:i:s'), $b instanceof PastBackup ? $b->machine_name : $b->machine->name, $b->service_name, 'Backup',
             match ($b->trigger) {
                 'schedule' => 'Schedule', 'pre-deploy' => 'Before a deploy', 'pre-restore' => 'Before a restore', default => 'A person'
             },
@@ -445,7 +494,7 @@ final class EvidencePack
             'to' => $this->to,
             'by' => $by,
             'summary' => $this->summary(),
-            'targets' => self::TARGET_DAYS,
+            'targets' => $this->targets,
         ])->render();
     }
 

@@ -121,6 +121,7 @@ class Machine extends Model
         });
         // App copies on it, or of its apps on other machines, go with it — along with its load balancers and elastic workers.
         static::deleting(function (Machine $machine): void {
+            PastBackup::keep($machine);
             app(AppLoadBalancing::class)->machineDeleting($machine);
             app(ElasticNodes::class)->machineDeleting($machine);
             app(AppNodes::class)->machineLeaving($machine, null, deleting: true);

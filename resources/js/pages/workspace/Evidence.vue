@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, reactive, ref } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
+import DashUnitField from '@/components/dash/DashUnitField.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
 import type { FilterPill } from '@/components/dash/FilterPills.vue';
 import {
@@ -21,9 +22,10 @@ import { onWorkspace } from '@/lib/workspaceRoute';
 import activityRoutes from '@/routes/workspace/activity';
 import evidenceRoutes from '@/routes/workspace/evidence';
 import reviewRoutes from '@/routes/workspace/evidence/reviews';
+import targetRoutes from '@/routes/workspace/evidence/targets';
 import type { Workspace } from '@/types';
 
-type Period = 'quarter' | 'half' | 'year';
+type Period = 'quarter' | 'half' | 'year' | 'custom';
 type Severity = {
     severity: string;
     target: number | null;
@@ -99,6 +101,9 @@ const props = defineProps<{
     frameworks: { value: string; label: string }[];
     from: string;
     to: string;
+    /** The first and last days a pack can cover, as 2026-12-28. */
+    earliest: string;
+    today: string;
     targets: Record<string, number>;
     controls: Control[];
     summary: Summary | null;
@@ -116,20 +121,48 @@ const periods = computed<FilterPill<Period>[]>(() => [
     { value: 'quarter', label: trans('Last 3 months') },
     { value: 'half', label: trans('Last 6 months') },
     { value: 'year', label: trans('Last 12 months') },
+    { value: 'custom', label: trans('Custom dates') },
 ]);
 const frameworkPills = computed<FilterPill<string>[]>(() =>
     props.frameworks.map((f) => ({ value: f.value, label: f.label })),
 );
 
+// Custom dates start as the days on screen. They're UTC days, like the times in the pack.
+const dates = reactive({
+    from: props.from.slice(0, 10),
+    to: props.to.slice(0, 10),
+});
+const query = computed(() => ({
+    period: props.period,
+    framework: props.framework,
+    ...(props.period === 'custom'
+        ? { from: props.from.slice(0, 10), to: props.to.slice(0, 10) }
+        : {}),
+}));
+
 function choose(): void {
+    if (period.value === 'custom' && (!dates.from || !dates.to)) return;
     router.get(
         onWorkspace(
             evidenceRoutes.index(props.workspace.slug, {
-                query: { period: period.value, framework: framework.value },
+                query: {
+                    period: period.value,
+                    framework: framework.value,
+                    ...(period.value === 'custom' ? dates : {}),
+                },
             }),
         ).url,
         {},
-        { preserveScroll: true, preserveState: true, replace: true },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            replace: true,
+            // The server keeps the dates inside the record, so show what it used.
+            onSuccess: () => {
+                dates.from = props.from.slice(0, 10);
+                dates.to = props.to.slice(0, 10);
+            },
+        },
     );
 }
 
@@ -137,7 +170,7 @@ const downloadUrl = computed(
     () =>
         onWorkspace(
             evidenceRoutes.download(props.workspace.slug, {
-                query: { period: period.value, framework: framework.value },
+                query: query.value,
             }),
         ).url,
 );
@@ -153,9 +186,45 @@ function day(at: string): string {
     });
 }
 
+function utcDay(at: string): string {
+    return new Date(at).toLocaleDateString(undefined, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+    });
+}
+
 const range = computed(() =>
-    trans(':from to :to', { from: day(props.from), to: day(props.to) }),
+    trans(':from to :to', { from: utcDay(props.from), to: utcDay(props.to) }),
 );
+
+const dateField =
+    'h-[31px] cursor-text rounded-[8px] border-[0.5px] border-edge-control bg-surface-control px-2 font-ui text-[12.5px]/4 text-fg-secondary outline-none focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:[color-scheme:dark]';
+
+const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
+const settingTargets = ref(false);
+const targetForm = useForm<Record<(typeof SEVERITIES)[number], number>>({
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+});
+
+function editTargets(): void {
+    for (const severity of SEVERITIES) {
+        targetForm[severity] = props.targets[severity];
+    }
+    targetForm.clearErrors();
+    settingTargets.value = true;
+}
+
+function saveTargets(): void {
+    targetForm.put(onWorkspace(targetRoutes.update(props.workspace.slug)).url, {
+        preserveScroll: true,
+        onSuccess: () => (settingTargets.value = false),
+    });
+}
 
 const FILES: Record<string, string> = {
     'summary.html':
@@ -163,7 +232,7 @@ const FILES: Record<string, string> = {
     'patches.csv':
         'Every vulnerability fixed: when it was found, when it was fixed, and how many days that took',
     'open-vulnerabilities.csv':
-        'What’s still open today, and what’s past its target',
+        'What was still open at the end of the period, and what was past its target',
     'access.csv':
         'Members, roles, two-factor and single sign-on, keys and SSH access',
     'access-reviews.csv':
@@ -326,21 +395,59 @@ function since(item: AccessItem): string {
 
         <template v-else-if="summary">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-                <FilterPills
-                    v-model="period"
-                    :options="periods"
-                    :label="$t('Period')"
-                    @update:model-value="choose"
-                />
+                <div class="max-w-full [scrollbar-width:none] overflow-x-auto">
+                    <FilterPills
+                        v-model="period"
+                        :options="periods"
+                        :label="$t('Period')"
+                        @update:model-value="choose"
+                    />
+                </div>
                 <FilterPills
                     v-model="framework"
                     :options="frameworkPills"
                     :label="$t('Framework')"
                     @update:model-value="choose"
                 />
+                <div
+                    v-if="period === 'custom'"
+                    class="flex items-center gap-1.5"
+                >
+                    <label class="sr-only" for="evidence-from">{{
+                        $t('From')
+                    }}</label>
+                    <input
+                        id="evidence-from"
+                        v-model="dates.from"
+                        type="date"
+                        :class="dateField"
+                        :min="earliest"
+                        :max="dates.to || today"
+                        @change="choose"
+                    />
+                    <span class="text-[12.5px]/4 text-fg-muted">{{
+                        $t('to')
+                    }}</span>
+                    <label class="sr-only" for="evidence-to">{{
+                        $t('To')
+                    }}</label>
+                    <input
+                        id="evidence-to"
+                        v-model="dates.to"
+                        type="date"
+                        :class="dateField"
+                        :min="dates.from || earliest"
+                        :max="today"
+                        @change="choose"
+                    />
+                </div>
                 <span class="grow" />
                 <span class="text-[12.5px]/4 text-fg-muted tabular-nums">{{
-                    range
+                    period === 'custom'
+                        ? $t('The record is kept for a year, back to :date', {
+                              date: utcDay(earliest),
+                          })
+                        : range
                 }}</span>
             </div>
 
@@ -420,19 +527,23 @@ function since(item: AccessItem): string {
             </div>
 
             <section class="flex flex-col gap-3">
-                <div
-                    class="flex flex-wrap items-baseline justify-between gap-2"
-                >
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2
                         class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
                     >
                         {{ $t('How fast security fixes went on') }}
                     </h2>
-                    <span class="text-[12.5px]/4 text-fg-muted">{{
-                        $t(':count update runs finished', {
-                            count: summary.patches.updates.toLocaleString(),
-                        })
-                    }}</span>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[12.5px]/4 text-fg-muted">{{
+                            $t(':count update runs finished', {
+                                count: summary.patches.updates.toLocaleString(),
+                            })
+                        }}</span>
+                        <DashButton
+                            :label="$t('Change targets')"
+                            @click="editTargets"
+                        />
+                    </div>
                 </div>
                 <div
                     v-if="summary.patches.severities.length === 0"
@@ -460,7 +571,7 @@ function since(item: AccessItem): string {
                                         $t('Fixed'),
                                         $t('Median days'),
                                         $t('On target'),
-                                        $t('Open now'),
+                                        $t('Still open'),
                                         $t('Past target'),
                                     ]"
                                     :key="head"
@@ -828,6 +939,74 @@ function since(item: AccessItem): string {
                     />
                 </div>
             </div>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="settingTargets">
+        <DialogContent
+            class="workspace-panel ds-modal gap-0 p-0 font-ui text-foreground sm:max-w-[440px]"
+        >
+            <form novalidate @submit.prevent="saveTargets">
+                <div class="flex flex-col gap-1.5 px-6 pt-6 pb-5">
+                    <DialogTitle
+                        class="text-[16px]/6 font-medium tracking-[-0.01em]"
+                    >
+                        {{ $t('Fix targets') }}
+                    </DialogTitle>
+                    <DialogDescription class="text-[13px]/5 text-fg-tertiary">
+                        {{
+                            $t(
+                                'How long your own policy gives a security fix. Fixes you’ve already made are measured against these too.',
+                            )
+                        }}
+                    </DialogDescription>
+                </div>
+                <div class="flex flex-col gap-3 px-6 pb-6">
+                    <div v-for="severity in SEVERITIES" :key="severity">
+                        <div class="flex items-center justify-between gap-4">
+                            <label
+                                :for="`target-${severity}`"
+                                class="text-[13px]/5 text-fg-secondary capitalize"
+                                >{{ $t(severity) }}</label
+                            >
+                            <DashUnitField
+                                :id="`target-${severity}`"
+                                v-model.number="targetForm[severity]"
+                                type="number"
+                                min="1"
+                                max="365"
+                                inputmode="numeric"
+                                :unit="$t('days')"
+                                :aria-invalid="!!targetForm.errors[severity]"
+                            />
+                        </div>
+                        <p
+                            v-if="targetForm.errors[severity]"
+                            role="alert"
+                            class="mt-1 text-right text-[12px]/4 text-status-down"
+                        >
+                            {{ $t('Choose between 1 and 365 days.') }}
+                        </p>
+                    </div>
+                </div>
+                <div
+                    class="flex justify-end gap-2 border-t-[0.5px] border-edge-row px-6 py-4"
+                >
+                    <DashButton
+                        type="button"
+                        :label="$t('Cancel')"
+                        :disabled="targetForm.processing"
+                        @click="settingTargets = false"
+                    />
+                    <DashButton
+                        type="submit"
+                        variant="primary"
+                        :label="$t('Save targets')"
+                        :loading="targetForm.processing"
+                        :disabled="targetForm.processing"
+                    />
+                </div>
+            </form>
         </DialogContent>
     </Dialog>
 </template>

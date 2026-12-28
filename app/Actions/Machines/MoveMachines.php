@@ -11,6 +11,7 @@ use App\Models\Machine;
 use App\Models\MaintenanceWindow;
 use App\Models\Monitor;
 use App\Models\PackageRolloutMachine;
+use App\Models\PastBackup;
 use App\Models\Project;
 use App\Models\ProjectLink;
 use App\Models\ProjectMachine;
@@ -90,6 +91,7 @@ class MoveMachines
                 }
                 $this->settleWork($machine);
 
+                PastBackup::keep($machine);
                 $machine->forceFill(['workspace_id' => $to->id, 'machine_policy_id' => null])->save();
                 // Tags belong to the workspace it leaves.
                 $machine->tags()->detach();

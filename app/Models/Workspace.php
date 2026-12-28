@@ -71,6 +71,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $alert_telegram_chat
  * @property string|null $alert_telegram_token
  * @property list<string>|null $alert_muted
+ * @property array<string, int>|null $fix_targets
  * @property string|null $company_legal_name
  * @property string|null $company_number
  * @property string|null $company_tax_id
@@ -121,6 +122,7 @@ class Workspace extends Model
             'alert_webhook_url' => 'encrypted',
             'alert_telegram_token' => 'encrypted',
             'alert_muted' => 'array',
+            'fix_targets' => 'array',
             'dismissed_issues' => 'array',
             'code_repository' => 'array',
             'welcome' => 'array',

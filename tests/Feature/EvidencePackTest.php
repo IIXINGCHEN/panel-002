@@ -5,13 +5,17 @@ use App\Enums\Limit;
 use App\Enums\Plan;
 use App\Models\AccessReview;
 use App\Models\Activity;
+use App\Models\Backup;
 use App\Models\Machine;
 use App\Models\MachineVulnerability;
+use App\Models\PastBackup;
 use App\Models\User;
 use App\Models\Vulnerability;
 use App\Models\Workspace;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\SelfHostedEntitlements;
+use App\Support\Evidence\EvidencePack;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('evidence packs come with every plan, and not with self-hosted unless licensed', function () {
@@ -140,4 +144,123 @@ test('an access review takes the list from the workspace, and keeps each decisio
         ->and($review->note)->toBe('Q4 review')
         ->and(collect($review->items)->firstWhere('key', "member:{$sam->id}"))->toMatchArray(['decision' => 'remove', 'note' => 'Left the team']);
     expect(Activity::query()->where('action', 'access_review.done')->sole()->meta)->toMatchArray(['kept' => 1, 'removed' => 1]);
+});
+
+/** One file out of a downloaded pack. */
+function packFile(TestResponse $response, string $file): string
+{
+    $zip = new ZipArchive;
+    expect($zip->open($response->getFile()->getPathname()))->toBeTrue();
+    $content = (string) $zip->getFromName($file);
+    $zip->close();
+
+    return $content;
+}
+
+test('a pack can cover the dates of an audit', function () {
+    $this->withoutVite();
+    $this->travelTo('2026-12-28 12:00:00');
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create(['name' => 'Acme']);
+    $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
+    foreach (['2026-06-30 23:59:59' => 'Before', '2026-07-01 00:00:00' => 'First', '2026-09-30 23:59:59' => 'Last', '2026-10-01 00:00:00' => 'After'] as $at => $app) {
+        $this->travelTo($at);
+        Activity::system($workspace->id, 'service.deploy_done', $app, $machine);
+    }
+    // Open when the period ended and fixed after, then one found after it.
+    foreach (['CVE-2026-1' => ['2026-09-10', '2026-10-05'], 'CVE-2026-2' => ['2026-10-02', null], 'CVE-2026-3' => ['2026-07-02', '2026-07-05']] as $cve => [$found, $fixed]) {
+        MachineVulnerability::query()->create(['machine_id' => $machine->id, 'vulnerability_id' => Vulnerability::query()->create(['cve' => $cve, 'severity' => 'critical'])->id, 'source' => $cve, 'packages' => ['curl'], 'detected_at' => $found, 'resolved_at' => $fixed]);
+    }
+    $this->travelTo('2026-12-28 12:00:00');
+
+    $dates = '?period=custom&from=2026-07-01&to=2026-09-30';
+    $this->actingAs($workspace->owner)->get($workspace->url('/evidence'.$dates))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('period', 'custom')
+            ->where('from', '2026-07-01T00:00:00+00:00')
+            ->where('to', '2026-09-30T23:59:59+00:00')
+            ->where('earliest', '2025-12-28')
+            ->where('today', '2026-12-28')
+            ->where('summary.changes.deploys', 2)
+            ->where('summary.patches.open', 1)
+            ->where('summary.patches.overdue', 1));
+
+    $response = $this->get($workspace->url('/evidence/download'.$dates))->assertOk()->assertDownload('evidence-acme-soc2-2026-07-01-to-2026-09-30.zip');
+    expect(packFile($response, 'deploys.csv'))->toContain('First')->toContain('Last')->not->toContain('Before')->not->toContain('After')
+        ->and(packFile($response, 'open-vulnerabilities.csv'))->toContain('CVE-2026-1')->not->toContain('CVE-2026-2')->not->toContain('CVE-2026-3');
+});
+
+test('dates outside the record come back to it, and a custom period needs both', function () {
+    $this->withoutVite();
+    $this->travelTo('2026-12-28 12:00:00');
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+
+    $this->actingAs($workspace->owner)->get($workspace->url('/evidence?period=custom&from=2030-01-01&to=2020-01-01'))
+        ->assertInertia(fn (Assert $page) => $page->where('from', '2025-12-28T00:00:00+00:00')->where('to', '2026-12-28T12:00:00+00:00'));
+    $this->get($workspace->url('/evidence?period=custom&from=2026-07-01'))->assertSessionHasErrors('to');
+    $this->get($workspace->url('/evidence?period=custom&from=2026-07-01&to=soon'))->assertSessionHasErrors('to');
+});
+
+test('a workspace can set its own fix targets, and packs measure against them', function () {
+    $this->withoutVite();
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1']);
+    Activity::system($workspace->id, 'machine.cves_fixed', null, $machine, ['count' => 1, 'cves' => [
+        ['cve' => 'CVE-2026-9', 'severity' => 'critical', 'found' => now()->subDays(10)->toIso8601String(), 'days' => 10.0],
+    ]]);
+    $url = $workspace->url('/evidence/targets');
+
+    $this->actingAs($workspace->owner)->put($url, ['critical' => 7, 'high' => 30, 'medium' => 90, 'low' => 180])->assertSessionHasNoErrors()->assertRedirect();
+    expect(Activity::query()->where('action', 'evidence.targets')->sole()->meta)->toEqual(['from' => ['critical' => 14], 'to' => ['critical' => 7]]);
+
+    $this->get($workspace->url('/evidence'))->assertInertia(fn (Assert $page) => $page
+        ->where('targets', ['critical' => 7, 'high' => 30, 'medium' => 90, 'low' => 180])
+        ->where('summary.patches.severities.0.onTarget', 0));
+    $response = $this->get($workspace->url('/evidence/download'));
+    expect(packFile($response, 'patches.csv'))->toContain(',10,7,no,')
+        ->and(packFile($response, 'summary.html'))->toContain('Critical: 7 days')
+        ->and(json_decode(packFile($response, 'manifest.json'), true)['fix_targets_days']['critical'])->toBe(7);
+
+    $this->put($url, ['critical' => 0, 'high' => 400, 'medium' => 'x'])->assertSessionHasErrors(['critical', 'high', 'medium', 'low']);
+    $this->put($url, EvidencePack::TARGET_DAYS)->assertSessionHasNoErrors();
+    expect($workspace->refresh()->fix_targets)->toBeNull();
+
+    $member = User::factory()->create();
+    $workspace->members()->attach($member, ['role' => 'member']);
+    $this->actingAs($member)->put($url, EvidencePack::TARGET_DAYS)->assertForbidden();
+});
+
+test('backups stay in the pack after their machine is removed, for a year', function () {
+    $this->travelTo('2026-12-28 12:00:00');
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    $machine = Machine::factory()->for($workspace)->create(['name' => 'old-db']);
+    foreach (['2026-12-01' => 'succeeded', '2026-12-02' => 'failed', '2025-06-01' => 'succeeded'] as $at => $state) {
+        $backup = new Backup(['service' => 'docker:db', 'service_name' => 'postgres', 'trigger' => 'schedule', 'state' => $state]);
+        $backup->forceFill(['machine_id' => $machine->id, 'created_at' => $at, 'finished_at' => $at, 'bytes' => 1234])->save();
+    }
+    $before = EvidencePack::lastDays($workspace, 90)->summary()['backups'];
+    $machine->delete();
+
+    expect(Backup::query()->count())->toBe(0)
+        ->and(PastBackup::query()->count())->toBe(2)
+        ->and(EvidencePack::lastDays($workspace, 90)->summary()['backups'])->toMatchArray(['runs' => $before['runs'], 'failed' => $before['failed'], 'covered' => 0, 'machines' => 0]);
+    $response = $this->actingAs($workspace->owner)->get($workspace->url('/evidence/download'));
+    expect(packFile($response, 'backups.csv'))->toContain('"2026-12-01 00:00:00",old-db,postgres,Backup,Schedule,succeeded')->toContain('failed');
+
+    $this->travelTo('2027-12-15 12:00:00');
+    $this->artisan('model:prune', ['--model' => [PastBackup::class]]);
+    expect(PastBackup::query()->count())->toBe(0);
+});
+
+test('a machine that moves away leaves its backups in the pack, without counting them twice if it comes back', function () {
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    $other = Workspace::factory()->onPlan(Plan::Pro)->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    (new Backup(['service' => 'docker:db', 'service_name' => 'postgres', 'trigger' => 'manual', 'state' => 'succeeded']))->forceFill(['machine_id' => $machine->id])->save();
+    $runs = fn () => EvidencePack::lastDays($workspace, 90)->summary()['backups']['runs'];
+
+    PastBackup::keep($machine);
+    expect($runs())->toBe(1);
+    $machine->forceFill(['workspace_id' => $other->id])->save();
+    expect($runs())->toBe(1);
 });

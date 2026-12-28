@@ -31,9 +31,8 @@ class EvidenceController extends Controller
     public function index(Request $request, Workspace $workspace): Response
     {
         Gate::authorize('manageSettings', $workspace);
-        [$period, $framework] = $this->choices($request);
+        [$period, $framework, $pack] = $this->choices($request, $workspace);
         $available = $workspace->hasFeature(Feature::EvidencePacks);
-        $pack = EvidencePack::lastDays($workspace, self::PERIODS[$period]);
 
         return Inertia::render('workspace/Evidence', [
             'workspace' => $workspace->toPageProps(),
@@ -43,7 +42,9 @@ class EvidenceController extends Controller
             'frameworks' => collect(EvidencePack::FRAMEWORKS)->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values(),
             'from' => $pack->from->toIso8601String(),
             'to' => $pack->to->toIso8601String(),
-            'targets' => EvidencePack::TARGET_DAYS,
+            'earliest' => EvidencePack::earliest()->toDateString(),
+            'today' => now()->utc()->toDateString(),
+            'targets' => $pack->targets,
             'controls' => EvidenceControls::for($framework),
             'summary' => $available ? $pack->summary() : null,
             'access' => $available ? $pack->accessItems() : [],
@@ -62,9 +63,8 @@ class EvidenceController extends Controller
     {
         Gate::authorize('manageSettings', $workspace);
         abort_unless($workspace->hasFeature(Feature::EvidencePacks), 403, 'Evidence packs aren’t part of this workspace.');
-        [$period, $framework] = $this->choices($request);
+        [$period, $framework, $pack] = $this->choices($request, $workspace);
         $user = $request->user();
-        $pack = EvidencePack::lastDays($workspace, self::PERIODS[$period]);
 
         $path = $pack->zip($framework, $user instanceof User ? $user : null);
         Activity::record($workspace, 'evidence.export', null, meta: [
@@ -73,7 +73,7 @@ class EvidenceController extends Controller
             'to' => $pack->to->toDateString(),
         ]);
 
-        $name = 'evidence-'.Str::slug($workspace->name).'-'.$framework.'-'.$pack->to->toDateString().'.zip';
+        $name = 'evidence-'.Str::slug($workspace->name).'-'.$framework.'-'.($period === 'custom' ? $pack->from->toDateString().'-to-' : '').$pack->to->toDateString().'.zip';
 
         return response()->download($path, $name, ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }
@@ -128,14 +128,41 @@ class EvidenceController extends Controller
         return back();
     }
 
-    /** @return array{0: string, 1: string} */
-    private function choices(Request $request): array
+    /** Saves how many days the workspace's own policy gives a fix, by severity. */
+    #[Audited]
+    public function updateTargets(Request $request, Workspace $workspace): RedirectResponse
+    {
+        Gate::authorize('manageSettings', $workspace);
+        abort_unless($workspace->hasFeature(Feature::EvidencePacks), 403, 'Evidence packs aren’t part of this workspace.');
+        $rules = array_fill_keys(array_keys(EvidencePack::TARGET_DAYS), ['required', 'integer', 'min:1', 'max:365']);
+        $data = array_map(intval(...), $request->validate($rules));
+        $targets = array_replace(EvidencePack::TARGET_DAYS, $data);
+        $before = EvidencePack::targetsFor($workspace);
+
+        if ($targets !== $before) {
+            $workspace->forceFill(['fix_targets' => $targets === EvidencePack::TARGET_DAYS ? null : $targets])->save();
+            $changed = array_diff_assoc($targets, $before);
+            Activity::record($workspace, 'evidence.targets', null, meta: ['from' => array_intersect_key($before, $changed), 'to' => $changed]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved the fix targets.']);
+
+        return back();
+    }
+
+    /** @return array{0: string, 1: string, 2: EvidencePack} */
+    private function choices(Request $request, Workspace $workspace): array
     {
         $data = $request->validate([
-            'period' => ['nullable', Rule::in(array_keys(self::PERIODS))],
+            'period' => ['nullable', Rule::in([...array_keys(self::PERIODS), 'custom'])],
+            'from' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'required_if:period,custom', 'date_format:Y-m-d'],
             'framework' => ['nullable', Rule::in(array_keys(EvidencePack::FRAMEWORKS))],
         ]);
+        $period = $data['period'] ?? 'quarter';
 
-        return [$data['period'] ?? 'quarter', $data['framework'] ?? 'soc2'];
+        return [$period, $data['framework'] ?? 'soc2', $period === 'custom'
+            ? EvidencePack::between($workspace, $data['from'], $data['to'])
+            : EvidencePack::lastDays($workspace, self::PERIODS[$period])];
     }
 }

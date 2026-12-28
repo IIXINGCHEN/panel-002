@@ -358,6 +358,7 @@ Route::domain(Dashboard::host())
         Route::post('marketplace/submissions', [MarketplaceController::class, 'submit'])->middleware('throttle:10,1')->name('workspace.marketplace.submit');
         Route::get('evidence', [EvidenceController::class, 'index'])->name('workspace.evidence.index');
         Route::get('evidence/download', [EvidenceController::class, 'download'])->middleware('throttle:10,1')->name('workspace.evidence.download');
+        Route::put('evidence/targets', [EvidenceController::class, 'updateTargets'])->middleware('throttle:20,1')->name('workspace.evidence.targets.update');
         Route::post('evidence/reviews', [EvidenceController::class, 'storeReview'])->middleware('throttle:20,1')->name('workspace.evidence.reviews.store');
         Route::get('integrations', [IntegrationController::class, 'index'])->name('workspace.integrations');
         Route::get('integrations/discord/install', [DiscordConnectionController::class, 'install'])->middleware('throttle:10,1')->name('workspace.integrations.discord.install');

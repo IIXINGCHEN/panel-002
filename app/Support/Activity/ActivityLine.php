@@ -678,6 +678,10 @@ final class ActivityLine
             'member.service_add' => $set('added the service account', isset($meta['role']) ? $t('as :role', ['role' => $t((string) $meta['role'])]) : null),
             'member.service_remove' => $set('removed the service account', 'and revoked its keys', 'warn'),
             'marketplace.submit' => $set(($meta['kind'] ?? null) === 'automation' ? 'shared the automation' : 'shared the app', 'with the marketplace, for review'),
+            'evidence.targets' => $set('changed the fix targets', implode(', ', array_map(
+                fn (string $severity, int $days) => $t(':severity to :days days', ['severity' => $t($severity), 'days' => $days]),
+                array_keys((array) ($meta['to'] ?? [])), array_values((array) ($meta['to'] ?? [])),
+            )) ?: null),
             'evidence.export' => $set('downloaded an evidence pack', isset($meta['framework'], $meta['from'], $meta['to']) ? $t('for :framework, :from to :to', ['framework' => (string) $meta['framework'], 'from' => (string) $meta['from'], 'to' => (string) $meta['to']]) : null),
             default => null,
         };

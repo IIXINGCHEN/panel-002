@@ -64,7 +64,7 @@
         <p class="muted">No known vulnerabilities were found or fixed in this period.</p>
     @else
         <table>
-            <thead><tr><th>Severity</th><th class="num">Target</th><th class="num">Fixed</th><th class="num">Median days</th><th class="num">On target</th><th class="num">Open now</th><th class="num">Past target</th></tr></thead>
+            <thead><tr><th>Severity</th><th class="num">Target</th><th class="num">Fixed</th><th class="num">Median days</th><th class="num">On target</th><th class="num">Still open</th><th class="num">Past target</th></tr></thead>
             <tbody>
             @foreach ($p['severities'] as $row)
                 <tr>
@@ -79,7 +79,7 @@
             @endforeach
             </tbody>
         </table>
-        <p class="faint" style="font-size: 12.5px; margin-top: 8px;">Days are from when ServerOS first found a vulnerability on the machine to the check after its fix went on. {{ number_format($p['updates']) }} update runs finished in the period.</p>
+        <p class="faint" style="font-size: 12.5px; margin-top: 8px;">Days are from when ServerOS first found a vulnerability on the machine to the check after its fix went on. Still open is counted at the end of the period. {{ number_format($p['updates']) }} update runs finished in the period.</p>
     @endif
 
     <h2>Access</h2>
