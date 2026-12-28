@@ -398,6 +398,7 @@ final class ActivityLine
                 ($meta['www'] ?? null) === true => $set('turned on the www redirect for'),
                 ($meta['www'] ?? null) === false => $set('turned off the www redirect for'),
                 isset($meta['redirects']) => $set('changed the redirects of'),
+                isset($meta['paths']) => $set('changed which paths go to other apps for'),
                 default => $set('changed the maintenance page for'),
             },
             'app.deploy_key' => $set('made a deploy key for', 'to fetch its private repository'),

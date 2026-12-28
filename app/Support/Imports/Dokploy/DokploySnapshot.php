@@ -9,7 +9,7 @@ namespace App\Support\Imports\Dokploy;
  * needs; secrets (env, database passwords, registry passwords) stay in, which
  * is why the snapshot is only ever stored encrypted and never sent to a page.
  *
- * @phpstan-type Domain array{host: string, path: string, port: int|null, https: bool, service: string|null}
+ * @phpstan-type Domain array{host: string, path: string, strip: bool|null, internal: string, port: int|null, https: bool, service: string|null}
  * @phpstan-type Mount array{type: string, name: string|null, hostPath: string|null, filePath: string|null, content: string|null, mountPath: string}
  * @phpstan-type Port array{published: int, target: int, protocol: string}
  * @phpstan-type Service array{id: string, kind: string, name: string, appName: string, server: string|null, source: string|null, repo: string|null, branch: string|null, path: string|null, gitProvider: bool, image: string|null, build: string|null, dockerfile: string|null, composeType: string|null, composeFile: string|null, composePath: string|null, env: string, domains: list<Domain>, mounts: list<Mount>, ports: list<Port>, port: int|null, replicas: int, redirects: int, security: int, previews: bool, registry: bool, database: array<string, string>, externalPort: int|null}
@@ -168,7 +168,10 @@ final class DokploySnapshot
             'env' => self::text($row['env'] ?? null),
             'domains' => array_values(array_filter(array_map(fn ($d) => is_array($d) && is_string($d['host'] ?? null) && $d['host'] !== '' && ($d['domainType'] ?? null) !== 'preview' ? [
                 'host' => strtolower($d['host']),
-                'path' => is_string($d['path'] ?? null) && $d['path'] !== '' ? $d['path'] : '/',
+                'path' => self::sitePath($d['path'] ?? null),
+                // Null when the platform doesn't say.
+                'strip' => is_bool($d['stripPath'] ?? null) ? $d['stripPath'] : null,
+                'internal' => self::sitePath($d['internalPath'] ?? null),
                 'port' => is_int($d['port'] ?? null) ? $d['port'] : null,
                 'https' => ($d['https'] ?? false) === true,
                 'service' => is_string($d['serviceName'] ?? null) && $d['serviceName'] !== '' ? $d['serviceName'] : null,
@@ -223,6 +226,12 @@ final class DokploySnapshot
             'git' => [$s('customGitUrl'), $s('customGitBranch'), $s('customGitBuildPath')],
             default => [null, null, null],
         };
+    }
+
+    /** A path on a domain, like `/docs` with no slash at the end, or `/` for all of it. */
+    private static function sitePath(mixed $path): string
+    {
+        return '/'.trim(is_string($path) ? $path : '', '/');
     }
 
     private static function text(mixed $value, string $default = ''): string

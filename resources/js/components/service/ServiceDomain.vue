@@ -50,6 +50,10 @@ const wildcard = computed(
 const others = computed(() =>
     (props.app?.domains ?? []).slice(1).filter((d) => !d.startsWith('*.')),
 );
+/** Where another app's domain sends a path to this one. */
+const reachedAt = computed(() =>
+    props.app && 'site' in props.app ? props.app.site.reachedAt : [],
+);
 const cloudflareDomains = computed(() =>
     (props.cloudflare?.domains ?? []).filter((entry) => entry.zone !== null),
 );
@@ -138,6 +142,18 @@ const notes = computed(() => {
                 ? trans('1 redirect.')
                 : trans(':count redirects.', {
                       count: String(site.redirects.length),
+                  }),
+        );
+    }
+    if (site.paths.length) {
+        parts.push(
+            site.paths.length === 1
+                ? trans(':path goes to :app.', {
+                      path: site.paths[0].path,
+                      app: site.paths[0].app,
+                  })
+                : trans(':count paths go to other apps.', {
+                      count: String(site.paths.length),
                   }),
         );
     }
@@ -415,6 +431,16 @@ const lastPurgeLine = computed(() => {
                 >{{ other }}</a
             >
 
+            <a
+                v-for="at in domain ? reachedAt : []"
+                :key="'at-' + at.address"
+                :href="at.url"
+                target="_blank"
+                rel="noopener"
+                class="-mt-1 truncate pl-[26px] text-[12px]/4 tracking-[-0.005em] text-fg-tertiary hover:underline hover:underline-offset-4"
+                >{{ at.address }}</a
+            >
+
             <div
                 v-for="entry in cloudflareDomains"
                 :key="'cf-' + entry.hostname"
@@ -568,9 +594,13 @@ const lastPurgeLine = computed(() => {
                         class="truncate text-[12px]/4 tracking-[-0.005em] text-fg-faint"
                         >{{
                             app
-                                ? $t(
-                                      'It answers on its port on the machine until you add one.',
-                                  )
+                                ? reachedAt.length
+                                    ? $t(
+                                          'It answers at a path on another app’s domain.',
+                                      )
+                                    : $t(
+                                          'It answers on its port on the machine until you add one.',
+                                      )
                                 : serves
                                   ? $t(
                                         'The sites it serves are on the Traffic tab.',
@@ -587,6 +617,15 @@ const lastPurgeLine = computed(() => {
                     >{{ port }}</span
                 >
             </div>
+            <a
+                v-for="at in domain ? [] : reachedAt"
+                :key="'at-' + at.address"
+                :href="at.url"
+                target="_blank"
+                rel="noopener"
+                class="-mt-1 truncate pl-[26px] text-[12px]/4 tracking-[-0.005em] text-fg-tertiary hover:underline hover:underline-offset-4"
+                >{{ at.address }}</a
+            >
         </div>
     </DashTray>
 </template>

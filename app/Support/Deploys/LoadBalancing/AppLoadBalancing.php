@@ -168,6 +168,10 @@ final class AppLoadBalancing
             throw ValidationException::withMessages(['driver' => $avail['reason'] ?? __('This load balancer can’t be used for this app right now.')]);
         }
 
+        if ($driver->key() !== EntryProxyDriver::KEY && SiteSwitches::stored($entry, $app)['paths'] !== []) {
+            throw ValidationException::withMessages(['driver' => __('Paths on this app’s domain go to other apps, which a load balancer can’t do. Take them out of its site settings first.')]);
+        }
+
         // Validate Origin CA PEM format when provided.
         $cert = is_string($data['origin_ca_cert'] ?? null) ? trim($data['origin_ca_cert']) : null;
         $key = is_string($data['origin_ca_key'] ?? null) ? trim($data['origin_ca_key']) : null;
@@ -268,7 +272,7 @@ final class AppLoadBalancing
     }
 
     /** Whether the app has a non-default load balancer configured, or one still being taken down. */
-    private static function active(Machine $entry, string $app): bool
+    public static function active(Machine $entry, string $app): bool
     {
         return self::setting($entry, $app)['driver'] !== EntryProxyDriver::KEY
             || AppLoadBalancer::query()->where('machine_id', $entry->id)->where('service', $app)->exists();

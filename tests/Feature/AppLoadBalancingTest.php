@@ -1029,3 +1029,21 @@ test('review 203-3: moving the app machine to another workspace keeps its billed
         ->and(AppLoadBalancer::query()->count())->toBe(0)
         ->and(array_filter($hetzner->called('DELETE'), fn (string $c) => str_starts_with($c, 'DELETE load_balancers')))->not->toBeEmpty();
 });
+
+test('paths to other apps and a load balancer are never on the same app', function () {
+    config()->set('daemon.site_paths_since', '0.1.1-pre.56');
+    $env = lbSetup();
+    $settings = $env['web']->app_settings ?? [];
+    $settings['shop']['site'] = ['paths' => [['path' => '/docs', 'app' => 'docs', 'strip' => false]]];
+    $env['web']->forceFill(['app_settings' => $settings])->save();
+
+    $this->actingAs($env['workspace']->owner)->putJson($env['lbUrl'], ['driver' => 'external'])
+        ->assertStatus(422)->assertJsonValidationErrors('driver');
+
+    unset($settings['shop']['site']);
+    $env['web']->forceFill(['app_settings' => $settings])->save();
+    $this->actingAs($env['workspace']->owner)->putJson($env['lbUrl'], ['driver' => 'external'])->assertSuccessful();
+
+    $this->actingAs($env['workspace']->owner)->putJson(dirname($env['url']).'/site', ['paths' => [['path' => '/docs', 'app' => 'docs']]])
+        ->assertStatus(422)->assertJsonPath('errors.paths.0', 'This app is served through a load balancer, which can’t send a path to another app.');
+});

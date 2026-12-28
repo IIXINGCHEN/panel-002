@@ -184,3 +184,105 @@ test('update_site_settings sets the switches through MCP', function () {
     $nothing = mcpCall($workspace, $key, 'update_site_settings', ['machine' => 'web-1', 'app' => 'shop']);
     expect($nothing['error'])->toBeTrue()->and($nothing['text'])->toContain('Say what to change');
 });
+
+/** Another app, live on the same machine: with a container unless it's gone. */
+function siteNeighbour(Machine $machine, string $app, array $domains = [], bool $running = true): void
+{
+    $commit = str_repeat('2', 40);
+    DaemonJob::query()->create([
+        'id' => (string) Str::uuid(),
+        'machine_id' => $machine->id,
+        'user_id' => $machine->workspace->owner_id,
+        'kind' => 'deploy',
+        'service' => $app,
+        'state' => 'succeeded',
+        'command' => ['job' => ['type' => 'deploy', 'service' => $app, 'repo' => 'https://github.com/acme/'.$app, 'commit' => $commit, 'port' => 3000, 'domains' => $domains]],
+    ]);
+    if ($running) {
+        $inventory = $machine->inventory ?? [];
+        $inventory['services'][] = ['name' => 'serveros-'.$app.'-'.substr($commit, 0, 12), 'kind' => 'docker', 'details' => []];
+        $machine->forceFill(['inventory' => $inventory])->save();
+    }
+}
+
+test('a path on an app’s domain goes to another app on the machine', function () {
+    config()->set('daemon.site_paths_since', '0.1.1-pre.68');
+    [$workspace, $machine, $base] = siteApp(daemon: '0.1.1-pre.68');
+    siteNeighbour($machine, 'docs');
+    siteNeighbour($machine, 'old', running: false);
+    $url = $base."/machines/{$machine->id}/apps/shop/site";
+
+    expect(SiteSwitches::props($machine->fresh(), 'shop', ['shop.example.com']))->toMatchArray(['paths' => [], 'pathsSupported' => true, 'pathApps' => ['docs'], 'reachedAt' => []]);
+
+    // /docs/* and /docs/ are what people type for /docs.
+    $this->actingAs($workspace->owner)->putJson($url, ['paths' => [
+        ['path' => '/docs/*', 'app' => 'docs', 'strip' => true],
+        ['path' => '/help/', 'app' => 'docs'],
+    ]])->assertStatus(202)->assertJsonPath('site.paths', [
+        ['path' => '/docs', 'app' => 'docs', 'strip' => true],
+        ['path' => '/help', 'app' => 'docs', 'strip' => false],
+    ]);
+    expect(siteJobs($machine)->sole()->command['job']['options'])->toBe(['maintenance' => false, 'www_redirect' => false, 'paths' => [
+        ['path' => '/docs', 'app' => 'docs', 'strip' => true],
+        ['path' => '/help', 'app' => 'docs', 'strip' => false],
+    ]])
+        ->and(ActivityLine::describe(Activity::query()->where('action', 'app.site')->sole(), false)['verb'])->toBe('changed which paths go to other apps for')
+        ->and(SiteSwitches::props($machine->fresh(), 'docs', [])['reachedAt'])->toBe([
+            ['address' => 'shop.example.com/docs', 'url' => 'https://shop.example.com/docs'],
+            ['address' => 'shop.example.com/help', 'url' => 'https://shop.example.com/help'],
+        ]);
+
+    // Other changes keep them.
+    finishSiteJob($machine);
+    $this->actingAs($workspace->owner)->putJson($url, ['maintenance' => true])->assertStatus(202)->assertJsonCount(2, 'site.paths');
+    expect(siteJobs($machine)->last()->command['job']['options']['paths'])->toHaveCount(2);
+
+    finishSiteJob($machine);
+    $this->actingAs($workspace->owner)->putJson($url, ['paths' => []])->assertStatus(202);
+    expect(siteJobs($machine)->last()->command['job']['options'])->not->toHaveKey('paths');
+});
+
+test('a path only goes to another app that is live, on a daemon that can', function () {
+    config()->set('daemon.site_paths_since', '0.1.1-pre.68');
+    [$workspace, $machine, $base] = siteApp(daemon: '0.1.1-pre.68');
+    siteNeighbour($machine, 'docs');
+    $url = $base."/machines/{$machine->id}/apps/shop/site";
+    $put = fn (array $paths) => $this->actingAs($workspace->owner)->putJson($url, ['paths' => $paths]);
+
+    foreach (['docs', '/', '/a b', '/a;b', '/a{b}', '/a//b', '/../etc', '/.well-known/acme-challenge', '/.well-known/acme-challenge/x', "/a\nb"] as $path) {
+        $put([['path' => $path, 'app' => 'docs']])->assertStatus(422)->assertJsonValidationErrors('paths.0.path');
+    }
+    $put([['path' => '/docs', 'app' => 'docs'], ['path' => '/docs/', 'app' => 'docs']])->assertStatus(422);
+    $put([['path' => '/docs', 'app' => '']])->assertStatus(422)->assertJsonValidationErrors('paths.0.app');
+    $put([['path' => '/docs', 'app' => 'shop']])->assertStatus(422)->assertJsonPath('errors.paths.0', '/docs already goes to shop. Choose another app.');
+    $put([['path' => '/docs', 'app' => 'nope']])->assertStatus(422)->assertJsonPath('errors.paths.0', 'nope isn’t running on web-1. Deploy it there first.');
+    expect(siteJobs($machine))->toHaveCount(0);
+
+    $machine->forceFill(['daemon_version' => '0.1.1-pre.67'])->save();
+    $put([['path' => '/docs', 'app' => 'docs']])->assertStatus(409)->assertJsonPath('error', fn (string $e) => str_contains($e, 'too old to send a path'));
+    config()->set('daemon.site_paths_since', null);
+    $put([['path' => '/docs', 'app' => 'docs']])->assertStatus(409)->assertJsonPath('error', 'Sending a path to another app isn’t available yet.');
+    expect(siteJobs($machine))->toHaveCount(0)
+        ->and(SiteSwitches::props($machine->fresh(), 'shop', ['shop.example.com']))->toMatchArray(['pathsSupported' => false, 'pathApps' => []]);
+});
+
+test('a path to an app that has gone since never stops the site’s other changes', function () {
+    config()->set('daemon.site_paths_since', '0.1.1-pre.68');
+    [$workspace, $machine, $base] = siteApp(daemon: '0.1.1-pre.68');
+    $machine->forceFill(['app_settings' => ['shop' => ['site' => ['paths' => [['path' => '/docs', 'app' => 'gone', 'strip' => false]]]]]])->save();
+
+    // The dialog sends every path back with whatever else changed.
+    $this->actingAs($workspace->owner)->putJson($base."/machines/{$machine->id}/apps/shop/site", ['maintenance' => true, 'paths' => [['path' => '/docs', 'app' => 'gone', 'strip' => false]]])
+        ->assertStatus(202)->assertJsonCount(1, 'site.paths');
+});
+
+test('update_site_settings sends a path to another app through MCP', function () {
+    config()->set('daemon.site_paths_since', '0.1.1-pre.68');
+    [$workspace, $machine] = siteApp(daemon: '0.1.1-pre.68');
+    siteNeighbour($machine, 'docs');
+
+    $result = mcpCall($workspace, mcpKey($workspace), 'update_site_settings', ['machine' => 'web-1', 'app' => 'shop', 'paths' => [['path' => '/docs', 'app' => 'docs', 'strip' => true]]]);
+    expect($result['error'])->toBeFalse($result['text'])
+        ->and($result['data']['site']['paths'])->toBe([['path' => '/docs', 'app' => 'docs', 'strip' => true]])
+        ->and(siteJobs($machine)->sole()->command['job']['options']['paths'])->toBe([['path' => '/docs', 'app' => 'docs', 'strip' => true]]);
+});

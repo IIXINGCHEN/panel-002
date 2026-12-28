@@ -208,7 +208,7 @@ final class CoolifyApi
             'name' => $detail['name'] ?? $uuid,
             'serverId' => $this->server($detail['destination']['server']['uuid'] ?? null),
             'env' => $this->env('/applications/'.rawurlencode($uuid).'/envs', app: true),
-            'domains' => self::domains((string) ($detail['fqdn'] ?? ''), $exposed),
+            'domains' => self::domains((string) ($detail['fqdn'] ?? ''), $exposed, $detail['settings']['is_stripprefix_enabled'] ?? null),
             'ports' => self::ports((string) ($detail['ports_mappings'] ?? '')),
             'mounts' => $this->mounts('/applications/'.rawurlencode($uuid).'/storages'),
             'port' => $exposed,
@@ -524,10 +524,12 @@ final class CoolifyApi
     /**
      * Its domains: Coolify keeps them as one comma-separated line of
      * addresses, a port on one being the container's port it goes to.
+     * Whether it takes a path off before the app sees it is a setting, only
+     * known when its answer has it.
      *
-     * @return list<array{host: string, path: string, port: int|null, https: bool}>
+     * @return list<array{host: string, path: string, stripPath: bool|null, port: int|null, https: bool}>
      */
-    private static function domains(string $fqdn, ?int $exposed): array
+    private static function domains(string $fqdn, ?int $exposed, mixed $strip = null): array
     {
         $domains = [];
         foreach (array_filter(array_map('trim', explode(',', $fqdn))) as $address) {
@@ -539,6 +541,7 @@ final class CoolifyApi
             $domains[] = [
                 'host' => $host,
                 'path' => (string) ($parts['path'] ?? '') ?: '/',
+                'stripPath' => is_bool($strip) ? $strip : null,
                 'port' => isset($parts['port']) ? (int) $parts['port'] : $exposed,
                 'https' => strtolower((string) ($parts['scheme'] ?? 'http')) === 'https',
             ];

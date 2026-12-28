@@ -18,6 +18,8 @@ import { describe, networkMessage } from '@/lib/errors';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import appsRoutes from '@/routes/workspace/apps';
 
+export type SitePath = { path: string; app: string; strip: boolean };
+
 export type SiteSwitches = {
     maintenance: boolean;
     customPage: boolean;
@@ -27,6 +29,13 @@ export type SiteSwitches = {
     wwwName: string | null;
     domain: string | null;
     redirects: { from: string; to: string; permanent: boolean }[];
+    paths: SitePath[];
+    /** Whether the machine's daemon can send a path to another app. */
+    pathsSupported: boolean;
+    /** The other apps live on the machine, which a path can go to. */
+    pathApps: string[];
+    /** Where other apps' sites send a path to this one. */
+    reachedAt: { address: string; url: string }[];
     supported: boolean;
     job: { id: string; state: string; error: string | null } | null;
 };
@@ -48,12 +57,17 @@ const username = ref('');
 const password = ref('');
 const www = ref(false);
 const redirects = ref<{ from: string; to: string; permanent: boolean }[]>([]);
+const paths = ref<SitePath[]>([]);
 const busy = ref(false);
 const error = ref<string | null>(null);
 
 const statusOptions = [
     { value: '301', label: trans('Permanent') },
     { value: '302', label: trans('Temporary') },
+];
+const stripOptions = [
+    { value: 'keep', label: trans('Keep the path') },
+    { value: 'strip', label: trans('Take the path off') },
 ];
 
 watch(
@@ -68,6 +82,7 @@ watch(
         password.value = '';
         www.value = props.site.wwwRedirect;
         redirects.value = props.site.redirects.map((r) => ({ ...r }));
+        paths.value = props.site.paths.map((r) => ({ ...r }));
         error.value = null;
     },
     { immediate: true },
@@ -85,6 +100,14 @@ const filledRedirects = computed(() =>
             permanent: r.permanent,
         })),
 );
+const showPaths = computed(
+    () => props.site.pathsSupported || props.site.paths.length > 0,
+);
+const filledPaths = computed(() =>
+    paths.value
+        .filter((r) => r.path.trim())
+        .map((r) => ({ path: r.path.trim(), app: r.app, strip: r.strip })),
+);
 const dirty = computed(
     () =>
         maintenance.value !== props.site.maintenance ||
@@ -97,7 +120,8 @@ const dirty = computed(
         password.value !== '' ||
         www.value !== props.site.wwwRedirect ||
         JSON.stringify(filledRedirects.value) !==
-            JSON.stringify(props.site.redirects),
+            JSON.stringify(props.site.redirects) ||
+        JSON.stringify(filledPaths.value) !== JSON.stringify(props.site.paths),
 );
 
 function csrf(): string {
@@ -111,6 +135,23 @@ function addRedirect(): void {
     redirects.value.push({ from: '', to: '', permanent: true });
 }
 
+function addPath(): void {
+    paths.value.push({
+        path: '',
+        app: props.site.pathApps.length === 1 ? props.site.pathApps[0] : '',
+        strip: false,
+    });
+}
+
+/** The apps a path can go to, with the one it goes to now even when that has gone. */
+function appOptions(current: string): { value: string; label: string }[] {
+    const apps = props.site.pathApps;
+
+    return (current && !apps.includes(current) ? [current, ...apps] : apps).map(
+        (app) => ({ value: app, label: app }),
+    );
+}
+
 function body(): Record<string, unknown> {
     const out: Record<string, unknown> = {
         maintenance: maintenance.value,
@@ -118,6 +159,7 @@ function body(): Record<string, unknown> {
         www_redirect: www.value,
         redirects: filledRedirects.value,
     };
+    if (showPaths.value) out.paths = filledPaths.value;
     if (!ownPage.value && props.site.customPage) out.maintenance_page = '';
     if (ownPage.value && page.value.trim()) out.maintenance_page = page.value;
     if (protect.value) {
@@ -448,6 +490,113 @@ async function save(): Promise<void> {
                                 </li>
                             </ul>
                         </div>
+                    </section>
+
+                    <section
+                        v-if="showPaths"
+                        class="flex flex-col gap-3 px-5 py-4"
+                    >
+                        <div class="flex items-start gap-4">
+                            <div class="flex min-w-0 grow flex-col gap-0.5">
+                                <span class="text-[13px] font-medium">{{
+                                    $t('Paths to other apps')
+                                }}</span>
+                                <span
+                                    class="text-xs/4 text-(--ds-text-faint)"
+                                    >{{
+                                        site.pathApps.length || paths.length
+                                            ? $t(
+                                                  'Send a path, and everything under it, to another app on this machine.',
+                                              )
+                                            : $t(
+                                                  'Send a path to another app. Deploy another app on this machine first.',
+                                              )
+                                    }}</span
+                                >
+                            </div>
+                            <button
+                                v-if="site.pathApps.length"
+                                type="button"
+                                class="shrink-0"
+                                :class="appButtonClasses('secondary', 'sm')"
+                                @click="addPath"
+                            >
+                                <Plus class="size-3.5" />
+                                {{ $t('Add') }}
+                            </button>
+                        </div>
+                        <div
+                            v-if="paths.length"
+                            class="overflow-hidden rounded-[8px] border border-(--ds-divider)"
+                        >
+                            <div
+                                class="hidden grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)_10rem_28px] items-center gap-2 border-b border-(--ds-divider) bg-(--ds-active) px-3 py-1.5 text-xs font-medium text-(--ds-text-muted) sm:grid"
+                            >
+                                <span>{{ $t('Path') }}</span>
+                                <span />
+                                <span>{{ $t('App') }}</span>
+                                <span>{{ $t('What the app gets') }}</span>
+                                <span />
+                            </div>
+                            <ul class="divide-y divide-(--ds-divider)">
+                                <li
+                                    v-for="(route, index) in paths"
+                                    :key="index"
+                                    class="grid grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)] items-center gap-2 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)_10rem_28px]"
+                                >
+                                    <Input
+                                        v-model="route.path"
+                                        class="h-8 font-ui-mono text-xs"
+                                        placeholder="/docs"
+                                        :aria-label="$t('Path')"
+                                        spellcheck="false"
+                                    />
+                                    <ArrowRight
+                                        class="size-3.5 text-(--ds-text-faint)"
+                                        aria-hidden="true"
+                                    />
+                                    <SelectMenu
+                                        v-model="route.app"
+                                        class="ds-raised-button h-8 w-full text-xs"
+                                        :placeholder="$t('Choose an app')"
+                                        :aria-label="$t('App')"
+                                        :options="appOptions(route.app)"
+                                    />
+                                    <SelectMenu
+                                        :model-value="
+                                            route.strip ? 'strip' : 'keep'
+                                        "
+                                        class="ds-raised-button col-span-2 h-8 w-full text-xs sm:col-span-1"
+                                        :aria-label="$t('What the app gets')"
+                                        :options="stripOptions"
+                                        @update:model-value="
+                                            (value) =>
+                                                (route.strip =
+                                                    value === 'strip')
+                                        "
+                                    />
+                                    <button
+                                        type="button"
+                                        class="justify-self-end"
+                                        :class="appButtonClasses('quiet', 'xs')"
+                                        :aria-label="$t('Remove this path')"
+                                        @click="paths.splice(index, 1)"
+                                    >
+                                        <X class="size-3.5" />
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                        <p
+                            v-if="paths.length"
+                            class="text-xs/4 text-(--ds-text-faint)"
+                        >
+                            {{
+                                $t(
+                                    'With the path taken off, /docs/setup reaches the app as /setup. Keep it if the app expects /docs itself.',
+                                )
+                            }}
+                        </p>
                     </section>
                 </div>
 

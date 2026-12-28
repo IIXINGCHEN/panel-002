@@ -4,6 +4,7 @@ namespace App\Support\Imports\Dokploy;
 
 use App\Models\Machine;
 use App\Models\Workspace;
+use App\Support\DaemonJobQueue;
 use App\Support\Integrations\GitLab\GitLabRepositories;
 use App\Support\Projects\Placement;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -89,13 +90,16 @@ final class DokployPreview
     public function build(): array
     {
         $rows = [];
+        $services = [];
         foreach ($this->snapshot['projects'] as $project) {
             foreach ($project['environments'] as $environment) {
                 foreach ($environment['services'] as $service) {
                     $rows[] = $this->row($project['name'], $environment['name'], $service);
+                    $services[] = $service;
                 }
             }
         }
+        $rows = $this->addresses($rows, $services);
         $count = fn (string $state) => count(array_filter($rows, fn (array $row) => $row['state'] === $state));
         $counts = ['ready' => $count(self::READY), 'input' => $count(self::INPUT), 'skip' => $count(self::SKIP)];
         $warnings = $this->snapshot['warnings'];
@@ -221,20 +225,6 @@ final class DokployPreview
             $notes[] = ['tone' => 'info', 'text' => $this->t('Preview deployments become this project’s previews.')];
         }
 
-        $hosts = array_values(array_unique(array_map(fn (array $d) => $d['host'], $service['domains'])));
-        foreach ($hosts as $host) {
-            if (isset($this->domains[$host])) {
-                $needs[] = $this->t(':domain is already served by :app on this machine.', ['domain' => $host, 'app' => $this->domains[$host]]);
-            } elseif (isset($this->claimed[$host])) {
-                $needs[] = $this->t(':domain is also used by :app in this import. A domain goes to one app on a machine.', ['domain' => $host, 'app' => $this->claimed[$host]]);
-            }
-        }
-
-        if ($blocked === []) {
-            foreach ($hosts as $host) {
-                $this->claimed[$host] ??= $target;
-            }
-        }
         if ($target !== self::slug($service['name'], $service['appName'])) {
             $notes[] = ['tone' => 'info', 'text' => $this->t('Named :name, since that name is taken.', ['name' => $target])];
         }
@@ -256,9 +246,118 @@ final class DokployPreview
                 ...array_map(fn (string $text) => ['tone' => 'input', 'text' => $text], $needs),
                 ...$notes,
             ],
-            'domains' => $hosts,
+            'domains' => array_values(array_unique(array_map(self::address(...), $service['domains']))),
             'server' => $service['server'] === null ? null : ($this->joined[$service['server']]->name ?? $this->serverNames[$service['server']] ?? null),
         ];
+    }
+
+    /**
+     * What each service's domains need, once every service has its name. A
+     * domain goes to one app on a machine: the one that has all of it. One
+     * that only has a path on it goes along all the same, saying how to
+     * serve that path here.
+     *
+     * @param  list<Row>  $rows
+     * @param  list<Service>  $services  in the same order
+     * @return list<Row>
+     */
+    private function addresses(array $rows, array $services): array
+    {
+        $needs = [];
+        $notes = [];
+        // Whole domains first, wherever they are in the import.
+        foreach ($services as $i => $service) {
+            foreach (self::hosts($service, whole: true) as $host) {
+                if (isset($this->domains[$host])) {
+                    $needs[$i][] = $this->t(':domain is already served by :app on this machine.', ['domain' => $host, 'app' => $this->domains[$host]]);
+                } elseif (isset($this->claimed[$host])) {
+                    $needs[$i][] = $this->t(':domain is also used by :app in this import. A domain goes to one app on a machine.', ['domain' => $host, 'app' => $this->claimed[$host]]);
+                } elseif ($rows[$i]['state'] !== self::SKIP) {
+                    $this->claimed[$host] = $rows[$i]['target'];
+                }
+            }
+        }
+
+        $taken = [];
+        foreach ($services as $i => $service) {
+            $whole = self::hosts($service, whole: true);
+            $target = $rows[$i]['target'];
+            foreach ($service['domains'] as $domain) {
+                $host = $domain['host'];
+                $address = self::address($domain);
+                if ($domain['path'] === '/' || isset($taken[$address][$i])) {
+                    continue;
+                }
+                $says = ['address' => $address, 'domain' => $host, 'path' => $domain['path'], 'platform' => $this->platform];
+                if (isset($taken[$address])) {
+                    $needs[$i][] = $this->t(':domain is also used by :app in this import. A domain goes to one app on a machine.', ['domain' => $address, 'app' => (string) reset($taken[$address])]);
+
+                    continue;
+                }
+                if ($rows[$i]['state'] === self::SKIP) {
+                    continue;
+                }
+                $taken[$address][$i] = $target;
+                if (in_array($host, $whole, true)) {
+                    // One app answers the domain and the path: Dokploy can send them to different ports or containers of it.
+                    $main = collect($service['domains'])->first(fn (array $d) => $d['host'] === $host && $d['path'] === '/');
+                    if ($main !== null && ($main['port'] !== $domain['port'] || $main['service'] !== $domain['service'])) {
+                        $notes[$i][] = $this->t('On :platform, :address goes to another part of this app. Here all of :domain goes to one port of it.', $says);
+                    }
+
+                    continue;
+                }
+                $owner = $this->domains[$host] ?? $this->claimed[$host] ?? null;
+                if ($owner === null) {
+                    // Nothing has the rest of the domain, so this can.
+                    $this->claimed[$host] = $target;
+                    $notes[$i][] = $this->t('On :platform it only answers at :address. Here it gets every path on :domain.', $says);
+                } elseif ($owner !== $target) {
+                    $notes[$i][] = match (true) {
+                        ! $this->routesPaths() => $this->t('On :platform it answers at :address. A domain goes to one app here, so give it a domain of its own.', $says),
+                        $domain['strip'] === true => $this->t('It answers at :address, with :path taken off. Once both have moved, open :app’s site settings, send :path to :target and choose Take the path off.', [...$says, 'app' => $owner, 'target' => $target]),
+                        $domain['strip'] === null => $this->t('It answers at :address. Once both have moved, open :app’s site settings and send :path to :target. If :platform took the path off, choose Take the path off too.', [...$says, 'app' => $owner, 'target' => $target]),
+                        default => $this->t('It answers at :address. Once both have moved, open :app’s site settings and send :path to :target.', [...$says, 'app' => $owner, 'target' => $target]),
+                    };
+                }
+                if ($domain['internal'] !== '/') {
+                    $notes[$i][] = $this->t(':platform adds :path to what it’s asked at :address. ServerOS doesn’t, so the app has to answer without it.', [...$says, 'path' => $domain['internal']]);
+                }
+            }
+        }
+
+        foreach ($rows as $i => $row) {
+            $first = count(array_filter($row['notes'], fn (array $note) => in_array($note['tone'], ['bad', 'input'], true)));
+            array_splice($row['notes'], $first, 0, array_map(fn (string $text) => ['tone' => 'input', 'text' => $text], array_values(array_unique($needs[$i] ?? []))));
+            $row['notes'] = [...$row['notes'], ...array_map(fn (string $text) => ['tone' => 'warn', 'text' => $text], $notes[$i] ?? [])];
+            if ($row['state'] === self::READY && isset($needs[$i])) {
+                $row['state'] = self::INPUT;
+            }
+            $rows[$i] = $row;
+        }
+
+        return $rows;
+    }
+
+    /** Whether the machine it moves to can send a path on a domain to another app. */
+    private function routesPaths(): bool
+    {
+        return $this->machine === null ? DaemonJobQueue::sitePathsReleased() : DaemonJobQueue::canRoutePaths($this->machine);
+    }
+
+    /**
+     * @param  Service  $service
+     * @return list<string>
+     */
+    private static function hosts(array $service, bool $whole): array
+    {
+        return array_values(array_unique(array_column(array_filter($service['domains'], fn (array $d) => ($d['path'] === '/') === $whole), 'host')));
+    }
+
+    /** @param  array{host: string, path: string}  $domain */
+    private static function address(array $domain): string
+    {
+        return $domain['host'].($domain['path'] === '/' ? '' : $domain['path']);
     }
 
     /**

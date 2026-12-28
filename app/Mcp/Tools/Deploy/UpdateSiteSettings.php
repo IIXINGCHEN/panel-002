@@ -34,6 +34,7 @@ final class UpdateSiteSettings extends Tool
             .'password_protect puts a username and password in front of the whole site (HTTP basic auth): send password (8 or more characters) to set or change it, username too (default admin). The password is stored hashed and never shown again; ask the person for it, don’t make one up. '
             .'www_redirect also answers on the domain’s www name (or its bare name, for a www domain) and sends visitors to the domain, getting HTTPS for it once its DNS points at the machine. '
             .'redirects replaces the list of path redirects: exact paths like /old-page sent to a path or a full https:// address, permanent (301, the default) or not (302). Send [] to remove them all. '
+            .'paths replaces the list of paths on the domain that other apps on the same machine answer: /docs sends /docs and everything under it to that app. strip takes the path off first, so the app sees /start instead of /docs/start; use it when the app doesn’t expect the path. Send [] to remove them all. '
             .'Leave out anything that shouldn’t change. Check with the person before turning on maintenance or a password on a live site. Returns the queued job; follow it with get_job.';
     }
 
@@ -53,6 +54,11 @@ final class UpdateSiteSettings extends Tool
                 'to' => Schema::string('A path on the site, like /pricing, or a full https:// address.', maxLength: 2000),
                 'permanent' => Schema::boolean('301 when true (the default), 302 when false.'),
             ], ['from', 'to']), 'Every path redirect the site should have, replacing the current list.', maxItems: SiteSwitches::MAX_REDIRECTS),
+            'paths' => Schema::array(Schema::object([
+                'path' => Schema::string('A path on the site, like /docs. Everything under it goes too.', maxLength: 500),
+                'app' => Schema::string('The app on the same machine that answers it: the name it was deployed as.', maxLength: 200),
+                'strip' => Schema::boolean('Take the path off before the app sees the request (default false).'),
+            ], ['path', 'app']), 'Every path that goes to another app, replacing the current list.', maxItems: SiteSwitches::MAX_PATHS),
             'wait' => Deploys::waitSchema(),
         ], ['machine', 'app']);
     }
@@ -78,7 +84,7 @@ final class UpdateSiteSettings extends Tool
 
         $input = array_intersect_key($arguments, array_flip(SiteSwitches::fields()));
         if ($input === []) {
-            throw new ToolError('Say what to change: maintenance, maintenance_page, password_protect, password, www_redirect or redirects.');
+            throw new ToolError('Say what to change: maintenance, maintenance_page, password_protect, password, www_redirect, redirects or paths.');
         }
 
         try {

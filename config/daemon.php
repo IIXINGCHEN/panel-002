@@ -45,6 +45,10 @@ return [
     'base_dir_since' => env('DAEMON_BASE_DIR_SINCE', '0.1.1-pre.45'),
     'resolve_ref_since' => env('DAEMON_RESOLVE_REF_SINCE', '0.1.1-pre.45'),
     'site_options_since' => env('DAEMON_SITE_OPTIONS_SINCE', '0.1.1-pre.46'),
+    // Paths on an app's domain that other apps on the machine answer (paths on
+    // the site_options job). An older daemon ignores them without an error, so
+    // none are sent to one and its site settings don't offer them.
+    'site_paths_since' => env('DAEMON_SITE_PATHS_SINCE', '0.1.1-pre.68'),
     'traffic_since' => env('DAEMON_TRAFFIC_SINCE', '0.1.1-pre.46'),
     // Traffic for the sites the machine's own nginx and Apache configs serve,
     // and response times for one of them on request.

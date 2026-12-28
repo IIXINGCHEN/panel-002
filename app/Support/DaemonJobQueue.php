@@ -1023,6 +1023,18 @@ class DaemonJobQueue
         return self::atLeast($machine, (string) config('daemon.site_options_since'));
     }
 
+    /** Whether paths on a domain can go to other apps at all here (DAEMON_SITE_PATHS_SINCE isn't emptied). */
+    public static function sitePathsReleased(): bool
+    {
+        return (string) config('daemon.site_paths_since') !== '';
+    }
+
+    /** Whether the machine's daemon can send a path on an app's domain to another app. */
+    public static function canRoutePaths(Machine $machine): bool
+    {
+        return self::sitePathsReleased() && self::atLeast($machine, (string) config('daemon.site_paths_since'));
+    }
+
     public static function canCollectTraffic(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.traffic_since'));

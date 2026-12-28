@@ -359,7 +359,65 @@ test('two services in one import with the same domain, and a GitHub app limited 
 
     $rows = collect((new DokployPreview($snapshot, $workspace, null))->build()['rows'])->keyBy('key');
     expect($rows['application:web'])->toMatchArray(['state' => 'ready', 'notes' => [['tone' => 'warn', 'text' => 'ServerOS’s GitHub app sees only chosen repositories of acme. Check acme/web is one of them.']]])
-        ->and($rows['application:api'])->toMatchArray(['state' => 'input', 'notes' => [['tone' => 'input', 'text' => 'shop.example.com is also used by web in this import. A domain goes to one app on a machine.']]]);
+        ->and($rows['application:api'])->toMatchArray(['state' => 'ready', 'domains' => ['shop.example.com/api'], 'notes' => [['tone' => 'warn', 'text' => 'It answers at shop.example.com/api. Once both have moved, open web’s site settings and send /api to api. If Dokploy took the path off, choose Take the path off too.']]]);
+});
+
+/**
+ * An import of Docker image apps with these domains, as its rows by app name.
+ *
+ * @param  array<string, list<array<string, mixed>>>  $apps
+ */
+function dokployDomainRows(array $apps, ?Machine $machine = null)
+{
+    $snapshot = DokploySnapshot::make([['project' => ['projectId' => 'p', 'name' => 'Mods'], 'environments' => [['environmentId' => 'env', 'name' => 'production']], 'services' => array_map(
+        fn (string $name) => ['kind' => 'application', 'applicationId' => $name, 'environmentId' => 'env', 'name' => $name, 'appName' => $name.'-x1', 'sourceType' => 'docker', 'dockerImage' => "acme/{$name}:1", 'domains' => $apps[$name]],
+        array_keys($apps),
+    )]]);
+
+    return collect((new DokployPreview($snapshot, $machine?->workspace ?? Workspace::factory()->create(), $machine))->build()['rows'])->keyBy('target');
+}
+
+test('an app with only a path on another app’s domain says how to serve the path here', function () {
+    config()->set('daemon.site_paths_since', '0.1.1-pre.68');
+    // The path comes first, so the domain still goes to the app that has all of it.
+    $apps = [
+        'wiki' => [['host' => 'mods.example.com', 'path' => '/wiki/', 'stripPath' => true, 'internalPath' => '/', 'port' => 3000]],
+        'api' => [['host' => 'mods.example.com', 'path' => '/api', 'stripPath' => false, 'internalPath' => '/v1', 'port' => 8080]],
+        'site' => [['host' => 'mods.example.com', 'path' => '/', 'port' => 80]],
+        'other' => [['host' => 'mods.example.com', 'path' => '/api', 'port' => 9000]],
+    ];
+    $rows = dokployDomainRows($apps);
+
+    expect($rows['wiki'])->toMatchArray(['state' => 'ready', 'domains' => ['mods.example.com/wiki'], 'notes' => [
+        ['tone' => 'warn', 'text' => 'It answers at mods.example.com/wiki, with /wiki taken off. Once both have moved, open site’s site settings, send /wiki to wiki and choose Take the path off.'],
+    ]])
+        ->and($rows['api'])->toMatchArray(['state' => 'ready', 'notes' => [
+            ['tone' => 'warn', 'text' => 'It answers at mods.example.com/api. Once both have moved, open site’s site settings and send /api to api.'],
+            ['tone' => 'warn', 'text' => 'Dokploy adds /v1 to what it’s asked at mods.example.com/api. ServerOS doesn’t, so the app has to answer without it.'],
+        ]])
+        ->and($rows['site'])->toMatchArray(['state' => 'ready', 'domains' => ['mods.example.com'], 'notes' => []])
+        ->and($rows['other'])->toMatchArray(['state' => 'input', 'notes' => [
+            ['tone' => 'input', 'text' => 'mods.example.com/api is also used by api in this import. A domain goes to one app on a machine.'],
+        ]]);
+
+    // A machine whose daemon is too old for it is told apart.
+    $machine = Machine::factory()->create();
+    $machine->forceFill(['daemon_version' => '0.1.1-pre.67'])->save();
+    expect(dokployDomainRows($apps, $machine)['wiki']['notes'][0]['text'])->toBe('On Dokploy it answers at mods.example.com/wiki. A domain goes to one app here, so give it a domain of its own.');
+    $machine->forceFill(['daemon_version' => '0.1.1-pre.68'])->save();
+    expect(dokployDomainRows($apps, $machine)['wiki']['notes'][0]['text'])->toContain('send /wiki to wiki');
+});
+
+test('a path nothing else shares the domain of, or on the app’s own domain, is said rather than dropped', function () {
+    $rows = dokployDomainRows([
+        'docs' => [['host' => 'docs.example.com', 'path' => '/v2', 'port' => 80]],
+        'shop' => [['host' => 'shop.example.com', 'path' => '/', 'port' => 3000], ['host' => 'shop.example.com', 'path' => '/admin', 'port' => 4000]],
+        'blog' => [['host' => 'blog.example.com', 'path' => '/', 'port' => 3000], ['host' => 'blog.example.com', 'path' => '/feed', 'port' => 3000]],
+    ]);
+
+    expect($rows['docs'])->toMatchArray(['state' => 'ready', 'notes' => [['tone' => 'warn', 'text' => 'On Dokploy it only answers at docs.example.com/v2. Here it gets every path on docs.example.com.']]])
+        ->and($rows['shop'])->toMatchArray(['state' => 'ready', 'domains' => ['shop.example.com', 'shop.example.com/admin'], 'notes' => [['tone' => 'warn', 'text' => 'On Dokploy, shop.example.com/admin goes to another part of this app. Here all of shop.example.com goes to one port of it.']]])
+        ->and($rows['blog'])->toMatchArray(['state' => 'ready', 'notes' => []]);
 });
 
 test('a turned-down import keeps its key and passphrase out of the session, and a read still running isn’t marked failed', function () {
