@@ -29,6 +29,8 @@ The panel answers on the domain, and each workspace at a path on it (`panel.exam
 
 (Add an AAAA record too if the server has IPv6.) That one record is all it needs: there's no wildcard record to add. The certificate is made the first time someone visits, so there's nothing to set up for it.
 
+Is the domain on Cloudflare? Set the record to DNS only (grey cloud). Machines connect to the same name on port 8443 with their own certificates, which Cloudflare's proxy can't pass on. To keep the panel itself behind Cloudflare, see [Behind a Cloudflare Tunnel](#behind-a-cloudflare-tunnel).
+
 No domain yet? Install without one (below) and the panel answers on a name made from the server's IP address, like `203-0-113-10.sslip.io`, until you [give it your own](#without-a-domain). To open workspaces on a different name, see [Workspace addresses](#workspace-addresses).
 
 ## Installing
