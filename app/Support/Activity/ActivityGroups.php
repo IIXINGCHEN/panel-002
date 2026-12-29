@@ -15,7 +15,7 @@ final class ActivityGroups
         'backups' => ['Backups', ['backup.', 'backups.', 'backup_destination.']],
         'workflows' => ['Workflows, agents and fixes', ['workflow.', 'fix.', 'agent.']],
         'members' => ['Members and roles', ['member.', 'role.', 'access_review.']],
-        'workspace' => ['Workspace and billing', ['workspace.', 'plan.', 'billing.', 'domain.', 'panel.', 'integration.', 'marketplace.']],
+        'workspace' => ['Workspace and billing', ['workspace.', 'plan.', 'billing.', 'agreement.', 'domain.', 'panel.', 'integration.', 'marketplace.']],
         'security' => ['Security, MCP and API', ['security.', 'sign_in', 'sign_in.', 'account.', 'sso.', 'email_domain.', 'mcp.', 'ai.', 'api.', 'scim.', 'activity.', 'secret.', 'evidence.']],
     ];
 
