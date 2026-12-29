@@ -14,7 +14,7 @@ const on = defineModel<boolean>({ default: false });
         :aria-checked="on"
         :aria-label="label"
         :disabled="disabled"
-        class="relative inline-flex h-5 w-8.5 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring) disabled:cursor-not-allowed disabled:opacity-50"
+        class="ds-toggle relative inline-flex h-5 w-8.5 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring) disabled:cursor-not-allowed disabled:opacity-50"
         :class="
             on
                 ? 'bg-(--ds-inverse)'

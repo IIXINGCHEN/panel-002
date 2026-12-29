@@ -13,7 +13,7 @@ import {
     SolarUserRoundCog as UserRoundCog,
     SolarCopy as Copy,
 } from '@/lib/solarIcons';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { toast } from '@/lib/toast';
 import InputError from '@/components/InputError.vue';
 import { Input } from '@/components/ui/input';
@@ -328,6 +328,23 @@ const snippet = computed(() =>
           )
         : null,
 );
+
+// The model list above loads late and pushes this section down, so a link to it finds it again,
+// once the list has its final height.
+watch(
+    () => props.aiModels,
+    () => {
+        if (window.location.hash !== '#connect') return;
+        requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+                document
+                    .getElementById('connect')
+                    ?.scrollIntoView({ block: 'start' }),
+            ),
+        );
+    },
+    { once: true, flush: 'post' },
+);
 </script>
 
 <template>
@@ -363,6 +380,7 @@ const snippet = computed(() =>
 
         <Tile
             v-if="!termsAccepted"
+            id="connect"
             :title="$t('Before you connect an AI app')"
             :description="
                 $t(

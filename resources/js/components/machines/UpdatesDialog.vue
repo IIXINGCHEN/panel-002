@@ -11,7 +11,8 @@ import {
     useTemplateRef,
     watch,
 } from 'vue';
-import { timeAgo } from '@/lib/timeAgo';
+import { daysAgo } from '@/components/updates/updates';
+import { localInput, tomorrowEarly } from '@/lib/localInput';
 import { toast } from '@/lib/toast';
 import {
     Dialog,
@@ -28,6 +29,7 @@ import {
 } from '@/composables/usePanelRestart';
 import UpdateRestartsNote from '@/components/machines/UpdateRestartsNote.vue';
 import type { Restarts } from '@/components/machines/StaleServicesNote.vue';
+import WhenPicker from '@/components/workspace/WhenPicker.vue';
 import TickBox from '@/components/workspace/TickBox.vue';
 import { RequestError, errorMessage, failIfBad, jobReason } from '@/lib/errors';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -42,7 +44,15 @@ import type { HeldBack, UpdateService } from '@/lib/updateRestarts';
 import machinesRoutes from '@/routes/workspace/machines';
 import type { RouteDefinition } from '@/wayfinder';
 
-const props = defineProps<{ machineId: number; machineName: string }>();
+const props = withDefaults(
+    defineProps<{
+        machineId: number;
+        machineName: string;
+        /** Off, it can't be checked or updated now, only planned for. */
+        online?: boolean;
+    }>(),
+    { online: true },
+);
 const open = defineModel<boolean>('open', { required: true });
 const page = usePage<{ workspace: { slug: string } }>();
 
@@ -138,10 +148,34 @@ const and = computed(() => trans('and'));
 const heldUnits = computed(() => [
     ...new Set((heldConfirm.value ?? []).flatMap((h) => h.units)),
 ]);
-const minAt = computed(() => {
-    const d = new Date(Date.now() + 5 * 60_000);
-    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-    return d.toISOString().slice(0, 16);
+const minAt = computed(() =>
+    when.value === 'later'
+        ? localInput(new Date(Date.now() + 5 * 60_000))
+        : undefined,
+);
+const maxAt = localInput(new Date(Date.now() + 59 * 86_400_000));
+watch(when, (value) => {
+    if (value === 'later') at.value ||= tomorrowEarly();
+});
+
+const others = computed(() => total.value - security.value.length);
+/** How many wait and how old the list is, as one line under the title. */
+const summary = computed(() => {
+    if (!total.value) return trans('Everything is up to date');
+    const secure =
+        security.value.length === 1
+            ? trans('1 security update')
+            : trans(':count security updates', {
+                  count: String(security.value.length),
+              });
+    if (!others.value) return secure;
+    if (!security.value.length) {
+        return total.value === 1
+            ? trans('1 update')
+            : trans(':count updates', { count: String(total.value) });
+    }
+
+    return `${secure} ${trans('and :count other', { count: String(others.value) })}`;
 });
 
 function pick(name: string, on: boolean): void {
@@ -260,8 +294,12 @@ async function check(): Promise<void> {
         checkedAt.value = kept.checkedAt;
         held.value = kept.held;
         protectedUnits.value = kept.protected ?? [];
-        refreshing.value = true;
         step.value = 'ready';
+        if (!props.online) {
+            when.value = 'later';
+            return;
+        }
+        refreshing.value = true;
     } else {
         report.value = null;
         step.value = 'checking';
@@ -494,20 +532,14 @@ onBeforeUnmount(() => {
             class="workspace-panel ds-modal font-ui text-foreground sm:max-w-xl"
         >
             <DialogHeader>
-                <DialogTitle>{{ $t('System updates') }}</DialogTitle>
+                <DialogTitle>{{
+                    $t('Update :name', { name: machineName })
+                }}</DialogTitle>
                 <DialogDescription>
                     {{
-                        ' ' +
                         $t(
-                            'Operating system packages waiting on :machineName, installed with :value. Your apps and databases in Docker aren’t touched.',
-                            {
-                                machineName,
-                                value:
-                                    report?.manager ??
-                                    $t('its package manager'),
-                            },
-                        ) +
-                        ' '
+                            'System packages only. Your apps and databases in Docker aren’t touched.',
+                        )
                     }}
                 </DialogDescription>
             </DialogHeader>
@@ -525,66 +557,41 @@ onBeforeUnmount(() => {
             </p>
 
             <template v-else-if="step === 'ready' && report">
-                <p class="flex items-center gap-2 text-[13px]/5">
-                    <span
-                        class="size-2 rounded-full"
-                        :class="
-                            security.length
-                                ? 'bg-(--ds-amber)'
-                                : total
-                                  ? 'bg-(--ds-blue)'
-                                  : 'bg-(--ds-green)'
-                        "
-                        aria-hidden="true"
-                    />
-                    <span class="font-medium">{{
-                        total === 0
-                            ? $t('Everything is up to date')
-                            : $t(
-                                  total === 1
-                                      ? ':total update waiting'
-                                      : ':total updates waiting',
-                                  { total: String(total) },
-                              )
-                    }}</span>
-                    <span
-                        v-if="security.length"
-                        class="text-(--ds-text-muted)"
-                        >{{
-                            $t('· :length for security', {
-                                length: String(security.length ?? ''),
-                            })
-                        }}</span
-                    >
-                </p>
-
                 <p
-                    class="-mt-2 flex items-center gap-2 text-[12.5px]/4.5 text-(--ds-text-muted)"
+                    v-if="!online && total"
+                    class="rounded-[10px] bg-(--ds-amber)/10 px-3.5 py-2.5 text-[13px]/5 text-(--ds-amber)"
                     role="status"
                 >
-                    <template v-if="refreshing">
-                        <LoaderCircle
-                            class="size-3 animate-spin motion-reduce:animate-none"
-                            :stroke-width="2"
-                        />
-                        {{
-                            $t(
-                                'From the check :when. Checking again for anything newer…',
-                                { when: timeAgo(checkedAt) },
-                            )
-                        }}
-                    </template>
-                    <span v-else-if="refreshError" class="text-(--ds-amber)">
-                        {{
-                            $t(
-                                'From the check :when. Checking again didn’t work: :error',
-                                {
-                                    when: timeAgo(checkedAt),
-                                    error: refreshError,
-                                },
-                            )
-                        }}
+                    {{
+                        $t(
+                            'It’s offline, so nothing can install now. Plan it for later instead. If it’s still offline then, it’s skipped.',
+                        )
+                    }}
+                </p>
+
+                <div
+                    class="flex flex-wrap items-baseline gap-x-3 text-[13px]/5"
+                >
+                    <span class="font-medium">{{ summary }}</span>
+                    <span class="text-(--ds-text-muted)" role="status">
+                        <template v-if="refreshing">
+                            <LoaderCircle
+                                class="mr-1 inline size-3 animate-spin motion-reduce:animate-none"
+                                :stroke-width="2"
+                            />
+                            {{ $t('Checking for anything newer…') }}
+                        </template>
+                        <template v-else-if="checkedAt">{{
+                            $t('Checked :when', { when: daysAgo(checkedAt) })
+                        }}</template>
                     </span>
+                </div>
+                <p v-if="refreshError" class="text-[13px]/5 text-(--ds-amber)">
+                    {{
+                        $t('Checking again didn’t work: :error', {
+                            error: refreshError,
+                        })
+                    }}
                 </p>
 
                 <div
@@ -646,7 +653,7 @@ onBeforeUnmount(() => {
                                     >{{ pkg.archs!.join(', ') }}</span
                                 >
                                 <span
-                                    v-if="pkg.security"
+                                    v-if="pkg.security && others"
                                     class="shrink-0 rounded-[4px] bg-(--ds-amber)/12 px-1.5 text-[11px]/4.5 font-medium text-(--ds-amber)"
                                     >{{ $t('Security') }}</span
                                 >
@@ -654,6 +661,8 @@ onBeforeUnmount(() => {
                             <span
                                 class="truncate font-ui-mono text-[11px]/5 text-(--ds-text-faint)"
                                 :title="`${pkg.from ?? ''} → ${pkg.to ?? ''}`"
+                                ><template v-if="total <= 5 && pkg.from"
+                                    >{{ pkg.from }} → </template
                                 >{{ pkg.to }}</span
                             >
                         </label>
@@ -783,14 +792,18 @@ onBeforeUnmount(() => {
                     v-if="total && !heldConfirm"
                     class="flex flex-wrap items-center gap-3 text-[13px]/5"
                 >
+                    <span class="font-medium text-(--ds-text-muted)">{{
+                        $t('When')
+                    }}</span>
                     <div class="ds-segments" role="group">
                         <button
                             type="button"
-                            class="cursor-pointer"
+                            class="cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                             :aria-pressed="when === 'now'"
+                            :disabled="!online"
                             @click="when = 'now'"
                         >
-                            {{ $t('Install now') }}
+                            {{ $t('Now') }}
                         </button>
                         <button
                             type="button"
@@ -798,16 +811,15 @@ onBeforeUnmount(() => {
                             :aria-pressed="when === 'later'"
                             @click="when = 'later'"
                         >
-                            {{ $t('Install at…') }}
+                            {{ $t('Later') }}
                         </button>
                     </div>
-                    <input
+                    <WhenPicker
                         v-if="when === 'later'"
                         v-model="at"
-                        type="datetime-local"
                         :min="minAt"
-                        :aria-label="$t('Install at')"
-                        class="h-8 rounded-[8px] border border-(--ds-border) bg-(--ds-field) px-2 text-[13px] tabular-nums outline-none focus-visible:border-(--ds-border-hover)"
+                        :max="maxAt"
+                        :label="$t('Install at')"
                     />
                 </div>
                 <p v-if="formError" class="text-[13px]/5 text-(--ds-red)">
@@ -821,6 +833,7 @@ onBeforeUnmount(() => {
                     <AppButton
                         v-if="report.rebootRequired"
                         size="sm"
+                        :disabled="!online"
                         @click="reboot"
                     >
                         <Power

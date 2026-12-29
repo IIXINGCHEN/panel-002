@@ -19,7 +19,7 @@ export const TAB_KEYS = ['home', 'machines', 'deployments', 'activity'];
 
 // The phone layout's tab bar: the four pages people open most, then More for the rest. It reads
 // the new sidebar's list (groupedNav.ts), so a page lights up its tab the way it lights up its row:
-// a machine, its services, updates and backups light Machines; workflows and agents light Deploys.
+// a machine, its services, updates and backups light Machines.
 export function useMobileTabs(): ComputedRef<MobileTab[]> {
     const nav = useGroupedNav();
 
@@ -54,8 +54,12 @@ export function useMobileTabs(): ComputedRef<MobileTab[]> {
         };
 
         add('home', 'home', (found) => found.current);
-        add('machines', 'server', () => group('servers'));
-        add('deployments', 'rocket', () => group('deploy'));
+        add(
+            'machines',
+            'server',
+            () => group('servers') || !!leaf('services')?.current,
+        );
+        add('deployments', 'rocket', (found) => found.current);
         add('activity', 'history', (found) => found.current);
 
         tabs.push({

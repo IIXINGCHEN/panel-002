@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\Plan;
+use App\Mcp\Scopes;
 use App\Models\Machine;
+use App\Models\McpToken;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Extensions\Extensions;
@@ -27,7 +29,7 @@ test('a new workspace gets the guide on every page, with no step to choose a pla
         ->get(guideUrl($workspace, '/machines'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('setupGuide.percent', 0)
-            ->where('setupGuide.groups', fn ($groups) => collect($groups)->pluck('key')->all() === ['connect', 'safe', 'team'])
+            ->where('setupGuide.groups', fn ($groups) => collect($groups)->pluck('key')->all() === ['connect', 'safe', 'agent', 'team'])
             ->where('setupGuide.groups.0.locked', null));
 });
 
@@ -48,9 +50,10 @@ test('steps tick off as the workspace fills in', function () {
                 'service' => true,
                 'monitor' => false,
                 'backups' => false,
+                'agent' => false,
                 'members' => true,
                 'security' => false,
-            ])->and($guide['percent'])->toBe(50);
+            ])->and($guide['percent'])->toBe(42);
         });
 });
 
@@ -79,7 +82,7 @@ test('the sidebar keeps the guide while steps are left, even once it is hidden',
         ->assertInertia(fn (Assert $page) => $page->where('setupGuide', null)->where('setupStepsLeft', fn (int $left) => $left > 0));
 });
 
-test('the sidebar drops the guide once every step is done', function () {
+test('the sidebar drops the guide once every step but the AI app is done', function () {
     $owner = User::factory()->withTwoFactor()->create();
     $workspace = Workspace::factory()->for($owner, 'owner')->create(['plan' => Plan::Pro]);
     Machine::factory()->for($workspace)->create(['last_backup_at' => now(),
@@ -90,6 +93,32 @@ test('the sidebar drops the guide once every step is done', function () {
     $this->actingAs($owner)
         ->get(guideUrl($workspace))
         ->assertInertia(fn (Assert $page) => $page->where('setupGuide', null)->where('setupStepsLeft', 0));
+});
+
+test('the AI app step is done once the person’s own app has used the workspace', function () {
+    $workspace = Workspace::factory()->create();
+    $teammate = User::factory()->create();
+    $workspace->members()->attach($teammate, ['role' => 'admin']);
+    $agent = function () use ($workspace) {
+        $props = $this->actingAs($workspace->owner)->get(guideUrl($workspace, '/setup'))->assertOk()->inertiaProps();
+
+        return [guideSteps($props['guide'])['agent'], $props['results']['agent']['summary'], array_column($props['results']['agent']['logos'], 'name')];
+    };
+
+    McpToken::issueKey($workspace, $teammate, 'Cursor', [Scopes::READ])[0]->forceFill(['last_used_at' => now()])->save();
+    McpToken::issueKey($workspace, $workspace->owner, 'Backups script', [Scopes::READ], McpToken::API)[0]->forceFill(['last_used_at' => now()])->save();
+    [$token, $secret] = McpToken::issueKey($workspace, $workspace->owner, 'Claude', [Scopes::READ]);
+    expect($agent())->toBe([false, null, []]);
+
+    $this->withToken($secret)->postJson(route('mcp', $workspace), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertOk();
+    $this->flushHeaders();
+    expect($agent())->toBe([true, 'Claude is connected', ['Claude']]);
+
+    McpToken::issueKey($workspace, $workspace->owner, 'Cursor', [Scopes::READ])[0]->forceFill(['last_used_at' => now()->subDay()])->save();
+    expect($agent())->toBe([true, '2 AI apps connected', ['Claude', 'Cursor']]);
+
+    McpToken::query()->where('workspace_id', $workspace->id)->get()->each->revoke();
+    expect($agent())->toBe([false, null, []]);
 });
 
 test('pages outside a workspace have no guide', function () {
@@ -111,8 +140,8 @@ test('the setup guide page shows the same steps the sidebar counts', function ()
 
             expect($props['guide'])->toBe($props['setupGuide'])
                 ->and($props['hidden'])->toBeFalse()
-                ->and(collect($props['guide']['groups'])->pluck('key')->all())->toBe(['connect', 'safe', 'team'])
-                ->and(collect(guideSteps($props['guide']))->reject()->count())->toBe(5);
+                ->and(collect($props['guide']['groups'])->pluck('key')->all())->toBe(['connect', 'safe', 'agent', 'team'])
+                ->and(collect(guideSteps($props['guide']))->reject()->count())->toBe(6);
         });
 });
 
@@ -144,6 +173,7 @@ test('step links stay inside the workspace', function () {
                 'service' => $workspace->url('services'),
                 'monitor' => $workspace->url('monitors'),
                 'backups' => $workspace->url('backups'),
+                'agent' => $workspace->url('settings/mcp'),
                 'members' => $workspace->url('settings/members'),
                 'security' => $workspace->url('settings/security'),
             ]);

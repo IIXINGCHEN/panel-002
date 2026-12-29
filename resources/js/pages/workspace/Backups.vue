@@ -29,6 +29,7 @@ import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTab from '@/components/dash/DashTab.vue';
 import DashTabs from '@/components/dash/DashTabs.vue';
 import EmptyArt from '@/components/dash/EmptyArt.vue';
+import EmptyNote from '@/components/dash/EmptyNote.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import ToolbarButton from '@/components/dash/ToolbarButton.vue';
@@ -106,6 +107,12 @@ const search = ref('');
 const filter = ref<Filter>('all');
 const destinationFilter = ref<number | null>(null);
 const selected = ref<number[]>([]);
+
+function clearFilters(): void {
+    filter.value = 'all';
+    search.value = '';
+    destinationFilter.value = null;
+}
 
 const isCovered = (m: BackupMachine) =>
     m.destinationId !== null && m.schedule !== 'off';
@@ -780,12 +787,12 @@ const starterKinds = computed(() => [
                     @restore="restoreService"
                     @add-destination="addDestination()"
                 />
-                <p
+                <EmptyNote
                     v-else
-                    class="border-t-[0.5px] border-edge px-5 py-10 text-center text-[13px]/5 text-fg-muted"
-                >
-                    {{ $t('No machines match.') }}
-                </p>
+                    :title="$t('No machines match.')"
+                    clearable
+                    @clear="clearFilters"
+                />
             </template>
         </template>
 
@@ -808,20 +815,14 @@ const starterKinds = computed(() => [
                 @remove="askRemove"
                 @retry="retry"
             />
-            <div
-                v-else
-                class="flex flex-col items-center gap-3 border-t-[0.5px] border-edge px-5 py-10 text-center"
-            >
-                <p class="text-[13px]/5 text-fg-muted">
-                    {{ $t('No destinations yet.') }}
-                </p>
+            <EmptyNote v-else :title="$t('No destinations yet.')">
                 <DashButton
                     v-if="canManage"
                     :icon="Plus"
                     :label="$t('Add destination')"
                     @click="addDestination()"
                 />
-            </div>
+            </EmptyNote>
         </template>
 
         <template v-else>

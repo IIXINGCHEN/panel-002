@@ -48,7 +48,7 @@ class UpdatesController extends Controller
             'workspace' => $workspace->toPageProps(),
             'summary' => self::summary($machines, $rows),
             'security' => self::security($rows, $findings, $machines),
-            'machines' => $machines->map(fn (Machine $machine) => self::machine($machine))->values()->all(),
+            'machines' => $machines->map(fn (Machine $machine) => self::machine($machine, $rows->where('machine_id', $machine->id)))->values()->all(),
             'packages' => $packages,
             'checking' => $checking->all(),
             'rollouts' => PackageRollout::query()->where('workspace_id', $workspace->id)->with('creator:id,name')
@@ -177,13 +177,17 @@ class UpdatesController extends Controller
         ];
     }
 
-    /** @return array<string, mixed> */
-    private static function machine(Machine $machine): array
+    /**
+     * @param  Collection<int, MachinePackageUpdate>  $rows
+     * @return array<string, mixed>
+     */
+    private static function machine(Machine $machine, Collection $rows): array
     {
         return [
             'id' => $machine->id,
             'name' => $machine->name,
             'provider' => $machine->provider,
+            'iconUrl' => $machine->iconUrl(),
             'ip' => $machine->ip_address,
             'os' => PackageUpdates::osName($machine),
             'release' => PackageUpdates::releaseKey($machine),
@@ -191,7 +195,8 @@ class UpdatesController extends Controller
             'connection' => MachineResource::connection($machine),
             'tagIds' => $machine->tagIds(),
             'updates' => $machine->updates_count,
-            'security' => $machine->security_updates_count,
+            // An older daemon lists only some of its updates but counts them all, so the larger is right.
+            'security' => max($machine->security_updates_count, $rows->where('security', true)->unique('name')->count()),
             'rebootRequired' => $machine->needsReboot(),
             'staleServices' => StaleServices::count($machine),
             'checkedAt' => $machine->updates_checked_at?->toIso8601String(),

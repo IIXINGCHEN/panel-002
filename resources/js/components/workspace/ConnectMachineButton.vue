@@ -154,7 +154,7 @@ type Token = { text: string; tone: Tone };
 // and the pipe, the end-of-options -- and line breaks quiet.
 const TONES: Record<Tone, string> = {
     plain: '',
-    command: 'text-[#4455d9] dark:text-[#8c98ff]',
+    command: 'text-[#4c5ee6] dark:text-[#a3b0e5]',
     flag: 'text-[#7c4dff] dark:text-[#c4a8ff]',
     key: 'text-[#7c4dff] dark:text-[#c4a8ff]',
     string: 'text-[#16794a] dark:text-[#7dd3a8]',

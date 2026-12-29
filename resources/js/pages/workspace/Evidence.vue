@@ -4,6 +4,7 @@ import { trans } from 'laravel-vue-i18n';
 import { computed, reactive, ref } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
+import ActivityTabs from '@/components/workspace/ActivityTabs.vue';
 import DashUnitField from '@/components/dash/DashUnitField.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
 import type { FilterPill } from '@/components/dash/FilterPills.vue';
@@ -340,6 +341,8 @@ function since(item: AccessItem): string {
             />
         </template>
     </DashHeader>
+
+    <ActivityTabs active="evidence" />
 
     <div
         class="mx-auto flex w-full max-w-[1040px] flex-col gap-7 px-6 py-7 max-sm:px-4"

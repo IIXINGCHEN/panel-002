@@ -173,7 +173,6 @@ const row =
 
                     <BootLoader
                         v-if="loading"
-                        size="sm"
                         class="py-8"
                         :label="$t('Fetching from GitHub…')"
                     />

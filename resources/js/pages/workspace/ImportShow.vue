@@ -29,7 +29,7 @@ import SelectMenu from '@/components/ui/select/SelectMenu.vue';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import importRoutes from '@/routes/workspace/imports';
-import projectRoutes from '@/routes/workspace/projects';
+import serviceRoutes from '@/routes/workspace/services';
 import type { Workspace } from '@/types';
 
 const props = defineProps<{
@@ -45,13 +45,13 @@ const props = defineProps<{
 const platformName = computed(() =>
     props.summary.platform === 'coolify' ? 'Coolify' : 'Dokploy',
 );
-const projectsUrl = computed(
-    () => onWorkspace(projectRoutes.index(props.workspace.slug)).url,
+const servicesUrl = computed(
+    () => onWorkspace(serviceRoutes.index(props.workspace.slug)).url,
 );
 const retryUrl = computed(
     () =>
         onWorkspace(
-            projectRoutes.index(props.workspace.slug, {
+            serviceRoutes.index(props.workspace.slug, {
                 query: {
                     import: props.summary.platform,
                     ...(props.summary.machine
@@ -353,7 +353,7 @@ function discard(): void {
 
     <DashHeader
         :crumbs="[
-            { label: $t('Projects'), href: projectsUrl },
+            { label: $t('Services'), href: servicesUrl },
             { label: $t('Import from :platform', { platform: platformName }) },
         ]"
     >

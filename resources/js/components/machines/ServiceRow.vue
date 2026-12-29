@@ -120,7 +120,10 @@ const href = computed(
                 <span class="truncate text-xs text-(--ds-text-muted)">
                     <template v-if="service.label"
                         >{{ service.app ?? service.name }} · </template
-                    >{{ service.manager }} · {{ service.kind
+                    >{{
+                        [service.manager, service.kind]
+                            .filter(Boolean)
+                            .join(' · ')
                     }}<template v-if="service.confidence < 60">
                         {{ ' ' + $t('· tentative') }}</template
                     ><template v-if="service.hidden">

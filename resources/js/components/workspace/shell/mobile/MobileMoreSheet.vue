@@ -39,9 +39,12 @@ const sections = computed<Section[]>(() => {
             key: 'more',
             label: null,
             items: keep(
-                [...nav.value.more, nav.value.setup, nav.value.help].filter(
-                    (leaf): leaf is NavLeaf => !!leaf,
-                ),
+                [
+                    ...nav.value.more,
+                    nav.value.setup,
+                    nav.value.ai,
+                    nav.value.help,
+                ].filter((leaf): leaf is NavLeaf => !!leaf),
             ),
         },
     ].filter((section) => section.items.length > 0);

@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import AppButton from '@/components/workspace/AppButton.vue';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
 import ToggleSwitch from '@/components/workspace/ToggleSwitch.vue';
+import WhenPicker from '@/components/workspace/WhenPicker.vue';
 import { localInput, tomorrowEarly } from '@/lib/localInput';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import machinesRoutes from '@/routes/workspace/machines';
@@ -215,12 +216,11 @@ function submit(): void {
                             class="text-[13px]/5 font-medium text-(--ds-text-muted)"
                             >{{ $t('Starts') }}</label
                         >
-                        <Input
+                        <WhenPicker
                             id="maintenance-starts"
                             v-model="form.starts_at"
-                            type="datetime-local"
                             :min="minStart"
-                            required
+                            :label="$t('Starts')"
                         />
                         <p
                             v-if="quiet && quietLabel"

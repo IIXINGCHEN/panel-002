@@ -11,19 +11,26 @@ import {
 import SectionLabel from '@/components/dash/SectionLabel.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import SettingsNavIcon from '@/components/workspace/settings/SettingsNavIcon.vue';
-import type { Group, Result } from '@/components/workspace/settingsNav';
+import type {
+    Group,
+    NavItem,
+    Result,
+} from '@/components/workspace/settingsNav';
+import { navReicon } from '@/components/workspace/shell/groupedNav';
+import type { NavLeaf } from '@/components/workspace/shell/groupedNav';
+import PaneledNavRow from '@/components/workspace/shell/PaneledNavRow.vue';
 
 const {
     groups,
     backHref,
     backLabel,
-    inline = false,
+    paneled = false,
 } = defineProps<{
     groups: Group[];
     backHref: string;
     backLabel: string;
-    /** In the page on the new dashboard, beside the settings: no way back, the sidebar is still there. */
-    inline?: boolean;
+    /** In the new dashboard's sidebar, with the same rows as the menu it stands in for. */
+    paneled?: boolean;
 }>();
 
 const query = ref('');
@@ -108,7 +115,13 @@ function onKeydown(event: KeyboardEvent): void {
 
 let stopNavigate: (() => void) | undefined;
 
+const root = useTemplateRef<HTMLElement>('root');
+
 onMounted(() => {
+    // On a short screen the open page can be below the fold.
+    root.value
+        ?.querySelector('[aria-current="page"]')
+        ?.scrollIntoView({ block: 'nearest' });
     window.addEventListener('keydown', onKeydown);
     stopNavigate = router.on('navigate', () => (query.value = ''));
 });
@@ -130,19 +143,30 @@ const NO_PREFETCH = new Set([
     'workspace/settings/GitHubApp',
     'workspace/settings/Security',
 ]);
+
+const leaf = (item: NavItem): NavLeaf => ({
+    key: item.key,
+    label: item.label,
+    icon: item.icon,
+    reicon: navReicon(item.key),
+    href: item.href,
+    current: item.current,
+    prefetch: !NO_PREFETCH.has(item.key),
+});
 </script>
 
 <template>
     <div
+        ref="root"
         class="flex min-h-0 flex-col gap-0.5 font-ui"
-        :class="inline ? '' : 'h-full overflow-y-auto px-3 pb-4'"
+        :class="paneled ? 'h-full px-3' : 'h-full overflow-y-auto px-3 pb-4'"
     >
         <Link
-            v-if="!inline"
             :href="backHref"
             prefetch
             :cache-for="['15s', '60s']"
-            class="group/back flex h-14 shrink-0 items-center gap-2 rounded-[8px] pl-2 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-(--ds-ring)"
+            :class="paneled ? 'h-12' : 'h-14'"
+            class="group/back flex shrink-0 items-center gap-2 rounded-[8px] pl-2 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-(--ds-ring)"
         >
             <FilledIcon
                 name="chevron-right"
@@ -186,6 +210,10 @@ const NO_PREFETCH = new Set([
             id="settings-nav"
             :aria-label="$t('Settings')"
             class="flex flex-col gap-0.5"
+            :class="{
+                'mt-2 min-h-0 grow scroll-pb-6 [scrollbar-width:none] overflow-y-auto pb-4':
+                    paneled,
+            }"
         >
             <template v-if="searching">
                 <ul
@@ -234,37 +262,50 @@ const NO_PREFETCH = new Set([
 
             <template v-else>
                 <div
-                    v-for="group in sidebarGroups"
+                    v-for="(group, index) in sidebarGroups"
                     :key="group.key"
-                    class="mt-2.5 flex flex-col gap-0.5"
+                    class="flex flex-col gap-0.5"
+                    :class="paneled && index ? 'mt-4' : 'mt-2.5'"
                 >
-                    <SectionLabel>{{ group.label }}</SectionLabel>
-                    <Link
-                        v-for="link in group.items"
-                        :key="link.href"
-                        :href="link.href"
-                        :prefetch="!NO_PREFETCH.has(link.key) || undefined"
-                        :cache-for="
-                            !NO_PREFETCH.has(link.key)
-                                ? ['15s', '60s']
-                                : undefined
-                        "
-                        :class="[
-                            row,
-                            link.current
-                                ? 'bg-surface-raised font-medium text-fg-primary'
-                                : 'group/link text-fg-tertiary hover:bg-surface-hover hover:text-fg-secondary',
-                        ]"
-                        :aria-current="link.current ? 'page' : undefined"
-                    >
-                        <SettingsNavIcon
-                            :icon="link.icon"
-                            class="text-fg-tertiary"
-                        />
-                        <span class="min-w-0 flex-1 truncate">{{
-                            link.label
+                    <template v-if="paneled">
+                        <span class="px-2.5 pb-1 text-[12px]/4 text-fg-muted">{{
+                            group.label
                         }}</span>
-                    </Link>
+                        <PaneledNavRow
+                            v-for="item in group.items"
+                            :key="item.key"
+                            :leaf="leaf(item)"
+                        />
+                    </template>
+                    <template v-else>
+                        <SectionLabel>{{ group.label }}</SectionLabel>
+                        <Link
+                            v-for="link in group.items"
+                            :key="link.href"
+                            :href="link.href"
+                            :prefetch="!NO_PREFETCH.has(link.key) || undefined"
+                            :cache-for="
+                                !NO_PREFETCH.has(link.key)
+                                    ? ['15s', '60s']
+                                    : undefined
+                            "
+                            :class="[
+                                row,
+                                link.current
+                                    ? 'bg-surface-raised font-medium text-fg-primary'
+                                    : 'group/link text-fg-tertiary hover:bg-surface-hover hover:text-fg-secondary',
+                            ]"
+                            :aria-current="link.current ? 'page' : undefined"
+                        >
+                            <SettingsNavIcon
+                                :icon="link.icon"
+                                class="text-fg-tertiary"
+                            />
+                            <span class="min-w-0 flex-1 truncate">{{
+                                link.label
+                            }}</span>
+                        </Link>
+                    </template>
                 </div>
             </template>
         </nav>

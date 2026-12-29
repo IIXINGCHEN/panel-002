@@ -32,13 +32,13 @@ type Figure = {
     value: string;
     suffix?: string;
     foot: string;
-    dot?: 'red' | 'blue';
+    tone?: 'red' | 'blue';
     href: string;
 };
 
-const dots = {
-    red: 'bg-status-down',
-    blue: 'bg-status-deploying',
+const tones = {
+    red: 'text-status-down',
+    blue: 'text-status-deploying',
 };
 
 function allowance(): string {
@@ -65,12 +65,12 @@ function allowance(): string {
           });
 }
 
-function machinesFoot(): Pick<Figure, 'foot' | 'dot'> {
+function machinesFoot(): Pick<Figure, 'foot' | 'tone'> {
     const { offline, connecting } = overview;
     if (offline.length === 1) {
         return {
             foot: trans(':name is offline', { name: offline[0] }),
-            dot: 'red',
+            tone: 'red',
         };
     }
     if (offline.length === 2) {
@@ -79,7 +79,7 @@ function machinesFoot(): Pick<Figure, 'foot' | 'dot'> {
                 first: offline[0],
                 second: offline[1],
             }),
-            dot: 'red',
+            tone: 'red',
         };
     }
     if (offline.length > 2) {
@@ -87,7 +87,7 @@ function machinesFoot(): Pick<Figure, 'foot' | 'dot'> {
             foot: trans(':count are offline', {
                 count: String(offline.length),
             }),
-            dot: 'red',
+            tone: 'red',
         };
     }
     if (connecting > 0) {
@@ -98,14 +98,14 @@ function machinesFoot(): Pick<Figure, 'foot' | 'dot'> {
                     : trans(':count are connecting', {
                           count: String(connecting),
                       }),
-            dot: 'blue',
+            tone: 'blue',
         };
     }
 
     return { foot: allowance() };
 }
 
-function servicesFoot(): Pick<Figure, 'foot' | 'dot'> {
+function servicesFoot(): Pick<Figure, 'foot' | 'tone'> {
     const { services, running, serviceProblems } = overview;
     if (serviceProblems > 0) {
         return {
@@ -115,11 +115,15 @@ function servicesFoot(): Pick<Figure, 'foot' | 'dot'> {
                     : trans(':count have problems', {
                           count: String(serviceProblems),
                       }),
-            dot: 'red',
+            tone: 'red',
         };
     }
     if (services === 0) {
         return { foot: trans('No services yet') };
+    }
+
+    if (overview.offline.length > 0) {
+        return { foot: trans('Offline machines aren’t counted') };
     }
 
     return {
@@ -130,7 +134,7 @@ function servicesFoot(): Pick<Figure, 'foot' | 'dot'> {
     };
 }
 
-function uptimeFoot(): Pick<Figure, 'foot' | 'dot'> {
+function uptimeFoot(): Pick<Figure, 'foot' | 'tone'> {
     const { monitors, monitorsDown } = overview;
     if (monitors === 0) {
         return { foot: trans('No monitors yet') };
@@ -146,7 +150,7 @@ function uptimeFoot(): Pick<Figure, 'foot' | 'dot'> {
                   monitors: count,
                   down: String(monitorsDown),
               }),
-              dot: 'red',
+              tone: 'red',
           }
         : { foot: trans(':monitors, all up', { monitors: count }) };
 }
@@ -157,7 +161,16 @@ function percent(value: number): string {
     return `${(Math.floor(value * 100) / 100).toFixed(2)}%`;
 }
 
-const figures = computed<Figure[]>(() => [
+// Uptime and CPU only once there's something to say: a dash in a box tells nobody anything.
+const figures = computed<Figure[]>(() =>
+    allFigures.value.filter(
+        (figure) =>
+            !(figure.key === 'uptime' && overview.uptime === null) &&
+            !(figure.key === 'cpu' && overview.averageCpu === null),
+    ),
+);
+
+const allFigures = computed<Figure[]>(() => [
     {
         key: 'machines',
         label: trans('Machines'),
@@ -206,13 +219,23 @@ const figures = computed<Figure[]>(() => [
 
 <template>
     <DashTray icon="house-fill" :title="$t('Overview')">
-        <template #meta>{{ $t('live') }}</template>
+        <template v-if="overview.online > 0" #meta>{{ $t('live') }}</template>
         <div class="@container">
-            <dl class="grid grid-cols-2 @3xl:grid-cols-4">
+            <dl
+                class="grid grid-cols-2"
+                :class="{
+                    '@3xl:grid-cols-4': figures.length === 4,
+                    '@3xl:grid-cols-3': figures.length === 3,
+                }"
+            >
                 <div
                     v-for="figure in figures"
                     :key="figure.key"
-                    class="relative flex min-w-0 flex-col border-[#e3e3e3] px-4 py-3.5 transition-colors hover:bg-surface-hover @max-3xl:odd:border-r-[0.5px] @3xl:not-last:border-r-[0.5px] dark:border-[#2a2a2a] @max-3xl:[&:nth-child(-n+2)]:border-b-[0.5px]"
+                    class="relative flex min-w-0 flex-col border-[#e3e3e3] px-4 py-3.5 transition-colors hover:bg-surface-hover @max-3xl:odd:border-r-[0.5px] @3xl:not-last:border-r-[0.5px] dark:border-edge-row"
+                    :class="{
+                        '@max-3xl:[&:nth-child(-n+2)]:border-b-[0.5px]':
+                            figures.length > 2,
+                    }"
                 >
                     <dt
                         class="flex min-w-0 items-center gap-[7px] text-[13px]/5 tracking-[-0.005em] text-fg-secondary"
@@ -240,15 +263,12 @@ const figures = computed<Figure[]>(() => [
                         >
                     </dd>
                     <dd
-                        class="mt-[22px] flex min-w-0 items-center gap-[7px] text-[12px]/4 tracking-[-0.005em] text-fg-muted"
+                        class="mt-2.5 truncate text-[12px]/4 tracking-[-0.005em]"
+                        :class="
+                            figure.tone ? tones[figure.tone] : 'text-fg-muted'
+                        "
                     >
-                        <span
-                            v-if="figure.dot"
-                            class="size-1.5 shrink-0 rounded-full"
-                            :class="dots[figure.dot]"
-                            aria-hidden="true"
-                        />
-                        <span class="truncate">{{ figure.foot }}</span>
+                        {{ figure.foot }}
                     </dd>
                 </div>
             </dl>

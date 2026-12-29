@@ -99,6 +99,19 @@ test('the Agents page is hidden unless the preview is on', function () {
     $this->actingAs($workspace->owner)->get(agentsUrl($workspace))->assertNotFound();
 });
 
+test('the sidebar lists Agents only once the workspace has an agent task', function () {
+    [$workspace, $machine] = agentTaskWorkspace();
+    $inUse = fn () => $this->actingAs($workspace->owner)->get($workspace->url().'/machines')->viewData('page')['props']['navInUse']['agents'];
+
+    expect($inUse())->toBeFalse();
+
+    $this->actingAs($workspace->owner)->post(agentsUrl($workspace), agentTaskInput($machine))->assertRedirect();
+    expect($inUse())->toBeTrue();
+
+    config()->set('serveros.agents', false);
+    expect($inUse())->toBeFalse();
+});
+
 test('a task starts its agents side by side, each on its own branch, and stays off the Workflows page', function () {
     [$workspace, $machine] = agentTaskWorkspace();
 

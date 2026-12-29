@@ -1,36 +1,22 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import { Menu } from '@lucide/vue';
-import { computed } from 'vue';
-import BrandLogo from '@/components/dash/BrandLogo.vue';
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import ServerosLogo from '@/components/dash/ServerosLogo.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
-import ReIcon from '@/components/icons/ReIcon.vue';
 import AccountMenu from '@/components/workspace/AccountMenu.vue';
-import IconTip from '@/components/workspace/IconTip.vue';
 import WorkspaceMenu from '@/components/workspace/WorkspaceMenu.vue';
 import { useCommandPalette } from '@/composables/useCommandPalette';
 import { useMobileLayout } from '@/composables/useMobileLayout';
-import { useShellRail } from '@/composables/useShellRail';
 
-const { collapsed = false } = defineProps<{ collapsed?: boolean }>();
+const emit = defineEmits<{ menu: [] }>();
 
-const emit = defineEmits<{ menu: []; toggle: [] }>();
-
-const page = usePage();
+const page = usePage<{
+    appUrl: string;
+    name: string;
+}>();
 const palette = useCommandPalette();
-const rail = useShellRail();
 // In the phone layout the tab bar replaces the menu button, and the bar pads itself clear of the notch.
 const phone = useMobileLayout();
-const discord = computed(
-    () =>
-        (page.props.brand as { discord?: string | null } | undefined)
-            ?.discord ?? null,
-);
-
-// Raised buttons sit over the pixel corner, so their hover stays solid instead of a see-through tint.
-const raisedButton =
-    'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-surface-main text-fg-tertiary shadow-panel ring-[0.5px] ring-edge-panel transition-[color,background-color,box-shadow] hover:bg-[color-mix(in_srgb,var(--color-surface-main)_93%,var(--color-fg-primary))] hover:text-fg-primary hover:ring-edge-strong focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)';
 
 const iconButton =
     'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-fg-tertiary transition-colors hover:bg-surface-ground-hover hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)';
@@ -54,28 +40,12 @@ const iconButton =
             >
                 <Menu class="size-[18px]" :stroke-width="1.6" />
             </button>
-            <button
-                type="button"
-                class="max-lg:hidden"
-                :class="iconButton"
-                :aria-label="
-                    collapsed ? $t('Expand sidebar') : $t('Collapse sidebar')
-                "
-                :aria-expanded="!collapsed"
-                @click="emit('toggle')"
-            >
-                <FilledIcon name="sidebar" />
-            </button>
             <a
                 :href="page.props.appUrl"
-                class="flex size-8 shrink-0 items-center justify-center rounded-[8px] text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
+                class="flex h-8 shrink-0 items-center justify-center rounded-[8px] px-2 text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
                 :aria-label="page.props.name"
             >
-                <span
-                    class="flex h-[18px] w-[15.93px]"
-                    aria-hidden="true"
-                    v-html="serverosMark"
-                />
+                <ServerosLogo />
             </a>
             <span
                 class="mr-1.5 ml-0.5 h-4 w-px shrink-0 rotate-[18deg] bg-edge-strong"
@@ -106,41 +76,15 @@ const iconButton =
         <div class="flex min-w-0 items-center justify-end gap-1">
             <button
                 type="button"
-                class="mr-1 md:hidden"
-                :class="raisedButton"
+                class="md:hidden"
+                :class="iconButton"
                 :aria-label="$t('Search')"
                 aria-haspopup="dialog"
                 @click="palette.show()"
             >
                 <FilledIcon name="search-fill" />
             </button>
-            <IconTip v-if="discord" :label="$t('Join the Discord')">
-                <a
-                    :href="discord"
-                    target="_blank"
-                    rel="noopener"
-                    class="mr-1 max-sm:hidden"
-                    :class="raisedButton"
-                    :aria-label="$t('Join the Discord')"
-                >
-                    <BrandLogo
-                        name="discord"
-                        :size="16"
-                        class="pointer-events-none"
-                    />
-                </a>
-            </IconTip>
-            <IconTip v-if="rail.hidden.value" :label="$t('Show the side bar')">
-                <button
-                    type="button"
-                    class="mr-1 max-lg:hidden"
-                    :class="raisedButton"
-                    :aria-label="$t('Show the side bar')"
-                    @click="rail.toggle()"
-                >
-                    <ReIcon name="sidebar-right" :size="16" />
-                </button>
-            </IconTip>
+            <span class="w-1 shrink-0" aria-hidden="true" />
             <AccountMenu display="avatar" side="bottom" align="end" />
         </div>
     </header>

@@ -10,11 +10,12 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
+    nodeName,
     ago,
-    kindLabels,
     linkSettings,
     nodeLogo,
     nodeSoftware,
+    stateBadge,
 } from './format';
 import { useTableLabels } from '@/lib/tableLabels';
 import NodeMenuItems from './NodeMenuItems.vue';
@@ -84,7 +85,7 @@ function setting(link: ProjectLink): string {
     return (
         link.env[0] ??
         (resource?.template ? linkSettings[resource.template] : null) ??
-        resource?.name ??
+        (resource ? nodeName(resource) : null) ??
         ''
     );
 }
@@ -106,45 +107,36 @@ function sub(node: ProjectNode): string {
 
 const head =
     'p-0 text-left text-[12px]/4 font-medium whitespace-nowrap text-fg-tertiary';
-const pill =
-    'rounded-[5px] border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] px-1.5 py-0.5 font-ui-mono text-[10.5px]/4 whitespace-nowrap dark:border-[#323232] dark:bg-[#202020]';
 
 useTableLabels(useTemplateRef<HTMLTableElement>('table'));
 </script>
 
 <template>
-    <div
-        class="dash-table dash-table-bare overflow-x-auto rounded-[10px] border-[0.5px] border-edge-card bg-surface-main shadow-card"
-    >
+    <div class="dash-table dash-table-bare overflow-x-auto">
         <table
             ref="table"
-            class="w-full min-w-[1000px] border-separate border-spacing-0"
+            class="w-full min-w-[760px] border-separate border-spacing-0"
         >
             <thead>
-                <tr
-                    class="h-9 bg-[#f6f6f6] dark:bg-[#1b1b1b] [&>th]:border-b-[0.5px] [&>th]:border-edge-tabs"
-                >
-                    <th :class="head" class="w-[266px] pl-4">
+                <tr class="h-9 [&>th]:border-b-[0.5px] [&>th]:border-edge-tabs">
+                    <th :class="head" class="w-[30%] pl-4">
                         {{ $t('Service') }}
                     </th>
-                    <th :class="head" class="w-[110px]">{{ $t('Kind') }}</th>
-                    <th :class="head" class="w-[170px]">
-                        {{ $t('Machine') }}
-                    </th>
-                    <th :class="head" class="w-[180px]">
-                        {{ $t('Private address') }}
-                    </th>
-                    <th :class="head" class="w-[270px]">
+                    <th :class="head" class="w-[20%]">{{ $t('Status') }}</th>
+                    <th :class="head" class="w-[28%]">
                         {{ $t('Connected to') }}
                     </th>
-                    <th :class="head" class="pr-3">{{ $t('Status') }}</th>
+                    <th :class="head">{{ $t('Machine') }}</th>
+                    <th :class="head" class="w-12">
+                        <span class="sr-only">{{ $t('Options') }}</span>
+                    </th>
                 </tr>
             </thead>
             <tbody>
                 <tr
                     v-for="node in rows"
                     :key="node.id"
-                    class="transition-colors hover:bg-surface-hover sm:h-12 [&:last-child>td]:border-b-0 [&>td]:border-b-[0.5px] [&>td]:border-edge-tabs"
+                    class="transition-colors hover:bg-surface-hover sm:h-14 [&:last-child>td]:border-b-0 [&>td]:border-b-[0.5px] [&>td]:border-edge-tabs"
                 >
                     <td class="p-0 pl-4">
                         <div class="flex items-center gap-2 pr-3">
@@ -165,7 +157,7 @@ useTableLabels(useTemplateRef<HTMLTableElement>('table'));
                                         node.href &&
                                         'hover:underline hover:underline-offset-4'
                                     "
-                                    >{{ node.name }}</component
+                                    >{{ nodeName(node) }}</component
                                 >
                                 <span
                                     class="truncate text-[12px]/4 tracking-[-0.005em]"
@@ -181,10 +173,57 @@ useTableLabels(useTemplateRef<HTMLTableElement>('table'));
                         </div>
                     </td>
                     <td class="p-0">
+                        <StatusBadge v-bind="stateBadge(node)" />
+                    </td>
+                    <td class="p-0">
                         <span
-                            class="inline-flex rounded-full border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] px-2 py-0.5 text-[12px]/4 font-medium tracking-[-0.005em] whitespace-nowrap text-fg-secondary dark:border-[#323232] dark:bg-[#202020]"
-                            >{{ $t(kindLabels[node.kind]) }}</span
+                            v-if="node.kind === 'app' && linksOf(node).length"
+                            class="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 pr-3"
                         >
+                            <span
+                                v-for="item in linksOf(node)"
+                                :key="item.link.id"
+                                class="flex min-w-0 items-center gap-1.5 text-[13px]/5"
+                                :class="
+                                    item.link.state === 'failed'
+                                        ? 'text-status-down'
+                                        : item.link.state === 'pending' ||
+                                            item.link.note
+                                          ? 'text-status-deploying'
+                                          : 'text-fg-secondary'
+                                "
+                                :title="
+                                    item.link.error ??
+                                    item.link.note ??
+                                    $t('Set as :name', {
+                                        name: setting(item.link),
+                                    })
+                                "
+                            >
+                                <BrandLogo
+                                    v-if="item.other"
+                                    :name="nodeLogo(item.other)"
+                                    :src="item.other.icon"
+                                    :size="14"
+                                    :titled="false"
+                                />
+                                <span class="truncate">{{
+                                    item.other
+                                        ? nodeName(item.other)
+                                        : setting(item.link)
+                                }}</span>
+                            </span>
+                        </span>
+                        <span
+                            v-else-if="node.kind === 'app'"
+                            class="text-[13px]/5 text-fg-faint"
+                            >–</span
+                        >
+                        <ResourceApps
+                            v-else
+                            :name="nodeName(node)"
+                            :links="linksOf(node)"
+                        />
                     </td>
                     <td class="p-0">
                         <span class="flex items-center gap-2 pr-3">
@@ -192,115 +231,52 @@ useTableLabels(useTemplateRef<HTMLTableElement>('table'));
                                 :name="node.machine.provider"
                                 :fallback="false"
                             />
-                            <span
-                                class="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-secondary"
-                                >{{ node.machine.name }}</span
-                            >
-                        </span>
-                    </td>
-                    <td class="p-0">
-                        <span
-                            class="font-ui-mono text-[12px]/4 whitespace-nowrap"
-                            :class="
-                                address(node)
-                                    ? 'text-fg-tertiary'
-                                    : 'text-fg-faint'
-                            "
-                            >{{ address(node) ?? '–' }}</span
-                        >
-                    </td>
-                    <td class="p-0">
-                        <span
-                            v-if="node.kind === 'app'"
-                            class="flex items-center gap-1.5 pr-3"
-                        >
-                            <span
-                                v-for="item in linksOf(node)"
-                                :key="item.link.id"
-                                :class="[
-                                    pill,
-                                    item.link.state === 'failed'
-                                        ? 'text-status-down'
-                                        : item.link.state === 'pending'
-                                          ? 'text-status-deploying'
-                                          : item.link.note
-                                            ? 'text-status-deploying'
-                                            : 'text-fg-tertiary',
-                                ]"
-                                :title="
-                                    item.link.error ??
-                                    item.link.note ??
-                                    (item.other
-                                        ? $t('From :name', {
-                                              name: item.other.name,
-                                          })
-                                        : undefined)
-                                "
-                                >{{ setting(item.link) }}</span
-                            >
-                            <span
-                                v-for="item in linksOf(node).filter(
-                                    (i) => i.link.note,
-                                )"
-                                :key="item.link.id"
-                                class="w-0 min-w-0 flex-1 truncate text-[12px]/4 text-status-deploying"
-                                :title="item.link.note ?? undefined"
-                                >{{ item.link.note }}</span
-                            >
-                            <span
-                                v-if="!linksOf(node).length"
-                                class="text-[13px]/5 text-fg-faint"
-                                >–</span
-                            >
-                        </span>
-                        <ResourceApps
-                            v-else
-                            :name="node.name"
-                            :links="linksOf(node)"
-                        />
-                    </td>
-                    <td class="p-0 pr-3">
-                        <span class="flex items-center gap-2">
-                            <StatusBadge :status="node.state" />
-                            <span class="grow" />
-                            <DropdownMenu v-if="canManage">
-                                <DropdownMenuTrigger as-child>
-                                    <button
-                                        type="button"
-                                        class="flex h-6 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[14px]/4 font-medium text-fg-faint transition-colors hover:bg-surface-hover hover:text-fg-secondary focus-visible:outline-2 focus-visible:outline-(--ds-ring) data-[state=open]:text-fg-secondary"
-                                        :aria-label="
-                                            $t('Options for :name', {
-                                                name: node.name,
-                                            })
-                                        "
-                                    >
-                                        ···
-                                    </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                    class="ds-modal min-w-52 font-ui"
-                                    align="end"
+                            <span class="flex min-w-0 flex-col">
+                                <span
+                                    class="truncate text-[13px]/[18px] tracking-[-0.01em] text-fg-secondary"
+                                    >{{ node.machine.name }}</span
                                 >
-                                    <NodeMenuItems
-                                        :node="node"
-                                        :unlinked="unlinked(node)"
-                                        :links="linksOf(node)"
-                                        @open="
-                                            node.href && router.visit(node.href)
-                                        "
-                                        @settings="emit('settings', node)"
-                                        @connect="
-                                            (r) => emit('connect', node, r)
-                                        "
-                                        @disconnect="
-                                            (l) => emit('disconnect', l)
-                                        "
-                                        @remove="emit('remove', node)"
-                                        @delete="emit('delete', node)"
-                                    />
-                                </DropdownMenuContent>
-                            </DropdownMenu>
+                                <span
+                                    v-if="address(node)"
+                                    class="font-ui-mono text-[11.5px]/4 whitespace-nowrap text-fg-muted"
+                                    :title="$t('Private address')"
+                                    >{{ address(node) }}</span
+                                >
+                            </span>
                         </span>
+                    </td>
+                    <td class="p-0 pr-3 text-right">
+                        <DropdownMenu v-if="canManage">
+                            <DropdownMenuTrigger as-child>
+                                <button
+                                    type="button"
+                                    class="inline-flex h-6 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[14px]/4 font-medium text-fg-faint transition-colors hover:bg-surface-hover hover:text-fg-secondary focus-visible:outline-2 focus-visible:outline-(--ds-ring) data-[state=open]:text-fg-secondary"
+                                    :aria-label="
+                                        $t('Options for :name', {
+                                            name: nodeName(node),
+                                        })
+                                    "
+                                >
+                                    ···
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                class="ds-modal min-w-52 font-ui"
+                                align="end"
+                            >
+                                <NodeMenuItems
+                                    :node="node"
+                                    :unlinked="unlinked(node)"
+                                    :links="linksOf(node)"
+                                    @open="node.href && router.visit(node.href)"
+                                    @settings="emit('settings', node)"
+                                    @connect="(r) => emit('connect', node, r)"
+                                    @disconnect="(l) => emit('disconnect', l)"
+                                    @remove="emit('remove', node)"
+                                    @delete="emit('delete', node)"
+                                />
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </td>
                 </tr>
             </tbody>

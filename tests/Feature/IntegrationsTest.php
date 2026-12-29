@@ -83,7 +83,9 @@ test('the page lists the whole catalogue by category, with nothing connected in 
     $items = integrationsByKey($workspace);
     expect(collect($items)->where('connected', true))->toBeEmpty()
         ->and(collect($items)->countBy('category')->all())->toBe(['developer' => 6, 'communication' => 6, 'cloud' => 10, 'ai' => 6])
-        ->and($items['teams']['initials'])->toBe('MT')
+        ->and(collect($items)->pluck('line')->filter()->count())->toBe(28)
+        ->and($items['github']['line'])->toBe('Deploy from your repos, with previews')
+        ->and($items['teams']['logo'])->toBe('microsoft-teams')
         ->and($items['netbird']['logo'])->toBe('netbird')
         ->and($items['netbird']['initials'])->toBeNull()
         ->and($items['openrouter']['logo'])->toBe('openrouter')

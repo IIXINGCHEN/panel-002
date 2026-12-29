@@ -6,7 +6,10 @@ import DashCustomSidebar from '@/components/dash/DashCustomSidebar.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
 import SettingsMobileNav from '@/components/workspace/settings/SettingsMobileNav.vue';
 import SettingsSidebar from '@/components/workspace/settings/SettingsSidebar.vue';
-import { SETTINGS_SECTIONS } from '@/components/workspace/settings/sections';
+import {
+    SETTINGS_PAGE,
+    SETTINGS_SECTIONS,
+} from '@/components/workspace/settings/sections';
 import { backHref, useSettingsNav } from '@/components/workspace/settingsNav';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import type { DashCrumb } from '@/composables/useDashShell';
@@ -14,7 +17,7 @@ import type { Workspace } from '@/types';
 
 const page = usePage<{ workspace: Workspace }>();
 const groups = useSettingsNav();
-// The new dashboard keeps its own sidebar: the settings menu sits in the page instead.
+// In the new dashboard the settings menu is WorkspaceLayout's, so it stays put between pages.
 const { isNew } = useDashboardDesign();
 
 provide(SETTINGS_SECTIONS, true);
@@ -30,6 +33,11 @@ const current = computed(() => {
 
     return null;
 });
+
+provide(
+    SETTINGS_PAGE,
+    computed(() => (isNew.value ? (current.value?.item.label ?? null) : null)),
+);
 
 const ownSidebar = computed(() => current.value?.group.inSidebar !== false);
 
@@ -94,30 +102,13 @@ onBeforeUnmount(() => stopNavigate?.());
         class="workspace-panel mx-auto flex min-h-full w-full font-ui text-fg-secondary"
         :class="
             isNew
-                ? 'max-w-[1160px] gap-10 px-5 pt-6 pb-16 sm:px-8 lg:pt-8'
+                ? 'max-w-[800px] px-5 pt-6 pb-20 sm:px-10 lg:pt-12'
                 : 'max-w-[940px] flex-col px-5 pt-5 pb-16 sm:px-10 lg:pt-9'
         "
     >
-        <aside
-            v-if="isNew && ownSidebar"
-            class="sticky top-6 hidden max-h-[calc(100dvh-8rem)] w-[220px] shrink-0 [scrollbar-width:none] self-start overflow-y-auto lg:block"
-            :aria-label="$t('Settings')"
-        >
-            <SettingsSidebar
-                inline
-                :groups="groups"
-                :back-href="backHref(page.props.workspace.slug)"
-                :back-label="
-                    $t('Back to :name', {
-                        name: String(page.props.workspace.name),
-                    })
-                "
-            />
-        </aside>
-
         <div
             class="flex min-w-0 flex-1 flex-col"
-            :class="{ 'max-w-[860px]': isNew }"
+            :class="{ 'settings-plain': isNew }"
         >
             <SettingsMobileNav
                 v-if="ownSidebar"
@@ -132,7 +123,12 @@ onBeforeUnmount(() => stopNavigate?.());
             >
                 <h1
                     data-theme-part="page-title"
-                    class="text-[20px]/7 font-medium tracking-[-0.015em] text-fg-primary"
+                    :class="
+                        isNew
+                            ? 'text-[24px]/8 tracking-[-0.03em]'
+                            : 'text-[20px]/7 tracking-[-0.015em]'
+                    "
+                    class="font-medium text-fg-primary"
                 >
                     {{ current.item.label }}
                 </h1>
@@ -152,6 +148,123 @@ onBeforeUnmount(() => stopNavigate?.());
 </template>
 
 <style>
+/* The new dashboard: a section is its name, a line about it, then one card. The tray around the card,
+   its icon and the rules between sections all said the same thing the space already says. */
+.settings-plain .settings-section {
+    padding-block: 20px;
+    border-top: 0;
+}
+
+.settings-plain .dash-tray {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.settings-plain .dash-tray-head {
+    align-items: flex-end;
+    min-height: 0;
+    padding: 0 0 12px;
+}
+
+.settings-plain .dash-tray-head > span:first-child:not(.grow) {
+    display: none;
+}
+
+.settings-plain .dash-tray-head > div:has(> h2) {
+    flex: 1 1 0%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.settings-plain .dash-tray-head > .grow {
+    display: none;
+}
+
+.settings-plain .dash-tray-head h2 {
+    font-size: 15px;
+    letter-spacing: -0.015em;
+}
+
+.settings-plain .dash-tray-head h2 + span {
+    max-width: 84ch;
+    overflow: visible;
+    color: var(--dash-fg-tertiary);
+    white-space: normal;
+    text-wrap: pretty;
+}
+
+/* The page's first section is what its title already names, so it starts with the card. */
+.settings-plain
+    .settings-section:not(.settings-section ~ .settings-section)
+    .settings-lead
+    > .dash-tray-head
+    h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.settings-plain
+    .settings-section:not(.settings-section ~ .settings-section):has(
+        > .settings-lead
+    ) {
+    padding-top: 0;
+}
+
+.settings-plain:has(> header > p)
+    .settings-section:not(.settings-section ~ .settings-section)
+    .settings-lead
+    > .dash-tray-head:not(:has(button, a)) {
+    display: none;
+}
+
+.settings-plain:has(> header > p)
+    .settings-section:not(.settings-section ~ .settings-section):has(
+        > .settings-lead
+    ) {
+    padding-top: 16px;
+}
+
+/* On a phone too the line stays under the title, not in the card. */
+.settings-plain .dash-tray-head h2 + span > span {
+    display: inline;
+}
+
+.settings-plain .settings-note {
+    display: none;
+}
+
+.settings-plain .dash-tray-panel {
+    padding-top: 0;
+    border: 1px solid var(--dash-edge);
+    border-radius: 12px;
+    background-color: var(--dash-bg-card);
+    box-shadow: none;
+    --ds-divider: var(--dash-edge-row);
+}
+
+/* Sections that lay themselves out in two columns read top to bottom here, like the rest. */
+.settings-plain
+    :is(.settings-body, .settings-body > div, .settings-body > form)
+    > section:not(.settings-section) {
+    display: flex;
+    border-top: 0;
+    gap: 14px;
+    padding-block: 20px;
+}
+
+.settings-plain section:not(.settings-section) .ds-tile {
+    border-color: var(--dash-edge);
+    background: var(--dash-bg-card);
+    box-shadow: none;
+}
+
 :is(.settings-body, .settings-body > div, .settings-body > form)
     > section:not(.settings-section) {
     gap: 16px;
@@ -198,5 +311,25 @@ onBeforeUnmount(() => stopNavigate?.());
         > :nth-child(n + 3) {
         margin-top: 12px;
     }
+}
+
+/* One secondary button in settings, whichever component drew it. */
+.settings-plain .app-button-secondary {
+    border-color: transparent;
+    background: linear-gradient(
+        180deg,
+        var(--dash-button-from),
+        var(--dash-button-to)
+    );
+    color: var(--dash-button-text);
+    box-shadow: var(--dash-button-inset), var(--dash-button-shadow);
+}
+
+.settings-plain .app-button-secondary:hover {
+    background: linear-gradient(
+        180deg,
+        var(--dash-button-hover-from),
+        var(--dash-button-hover-to)
+    );
 }
 </style>

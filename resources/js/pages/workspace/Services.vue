@@ -17,6 +17,7 @@ import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTable from '@/components/dash/DashTable.vue';
 import DashTh from '@/components/dash/DashTh.vue';
 import EmptyArt from '@/components/dash/EmptyArt.vue';
+import EmptyNote from '@/components/dash/EmptyNote.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import ToolbarButton from '@/components/dash/ToolbarButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
@@ -40,9 +41,17 @@ import {
 import type { SortState } from '@/components/machines/serviceSort';
 import { isManaged, passes } from '@/components/machines/serviceFormat';
 import type { ServiceGroup } from '@/components/machines/ServicesTable.vue';
+import ImportDialog from '@/components/imports/ImportDialog.vue';
+import type { ImportPlatform, ImportSetup } from '@/components/imports/types';
+import DeployServiceButton from '@/components/services/DeployServiceButton.vue';
 import ServiceListBuildingRow from '@/components/services/ServiceListBuildingRow.vue';
+import {
+    backgroundName,
+    isBackground,
+} from '@/components/services/backgroundServices';
 import ServiceListGroupRow from '@/components/services/ServiceListGroupRow.vue';
 import type { StackAction } from '@/components/services/ServiceListGroupRow.vue';
+import ServiceListMachineRow from '@/components/services/ServiceListMachineRow.vue';
 import ServiceListRow from '@/components/services/ServiceListRow.vue';
 import {
     displayName,
@@ -71,11 +80,11 @@ import { Input } from '@/components/ui/input';
 import ConnectMachineButton from '@/components/workspace/ConnectMachineButton.vue';
 import type { ServiceTemplate } from '@/components/workspace/DeployServiceDialog.vue';
 import TickBox from '@/components/workspace/TickBox.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { usePagination } from '@/composables/usePagination';
 import { useWhenVisible } from '@/composables/useWhenVisible';
 import { describe, errorMessage, jobReason } from '@/lib/errors';
 import { toast } from '@/lib/toast';
-import IconTip from '@/components/workspace/IconTip.vue';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import machinesRoutes from '@/routes/workspace/machines';
 import type { Workspace, WorkspaceAccess } from '@/types';
@@ -93,7 +102,11 @@ const props = defineProps<{
     deployEnabled: boolean;
     deploys: (DeployJob & { machineId: number })[];
     adopts: AdoptJob[];
+    importSetup?: ImportSetup | null;
 }>();
+
+// The new dashboard lists services under the machine they run on.
+const { isNew } = useDashboardDesign();
 
 const page = usePage<{ workspaceAccess: WorkspaceAccess | null }>();
 const canManage = computed(
@@ -101,6 +114,26 @@ const canManage = computed(
         page.props.workspaceAccess?.permissions.includes('manage-machines') ??
         false,
 );
+
+// Bringing apps over from Dokploy or Coolify; what the dialog offers is read when it opens.
+const canImport = computed(
+    () =>
+        page.props.workspaceAccess?.permissions.includes('manage-settings') ??
+        false,
+);
+const importing = ref(false);
+const importMachine = ref<number | null>(null);
+const importPlatform = ref<ImportPlatform | null>(null);
+
+function openImport(
+    machine: number | null = null,
+    platform: ImportPlatform | null = null,
+): void {
+    importMachine.value = machine;
+    importPlatform.value = platform;
+    importing.value = true;
+    router.reload({ only: ['importSetup'] });
+}
 
 const machineById = computed(
     () => new Map(props.machines.map((machine) => [machine.id, machine])),
@@ -116,34 +149,6 @@ const deployTargets = computed(() =>
         : [],
 );
 
-// Why Deploy service is off, so hovering it says what to do instead of nothing.
-const deployBlocked = computed<{ label: string; hint: string } | null>(() => {
-    if (deployTargets.value.length) return null;
-    if (!canManage.value) {
-        return {
-            label: trans('Your role can’t deploy here'),
-            hint: trans('Ask an owner or admin of the workspace.'),
-        };
-    }
-    if (!props.deployEnabled) {
-        return {
-            label: trans('Deploying isn’t set up on this panel yet'),
-            hint: trans('The panel needs its daemon gateway to send commands.'),
-        };
-    }
-    const machines = props.machines;
-
-    return {
-        label: trans('Deploying needs a machine that is online'),
-        hint:
-            machines.length === 1
-                ? trans(':name is offline', { name: machines[0].name })
-                : trans(':count are offline', {
-                      count: String(machines.length),
-                  }),
-    };
-});
-
 const waitingForScan = computed(() => props.machines.some((m) => !m.scanned));
 
 const aboutOpen = ref(false);
@@ -157,11 +162,23 @@ function deployTo(id: number): void {
 
 const filter = ref<StatusFilter>('all');
 const search = ref('');
-const sort = ref<SortState>({ key: 'cpu', dir: 'desc' });
+const sort = ref<SortState>(
+    isNew.value && !props.machines.some((m) => m.connection !== 'offline')
+        ? { key: 'name', dir: 'asc' }
+        : { key: 'cpu', dir: 'desc' },
+);
 const machineFilter = ref<number | null>(null);
-const grouping = ref<'groups' | 'none'>('groups');
+const grouping = ref<'machine' | 'groups' | 'none'>(
+    isNew.value ? 'machine' : 'groups',
+);
 const searchWell =
     useTemplateRef<InstanceType<typeof SearchWell>>('searchWell');
+
+function clearFilters(): void {
+    filter.value = 'all';
+    search.value = '';
+    machineFilter.value = null;
+}
 
 const showHidden = ref(false);
 const hiddenCount = computed(
@@ -186,7 +203,24 @@ const tabIcons: Record<StatusFilter, StatusTabIcon> = {
     problems: 'info-fill',
 };
 
-const tabs = computed(() => statusTabs(shown.value));
+/** On an offline machine the last status is from before, so its services count as neither running nor stopped. */
+function matches(service: WorkspaceService, by: StatusFilter): boolean {
+    const known =
+        machineById.value.get(service.machine.id)?.connection !== 'offline';
+
+    return (known || by === 'all' || by === 'managed') && passes(service, by);
+}
+
+// A tab with nothing behind it isn't drawn on the new dashboard.
+const tabs = computed(() =>
+    statusTabs(shown.value, matches).filter(
+        (tab) =>
+            !isNew.value ||
+            tab.count > 0 ||
+            tab.value === 'all' ||
+            tab.value === filter.value,
+    ),
+);
 
 const sortLabel = computed(
     () =>
@@ -225,12 +259,13 @@ const machineOptions = computed(() =>
 const filterLabel = computed(
     () =>
         props.machines.find((m) => m.id === machineFilter.value)?.name ??
-        trans('Filter'),
+        (isNew.value ? trans('All machines') : trans('Filter')),
 );
 
 const groupingLabels = computed(() => ({
-    groups: trans('Groups'),
-    none: trans('No groups'),
+    machine: trans('Grouped by machine'),
+    groups: isNew.value ? trans('Grouped by stack') : trans('Groups'),
+    none: isNew.value ? trans('Not grouped') : trans('No groups'),
 }));
 
 function onKeydown(event: KeyboardEvent): void {
@@ -327,7 +362,7 @@ function groupSortValueOf(
 const visible = computed(() => {
     const now = Date.now() / 1000;
     const filtered = shown.value
-        .filter((s) => passes(s, filter.value))
+        .filter((s) => matches(s, filter.value))
         .filter(
             (s) =>
                 machineFilter.value === null ||
@@ -339,6 +374,7 @@ const visible = computed(() => {
                 [
                     displayName(s),
                     s.name,
+                    backgroundName(s),
                     s.manager,
                     s.kind,
                     imageLabel(s.details?.image) ?? '',
@@ -502,21 +538,6 @@ const rows = computed<Row[]>(() => {
     ).map(({ sortKey: _sortKey, ...row }) => row as Row);
 });
 
-// A group is one row here, so a page never splits one.
-const {
-    page: tablePage,
-    pageSize,
-    pages,
-    paged: pagedRows,
-    total: rowCount,
-} = usePagination(rows, 'services', [
-    search,
-    filter,
-    sort,
-    machineFilter,
-    grouping,
-]);
-
 const closedKey = 'serveros:services:closed-groups';
 
 function readClosed(): Set<string> {
@@ -537,8 +558,149 @@ watch(closed, (value) => {
     } catch {}
 });
 
+type Item =
+    | (Row & { machineId: number })
+    | {
+          type: 'building';
+          id: string;
+          machineId: number;
+          entry: (typeof building.value)[number];
+      }
+    | {
+          type: 'background';
+          id: string;
+          machineId: number;
+          services: WorkspaceService[];
+      }
+    | { type: 'closed'; id: string; machineId: number };
+
+const rowMachine = (row: Row): number =>
+    row.type === 'group' ? row.machineId : row.service.machine.id;
+
+const byMachine = computed(() => grouping.value === 'machine');
+
+/** Online machines first, and of those the ones with something failing. */
+const machineOrder = computed(() =>
+    [...props.machines].sort(
+        (a, b) =>
+            Number(isOffline(a)) - Number(isOffline(b)) ||
+            Number(failingOn(b.id) > 0) - Number(failingOn(a.id) > 0) ||
+            a.name.localeCompare(b.name) ||
+            a.id - b.id,
+    ),
+);
+
+function isOffline(machine: ListMachine): boolean {
+    return machine.connection === 'offline';
+}
+
+function servicesOn(machineId: number): WorkspaceService[] {
+    return visible.value.filter((s) => s.machine.id === machineId);
+}
+
+function failingOn(machineId: number): number {
+    return servicesOn(machineId).filter((s) => passes(s, 'problems')).length;
+}
+
+const isFailing = (row: Row): boolean =>
+    row.type === 'service'
+        ? passes(row.service, 'problems')
+        : row.services.some((service) => passes(service, 'problems'));
+
+const items = computed<Item[]>(() => {
+    if (!byMachine.value) {
+        return rows.value.map((row) => ({
+            ...row,
+            machineId: rowMachine(row),
+        }));
+    }
+
+    return machineOrder.value.flatMap(({ id: machineId }): Item[] => {
+        // What has failed goes first, whichever way the rest is sorted.
+        const own = rows.value
+            .filter((row) => rowMachine(row) === machineId)
+            .sort((a, b) => Number(isFailing(b)) - Number(isFailing(a)));
+        const deploying = building.value.filter(
+            (entry) => entry.machine.id === machineId,
+        );
+        if (!own.length && !deploying.length) return [];
+        if (!isOpen(`${machineId}:m`)) {
+            return [{ type: 'closed', id: `${machineId}:closed`, machineId }];
+        }
+
+        const background = own.flatMap((row) =>
+            row.type === 'service' && isBackground(row.service)
+                ? [row.service]
+                : [],
+        );
+
+        return [
+            ...deploying.map((entry): Item => ({
+                type: 'building',
+                id: `building-${entry.jobId}`,
+                machineId,
+                entry,
+            })),
+            ...own
+                .filter(
+                    (row) =>
+                        row.type !== 'service' || !isBackground(row.service),
+                )
+                .map((row): Item => ({ ...row, machineId })),
+            ...(background.length
+                ? [
+                      {
+                          type: 'background' as const,
+                          id: `${machineId}:background`,
+                          machineId,
+                          services: background,
+                      },
+                  ]
+                : []),
+        ];
+    });
+});
+
+// Nothing to show there while every machine is offline.
+const showUsage = computed(
+    () => !isNew.value || props.machines.some((m) => !isOffline(m)),
+);
+const showMachine = computed(() => !byMachine.value);
+const columns = computed(
+    () => 4 + (showMachine.value ? 1 : 0) + (showUsage.value ? 2 : 0),
+);
+
+function machineUrl(machineId: number): string {
+    return onWorkspace(
+        machinesRoutes.show({
+            workspace: props.workspace.slug,
+            machine: machineId,
+        }),
+    ).url;
+}
+
+// A group is one row here, so a page never splits one.
+const {
+    page: tablePage,
+    pageSize,
+    pages,
+    paged: pagedRows,
+    total: rowCount,
+} = usePagination(items, 'services', [
+    search,
+    filter,
+    sort,
+    machineFilter,
+    grouping,
+]);
+
 function isOpen(id: string): boolean {
     return !closed.value.has(id) || needle.value !== '';
+}
+
+/** Background services start folded, so what is remembered is the ones opened. */
+function isBackgroundOpen(id: string): boolean {
+    return closed.value.has(id) || needle.value !== '';
 }
 
 function toggle(id: string): void {
@@ -577,9 +739,11 @@ const updatedLabel = computed(() => {
         Math.round((now.value - updatedAt.value) / 1000),
     );
 
-    return trans('Live · updated :ago ago', {
-        ago: seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)}m`,
-    });
+    const ago = seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)}m`;
+
+    return props.machines.some((machine) => machine.connection !== 'offline')
+        ? trans('Live · updated :ago ago', { ago })
+        : trans('Checked :ago ago', { ago });
 });
 
 function refresh(): void {
@@ -920,6 +1084,13 @@ onMounted(() => {
     poll();
     clock = setInterval(() => (now.value = Date.now()), 1000);
     void loadDeployDialog();
+
+    // The link on the page of a machine that runs one of them.
+    const query = new URLSearchParams(window.location.search);
+    const from = query.get('import');
+    if ((from === 'dokploy' || from === 'coolify') && canImport.value) {
+        openImport(Number(query.get('machine')) || null, from);
+    }
 });
 
 onBeforeUnmount(() => {
@@ -934,59 +1105,17 @@ onBeforeUnmount(() => {
 
     <DashHeader :crumbs="[{ label: $t('Services') }]">
         <template v-if="machines.length" #actions>
-            <DropdownMenu v-if="deployTargets.length > 1">
-                <DropdownMenuTrigger as-child>
-                    <DashButton
-                        variant="primary"
-                        :icon="Plus"
-                        :label="$t('Deploy service')"
-                    />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    class="ds-modal min-w-48 font-ui"
-                    align="end"
-                >
-                    <DropdownMenuLabel
-                        class="text-[11.5px]/4 font-medium text-fg-muted"
-                    >
-                        {{ $t('Deploy to') }}
-                    </DropdownMenuLabel>
-                    <DropdownMenuItem
-                        v-for="machine in deployTargets"
-                        :key="machine.id"
-                        @select="deployTo(machine.id)"
-                    >
-                        <span class="truncate">{{ machine.name }}</span>
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-            <IconTip
-                v-else-if="deployBlocked"
-                :label="deployBlocked.label"
-                :hint="deployBlocked.hint"
-                align="end"
-            >
-                <span
-                    tabindex="0"
-                    class="inline-flex cursor-not-allowed rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
-                    :aria-label="`${$t('Deploy service')}: ${deployBlocked.label}`"
-                >
-                    <DashButton
-                        variant="primary"
-                        :icon="Plus"
-                        :label="$t('Deploy service')"
-                        class="pointer-events-none"
-                        disabled
-                        tabindex="-1"
-                    />
-                </span>
-            </IconTip>
             <DashButton
-                v-else
-                variant="primary"
-                :icon="Plus"
-                :label="$t('Deploy service')"
-                @click="deployTargets[0] && deployTo(deployTargets[0].id)"
+                v-if="canImport"
+                icon="download"
+                :label="$t('Import apps')"
+                :title="$t('Import from Dokploy or Coolify')"
+                @click="openImport()"
+            />
+            <DeployServiceButton
+                :machines="machines"
+                :deploy-enabled="deployEnabled"
+                @deploy="deployTo"
             />
         </template>
     </DashHeader>
@@ -1015,7 +1144,14 @@ onBeforeUnmount(() => {
                 {{ $t('Learn more') }}
             </button>
         </p>
-        <ConnectMachineButton class="mt-5" />
+        <div class="mt-5 flex flex-wrap justify-center gap-2">
+            <ConnectMachineButton />
+            <DashButton
+                v-if="canImport"
+                :label="$t('Import from Dokploy or Coolify')"
+                @click="openImport()"
+            />
+        </div>
     </div>
 
     <div
@@ -1086,7 +1222,7 @@ onBeforeUnmount(() => {
                 class="max-sm:w-full!"
             />
 
-            <DropdownMenu>
+            <DropdownMenu v-if="!isNew || machineOptions.length > 1">
                 <DropdownMenuTrigger as-child>
                     <ToolbarButton
                         icon="filter-fill"
@@ -1130,7 +1266,7 @@ onBeforeUnmount(() => {
                     <ToolbarButton
                         icon="folder-fill"
                         :label="groupingLabels[grouping]"
-                        :active="grouping !== 'groups'"
+                        :active="grouping !== (isNew ? 'machine' : 'groups')"
                     />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -1142,6 +1278,16 @@ onBeforeUnmount(() => {
                     >
                         {{ $t('Group by') }}
                     </DropdownMenuLabel>
+                    <DropdownMenuItem
+                        v-if="isNew"
+                        @select="grouping = 'machine'"
+                    >
+                        {{ $t('Machine') }}
+                        <Check
+                            v-if="grouping === 'machine'"
+                            class="ml-auto size-3.5"
+                        />
+                    </DropdownMenuItem>
                     <DropdownMenuItem @select="grouping = 'groups'">
                         {{ $t('Groups and Compose stacks') }}
                         <Check
@@ -1205,6 +1351,7 @@ onBeforeUnmount(() => {
             </DropdownMenu>
 
             <ToolbarButton
+                v-if="!isNew || hiddenCount > 0"
                 class="pl-3! disabled:cursor-default disabled:hover:text-fg-secondary"
                 :active="showHidden"
                 :aria-pressed="showHidden"
@@ -1226,10 +1373,6 @@ onBeforeUnmount(() => {
             <span
                 class="flex items-center gap-2 text-[12px]/4 whitespace-nowrap text-fg-muted max-md:hidden"
             >
-                <span
-                    class="size-1.5 rounded-full bg-status-live"
-                    aria-hidden="true"
-                />
                 {{ updatedLabel }}
             </span>
         </div>
@@ -1239,16 +1382,10 @@ onBeforeUnmount(() => {
                 <DashTh
                     first
                     fill
-                    sortable
+                    :sortable="!byMachine"
                     :sort-dir="sortDirOf('name')"
                     @sort="toggleSort('name')"
                 >
-                    <template #lead>
-                        <FilledIcon
-                            name="layers-fill"
-                            class="-mr-1 text-fg-muted"
-                        />
-                    </template>
                     {{ $t('Service') }}
                 </DashTh>
                 <DashTh
@@ -1260,10 +1397,11 @@ onBeforeUnmount(() => {
                 >
                     {{ $t('Status') }}
                 </DashTh>
-                <DashTh icon="machines-fill" :width="124">{{
+                <DashTh v-if="showMachine" icon="machines-fill" :width="124">{{
                     $t('Machine')
                 }}</DashTh>
                 <DashTh
+                    v-if="showUsage"
                     icon="monitors-fill"
                     :width="112"
                     sortable
@@ -1273,6 +1411,7 @@ onBeforeUnmount(() => {
                     {{ $t('CPU') }}
                 </DashTh>
                 <DashTh
+                    v-if="showUsage"
                     icon="package-fill"
                     :width="150"
                     sortable
@@ -1295,27 +1434,89 @@ onBeforeUnmount(() => {
                 </DashTh>
             </template>
 
-            <ServiceListBuildingRow
-                v-for="entry in building"
-                :key="`building-${entry.jobId}`"
-                :entry="entry"
-                :machine-name="entry.machine.name"
-                @open="openDeployLog(entry.machine.id, entry.jobId)"
-            />
+            <template v-if="!byMachine">
+                <ServiceListBuildingRow
+                    v-for="entry in building"
+                    :key="`building-${entry.jobId}`"
+                    :entry="entry"
+                    :machine-name="entry.machine.name"
+                    :show-usage="showUsage"
+                    @open="openDeployLog(entry.machine.id, entry.jobId)"
+                />
+            </template>
 
-            <template v-for="row in pagedRows" :key="row.id">
+            <template v-for="(row, at) in pagedRows" :key="row.id">
+                <ServiceListMachineRow
+                    v-if="
+                        byMachine &&
+                        row.machineId !== pagedRows[at - 1]?.machineId
+                    "
+                    :machine="machineById.get(row.machineId)!"
+                    :href="machineUrl(row.machineId)"
+                    :columns="columns"
+                    :count="servicesOn(row.machineId).length"
+                    :failing="failingOn(row.machineId)"
+                    :open="row.type !== 'closed'"
+                    :can-deploy="
+                        deployTargets.some((m) => m.id === row.machineId)
+                    "
+                    @toggle="toggle(`${row.machineId}:m`)"
+                    @deploy="deployTo(row.machineId)"
+                />
+                <ServiceListBuildingRow
+                    v-if="row.type === 'building'"
+                    :entry="row.entry"
+                    :show-usage="showUsage"
+                    @open="openDeployLog(row.machineId, row.entry.jobId)"
+                />
+                <template v-else-if="row.type === 'background'">
+                    <ServiceListGroupRow
+                        :name="$t('Background services')"
+                        kind="background"
+                        :services="row.services"
+                        :machine="machineById.get(row.machineId)"
+                        :open="isBackgroundOpen(row.id)"
+                        :show-machine="showMachine"
+                        :show-usage="showUsage"
+                        @toggle="toggle(row.id)"
+                    />
+                    <template v-if="isBackgroundOpen(row.id)">
+                        <ServiceListRow
+                            v-for="(service, index) in row.services"
+                            :key="service.key"
+                            :service="service"
+                            :machine="machineById.get(row.machineId)"
+                            :href="serviceUrl(service)"
+                            :guide="
+                                index === row.services.length - 1
+                                    ? 'last'
+                                    : 'middle'
+                            "
+                            background
+                            :can-manage="canManage"
+                            :adopting="isAdopting(service)"
+                            :show-machine="showMachine"
+                            :show-usage="showUsage"
+                            @open="open(service, $event)"
+                            @adopt="adopt(service)"
+                            @hide="setHidden(service, $event)"
+                        />
+                    </template>
+                </template>
                 <ServiceListRow
-                    v-if="row.type === 'service'"
+                    v-else-if="row.type === 'service'"
                     :service="row.service"
                     :machine="machineById.get(row.service.machine.id)"
                     :href="serviceUrl(row.service)"
                     :can-manage="canManage"
                     :adopting="isAdopting(row.service)"
+                    :show-machine="showMachine"
+                    :show-usage="showUsage"
                     @open="open(row.service, $event)"
                     @adopt="adopt(row.service)"
                     @hide="setHidden(row.service, $event)"
                 />
-                <template v-else>
+                <template v-else-if="row.type === 'group'">
                     <ServiceListGroupRow
                         :name="row.name"
                         :kind="row.kind"
@@ -1324,6 +1525,8 @@ onBeforeUnmount(() => {
                         :machine="machineById.get(row.machineId)"
                         :open="isOpen(row.id)"
                         :can-manage="canManage"
+                        :show-machine="showMachine"
+                        :show-usage="showUsage"
                         @toggle="toggle(row.id)"
                         @action="stackAction(row, $event)"
                     />
@@ -1341,6 +1544,8 @@ onBeforeUnmount(() => {
                             "
                             :can-manage="canManage"
                             :adopting="isAdopting(service)"
+                            :show-machine="showMachine"
+                            :show-usage="showUsage"
                             @open="open(service, $event)"
                             @adopt="adopt(service)"
                             @hide="setHidden(service, $event)"
@@ -1356,12 +1561,12 @@ onBeforeUnmount(() => {
             :pages="pages"
         />
 
-        <p
+        <EmptyNote
             v-if="visible.length === 0 && building.length === 0"
-            class="px-5 py-10 text-center text-[13px]/5 text-fg-muted"
-        >
-            {{ $t('No services match these filters.') }}
-        </p>
+            :title="$t('No services match these filters.')"
+            clearable
+            @clear="clearFilters"
+        />
     </template>
 
     <Dialog v-model:open="aboutOpen">
@@ -1517,6 +1722,15 @@ onBeforeUnmount(() => {
             </form>
         </DialogContent>
     </Dialog>
+
+    <ImportDialog
+        v-if="canImport"
+        v-model:open="importing"
+        :workspace-slug="workspace.slug"
+        :setup="importSetup ?? null"
+        :machine="importMachine"
+        :platform="importPlatform"
+    />
 
     <DeployServiceDialog
         v-if="deployMachine !== null"

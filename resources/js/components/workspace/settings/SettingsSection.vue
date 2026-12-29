@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
-import { computed, provide } from 'vue';
+import { computed, inject, provide } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashTray from '@/components/dash/DashTray.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
-import { SETTINGS_SECTIONS } from '@/components/workspace/settings/sections';
+import {
+    SETTINGS_PAGE,
+    SETTINGS_SECTIONS,
+} from '@/components/workspace/settings/sections';
 import { trayIcon } from '@/components/workspace/settings/trayIcons';
 
 defineOptions({ inheritAttrs: false });
@@ -35,6 +38,10 @@ defineSlots<{
 
 provide(SETTINGS_SECTIONS, false);
 
+// A section named after its page would say the same thing twice, one line apart.
+const pageTitle = inject(SETTINGS_PAGE, null);
+const repeats = computed(() => !!title && title === pageTitle?.value);
+
 const resolved = computed(() => trayIcon(icon));
 const filled = computed(() =>
     typeof resolved.value === 'string' ? resolved.value : undefined,
@@ -59,6 +66,7 @@ const panelClass = computed(
         <DashTray
             v-bind="$attrs"
             class="scroll-mt-6"
+            :class="{ 'settings-lead': repeats }"
             :title="title ?? ''"
             :icon="filled"
             :panel-class="panelClass"
@@ -92,7 +100,7 @@ const panelClass = computed(
 
             <p
                 v-if="description && !stacked"
-                class="px-[18px] pt-1 text-[12.5px]/[18px] tracking-[-0.005em] text-pretty text-fg-tertiary sm:hidden"
+                class="settings-note px-[18px] pt-1 text-[12.5px]/[18px] tracking-[-0.005em] text-pretty text-fg-tertiary sm:hidden"
             >
                 {{ description }}
             </p>

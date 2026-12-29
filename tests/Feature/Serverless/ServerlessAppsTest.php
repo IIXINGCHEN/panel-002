@@ -380,3 +380,14 @@ test('a failed build still says which commit it built, from its log', function (
         ->and($deployment->state)->toBe(ServerlessDeployment::FAILED)
         ->and($job->refresh()->command['timeout_secs'])->toBe((int) config('serverless.build_timeout') + 1500);
 });
+
+test('the sidebar lists Serverless in every workspace, unless the panel has it switched off', function () {
+    [$workspace] = slWorkspace();
+    $listed = fn () => $this->actingAs($workspace->owner)->get($workspace->url().'/machines')->viewData('page')['props']['serverlessEnabled'];
+
+    expect($listed())->toBeTrue();
+    $this->actingAs($workspace->owner)->get($workspace->url().'/serverless')->assertOk();
+
+    config()->set('serverless.enabled', false);
+    expect($listed())->toBeFalse();
+});

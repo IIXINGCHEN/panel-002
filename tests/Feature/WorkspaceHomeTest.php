@@ -58,7 +58,8 @@ test('the overview counts machines online, services running, monitor uptime and 
     $machine->forceFill(['inventory' => ['scanned_at' => 1, 'complete' => true, 'services' => [$service('docker:a', 'running'), $service('docker:b', 'stopped'), $service('docker:c', 'running')], 'listeners' => []]])->save();
     Machine::factory()->for($workspace)->create(['cpu_percent' => null, 'services_count' => 0]);
     Machine::factory()->for($workspace)->create(['name' => 'search-1', 'cpu_percent' => 99, 'services_count' => 1])
-        ->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()->subMinutes(12)])->save();
+        // Its last scan had it running, but nobody has heard from the machine since: not counted.
+        ->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now()->subMinutes(12), 'inventory' => ['scanned_at' => 1, 'complete' => true, 'services' => [$service('docker:d', 'running')], 'listeners' => []]])->save();
     Machine::factory()->create(['cpu_percent' => 99]);
     $monitor = fn (string $name, string $status, bool $paused, array $daily) => $workspace->monitors()->create(['name' => $name, 'type' => 'http', 'url' => 'https://'.$name.'.example.com/', 'status' => $status, 'paused' => $paused, 'interval_seconds' => 60, 'timeout_seconds' => 10])
         ->forceFill(['daily' => $daily])->save();

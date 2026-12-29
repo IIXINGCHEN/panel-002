@@ -12,6 +12,9 @@ export type ListMachine = {
     scanned: boolean;
     scannedAt: number | null;
     memoryBytes: number | null;
+    provider: string | null;
+    iconUrl: string | null;
+    lastSeen: string | null;
 };
 
 export type AdoptJob = {
@@ -87,7 +90,10 @@ export function logoName(service: WorkspaceService): string {
 export function subtitle(service: WorkspaceService, offline = false): string {
     const parts = [
         imageLabel(service.details?.image) ??
-            `${service.manager} · ${service.kind}`,
+            [service.manager, service.kind]
+                .filter(Boolean)
+                .join(' · ')
+                .replaceAll('_', ' '),
     ];
     if (!offline && !isManaged(service) && service.status === 'running') {
         parts.push(trans('already running'));
@@ -97,6 +103,47 @@ export function subtitle(service: WorkspaceService, offline = false): string {
     }
 
     return parts.join(' · ');
+}
+
+/** What a service is, in words, for the new dashboard: its image, or what kind of thing it is. */
+export function about(service: WorkspaceService): {
+    text: string;
+    code: boolean;
+} {
+    const image = imageLabel(service.details?.image);
+    if (image && !image.startsWith('sha256:')) {
+        return { text: image, code: true };
+    }
+
+    const kinds: Record<string, string> = {
+        web_server: trans('Web server'),
+        proxy: trans('Proxy'),
+        database: trans('Database'),
+        cache: trans('Cache'),
+        container: trans('Container'),
+    };
+
+    return {
+        text:
+            kinds[service.kind] ??
+            (service.manager === 'systemd'
+                ? trans('System service')
+                : service.manager || trans('Process')),
+        code: false,
+    };
+}
+
+/** On an offline machine: how it was when the machine was last heard from. */
+export function lastStatus(service: WorkspaceService): string {
+    const was = {
+        running: trans('Was running'),
+        stopped: trans('Was stopped'),
+        problems: trans('Was failing'),
+    };
+
+    return service.status === 'unknown'
+        ? trans('Unknown')
+        : was[statusGroup(service)];
 }
 
 export function serviceStatus(

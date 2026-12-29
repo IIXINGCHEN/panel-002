@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useAdminCurrent, useAdminNav } from '@/components/admin/adminNav';
 import AdminSearch from '@/components/admin/AdminSearch.vue';
 import AdminSidebar from '@/components/admin/AdminSidebar.vue';
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import ServerosLogo from '@/components/dash/ServerosLogo.vue';
 import DashBreadcrumb from '@/components/dash/DashBreadcrumb.vue';
 import ExtensionSlot from '@/components/ExtensionSlot.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
@@ -18,7 +18,6 @@ import {
 } from '@/components/ui/sheet';
 import AccountMenu from '@/components/workspace/AccountMenu.vue';
 import NotchToaster from '@/components/workspace/NotchToaster.vue';
-import ShellPixels from '@/components/workspace/shell/ShellPixels.vue';
 import type { DashCrumb } from '@/composables/useDashShell';
 import { useDashShell } from '@/composables/useDashShell';
 
@@ -91,8 +90,6 @@ const iconButton =
             Skip to content
         </a>
 
-        <ShellPixels />
-
         <header
             class="relative z-10 grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 pr-2 pl-3 max-md:grid-cols-[1fr_auto]"
         >
@@ -108,14 +105,10 @@ const iconButton =
                 </button>
                 <a
                     href="/admin"
-                    class="flex size-8 shrink-0 items-center justify-center rounded-[8px] text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
+                    class="flex h-8 shrink-0 items-center justify-center rounded-[8px] px-2 text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
                     aria-label="Admin overview"
                 >
-                    <span
-                        class="flex h-[18px] w-[15.93px]"
-                        aria-hidden="true"
-                        v-html="serverosMark"
-                    />
+                    <ServerosLogo />
                 </a>
                 <span
                     class="mr-1.5 ml-0.5 h-4 w-px shrink-0 rotate-[18deg] bg-edge-strong"
@@ -163,13 +156,13 @@ const iconButton =
             </div>
         </header>
 
-        <div class="relative z-10 flex min-h-0 flex-1 pr-2 pb-2 max-lg:p-0">
+        <div class="relative z-10 flex min-h-0 flex-1">
             <aside class="hidden w-[248px] shrink-0 lg:block">
                 <AdminSidebar />
             </aside>
 
             <div
-                class="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-panel bg-surface-main shadow-panel max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0"
+                class="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t-[0.5px] border-edge-panel bg-surface-main lg:rounded-tl-[12px] lg:border-l-[0.5px]"
             >
                 <header
                     class="flex h-12 shrink-0 items-center gap-2.5 border-b-[0.5px] border-edge bg-surface-main pr-4 pl-5 font-ui max-lg:pl-4 max-sm:h-auto max-sm:min-h-12 max-sm:flex-wrap max-sm:gap-y-2 max-sm:py-2"

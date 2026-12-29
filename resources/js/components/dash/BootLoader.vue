@@ -1,83 +1,36 @@
 <script setup lang="ts">
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import serverosLoader from '@/components/dash/assets/serveros-loader.svg?raw';
 
-// The new dashboard's boot screen (resources/views/app.blade.php, #boot) in small: the ServerOS mark,
-// the row of pixels lighting up in the website's colours, and a line saying what's loading. For a
-// box that's waiting on something slow, like the repositories coming from GitHub.
+// The brand guide's loader beside a line saying what's loading, for a box that's waiting on
+// something slow, like the repositories coming from GitHub. The same symbol is the new dashboard's
+// boot screen (resources/views/app.blade.php, #boot). It waits 300 ms so quick loads don't flash.
 
-const { label, size = 'md' } = defineProps<{
-    label: string;
-    size?: 'sm' | 'md';
-}>();
-
-const colours = [
-    '#ff7cc4',
-    '#ff5fa8',
-    '#e264e6',
-    '#b072ff',
-    '#8a82ff',
-    '#5fa6ff',
-    '#5cc8ff',
-    '#5fa6ff',
-];
+const { label } = defineProps<{ label: string }>();
 </script>
 
 <template>
     <div
-        class="flex flex-col items-center justify-center text-fg-primary"
-        :class="size === 'sm' ? 'gap-3' : 'gap-4'"
+        class="boot-loader flex items-center justify-center gap-2.5"
         role="status"
         aria-live="polite"
     >
         <span
-            class="flex"
-            :class="size === 'sm' ? 'h-[23px] w-5' : 'h-[30px] w-[26px]'"
+            class="flex h-6 shrink-0 [&_svg]:h-full"
             aria-hidden="true"
-            v-html="serverosMark"
+            v-html="serverosLoader"
         />
-        <span class="flex gap-[3px]" aria-hidden="true">
-            <i
-                v-for="(colour, index) in colours"
-                :key="index"
-                class="boot-loader-px"
-                :class="size === 'sm' ? 'size-[5px]' : 'size-1.5'"
-                :style="{
-                    backgroundColor: colour,
-                    animationDelay: `${index * 90}ms`,
-                }"
-            />
-        </span>
-        <p
-            class="m-0 font-ui-mono text-[12px]/4 tracking-[0.01em] text-fg-muted"
-        >
-            {{ label }}
-        </p>
+        <p class="m-0 text-[13px]/5 text-fg-secondary">{{ label }}</p>
     </div>
 </template>
 
 <style scoped>
-.boot-loader-px {
-    border-radius: 1.5px;
-    opacity: 0.14;
-    animation: boot-loader-px 1400ms ease-in-out infinite;
+.boot-loader {
+    animation: boot-loader-in 200ms ease-out 300ms both;
 }
 
-@keyframes boot-loader-px {
-    0%,
-    70%,
-    100% {
-        opacity: 0.14;
-    }
-    25%,
-    45% {
-        opacity: 1;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .boot-loader-px {
-        animation: none;
-        opacity: 0.7;
+@keyframes boot-loader-in {
+    from {
+        opacity: 0;
     }
 }
 </style>

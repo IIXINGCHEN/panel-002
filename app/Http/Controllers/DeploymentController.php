@@ -2,9 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\MachineResource;
 use App\Models\DaemonJob;
+use App\Models\Machine;
 use App\Models\Workspace;
 use App\Support\Deploys\AppDeploys;
+use App\Support\Deploys\AppReleases;
+use App\Support\Deploys\DeployFailure;
+use App\Support\Deploys\ServiceLabels;
+use App\Support\Projects\Placement;
+use App\Support\ServiceTemplates\ServiceTemplateCatalog;
+use Illuminate\Database\Eloquent\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -17,28 +25,133 @@ class DeploymentController extends Controller
 {
     public const int LIMIT = 100;
 
-    public function index(Workspace $workspace): Response
+    public function index(Workspace $workspace, ServiceTemplateCatalog $templates): Response
     {
         // ServerOS's agent machines live on the Agents side, as on Services.
-        $jobs = DaemonJob::query()
-            ->whereIn('machine_id', $workspace->countedMachines()->select('id'))
-            ->whereIn('kind', DaemonJob::LONG_KINDS)
-            ->whereNotNull('service')
-            // daemon_version is what a failed deploy's explanation reads.
-            ->with(['user:id,name', 'machine:id,name,daemon_version,service_labels'])
-            ->latest()
-            ->limit(self::LIMIT)
-            ->get();
+        $machines = $workspace->countedMachines()->orderBy('name')->get();
 
         return Inertia::render('workspace/Deployments', [
             'workspace' => $workspace->toPageProps(),
-            'deploys' => $jobs->map(fn (DaemonJob $job) => [
-                ...AppDeploys::row($job),
+            'deploys' => fn () => $this->deploys($machines),
+            'limit' => self::LIMIT,
+            'machines' => fn () => $machines->map(fn (Machine $machine) => [
+                'id' => $machine->id,
+                'name' => $machine->name,
+                'connection' => MachineResource::connection($machine),
+            ])->values(),
+            'templates' => fn () => $templates->toPageProps(),
+            'deployEnabled' => (bool) config('daemon.commands_enabled') && filled(config('daemon.gateway_internal_url')),
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, Machine>  $machines
+     * @return list<array<string, mixed>>
+     */
+    private function deploys(Collection $machines): array
+    {
+        $byId = $machines->keyBy('id');
+        $jobs = DaemonJob::query()
+            ->whereIn('machine_id', $machines->modelKeys())
+            ->whereIn('kind', DaemonJob::LONG_KINDS)
+            ->whereNotNull('service')
+            ->with('user:id,name')
+            ->latest()
+            ->limit(self::LIMIT)
+            ->get()
+            // What a failed deploy's explanation reads.
+            ->each(fn (DaemonJob $job) => $job->setRelation('machine', $byId[$job->machine_id]));
+        AppReleases::preload($machines->only($jobs->pluck('machine_id')->unique()->all()));
+
+        $apps = [];
+        foreach ($jobs->groupBy(fn (DaemonJob $job) => $job->machine_id.' '.$job->service) as $key => $ofApp) {
+            $apps[$key] = $this->app($ofApp->firstOrFail()->machine, $ofApp);
+        }
+
+        return array_values($jobs->map(function (DaemonJob $job) use ($apps): array {
+            $app = $apps[$job->machine_id.' '.$job->service];
+            $row = AppDeploys::row($job);
+
+            return [
+                ...$row,
+                'keyLine' => $row['explanation'] === null && in_array($job->state, AppDeploys::FAILED, true) ? self::keyLine($job) : null,
                 'machine' => ['id' => $job->machine->id, 'name' => $job->machine->name],
                 'service' => (string) $job->service,
                 'name' => $job->machine->service_labels['app:'.$job->service] ?? (string) $job->service,
-            ])->values(),
-            'limit' => self::LIMIT,
-        ]);
+                'icon' => $app['icon'],
+                'logo' => $app['logo'],
+                'serviceKey' => $app['serviceKey'],
+                'fromGit' => $app['fromGit'],
+                'live' => $app['liveJob'] === $job->id,
+                'removed' => AppDeploys::removed($job->machine, $job),
+                ...self::repository($job),
+            ];
+        })->all());
+    }
+
+    /**
+     * What a deploy's row needs to know of its app: its logo, the page it
+     * has (if any) and which of these deploys is the one running.
+     *
+     * @param  \Illuminate\Support\Collection<int, DaemonJob>  $jobs  the app's own, newest first
+     * @return array{icon: string|null, logo: string|null, serviceKey: string|null, fromGit: bool, liveJob: string|null}
+     */
+    private function app(Machine $machine, \Illuminate\Support\Collection $jobs): array
+    {
+        $app = (string) $jobs->firstOrFail()->service;
+        $kept = $jobs->reject(fn (DaemonJob $job) => AppDeploys::removed($machine, $job));
+        $spec = $kept->map(fn (DaemonJob $job) => $job->kind === 'deploy' ? ($job->command['job'] ?? null) : null)
+            ->first(fn (mixed $spec) => AppDeploys::isApp($spec));
+        $container = AppReleases::find($machine, $app) ?? Placement::containers($machine, $app)[0] ?? null;
+
+        // An offline machine's last scan can't say what it's running now.
+        $running = $container !== null
+            && ($container['status'] ?? null) === 'running'
+            && in_array(MachineResource::connection($machine), ['online', 'degraded'], true);
+
+        return [
+            'icon' => $container === null ? null : ServiceLabels::iconUrl($machine, $container),
+            'logo' => is_string($container['details']['image'] ?? null) ? $container['details']['image'] : null,
+            'serviceKey' => $spec !== null ? "app:{$app}" : ($container === null ? null : AppReleases::routeKey($machine, $container)),
+            'fromGit' => $spec !== null && filled($spec['repo'] ?? null) && ! str_contains((string) $spec['repo'], '/api/deploy-sources/'),
+            'liveJob' => $running ? $kept->firstWhere('state', 'succeeded')?->id : null,
+        ];
+    }
+
+    /** The line of a failed deploy's log that says most about why, for one nothing else explains. */
+    private static function keyLine(DaemonJob $job): ?string
+    {
+        // "could not start git" says it already; "docker build exited 1" doesn't.
+        if (preg_match('/ exited \d+$/', (string) ($job->error['message'] ?? '')) !== 1) {
+            return null;
+        }
+        $tail = is_array($job->error['output_tail'] ?? null) ? $job->error['output_tail'] : [];
+
+        return DeployFailure::keyLine(array_filter(
+            [...($job->log ?? []), ...$tail],
+            // Clearing up after a failed deploy looks for a container that was never made.
+            fn (mixed $line) => is_string($line) && ! str_contains($line, 'No such container'),
+        ));
+    }
+
+    /** @return array{repo: string|null, branch: string|null, commitUrl: string|null} */
+    private static function repository(DaemonJob $job): array
+    {
+        $spec = (array) ($job->command['job'] ?? []);
+        $repo = is_string($spec['repo'] ?? null) ? $spec['repo'] : '';
+        if ($repo === '' || str_contains($repo, '/api/deploy-sources/')) {
+            return ['repo' => null, 'branch' => null, 'commitUrl' => null];
+        }
+        // host/owner/name, from an HTTPS or an SSH address, and never the login in it.
+        $matched = preg_match('#^(?:https?://|ssh://)?(?:[^@/]+@)?([^/:]+)(?::\d+/|[:/])(.+?)(?:\.git)?/?$#', $repo, $match) === 1;
+        $commit = is_string($spec['commit'] ?? null) ? $spec['commit'] : '';
+
+        return [
+            'repo' => $matched ? $match[2] : null,
+            'branch' => is_string($spec['branch'] ?? null) ? $spec['branch'] : null,
+            'commitUrl' => $matched && in_array($match[1], ['github.com', 'gitlab.com'], true) && preg_match('/^[0-9a-f]{40}$/', $commit) === 1
+                ? 'https://'.$match[1].'/'.$match[2].($match[1] === 'gitlab.com' ? '/-' : '').'/commit/'.$commit
+                : null,
+        ];
     }
 }

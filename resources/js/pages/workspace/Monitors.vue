@@ -10,6 +10,8 @@ import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTable from '@/components/dash/DashTable.vue';
 import DashTd from '@/components/dash/DashTd.vue';
 import DashTh from '@/components/dash/DashTh.vue';
+import EmptyArt from '@/components/dash/EmptyArt.vue';
+import EmptyNote from '@/components/dash/EmptyNote.vue';
 import DashTr from '@/components/dash/DashTr.vue';
 import DashTray from '@/components/dash/DashTray.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
@@ -159,6 +161,12 @@ const machineLabel = computed(
         monitorMachines.value.find((m) => m.id === machineFilter.value)?.name ??
         trans('All machines'),
 );
+
+function clearFilters(): void {
+    filter.value = 'all';
+    search.value = '';
+    machineFilter.value = null;
+}
 
 const shown = computed(() => {
     const needle = search.value.trim().toLowerCase();
@@ -545,12 +553,7 @@ onBeforeUnmount(() => {
                 v-if="monitors.length === 0"
                 class="flex flex-1 flex-col items-center justify-center px-6 py-20 text-center"
             >
-                <span
-                    class="flex size-10 items-center justify-center rounded-[10px] border-[0.5px] border-edge-control bg-surface-raised text-fg-tertiary shadow-tile"
-                    aria-hidden="true"
-                >
-                    <FilledIcon name="monitors-fill" :size="20" />
-                </span>
+                <EmptyArt chip="monitors-fill" />
                 <h2
                     class="mt-4 text-[15px]/6 font-medium tracking-[-0.01em] text-fg-primary"
                 >
@@ -1078,12 +1081,12 @@ onBeforeUnmount(() => {
                         </DashTd>
                     </DashTr>
                 </DashTable>
-                <p
+                <EmptyNote
                     v-if="shown.length === 0"
-                    class="px-5 py-10 text-center text-[13px]/5 text-fg-muted"
-                >
-                    {{ $t('Nothing matches.') }}
-                </p>
+                    :title="$t('Nothing matches.')"
+                    clearable
+                    @clear="clearFilters"
+                />
             </template>
         </template>
 

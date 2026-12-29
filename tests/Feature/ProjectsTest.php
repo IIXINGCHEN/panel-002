@@ -1355,6 +1355,37 @@ test('the project list and map use the same service icons as the service pages',
         ->and($nodes['data']['icon'])->toBeNull();
 });
 
+test('a service renamed on its page is shown by that name in its project, and still deleted by its own', function () {
+    [$workspace, $web, , $base] = projectSetup();
+    $web->forceFill(['inventory' => ['services' => [
+        ...$web->inventory['services'],
+        ['key' => 'docker:worker', 'name' => 'serveros-api-worker-1', 'ports' => [], 'status' => 'running', 'details' => ['compose_project' => 'serveros-api', 'image' => 'worker:1']],
+        ['key' => 'docker:web', 'name' => 'serveros-api-web-1', 'ports' => [8080], 'status' => 'running', 'details' => ['compose_project' => 'serveros-api', 'image' => 'web:1']],
+    ]]])->save();
+    projectDeploy($web, 'api', ['type' => 'deploy', 'service' => 'api', 'compose_file' => 'compose.yaml', 'port' => 8080]);
+    $project = $workspace->projects()->create(['name' => 'Shop']);
+    $env = $project->production();
+    foreach (['shop', 'api', 'gone'] as $name) {
+        $project->nodes()->create(['environment_id' => $env->id, 'machine_id' => $web->id, 'name' => $name, 'kind' => 'app']);
+    }
+    $labels = fn () => collect($this->get($base."/projects/{$project->uid}")->assertOk()->inertiaProps('nodes'))->pluck('label', 'name')->all();
+
+    $this->actingAs($workspace->owner);
+    expect($labels())->toEqual(['shop' => null, 'api' => null, 'gone' => null]);
+
+    $this->put($workspace->url("machines/{$web->id}/services/docker:shop/label"), ['label' => 'website'])->assertRedirect();
+    $web->refresh()->forceFill(['service_labels' => [...$web->service_labels, 'container:serveros-api-worker-1' => 'jobs']])->save();
+    expect($labels())->toEqual(['shop' => 'website', 'api' => null, 'gone' => null]);
+
+    $web->forceFill(['service_labels' => [...$web->service_labels, 'container:serveros-api-web-1' => 'public api', 'app:gone' => 'old site']])->save();
+    expect($labels())->toEqual(['shop' => 'website', 'api' => 'public api', 'gone' => 'old site']);
+    $this->get($base.'/projects')->assertInertia(fn (Assert $page) => $page
+        ->where('projects.0.environments.0.stack', fn ($stack) => collect($stack)->pluck('name')->all() === ['public api', 'old site']));
+
+    $node = $project->nodes()->where('name', 'shop')->firstOrFail();
+    $this->deleteJson($base."/projects/{$project->uid}/nodes/{$node->id}", ['delete' => true, 'confirm' => 'website'])->assertJsonValidationErrors('confirm');
+});
+
 test('a project keeps the app icon after a failed first deploy until the user removes it', function () {
     Storage::fake('public');
     [$workspace, $web, , $base] = projectSetup();
@@ -1443,4 +1474,25 @@ test('a project page gives each service its state, framework, domain, port and p
         ->where('members.0.name', 'web-1')
         ->where('members.1.name', 'db-1')
         ->where('previews.open', 1));
+});
+
+test('a project says when the machine it runs on is offline, in the list, on its page and on its private network', function () {
+    [$workspace, $project, $web, $db, , $base] = projectWithPreviews();
+    $production = $project->production();
+    $db->forceFill(['last_seen_at' => now(), 'disconnected_at' => null])->save();
+    $web->forceFill(['last_seen_at' => now(), 'disconnected_at' => null])->save();
+    $project->members()->update(['state' => 'up']);
+    $offline = fn (bool $gone) => $this->actingAs($workspace->owner)->get($base."/projects/{$project->uid}")->assertInertia(fn (Assert $page) => $page
+        ->where('nodes.0.machine.offline', $gone)
+        ->where('nodes.1.machine.offline', false)
+        ->where("overview.{$production->id}.machine.offline", $gone)
+        ->where('members.0.state', $gone ? 'offline' : 'up')
+        ->where('members.1.state', 'up'));
+
+    $offline(false);
+    $web->forceFill(['last_seen_at' => now()->subMinutes(12)])->save();
+    $offline(true);
+
+    $this->actingAs($workspace->owner)->get($base.'/projects')->assertInertia(fn (Assert $page) => $page
+        ->where('projects.0.environments.0.machine.offline', true));
 });

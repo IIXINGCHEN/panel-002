@@ -10,7 +10,7 @@ import {
 import { computed } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import LogoStack from '@/components/dash/LogoStack.vue';
-import { nodeLogo } from './format';
+import { nodeName, nodeLogo } from './format';
 import type { NodeLink } from './types';
 
 const { name, links } = defineProps<{ name: string; links: NodeLink[] }>();
@@ -30,13 +30,13 @@ const apps = computed(() => links.flatMap(({ other }) => other ?? []));
         <BrandLogo :name="nodeLogo(apps[0])" :src="apps[0].icon" />
         <span
             class="truncate font-medium text-fg-secondary sm:w-0 sm:grow"
-            :title="apps[0].name"
-            >{{ apps[0].name }}</span
+            :title="nodeName(apps[0])"
+            >{{ nodeName(apps[0]) }}</span
         >
     </span>
     <PopoverRoot v-else>
         <PopoverTrigger
-            class="group flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] px-1.5 text-[13px]/5 font-medium whitespace-nowrap text-fg-secondary hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring) data-[state=open]:bg-surface-hover"
+            class="group -ml-1.5 flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] px-1.5 text-[13px]/5 font-medium whitespace-nowrap text-fg-secondary hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring) data-[state=open]:bg-surface-hover"
         >
             <span class="sr-only">{{ name }}</span>
             <LogoStack
@@ -74,7 +74,9 @@ const apps = computed(() => links.flatMap(({ other }) => other ?? []));
                                 :src="app.icon"
                                 :titled="false"
                             />
-                            <span class="wrap-anywhere">{{ app.name }}</span>
+                            <span class="wrap-anywhere">{{
+                                nodeName(app)
+                            }}</span>
                         </component>
                     </li>
                 </ul>

@@ -174,7 +174,7 @@ final class AgentTasks
             throw new RuntimeException("{$repo} has no branch called {$branch}.");
         }
         if ($pullRequests && $machine->hosted_by !== null && $this->github->tokenFor($workspace, $owner, $name) === null) {
-            throw new PullRequestsUnavailable("ServerOS’s GitHub App isn’t on {$repo}, so agents can’t open pull requests there. Install it from Settings › Integrations, or send without them: the agents still hand back what they did and their screenshots.");
+            throw new PullRequestsUnavailable("ServerOS’s GitHub App isn’t on {$repo}, so agents can’t open pull requests there. Install it from Integrations, or send without them: the agents still hand back what they did and their screenshots.");
         }
     }
 

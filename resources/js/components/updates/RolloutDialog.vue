@@ -15,7 +15,9 @@ import MorphHeight from '@/components/workspace/MorphHeight.vue';
 import PickerMenu from '@/components/workspace/PickerMenu.vue';
 import type { PickerOption } from '@/components/workspace/PickerMenu.vue';
 import TickBox from '@/components/workspace/TickBox.vue';
+import WhenPicker from '@/components/workspace/WhenPicker.vue';
 import ToggleSwitch from '@/components/workspace/ToggleSwitch.vue';
+import { localInput, tomorrowEarly } from '@/lib/localInput';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import updatesRoutes from '@/routes/workspace/updates';
@@ -27,6 +29,7 @@ import type {
     UpdatesPackage,
 } from './updates';
 import { errorMessage } from '@/lib/errors';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 
 const props = defineProps<{
     packages: UpdatesPackage[];
@@ -52,6 +55,13 @@ const stopOnFailure = ref(true);
 const reboot = ref<'never' | 'if_required'>('never');
 const when = ref<'now' | 'later'>('now');
 const at = ref('');
+// Read when the picker shows, as the dialog can stay open a while.
+const minAt = computed(() =>
+    when.value === 'later'
+        ? localInput(new Date(Date.now() + 5 * 60_000))
+        : undefined,
+);
+const maxAt = localInput(new Date(Date.now() + 59 * 86_400_000));
 const error = ref<string | null>(null);
 const sending = ref(false);
 
@@ -164,6 +174,21 @@ const tagOptions = computed<PickerOption<number | null>[]>(() => [
     })),
 ]);
 
+// The new dashboard asks where, when and about restarts, and keeps the rest behind More options.
+const { isNew } = useDashboardDesign();
+const more = ref(false);
+const listed = ref(false);
+const FEW = 6;
+
+/** Nothing would install: every machine picked is offline, and it would start now. */
+const pointless = computed(
+    () =>
+        isNew.value &&
+        when.value === 'now' &&
+        chosen.value.length > 0 &&
+        offline.value === chosen.value.length,
+);
+
 const packageLine = computed(() =>
     props.packages.map((p) => p.name).join(', '),
 );
@@ -171,6 +196,7 @@ const packageLine = computed(() =>
 const ready = computed(
     () =>
         chosen.value.length > 0 &&
+        !pointless.value &&
         (mode.value === 'latest' ||
             props.packages.every((p) => versions.value[p.name])) &&
         (when.value === 'now' || at.value !== '') &&
@@ -183,6 +209,11 @@ const submitLabel = computed(() => {
         return count === 1
             ? trans('Plan for 1 machine')
             : trans('Plan for :count machines', { count: String(count) });
+    }
+    if (isNew.value) {
+        return count === 1
+            ? trans('Install on 1 machine')
+            : trans('Install on :count machines', { count: String(count) });
     }
     return count === 1
         ? trans('Roll out to 1 machine')
@@ -213,9 +244,15 @@ watch(
         when.value = 'now';
         at.value = '';
         error.value = null;
+        more.value = false;
+        listed.value = false;
     },
     { immediate: true },
 );
+
+watch(when, (value) => {
+    if (value === 'later') at.value ||= tomorrowEarly();
+});
 
 watch(eligible, (list) => {
     picked.value = picked.value.filter((id) => list.some((m) => m.id === id));
@@ -279,8 +316,31 @@ const label = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
             class="workspace-panel ds-modal font-ui text-foreground sm:max-w-xl"
         >
             <DialogHeader>
-                <DialogTitle>{{ $t('Roll out updates') }}</DialogTitle>
+                <DialogTitle>{{
+                    isNew ? $t('Install updates') : $t('Roll out updates')
+                }}</DialogTitle>
+                <DialogDescription v-if="isNew && packages.length > FEW">
+                    {{
+                        $t(':count packages, to the newest version.', {
+                            count: String(packages.length),
+                        })
+                    }}
+                    <button
+                        type="button"
+                        class="cursor-pointer rounded-[4px] text-(--ds-text) underline decoration-(--ds-text-faint) underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+                        :aria-expanded="listed"
+                        @click="listed = !listed"
+                    >
+                        {{ listed ? $t('Hide the list') : $t('Show the list') }}
+                    </button>
+                    <span
+                        v-if="listed"
+                        class="mt-2 block max-h-28 overflow-y-auto font-ui-mono text-xs/5 break-words"
+                        >{{ packageLine }}</span
+                    >
+                </DialogDescription>
                 <DialogDescription
+                    v-else
                     class="max-h-20 overflow-y-auto font-ui-mono text-xs/5 break-words"
                 >
                     {{ packageLine }}
@@ -292,7 +352,11 @@ const label = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                     class="flex max-h-[65svh] flex-col gap-5 overflow-y-auto"
                     @submit.prevent="submit"
                 >
-                    <div class="flex flex-col gap-2">
+                    <div
+                        v-if="!isNew || more"
+                        class="flex flex-col gap-2"
+                        :class="isNew && 'order-5'"
+                    >
                         <span :class="label">{{ $t('Version') }}</span>
                         <div class="ds-segments self-start" role="group">
                             <button
@@ -424,7 +488,7 @@ const label = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                             <template v-else>
                                 {{ $t('No machines picked yet.') }}
                             </template>
-                            <template v-if="offline">
+                            <template v-if="offline && !pointless">
                                 {{
                                     ' ' +
                                     $t(
@@ -449,7 +513,11 @@ const label = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                         </p>
                     </div>
 
-                    <div class="flex flex-col gap-2">
+                    <div
+                        v-if="!isNew || more"
+                        class="flex flex-col gap-2"
+                        :class="isNew && 'order-4'"
+                    >
                         <span :class="label">{{ $t('How') }}</span>
                         <div class="ds-segments self-start" role="group">
                             <button
@@ -487,7 +555,10 @@ const label = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                         </div>
                     </div>
 
-                    <div class="flex flex-col gap-2">
+                    <div
+                        class="flex flex-col gap-2"
+                        :class="isNew && 'order-1'"
+                    >
                         <span :class="label">{{ $t('Restarts') }}</span>
                         <div class="ds-segments self-start" role="group">
                             <button
@@ -513,7 +584,10 @@ const label = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                         </p>
                     </div>
 
-                    <div class="flex flex-col gap-2">
+                    <div
+                        class="flex flex-col gap-2"
+                        :class="isNew && 'order-2'"
+                    >
                         <span :class="label">{{ $t('When') }}</span>
                         <div class="flex flex-wrap items-center gap-3">
                             <div class="ds-segments" role="group">
@@ -528,21 +602,47 @@ const label = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                                     {{ option.label }}
                                 </button>
                             </div>
-                            <input
+                            <WhenPicker
                                 v-if="when === 'later'"
                                 v-model="at"
-                                type="datetime-local"
-                                :aria-label="$t('Start at')"
-                                class="h-8 rounded-[8px] border border-(--ds-border) bg-(--ds-field) px-2 text-[13px] tabular-nums outline-none focus-visible:border-(--ds-border-hover)"
+                                :min="minAt"
+                                :max="maxAt"
+                                :label="$t('Start at')"
                             />
                         </div>
                     </div>
 
-                    <p v-if="error" class="text-[13px]/5 text-(--ds-red)">
+                    <button
+                        v-if="isNew && !more"
+                        type="button"
+                        class="order-3 cursor-pointer self-start rounded-[4px] text-[13px]/5 text-(--ds-text-muted) hover:text-(--ds-text) focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+                        @click="more = true"
+                    >
+                        {{ $t('More options') }}
+                    </button>
+
+                    <p
+                        v-if="pointless"
+                        class="order-6 text-[13px]/5 text-(--ds-amber)"
+                    >
+                        {{
+                            chosen.length === 1
+                                ? $t(
+                                      'This machine is offline, so there’s nothing to install on now. Bring it back, or pick a later time.',
+                                  )
+                                : $t(
+                                      'All of these machines are offline, so there’s nothing to install on now. Bring one back, or pick a later time.',
+                                  )
+                        }}
+                    </p>
+                    <p
+                        v-if="error"
+                        class="order-6 text-[13px]/5 text-(--ds-red)"
+                    >
                         {{ error }}
                     </p>
 
-                    <div class="flex items-center justify-end gap-2">
+                    <div class="order-7 flex items-center justify-end gap-2">
                         <AppButton size="sm" @click="open = false">
                             {{ $t('Cancel') }}
                         </AppButton>

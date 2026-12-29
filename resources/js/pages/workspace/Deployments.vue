@@ -1,32 +1,40 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
-import type { DeployRow } from '@/components/apps/appTypes';
+import {
+    computed,
+    defineAsyncComponent,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    useTemplateRef,
+    watch,
+} from 'vue';
 import { seconds, shortSha, triggerLabel } from '@/components/apps/appTypes';
+import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTable from '@/components/dash/DashTable.vue';
 import DashTd from '@/components/dash/DashTd.vue';
 import DashTh from '@/components/dash/DashTh.vue';
 import DashTr from '@/components/dash/DashTr.vue';
 import EmptyArt from '@/components/dash/EmptyArt.vue';
+import EmptyNote from '@/components/dash/EmptyNote.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
 import TablePagination from '@/components/dash/TablePagination.vue';
+import DeploymentList from '@/components/deployments/DeploymentList.vue';
+import type { Deployment } from '@/components/deployments/deployments';
+import DeployServiceButton from '@/components/services/DeployServiceButton.vue';
+import type { ServiceTemplate } from '@/components/workspace/DeployServiceDialog.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { usePagination } from '@/composables/usePagination';
 import { useWhenVisible } from '@/composables/useWhenVisible';
 import { deployBadge, deployUrl } from '@/lib/deployment';
 import { timeAgo } from '@/lib/timeAgo';
+import { onWorkspace } from '@/lib/workspaceRoute';
+import servicesRoutes from '@/routes/workspace/services';
 import type { Workspace } from '@/types';
-
-type Deployment = DeployRow & {
-    machine: { id: number; name: string };
-    /** The app's key, as its page's address has it. */
-    service: string;
-    /** The app's name in the panel: its label, or its key. */
-    name: string;
-};
 
 type Filter = 'all' | 'going' | 'failed';
 
@@ -34,7 +42,24 @@ const props = defineProps<{
     workspace: Workspace;
     deploys: Deployment[];
     limit: number;
+    machines: { id: number; name: string; connection: string }[];
+    templates: ServiceTemplate[];
+    deployEnabled: boolean;
 }>();
+
+const DeployServiceDialog = defineAsyncComponent(
+    () => import('@/components/workspace/DeployServiceDialog.vue'),
+);
+
+const { isNew } = useDashboardDesign();
+
+const deployOpen = ref(false);
+const deployMachine = ref<number | null>(null);
+
+function deployTo(id: number): void {
+    deployMachine.value = id;
+    deployOpen.value = true;
+}
 
 const GOING = ['queued', 'running'];
 const FAILED = ['failed', 'timed_out', 'refused', 'stale'];
@@ -66,6 +91,11 @@ const pills = computed(() => [
 ]);
 
 const needle = computed(() => search.value.trim().toLowerCase());
+
+function clearFilters(): void {
+    filter.value = 'all';
+    search.value = '';
+}
 
 const shown = computed(() =>
     props.deploys
@@ -154,8 +184,11 @@ function poll(): void {
     );
 }
 
+// One sent from here starts the checks as well.
+watch(anyGoing, poll);
+
 onMounted(() => {
-    window.addEventListener('keydown', onKeydown);
+    if (!isNew.value) window.addEventListener('keydown', onKeydown);
     poll();
 });
 
@@ -168,7 +201,15 @@ onBeforeUnmount(() => {
 <template>
     <Head :title="$t('Deployments')" />
 
-    <DashHeader :crumbs="[{ label: $t('Deployments') }]" />
+    <DashHeader :crumbs="[{ label: $t('Deployments') }]">
+        <template v-if="isNew && machines.length" #actions>
+            <DeployServiceButton
+                :machines="machines"
+                :deploy-enabled="deployEnabled"
+                @deploy="deployTo"
+            />
+        </template>
+    </DashHeader>
 
     <div
         v-if="deploys.length === 0"
@@ -181,9 +222,39 @@ onBeforeUnmount(() => {
             {{ $t('No deploys yet') }}
         </h2>
         <p class="mt-1 max-w-sm text-[13px]/5 text-pretty text-fg-tertiary">
-            {{ $t('Deploys and rollbacks of every app show up here.') }}
+            {{
+                $t(
+                    'Deploy an app from a Git repository or the library, and every deploy and rollback of it shows up here.',
+                )
+            }}
         </p>
+        <DashButton
+            class="mt-5"
+            variant="primary"
+            :label="$t('Go to Services')"
+            :href="onWorkspace(servicesRoutes.index(workspace.slug)).url"
+        />
     </div>
+
+    <template v-else-if="isNew">
+        <DeploymentList
+            :workspace-slug="workspace.slug"
+            :deploys="deploys"
+            :machines="machines"
+            :deploy-enabled="deployEnabled"
+        />
+        <p
+            v-if="deploys.length >= limit"
+            class="px-5 pb-5 text-center text-[12.5px]/4 text-fg-muted"
+        >
+            {{
+                $t(
+                    'Showing the latest :count deploys. Each app’s page has its full history.',
+                    { count: String(limit) },
+                )
+            }}
+        </p>
+    </template>
 
     <template v-else>
         <div class="flex min-h-14 flex-wrap items-center gap-2 px-5 py-3">
@@ -290,12 +361,12 @@ onBeforeUnmount(() => {
             :pages="pages"
         />
 
-        <p
+        <EmptyNote
             v-if="shown.length === 0"
-            class="px-5 py-10 text-center text-[13px]/5 text-fg-muted"
-        >
-            {{ $t('No deploys match these filters.') }}
-        </p>
+            :title="$t('No deploys match these filters.')"
+            clearable
+            @clear="clearFilters"
+        />
         <p
             v-else-if="deploys.length >= limit"
             class="px-5 py-4 text-center text-[12px]/4 text-fg-muted"
@@ -308,4 +379,12 @@ onBeforeUnmount(() => {
             }}
         </p>
     </template>
+
+    <DeployServiceDialog
+        v-if="deployMachine !== null"
+        v-model:open="deployOpen"
+        :templates="templates"
+        :machine-id="deployMachine"
+        @deployed="router.reload({ only: ['deploys'] })"
+    />
 </template>

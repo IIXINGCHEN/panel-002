@@ -8,6 +8,7 @@ import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { WorkspaceService } from '@/components/machines/serviceFilters';
 import UsageMeter from '@/components/machines/UsageMeter.vue';
 import { bytesLabel } from '@/components/machines/machineFormat';
+import { backgroundName } from '@/components/services/backgroundServices';
 import {
     cpuOf,
     groupStatus,
@@ -23,6 +24,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import {
     SolarPlay as Play,
     SolarRotateCw as RotateCw,
@@ -40,17 +42,24 @@ const {
     machine,
     open,
     canManage = false,
+    showMachine = true,
+    showUsage = true,
 } = defineProps<{
     name: string;
-    kind: 'group' | 'stack';
+    /** `background` holds the system's own services, folded away. */
+    kind: 'group' | 'stack' | 'background';
     iconUrl?: string | null;
     services: WorkspaceService[];
     machine: ListMachine | undefined;
     open: boolean;
     canManage?: boolean;
+    showMachine?: boolean;
+    showUsage?: boolean;
 }>();
 
 const emit = defineEmits<{ toggle: []; action: [action: StackAction] }>();
+
+const { isNew } = useDashboardDesign();
 
 const offline = computed(() => machine?.connection === 'offline');
 const status = computed(() => groupStatus(services, offline.value));
@@ -68,6 +77,9 @@ const anyRunning = computed(() =>
 const allRunning = computed(() =>
     services.every((service) => service.status === 'running'),
 );
+const names = computed(() =>
+    [...new Set(services.map(backgroundName))].join(', '),
+);
 const actionable = computed(
     () =>
         canManage && kind === 'stack' && !offline.value && services.length > 0,
@@ -77,7 +89,8 @@ const actionable = computed(
 <template>
     <DashTr
         clickable
-        class="bg-surface-card-footer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ds-ring)"
+        :class="!isNew && 'bg-surface-card-footer'"
+        class="focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ds-ring)"
         tabindex="0"
         :aria-expanded="open"
         @click="emit('toggle')"
@@ -86,8 +99,12 @@ const actionable = computed(
     >
         <DashTd first :height="47.5" class="relative">
             <TreeGuide v-if="open && services.length" kind="start" />
-            <span class="-ml-1 flex min-w-0 items-center gap-2">
+            <span
+                class="flex min-w-0 items-center"
+                :class="isNew ? '-ml-[3px] gap-[5px]' : '-ml-1 gap-2'"
+            >
                 <FilledIcon
+                    v-if="!isNew"
                     :name="open ? 'chevron-down' : 'chevron-right'"
                     :size="14"
                     class="text-fg-muted"
@@ -109,49 +126,70 @@ const actionable = computed(
                     />
                     <FilledIcon
                         v-else
-                        name="folder-fill"
+                        :name="
+                            kind === 'background'
+                                ? 'machines-fill'
+                                : 'folder-fill'
+                        "
                         :size="15"
                         class="text-fg-tertiary"
                     />
                 </span>
                 <span class="flex min-w-0 flex-col">
-                    <span
-                        class="truncate font-medium tracking-[-0.005em] text-fg-primary"
-                        >{{ name }}</span
-                    >
+                    <span class="flex min-w-0 items-center gap-1.5">
+                        <span
+                            class="truncate font-medium tracking-[-0.005em] text-fg-primary"
+                            >{{ name }}</span
+                        >
+                        <FilledIcon
+                            v-if="isNew"
+                            :name="open ? 'chevron-down' : 'chevron-right'"
+                            :size="12"
+                            class="text-fg-muted"
+                        />
+                    </span>
                     <span
                         class="truncate text-[12px]/4 tracking-[-0.005em] text-fg-muted"
                         >{{
-                            kind === 'stack'
-                                ? services.length === 1
-                                    ? $t('Compose stack · 1 service')
-                                    : $t('Compose stack · :count services', {
+                            kind === 'background'
+                                ? names
+                                : kind === 'stack'
+                                  ? services.length === 1
+                                      ? $t('Compose stack · 1 service')
+                                      : $t('Compose stack · :count services', {
+                                            count: String(services.length),
+                                        })
+                                  : services.length === 1
+                                    ? $t('Group · 1 service')
+                                    : $t('Group · :count services', {
                                           count: String(services.length),
                                       })
-                                : services.length === 1
-                                  ? $t('Group · 1 service')
-                                  : $t('Group · :count services', {
-                                        count: String(services.length),
-                                    })
                         }}</span
                     >
                 </span>
             </span>
         </DashTd>
         <DashTd :height="47.5">
-            <span class="size-1.5 shrink-0 rounded-full" :class="status.dot" />
-            <span class="tracking-[-0.005em]" :class="status.tone">{{
-                status.label
-            }}</span>
+            <span
+                v-if="!isNew"
+                class="size-1.5 shrink-0 rounded-full"
+                :class="status.dot"
+            />
+            <span
+                v-if="!isNew || (!offline && kind !== 'background')"
+                class="tracking-[-0.005em]"
+                :class="status.tone"
+                >{{ status.label }}</span
+            >
         </DashTd>
-        <DashTd :height="47.5">
+        <DashTd v-if="showMachine" :height="47.5">
             <span
                 class="truncate tracking-[-0.005em]"
                 :class="{ 'text-fg-muted': offline }"
                 >{{ machine?.name }}</span
             >
         </DashTd>
-        <DashTd :height="47.5">
+        <DashTd v-if="showUsage" :height="47.5">
             <UsageMeter
                 v-if="cpu !== null"
                 :percent="Math.min(100, cpu)"
@@ -160,7 +198,7 @@ const actionable = computed(
             >
             <span v-else class="text-fg-faint">–</span>
         </DashTd>
-        <DashTd :height="47.5">
+        <DashTd v-if="showUsage" :height="47.5">
             <UsageMeter v-if="memory" :percent="memory.percent" class="gap-2!"
                 ><span class="text-fg-primary">{{
                     bytesLabel(memory.used)
@@ -170,14 +208,16 @@ const actionable = computed(
         </DashTd>
         <DashTd :height="47.5">
             <span
-                v-if="ports.shown"
+                v-if="ports.shown && kind !== 'background'"
                 class="truncate font-ui-mono text-[12px]/4 text-fg-secondary"
                 >{{ ports.shown
                 }}<template v-if="ports.more">{{
                     ' +' + ports.more
                 }}</template></span
             >
-            <span v-else class="text-fg-faint">–</span>
+            <span v-else-if="kind !== 'background'" class="text-fg-faint"
+                >–</span
+            >
         </DashTd>
         <DashTd :height="47.5" class="border-r-0!">
             <span v-if="actionable" class="flex w-full justify-end">

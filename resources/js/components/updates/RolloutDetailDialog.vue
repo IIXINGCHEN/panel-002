@@ -228,7 +228,7 @@ const packages = computed(() =>
                     </p>
 
                     <ul
-                        class="ds-tile ds-tile-rows flex max-h-[50svh] flex-col overflow-y-auto"
+                        class="ds-tile ds-tile-rows flex max-h-[50svh] flex-col overflow-y-auto!"
                     >
                         <li
                             v-for="machine in rollout.machines"

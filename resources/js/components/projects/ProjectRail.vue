@@ -3,6 +3,7 @@ import { trans } from 'laravel-vue-i18n';
 import { computed } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashSwitch from '@/components/dash/DashSwitch.vue';
+import DashTray from '@/components/dash/DashTray.vue';
 import type { Member } from './types';
 
 const {
@@ -34,11 +35,11 @@ const on = computed({
     set: (value: boolean) => emit('toggle', value),
 });
 
-const memberDot: Record<Member['state'], string> = {
-    up: 'bg-status-live shadow-[0_0_4px_color-mix(in_srgb,var(--dash-live)_50%,transparent)]',
-    pending: 'bg-status-deploying animate-pulse',
-    failed: 'bg-status-down',
-    offline: 'bg-status-stopped',
+const memberTone: Record<Member['state'], string> = {
+    up: 'text-fg-muted',
+    pending: 'text-status-deploying',
+    failed: 'text-status-down',
+    offline: 'text-status-down',
 };
 const memberLabel: Record<Member['state'], string> = {
     up: 'On the network',
@@ -65,27 +66,17 @@ const blurb = computed(() => {
               { repo: previews.repo, env: production },
           );
 });
-
-const card =
-    'flex w-full flex-col overflow-hidden rounded-[10px] border-[0.5px] border-edge-card bg-surface-main shadow-card';
-const head =
-    'flex h-10 shrink-0 items-center gap-2 border-b-[0.5px] border-edge-cell pr-3 pl-3.5';
 </script>
 
 <template>
-    <aside class="flex w-full flex-col gap-3">
-        <section :class="card">
-            <header :class="head">
-                <h2
-                    class="min-w-0 grow truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                >
-                    {{ $t('Private network') }}
-                </h2>
+    <aside class="grid w-full items-start gap-4 lg:grid-cols-2">
+        <DashTray icon="globe-fill" :title="$t('Private network')">
+            <template #actions>
                 <span
                     class="font-ui-mono text-[11.5px]/4 whitespace-nowrap text-fg-tertiary"
                     >{{ cidr }}</span
                 >
-            </header>
+            </template>
             <p
                 v-if="!members.length"
                 class="px-3.5 py-3 text-[12.5px]/[18px] text-fg-tertiary"
@@ -112,26 +103,23 @@ const head =
                     >{{ member.address }}</span
                 >
                 <span
-                    class="size-1.5 shrink-0 rounded-full"
-                    :class="memberDot[member.state]"
-                />
-            </div>
-        </section>
-
-        <section :class="card">
-            <header :class="head">
-                <h2
-                    class="min-w-0 grow truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary"
+                    v-if="member.state !== 'up'"
+                    class="text-[12px]/4 whitespace-nowrap"
+                    :class="memberTone[member.state]"
+                    >{{ $t(memberLabel[member.state]) }}</span
                 >
-                    {{ $t('Pull request previews') }}
-                </h2>
+            </div>
+        </DashTray>
+
+        <DashTray icon="branch-fill" :title="$t('Pull request previews')">
+            <template #actions>
                 <DashSwitch
                     v-model="on"
                     size="sm"
                     :label="$t('Pull request previews')"
                     :disabled="!canManage || busy"
                 />
-            </header>
+            </template>
             <div class="flex flex-col gap-2.5 px-3.5 pt-3 pb-3.5">
                 <p
                     class="text-[12.5px]/[18px] tracking-[-0.005em] text-pretty text-fg-tertiary"
@@ -166,6 +154,6 @@ const head =
                     >
                 </button>
             </div>
-        </section>
+        </DashTray>
     </aside>
 </template>

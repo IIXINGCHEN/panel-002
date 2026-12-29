@@ -95,7 +95,7 @@ function remove(): void {
             </div>
 
             <div v-if="!disabled" class="flex flex-col gap-2">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <label
                         :class="[
                             appButtonClasses('secondary', 'xs'),
@@ -114,6 +114,7 @@ function remove(): void {
                             @change="upload"
                         />
                     </label>
+                    <slot name="actions" />
                     <AppButton
                         v-if="imageUrl"
                         variant="danger"

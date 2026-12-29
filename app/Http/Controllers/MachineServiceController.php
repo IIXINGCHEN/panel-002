@@ -794,7 +794,7 @@ class MachineServiceController extends Controller
             $container = Placement::containers($resource->machine, $resource->name)[0] ?? null;
 
             return [
-                'name' => $resource->name,
+                'name' => Placement::label($resource->machine, $resource->name) ?? $resource->name,
                 'status' => is_array($container) ? (string) ($container['status'] ?? '') : null,
                 'machine' => $resource->machine->name,
                 'sameMachine' => $resource->machine_id === $machine->id,
@@ -845,10 +845,11 @@ class MachineServiceController extends Controller
                 ->get();
             foreach ($others as $other) {
                 $container = Placement::containers($machine, $other->name)[0] ?? null;
-                if ($container === null || $other->name === ($linked['name'] ?? null)) {
+                $name = Placement::label($machine, $other->name) ?? $other->name;
+                if ($container === null || $name === ($linked['name'] ?? null)) {
                     continue;
                 }
-                $members[] = self::member($workspace, $machine, $container, $other->name, $other->template);
+                $members[] = self::member($workspace, $machine, $container, $name, $other->template);
             }
 
             return ['kind' => 'project', 'name' => $node->project->name, 'url' => $workspace->url('/projects/'.$node->project->uid), 'members' => $members];

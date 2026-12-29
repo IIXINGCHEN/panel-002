@@ -90,6 +90,54 @@ test('other kinds of jobs and other workspaces’ deploys are left out', functio
     $this->actingAs($workspace->owner)->get($other->url('/deployments'))->assertForbidden();
 });
 
+test('a deploy says which is live, where its app and commit are, and why it failed', function () {
+    config(['daemon.commands_enabled' => true]);
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create(['name' => 'web-1', 'uid' => 'uid-1', 'last_seen_at' => now(), 'disconnected_at' => null]);
+    $machine->forceFill(['inventory' => ['services' => [
+        ['key' => 'docker:shop', 'name' => 'serveros-shop-'.str_repeat('a', 12), 'kind' => 'app', 'status' => 'running', 'ports' => [], 'details' => ['image' => 'shop:latest']],
+    ]]])->save();
+    $command = fn (string $repo) => ['command' => ['job' => ['type' => 'deploy', 'service' => 'shop', 'repo' => $repo, 'branch' => 'main', 'commit' => str_repeat('a', 40)]]];
+
+    deploymentJob($machine, 'deploy', 'shop', now()->subHours(2), $command('https://github.com/acme/shop.git'));
+    deploymentJob($machine, 'deploy', 'shop', now()->subHour(), $command('https://someone:hunter2@github.com/acme/shop.git'));
+    deploymentJob($machine, 'deploy', 'blog', now(), ['state' => 'failed', 'log' => ['Step 1', 'npm error: something nobody knows', 'Step 2', 'Error response from daemon: No such container: serveros-blog'], 'error' => ['message' => 'docker build exited 1']]);
+
+    $this->actingAs($workspace->owner)->get($workspace->url('/deployments'))
+        ->assertDontSee('hunter2')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('machines.0', ['id' => $machine->id, 'name' => 'web-1', 'connection' => 'online'])
+            ->has('templates')
+            ->where('deploys.0.live', false)
+            ->where('deploys.0.keyLine', 'npm error: something nobody knows')
+            ->where('deploys.0.serviceKey', 'app:blog')
+            ->where('deploys.1.live', true)
+            ->where('deploys.1.keyLine', null)
+            ->where('deploys.1.serviceKey', 'app:shop')
+            ->where('deploys.1.fromGit', true)
+            ->where('deploys.1.repo', 'acme/shop')
+            ->where('deploys.1.branch', 'main')
+            ->where('deploys.1.commitUrl', 'https://github.com/acme/shop/commit/'.str_repeat('a', 40))
+            ->where('deploys.2.live', false));
+
+    // Nothing is known to be running on a machine that is away.
+    $machine->forceFill(['disconnected_at' => now()])->save();
+    $this->actingAs($workspace->owner)->get($workspace->url('/deployments'))
+        ->assertInertia(fn (Assert $page) => $page->where('deploys.1.live', false));
+});
+
+test('a removed app’s deploys stay listed without a page to open', function () {
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    $job = deploymentJob($machine, 'deploy', 'old', now()->subHour(), ['state' => 'failed']);
+    $machine->forceFill(['app_settings' => ['old' => ['removed_after' => $job->getRawOriginal('created_at')]]])->save();
+
+    $this->actingAs($workspace->owner)->get($workspace->url('/deployments'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('deploys.0.removed', true)
+            ->where('deploys.0.serviceKey', null));
+});
+
 test('an empty workspace gets an empty list', function () {
     $workspace = Workspace::factory()->create();
 

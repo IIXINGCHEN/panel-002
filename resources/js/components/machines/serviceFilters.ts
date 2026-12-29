@@ -21,8 +21,9 @@ export type WorkspaceService = Service & {
     stat: ServiceStat | null;
 };
 
-export function statusTabs(
-    services: Service[],
+export function statusTabs<T extends Service>(
+    services: T[],
+    matches: (service: T, filter: StatusFilter) => boolean = passes,
 ): { value: StatusFilter; label: string; count: number }[] {
     return (
         [
@@ -35,7 +36,7 @@ export function statusTabs(
     ).map(([value, label]) => ({
         value,
         label,
-        count: services.filter((s) => passes(s, value)).length,
+        count: services.filter((s) => matches(s, value)).length,
     }));
 }
 

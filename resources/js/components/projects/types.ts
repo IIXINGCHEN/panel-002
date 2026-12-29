@@ -16,9 +16,16 @@ export type ProjectNode = {
         at: string | null;
     } | null;
     name: string;
+    /** The name it was given on its service page, shown instead of name. */
+    label: string | null;
     kind: NodeKind;
     template: string | null;
-    machine: { id: number; name: string; provider: string | null };
+    machine: {
+        id: number;
+        name: string;
+        provider: string | null;
+        offline: boolean;
+    };
     status: 'running' | 'stopped' | null;
     failed: boolean;
     state: DashStatus;
@@ -74,7 +81,13 @@ export type Summary = {
     kind: Software | null;
     image: string | null;
     icon: string | null;
-    machine: { id: number; name: string; provider: string | null } | null;
+    /** Where its main app runs. Offline: what's known about it is from before. */
+    machine: {
+        id: number;
+        name: string;
+        provider: string | null;
+        offline: boolean;
+    } | null;
     domain: string | null;
     by: Person | null;
     at: string | null;

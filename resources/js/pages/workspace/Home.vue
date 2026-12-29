@@ -8,12 +8,16 @@ import DashHeader from '@/components/dash/DashHeader.vue';
 import HomeAttention from '@/components/home/HomeAttention.vue';
 import HomeBackups from '@/components/home/HomeBackups.vue';
 import HomeBusiest from '@/components/home/HomeBusiest.vue';
+import DashRobot from '@/components/dash/DashRobot.vue';
 import HomeEmpty from '@/components/home/HomeEmpty.vue';
 import HomeInfra from '@/components/home/HomeInfra.vue';
 import type { InfraMachine } from '@/components/home/HomeInfra.vue';
 import HomeIssues from '@/components/home/HomeIssues.vue';
 import HomeNotice from '@/components/home/HomeNotice.vue';
 import HomeOverview from '@/components/home/HomeOverview.vue';
+import HomeFigures from '@/components/home/HomeFigures.vue';
+import HomeProjects from '@/components/home/HomeProjects.vue';
+import type { HomeProject } from '@/components/home/HomeProjects.vue';
 import HomeRecentDeploys from '@/components/home/HomeRecentDeploys.vue';
 import type { HomeDeploy } from '@/components/home/HomeRecentDeploys.vue';
 import HomeSecurity from '@/components/home/HomeSecurity.vue';
@@ -54,7 +58,8 @@ type Props = {
         connected: number;
         over: number;
     } | null;
-    /** The new dashboard only: every machine and what runs on it. */
+    /** The new dashboard only: the newest projects, then every machine and what runs on it. */
+    projects?: { list: HomeProject[]; more: number } | null;
     infra?: { machines: InfraMachine[]; more: number } | null;
 };
 
@@ -90,6 +95,29 @@ const standing = computed(() => {
     const count = props.issues.length;
     const name = props.workspace.name;
     if (count === 0) {
+        // Marking an issue as read clears it from the list, not from the machine.
+        const { offline, monitorsDown } = props.overview;
+        const still = [
+            offline.length === 0
+                ? null
+                : offline.length === 1
+                  ? trans(':name is offline', { name: offline[0] })
+                  : trans(':count machines are offline', {
+                        count: String(offline.length),
+                    }),
+            monitorsDown === 0
+                ? null
+                : monitorsDown === 1
+                  ? trans('1 monitor is down')
+                  : trans(':count monitors are down', {
+                        count: String(monitorsDown),
+                    }),
+        ].filter((part) => part !== null);
+
+        if (still.length > 0) {
+            return `${still.join(', ')}.`;
+        }
+
         return trans('Here’s how :name is doing. Nothing needs a look.', {
             name,
         });
@@ -158,6 +186,7 @@ function poll(): void {
                         'security',
                         'backups',
                         'infra',
+                        'projects',
                     ],
                     onFinish: poll,
                 });
@@ -244,31 +273,35 @@ onBeforeUnmount(() => {
 
     <div
         v-else
-        class="@container flex min-w-0 flex-col gap-6 px-4 pt-7 pb-8 sm:px-8"
+        class="@container flex min-w-0 flex-col gap-8 px-4 pt-6 pb-10 sm:px-5"
     >
-        <div class="flex min-w-0 flex-col gap-1">
-            <h1
-                class="truncate text-[20px]/7 font-medium tracking-[-0.015em] text-fg-primary"
-            >
-                {{ greeting }}
-            </h1>
-            <p class="text-[13px]/5 tracking-[-0.005em] text-fg-tertiary">
-                {{ standing }}
-            </p>
+        <div
+            class="flex min-w-0 flex-wrap items-end justify-between gap-x-10 gap-y-5"
+        >
+            <div class="flex min-w-0 items-center gap-3.5">
+                <!-- The one in the helmet turns up when a machine is down. -->
+                <DashRobot
+                    v-if="infra"
+                    :name="overview.offline.length ? 'helmet' : 'headphones'"
+                    :size="52"
+                />
+                <div class="flex min-w-0 flex-col gap-1">
+                    <h1
+                        class="truncate text-[20px]/7 font-medium tracking-[-0.015em] text-fg-primary"
+                    >
+                        {{ greeting }}
+                    </h1>
+                    <p
+                        class="text-[13px]/5 tracking-[-0.005em] text-fg-tertiary"
+                    >
+                        {{ standing }}
+                    </p>
+                </div>
+            </div>
+            <HomeFigures v-if="infra" :overview="overview" />
         </div>
 
-        <div class="flex min-w-0 flex-col gap-3">
-            <HomeNotice
-                v-if="showMarketplace"
-                :href="marketplaceHref"
-                :title="$t('New: the Marketplace')"
-                :detail="
-                    $t(
-                        'Hundreds of apps, databases and automations, ready to deploy in a click',
-                    )
-                "
-                :action="$t('Take a look')"
-            />
+        <div class="flex min-w-0 flex-col" :class="infra ? 'gap-8' : 'gap-3'">
             <HomeNotice
                 v-if="panelUpdate"
                 :href="updateHref"
@@ -287,11 +320,6 @@ onBeforeUnmount(() => {
                 :workspace-id="workspace.id"
             />
             <template v-if="infra">
-                <HomeOverview
-                    :overview="overview"
-                    :workspace="workspace"
-                    :license-machines="licenseMachines"
-                />
                 <HomeIssues
                     v-if="issues.length"
                     :issues="issues"
@@ -322,8 +350,16 @@ onBeforeUnmount(() => {
                 </div>
             </template>
             <HomeRecentDeploys
+                v-if="recentDeploys.length || !infra"
                 :slug="workspace.slug"
                 :deploys="recentDeploys"
+            />
+            <HomeProjects
+                v-if="infra && projects"
+                :projects="projects"
+                :slug="workspace.slug"
+                :can-manage="canManage"
+                @create="creating = true"
             />
         </div>
     </div>

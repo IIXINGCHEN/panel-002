@@ -89,6 +89,24 @@ final class Imports
     }
 
     /**
+     * What the import dialog offers: the machines to move to (those running
+     * Dokploy or Coolify first in mind), and the imports to go back to.
+     *
+     * @return array{machines: list<array{id: int, name: string, platform: string|null}>, imports: list<array<string, mixed>>}
+     */
+    public static function setup(Workspace $workspace): array
+    {
+        $installs = Installs::machines($workspace);
+
+        return [
+            'machines' => array_values($workspace->machines()->orderBy('name')->get(['id', 'name'])
+                ->map(fn (Machine $machine) => ['id' => $machine->id, 'name' => $machine->name, 'platform' => $installs[$machine->id] ?? null])
+                ->all()),
+            'imports' => self::recent($workspace),
+        ];
+    }
+
+    /**
      * The workspace's recent imports, newest first.
      *
      * @return list<array<string, mixed>>

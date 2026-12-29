@@ -13,6 +13,7 @@ import {
 } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashButton from '@/components/dash/DashButton.vue';
+import DashTray from '@/components/dash/DashTray.vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -21,13 +22,13 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
+    nodeName,
     ago,
     kindLabels,
     linkSettings,
     nodeLogo,
     nodeSoftware,
     softwareName,
-    statusColours,
 } from './format';
 import NodeMenuItems from './NodeMenuItems.vue';
 import type {
@@ -135,16 +136,32 @@ function sub(node: ProjectNode): string {
     return node.port ? `${software} · :${node.port}` : software;
 }
 
-function stateLabel(node: ProjectNode): string {
+// A card says what it is, or what's wrong with it. An offline machine says so itself, once.
+function troubled(node: ProjectNode): boolean {
+    return !node.machine.offline && node.state !== 'live';
+}
+
+function cardLine(node: ProjectNode): string {
+    if (!troubled(node)) return sub(node);
     const labels = {
         live: 'Running',
         deploying: 'Deploying',
-        pending: 'Starting',
+        pending: 'Not running yet',
         stopped: 'Stopped',
         down: 'Its deploy failed',
     } as const;
 
     return trans(labels[node.state]);
+}
+
+function cardTone(node: ProjectNode): string {
+    if (!troubled(node) || node.state === 'stopped') return 'text-fg-tertiary';
+
+    return node.state === 'down'
+        ? 'text-status-down'
+        : node.state === 'deploying'
+          ? 'text-status-deploying'
+          : 'text-status-pending';
 }
 
 function dataLabel(node: ProjectNode): string {
@@ -170,10 +187,10 @@ function memberTitle(group: MachineGroup): string | undefined {
     return group.member.error ?? trans(labels[group.member.state]);
 }
 
-const memberDot: Record<string, string> = {
-    pending: 'bg-status-deploying animate-pulse',
-    failed: 'bg-status-down',
-    offline: 'bg-status-stopped',
+const memberTone: Record<string, string> = {
+    pending: 'text-status-deploying',
+    failed: 'text-status-down',
+    offline: 'text-status-down',
 };
 
 const viewport = useTemplateRef<HTMLElement>('viewport');
@@ -186,6 +203,8 @@ const touched = ref(false);
 
 type Wire = {
     id: number;
+    /** The two services it joins. */
+    ends: [number, number];
     d: string;
     state: ProjectLink['state'];
     from: { x: number; y: number };
@@ -196,6 +215,17 @@ type Wire = {
     error: string | null;
 };
 const wires = ref<Wire[]>([]);
+
+// The setting each line carries shows when you point at one of its ends, or when it failed.
+const pointed = ref<number | null>(null);
+const labelled = computed(() =>
+    wires.value.filter(
+        (wire) =>
+            wire.label &&
+            (wire.state === 'failed' ||
+                (pointed.value !== null && wire.ends.includes(pointed.value))),
+    ),
+);
 
 function cardRef(id: number) {
     return (el: unknown) => {
@@ -355,6 +385,7 @@ function measure(): void {
 
         return {
             id: link.id,
+            ends: [link.app, link.resource],
             d,
             state: link.state,
             from: p1,
@@ -489,25 +520,12 @@ defineExpose({ fit });
 </script>
 
 <template>
-    <section
-        class="flex min-w-0 flex-col overflow-hidden rounded-[10px] border-[0.5px] border-edge-card bg-[#fafafa] shadow-card dark:bg-[#151515]"
-        :aria-label="$t('Map')"
+    <DashTray
+        icon="projects-fill"
+        :title="$t('Map')"
+        :meta="nodes.length ? summary : null"
     >
-        <header
-            class="flex h-10 shrink-0 items-center gap-2 border-b-[0.5px] border-edge-cell pr-2.5 pl-3.5"
-        >
-            <h2
-                class="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-            >
-                {{ $t('Map') }}
-            </h2>
-            <p
-                v-if="nodes.length"
-                class="truncate text-[13px]/5 tracking-[-0.005em] text-fg-tertiary"
-            >
-                {{ summary }}
-            </p>
-            <span class="grow" />
+        <template #actions>
             <button
                 type="button"
                 :class="control"
@@ -534,7 +552,7 @@ defineExpose({ fit });
             >
                 {{ $t('Fit') }}
             </button>
-        </header>
+        </template>
 
         <div
             v-if="!nodes.length"
@@ -601,7 +619,10 @@ defineExpose({ fit });
                                     ? 'stroke-status-down'
                                     : wire.state === 'pending'
                                       ? 'animate-[dash-flow_1.4s_linear_infinite] stroke-status-deploying motion-reduce:animate-none'
-                                      : 'stroke-[#c4c4c4] dark:stroke-[#4a4a4a]',
+                                      : pointed !== null &&
+                                          wire.ends.includes(pointed)
+                                        ? 'stroke-dash-blue'
+                                        : 'stroke-[#c4c4c4] dark:stroke-[#4a4a4a]',
                             ]"
                         />
                         <circle
@@ -639,17 +660,13 @@ defineExpose({ fit });
                                 >{{ group.name }}</span
                             >
                             <span
-                                v-if="group.member"
-                                class="font-ui-mono text-[11px]/4 text-fg-tertiary"
-                                >{{ group.member.address }}</span
-                            >
-                            <span
                                 v-if="
                                     group.member && group.member.state !== 'up'
                                 "
-                                class="size-1.5 rounded-full"
-                                :class="memberDot[group.member.state]"
-                            />
+                                class="text-[12px]/4"
+                                :class="memberTone[group.member.state]"
+                                >{{ memberTitle(group) }}</span
+                            >
                         </p>
 
                         <div
@@ -658,6 +675,10 @@ defineExpose({ fit });
                             :ref="cardRef(node.id)"
                             data-map-item
                             class="w-[228px]"
+                            @pointerenter="pointed = node.id"
+                            @pointerleave="pointed = null"
+                            @focusin="pointed = node.id"
+                            @focusout="pointed = null"
                             :style="{ marginTop: gapBefore(group, i) }"
                         >
                             <DropdownMenu v-if="canManage">
@@ -668,7 +689,7 @@ defineExpose({ fit });
                                         class="cursor-pointer hover:border-edge-tile focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring) data-[state=open]:border-edge-tile"
                                         :aria-label="
                                             $t('Options for :name', {
-                                                name: node.name,
+                                                name: nodeName(node),
                                             })
                                         "
                                     >
@@ -686,11 +707,12 @@ defineExpose({ fit });
                                         >
                                             <span
                                                 class="truncate text-[13px]/[18px] font-medium tracking-[-0.01em] text-fg-primary"
-                                                >{{ node.name }}</span
+                                                >{{ nodeName(node) }}</span
                                             >
                                             <span
-                                                class="truncate text-[12px]/4 tracking-[-0.005em] text-fg-tertiary"
-                                                >{{ sub(node) }}</span
+                                                class="truncate text-[12px]/4 tracking-[-0.005em]"
+                                                :class="cardTone(node)"
+                                                >{{ cardLine(node) }}</span
                                             >
                                         </span>
                                         <DatabaseBackup
@@ -703,19 +725,6 @@ defineExpose({ fit });
                                             "
                                             :stroke-width="1.75"
                                             :aria-label="dataLabel(node)"
-                                        />
-                                        <span
-                                            class="size-[7px] shrink-0 rounded-full"
-                                            :class="
-                                                node.state === 'deploying' &&
-                                                'animate-pulse'
-                                            "
-                                            :style="{
-                                                background:
-                                                    statusColours[node.state],
-                                                boxShadow: `0 0 4px color-mix(in srgb, ${statusColours[node.state]} 50%, transparent)`,
-                                            }"
-                                            :title="stateLabel(node)"
                                         />
                                     </button>
                                 </DropdownMenuTrigger>
@@ -760,21 +769,14 @@ defineExpose({ fit });
                                 <span class="flex min-w-0 grow flex-col">
                                     <span
                                         class="truncate text-[13px]/[18px] font-medium tracking-[-0.01em] text-fg-primary"
-                                        >{{ node.name }}</span
+                                        >{{ nodeName(node) }}</span
                                     >
                                     <span
-                                        class="truncate text-[12px]/4 tracking-[-0.005em] text-fg-tertiary"
-                                        >{{ sub(node) }}</span
+                                        class="truncate text-[12px]/4 tracking-[-0.005em]"
+                                        :class="cardTone(node)"
+                                        >{{ cardLine(node) }}</span
                                     >
                                 </span>
-                                <span
-                                    class="size-[7px] shrink-0 rounded-full"
-                                    :style="{
-                                        background: statusColours[node.state],
-                                        boxShadow: `0 0 4px color-mix(in srgb, ${statusColours[node.state]} 50%, transparent)`,
-                                    }"
-                                    :title="stateLabel(node)"
-                                />
                             </component>
                         </div>
                     </div>
@@ -842,7 +844,7 @@ defineExpose({ fit });
                 </div>
 
                 <span
-                    v-for="wire in wires.filter((w) => w.label)"
+                    v-for="wire in labelled"
                     :key="`label-${wire.id}`"
                     class="pointer-events-none absolute -translate-y-1/2 rounded-[5px] border-[0.5px] border-edge-strong bg-white px-1.5 py-0.5 font-ui-mono text-[10.5px]/[14px] whitespace-nowrap dark:bg-[#191919]"
                     :class="[
@@ -860,5 +862,5 @@ defineExpose({ fit });
                 >
             </div>
         </div>
-    </section>
+    </DashTray>
 </template>

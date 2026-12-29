@@ -6,11 +6,17 @@ import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
 import type { FilterPill } from '@/components/dash/FilterPills.vue';
+import EmptyNote from '@/components/dash/EmptyNote.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import TemplateLogo from '@/components/deploy/TemplateLogo.vue';
 import ReIcon from '@/components/icons/ReIcon.vue';
+import type { ReiconName } from '@/components/icons/reicons';
 import FieldSelect from '@/components/machines/settings/FieldSelect.vue';
 import type { FieldOption } from '@/components/machines/settings/FieldSelect.vue';
+import AppGrid from '@/components/marketplace/AppGrid.vue';
+import AppTile from '@/components/marketplace/AppTile.vue';
+import MarketFrame from '@/components/marketplace/MarketFrame.vue';
+import type { MarketPlace } from '@/components/marketplace/MarketFrame.vue';
 import {
     Dialog,
     DialogContent,
@@ -22,6 +28,7 @@ import type { StepKind } from '@/components/workflows/kinds';
 import DeployServiceDialog from '@/components/workspace/DeployServiceDialog.vue';
 import type { ServiceTemplate } from '@/components/workspace/DeployServiceDialog.vue';
 import IconTip from '@/components/workspace/IconTip.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import machinesRoutes from '@/routes/workspace/machines';
@@ -83,6 +90,8 @@ const props = defineProps<{
     shared: Shared[];
     submissions: Shared[];
 }>();
+
+const { isNew } = useDashboardDesign();
 
 const tab = ref<Tab>('apps');
 const search = ref('');
@@ -167,6 +176,126 @@ const filteredShared = computed(() =>
     props.shared.filter((s) => matches(s.name, s.description)),
 );
 
+// The new dashboard: one window, with the categories and the other lists down its side.
+const CATEGORY_ICONS: Record<string, ReiconName> = {
+    'Self-hosted': 'layers',
+    Databases: 'database',
+    Infrastructure: 'server',
+    Apps: 'code',
+    'Game servers': 'gamepad',
+};
+const places = computed<MarketPlace[]>(() => [
+    {
+        key: 'all',
+        label: trans('All apps'),
+        icon: 'grid',
+        count: props.apps.length,
+    },
+    ...shelves.value.map((shelf) => ({
+        key: `category:${shelf.category}`,
+        label: trans(shelf.category),
+        icon: CATEGORY_ICONS[shelf.category] ?? ('box' as const),
+        count: shelf.apps.length,
+    })),
+    {
+        key: 'automations',
+        label: trans('Automations'),
+        icon: 'hierarchy',
+        count: props.automations.length,
+        apart: true,
+    },
+    {
+        key: 'shared',
+        label: trans('Shared'),
+        icon: 'people',
+        count: props.shared.length,
+    },
+    ...(props.submissions.length
+        ? [
+              {
+                  key: 'yours',
+                  label: trans('Yours'),
+                  icon: 'user' as const,
+                  count: props.submissions.length,
+              },
+          ]
+        : []),
+]);
+const place = computed(() =>
+    tab.value !== 'apps'
+        ? tab.value
+        : category.value === 'all'
+          ? 'all'
+          : `category:${category.value}`,
+);
+function goTo(key: string): void {
+    if (key === 'automations' || key === 'shared' || key === 'yours') {
+        tab.value = key;
+
+        return;
+    }
+    tab.value = 'apps';
+    category.value = key === 'all' ? 'all' : key.slice('category:'.length);
+}
+
+// The best known of each category, for the front of the window; the rest fill in behind them.
+const KNOWN =
+    'home-assistant jellyfin supabase immich appwrite firefox excalidraw chatwoot mariadb clickhouse influxdb neo4j couchbase qdrant dgraph surrealdb gitlab rabbitmq prometheus vault docker-registry meilisearch kafka portainer laravel django astro nuxt angular python bun spring-boot counter-strike-2 pelican pterodactyl teamspeak mumble team-fortress-2 luanti arma-reforger'.split(
+        ' ',
+    );
+const front = computed(() => {
+    const apps = props.featured
+        .map((slug) => props.apps.find((a) => a.slug === slug))
+        .filter((a): a is App => a !== undefined);
+
+    return apps.slice(0, apps.length >= 16 ? 16 : 8);
+});
+const frontShelves = computed(() =>
+    shelves.value.map((shelf) => {
+        const rest = shelf.apps.filter((a) => !front.value.includes(a));
+        const known = rest.filter((a) => KNOWN.includes(a.slug));
+
+        return {
+            ...shelf,
+            front: [
+                ...known,
+                ...rest.filter((a) => !KNOWN.includes(a.slug)),
+            ].slice(0, 8),
+        };
+    }),
+);
+// Names that start with the search first, then names with it in them, then descriptions.
+const rankedApps = computed(() => {
+    const rank = (app: App): number => {
+        const name = app.name.toLowerCase();
+
+        return name.startsWith(needle.value)
+            ? 0
+            : name.includes(needle.value)
+              ? 1
+              : 2;
+    };
+
+    return needle.value === ''
+        ? filteredApps.value
+        : filteredApps.value.toSorted((a, b) => rank(a) - rank(b));
+});
+
+// Bold logos only, so they read at a glance.
+const RINGS = [
+    'django appwrite drupal nuxt remix qdrant jellyfin astro angular couchbase strapi element symfony nestjs',
+    'grafana docker-image bun redis supabase home-assistant clickhouse discord-php gitlab meilisearch uptime-kuma vaultwarden rabbitmq chatwoot mongodb sveltekit counter-strike-2 adonisjs vault dgraph',
+].map((slugs) => slugs.split(' '));
+const rings = computed(() => {
+    const bySlug = new Map(props.apps.map((app) => [app.slug, app]));
+
+    return RINGS.map((slugs) =>
+        slugs
+            .map((slug) => bySlug.get(slug))
+            .filter((app) => app !== undefined),
+    );
+});
+
 const placeholder = computed(() =>
     tab.value === 'automations'
         ? trans('Search automations')
@@ -225,6 +354,15 @@ function deploy(app: App): void {
 
         return;
     }
+    picking.value = true;
+}
+
+/** The new dashboard shows what the app is first, and where it can go, in the same dialog. */
+function openApp(slug: string): void {
+    const app = props.apps.find((a) => a.slug === slug);
+    if (!app) return;
+    pickFor.value = app;
+    chosen.value = props.machines.find(usable)?.id ?? null;
     picking.value = true;
 }
 
@@ -347,10 +485,30 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
         </template>
     </DashHeader>
 
-    <div
-        class="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-6 py-7 max-sm:px-4"
+    <component
+        :is="isNew ? MarketFrame : 'div'"
+        v-bind="
+            isNew
+                ? {
+                      title: $t('Apps for your own servers'),
+                      line: $t(':count apps, databases and game servers', {
+                          count: String(apps.length),
+                      }),
+                      rings,
+                      places,
+                      current: place,
+                      placeholder,
+                      search,
+                      'onUpdate:search': (value: string) => (search = value),
+                      onPick: goTo,
+                      onOpen: openApp,
+                  }
+                : {
+                      class: 'mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-6 py-7 max-sm:px-4',
+                  }
+        "
     >
-        <div class="flex flex-col gap-1.5">
+        <div v-if="!isNew" class="flex flex-col gap-1.5">
             <h1
                 class="text-[22px]/7 font-medium tracking-[-0.02em] text-fg-primary"
             >
@@ -367,7 +525,10 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
             </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+        <div
+            v-if="!isNew"
+            class="flex flex-wrap items-center gap-x-3 gap-y-2.5"
+        >
             <div class="max-w-full [scrollbar-width:none] overflow-x-auto">
                 <FilterPills
                     v-model="tab"
@@ -386,8 +547,83 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
             />
         </div>
 
+        <!-- Apps, in the new dashboard's window -->
+        <template v-if="isNew && tab === 'apps'">
+            <template v-if="browsing">
+                <AppGrid :apps="front" @open="openApp" />
+                <section
+                    v-for="shelf in frontShelves"
+                    :key="shelf.category"
+                    class="border-t border-(--rule) pt-5"
+                >
+                    <div class="mb-4 flex items-baseline justify-between gap-3">
+                        <h2
+                            class="text-[16px]/6 font-medium tracking-[-0.02em] text-fg-primary"
+                        >
+                            {{ $t(shelf.category) }}
+                        </h2>
+                        <button
+                            type="button"
+                            class="cursor-pointer text-[13px]/5 text-(--quiet) hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
+                            @click="category = shelf.category"
+                        >
+                            {{
+                                $t('See all :count', {
+                                    count: String(shelf.apps.length),
+                                })
+                            }}
+                        </button>
+                    </div>
+                    <AppGrid :apps="shelf.front" @open="openApp" />
+                </section>
+            </template>
+            <template v-else-if="rankedApps.length">
+                <ul
+                    class="-mx-2.5 -my-2 grid gap-x-3 gap-y-1 @min-[600px]:grid-cols-2 @min-[1080px]:grid-cols-3"
+                >
+                    <li
+                        v-for="app in rankedApps.slice(0, shown)"
+                        :key="app.slug"
+                    >
+                        <button
+                            type="button"
+                            class="flex h-full w-full cursor-pointer items-start gap-3 rounded-[10px] p-2.5 text-left hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+                            @click="openApp(app.slug)"
+                        >
+                            <AppTile :icon="app.icon" :size="40" />
+                            <span class="min-w-0">
+                                <span
+                                    class="block truncate text-[14px]/5 font-medium text-fg-primary"
+                                    >{{ app.name }}</span
+                                >
+                                <span
+                                    class="line-clamp-2 text-[12.5px]/[18px] text-fg-tertiary"
+                                    >{{ app.description }}</span
+                                >
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <DashButton
+                    v-if="rankedApps.length > shown"
+                    class="self-center"
+                    :label="$t('Show more')"
+                    @click="shown += 60"
+                />
+            </template>
+            <EmptyNote
+                v-else
+                :title="$t('No apps match “:query”.', { query: search })"
+                clearable
+                @clear="
+                    search = '';
+                    category = 'all';
+                "
+            />
+        </template>
+
         <!-- Apps -->
-        <template v-if="tab === 'apps'">
+        <template v-else-if="tab === 'apps'">
             <div class="max-w-full [scrollbar-width:none] overflow-x-auto">
                 <FilterPills
                     v-model="category"
@@ -786,7 +1022,7 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
                 </li>
             </ul>
         </template>
-    </div>
+    </component>
 
     <!-- Which machine an app goes on -->
     <Dialog v-model:open="picking">
@@ -794,17 +1030,44 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
             class="ds-modal workspace-panel gap-0 p-0 font-ui text-fg-primary sm:max-w-[440px]"
         >
             <div class="flex flex-col gap-1 px-5 pt-5 pb-3">
+                <AppTile
+                    v-if="isNew && pickFor"
+                    :icon="pickFor.icon"
+                    :size="52"
+                    class="mb-3"
+                />
                 <DialogTitle
                     class="text-[16px]/6 font-medium tracking-[-0.01em]"
                     >{{
-                        $t('Deploy :name', { name: pickFor?.name ?? '' })
+                        isNew
+                            ? (pickFor?.name ?? '')
+                            : $t('Deploy :name', { name: pickFor?.name ?? '' })
                     }}</DialogTitle
                 >
                 <DialogDescription class="text-[13px]/5 text-fg-tertiary">{{
-                    $t('Pick the machine it runs on.')
+                    isNew
+                        ? (pickFor?.description ?? '')
+                        : $t('Pick the machine it runs on.')
                 }}</DialogDescription>
+                <a
+                    v-if="isNew && canDeploy && pickFor?.cloudflareUrl"
+                    :href="pickFor.cloudflareUrl"
+                    target="_blank"
+                    rel="noopener"
+                    class="mt-1 self-start text-[13px]/5 text-dash-blue hover:underline hover:underline-offset-4"
+                    >{{
+                        $t('Deploy :name to Cloudflare', { name: pickFor.name })
+                    }}</a
+                >
             </div>
+            <p
+                v-if="isNew && machines.length"
+                class="px-5 pb-1.5 text-[12.5px]/4 font-medium text-fg-secondary"
+            >
+                {{ $t('Machine') }}
+            </p>
             <div
+                v-if="machines.length"
                 class="flex max-h-[320px] flex-col gap-0.5 overflow-y-auto px-3 pb-3"
                 role="radiogroup"
                 :aria-label="$t('Machine')"
@@ -849,12 +1112,19 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
             <div
                 class="flex items-center justify-end gap-2 border-t-[0.5px] border-edge-row px-5 py-3"
             >
+                <span
+                    v-if="isNew && deployBlocked"
+                    class="mr-auto text-[12.5px]/4 text-pretty text-fg-muted"
+                    >{{ deployBlocked }}</span
+                >
                 <DashButton :label="$t('Cancel')" @click="picking = false" />
                 <DashButton
                     variant="primary"
-                    :label="$t('Continue')"
+                    :label="isNew ? $t('Deploy') : $t('Continue')"
                     :loading="loading"
-                    :disabled="chosen === null || loading"
+                    :disabled="
+                        chosen === null || loading || deployBlocked !== null
+                    "
                     @click="proceed"
                 />
             </div>

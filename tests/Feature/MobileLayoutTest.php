@@ -29,7 +29,7 @@ test('turned on, the new dashboard gets the phone layout, a viewport that reache
     $this->actingAs($workspace->owner)->get($workspace->url().'/')
         ->assertInertia(fn (Assert $page) => $page->where('mobileLayout', true))
         ->assertSee('width=device-width, initial-scale=1, viewport-fit=cover', false)
-        ->assertSee('<meta name="theme-color" content="#0e0d14" media="(prefers-color-scheme: dark)">', false)
+        ->assertSee('<meta name="theme-color" content="#0b0b18" media="(prefers-color-scheme: dark)">', false)
         ->assertSee('<meta name="apple-mobile-web-app-capable" content="yes">', false);
 });
 
@@ -38,7 +38,7 @@ test('a chosen appearance gives one theme colour to match it', function () {
     $workspace = newDashboardWorkspace();
 
     $this->actingAs($workspace->owner)->withUnencryptedCookie('appearance', 'dark')->get($workspace->url().'/')
-        ->assertSee('<meta name="theme-color" content="#0e0d14">', false)
+        ->assertSee('<meta name="theme-color" content="#0b0b18">', false)
         ->assertDontSee('prefers-color-scheme: light', false);
 });
 

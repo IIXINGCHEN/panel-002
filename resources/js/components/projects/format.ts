@@ -7,6 +7,7 @@ import type {
     ProjectNode,
     Software,
     StackItem,
+    Summary,
 } from './types';
 
 const shortNames: Record<string, string> = {
@@ -32,13 +33,22 @@ export const kindLabels: Record<NodeKind, string> = {
     websockets: 'WebSockets',
 };
 
-export const statusColours: Record<DashStatus, string> = {
-    live: 'var(--dash-live)',
-    deploying: 'var(--dash-deploying)',
-    pending: 'var(--dash-pending)',
-    down: 'var(--dash-down)',
-    stopped: 'var(--dash-stopped)',
-};
+/**
+ * What the badge of a project, or of something in it, shows. On an offline machine the last status
+ * is from before it went quiet, so the badge says that instead.
+ */
+export function stateBadge(it: Pick<Summary, 'state' | 'machine'>): {
+    status: DashStatus;
+    label?: string;
+} {
+    if (it.machine?.offline) {
+        return { status: 'pending', label: trans('Machine offline') };
+    }
+
+    return it.state === null || it.state === 'pending'
+        ? { status: 'pending', label: trans('Not running yet') }
+        : { status: it.state };
+}
 
 export function softwareName(
     software: Software | null,
@@ -71,6 +81,10 @@ export function logoName(
         .trim();
 
     return fallback && !brandMark(text) ? fallback : text;
+}
+
+export function nodeName(node: ProjectNode): string {
+    return node.label ?? node.name;
 }
 
 export function nodeLogo(node: ProjectNode): string {

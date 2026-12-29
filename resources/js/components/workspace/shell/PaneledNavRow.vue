@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { ChevronRight } from '@lucide/vue';
 import { computed, watchEffect } from 'vue';
-import type { FunctionalComponent } from 'vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import ReIcon from '@/components/icons/ReIcon.vue';
 import IconTip from '@/components/workspace/IconTip.vue';
@@ -10,94 +10,143 @@ import { useFreshNav } from '@/composables/useFreshNav';
 
 defineOptions({ inheritAttrs: false });
 
-const { leaf, collapsed = false } = defineProps<{
+const {
+    leaf,
+    collapsed = false,
+    open = undefined,
+    inside = false,
+    folder = false,
+    nested = false,
+} = defineProps<{
     leaf: NavLeaf;
     collapsed?: boolean;
+    /** Whether the pages under it show; undefined when it has none. */
+    open?: boolean | undefined;
+    /** You're on one of the pages under it. */
+    inside?: boolean;
+    /** Only holds other pages, so pressing it opens and closes it. */
+    folder?: boolean;
+    /** One of the pages under another row. */
+    nested?: boolean;
 }>();
 
+const emit = defineEmits<{ toggle: [] }>();
+
 const fresh = useFreshNav();
-const showNew = computed(() => !!leaf.fresh && fresh.isFresh(leaf.key));
+
+// Closed, a row stands for the page inside it that you're on.
+const lit = computed(() => leaf.current || (inside && open === false));
+const button = computed(() => folder && !collapsed);
 
 // Opening it is what makes it not new any more.
 watchEffect(() => {
     if (leaf.fresh && leaf.current) fresh.markSeen(leaf.key);
 });
-
-// Collapsed, the row is only an icon: its name shows beside it on hover and focus.
-const Plain: FunctionalComponent = (_, { slots }) => slots.default?.();
 </script>
 
 <template>
-    <component
-        :is="collapsed ? IconTip : Plain"
-        v-bind="
-            collapsed
-                ? { label: leaf.label, side: 'right', align: 'center' }
-                : {}
-        "
-    >
-        <component
-            :is="leaf.external ? 'a' : Link"
-            v-bind="$attrs"
-            :href="leaf.href"
-            :prefetch="leaf.external ? undefined : true"
-            :target="leaf.external ? '_blank' : undefined"
-            :rel="leaf.external ? 'noopener' : undefined"
-            class="group/row relative flex h-8 w-full shrink-0 items-center gap-2.5 rounded-[8px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
-            :class="[
-                collapsed ? 'justify-center px-0' : 'px-2.5',
-                leaf.current
-                    ? 'bg-black/[0.055] dark:bg-white/[0.075]'
-                    : 'hover:bg-black/[0.035] dark:hover:bg-white/[0.045]',
-            ]"
-            :aria-current="leaf.current ? 'page' : undefined"
-            :aria-label="collapsed ? leaf.label : undefined"
+    <!-- Collapsed, the row is only an icon and its name shows beside it on hover and focus. The rest
+         fades where it is, so the icon never moves while the sidebar opens or closes. -->
+    <div class="group/row relative h-8 w-full shrink-0">
+        <IconTip
+            :label="leaf.alert ? `${leaf.label}, ${leaf.alert}` : leaf.label"
+            side="right"
+            :disabled="!collapsed"
         >
-            <span
-                class="flex size-4 shrink-0 items-center justify-center transition-colors"
-                :class="
-                    leaf.current
-                        ? 'text-fg-primary'
-                        : 'text-fg-muted group-hover/row:text-fg-secondary'
+            <component
+                :is="button ? 'button' : leaf.external ? 'a' : Link"
+                v-bind="$attrs"
+                :type="button ? 'button' : undefined"
+                :href="button ? undefined : leaf.href"
+                :prefetch="
+                    button || leaf.external || leaf.prefetch === false
+                        ? undefined
+                        : true
                 "
+                :target="leaf.external ? '_blank' : undefined"
+                :rel="leaf.external ? 'noopener' : undefined"
+                class="absolute inset-y-0 right-0 flex cursor-pointer items-center overflow-hidden rounded-[8px] text-left transition-[background-color,left] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ds-ring) motion-reduce:transition-none"
+                :class="[
+                    nested && !collapsed ? 'left-[27px]' : 'left-0',
+                    lit
+                        ? 'bg-black/[0.055] dark:bg-white/[0.08]'
+                        : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]',
+                    open !== undefined && !collapsed ? 'pr-8' : 'pr-2.5',
+                ]"
+                :aria-current="leaf.current ? 'page' : undefined"
+                :aria-expanded="button ? open : undefined"
+                :aria-label="collapsed ? leaf.label : undefined"
+                @click="button && emit('toggle')"
             >
-                <ReIcon v-if="leaf.reicon" :name="leaf.reicon" :size="16" />
-                <FilledIcon
-                    v-else-if="typeof leaf.icon === 'string'"
-                    :name="leaf.icon"
-                    :size="16"
-                />
-                <component
-                    :is="leaf.icon"
-                    v-else
-                    class="size-4"
-                    :stroke-width="1.7"
-                />
-            </span>
-            <span
-                v-if="!collapsed"
-                class="min-w-0 flex-1 truncate text-[13.5px]/5 tracking-[-0.01em] transition-colors"
-                :class="
-                    leaf.current
-                        ? 'font-medium text-fg-primary'
-                        : 'text-fg-secondary group-hover/row:text-fg-primary'
-                "
-                >{{ leaf.label }}</span
-            >
-            <span v-if="showNew && !collapsed" class="nav-new-badge">{{
-                $t('New')
-            }}</span>
-            <span
-                v-if="showNew && collapsed"
-                class="absolute top-1 right-1 size-1.5 rounded-full bg-dash-blue"
+                <span
+                    class="flex h-4 shrink-0 items-center justify-center transition-[color,opacity,width,margin] duration-150 motion-reduce:transition-none"
+                    :class="[
+                        nested && !collapsed
+                            ? 'mr-0 ml-0 w-2.5 opacity-0'
+                            : 'mr-2.5 ml-2.5 w-4',
+                        lit
+                            ? 'text-fg-primary'
+                            : 'text-fg-tertiary group-hover/row:text-fg-secondary',
+                    ]"
+                >
+                    <ReIcon v-if="leaf.reicon" :name="leaf.reicon" :size="16" />
+                    <FilledIcon
+                        v-else-if="typeof leaf.icon === 'string'"
+                        :name="leaf.icon"
+                        :size="16"
+                    />
+                    <component
+                        :is="leaf.icon"
+                        v-else
+                        class="size-[17px] shrink-0"
+                        :stroke-width="1.6"
+                    />
+                </span>
+                <span
+                    class="min-w-0 flex-1 truncate text-[13.5px]/5 tracking-[-0.01em] transition-[color,opacity] duration-150 motion-reduce:transition-none"
+                    :class="[
+                        lit
+                            ? 'text-fg-primary'
+                            : 'text-fg-secondary group-hover/row:text-fg-primary',
+                        { 'opacity-0': collapsed },
+                    ]"
+                    >{{ leaf.label }}</span
+                >
+                <span
+                    v-if="leaf.alert || leaf.badge"
+                    class="shrink-0 text-[12px]/4 tabular-nums transition-opacity duration-150 motion-reduce:transition-none"
+                    :class="[
+                        leaf.alert ? 'text-status-down' : 'text-fg-muted',
+                        { 'opacity-0': collapsed },
+                    ]"
+                    :aria-label="
+                        leaf.alert
+                            ? undefined
+                            : $t(':count left', { count: String(leaf.badge) })
+                    "
+                    >{{ leaf.alert ?? leaf.badge }}</span
+                >
+            </component>
+        </IconTip>
+        <!-- Beside the link, not in it: a page that has others under it opens on its name. -->
+        <button
+            v-if="open !== undefined"
+            type="button"
+            class="absolute inset-y-0 right-0 flex w-8 cursor-pointer items-center justify-center rounded-[8px] text-fg-muted transition-[color,opacity] duration-150 hover:text-fg-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ds-ring) motion-reduce:transition-none"
+            :class="{ 'opacity-0': collapsed }"
+            :inert="collapsed"
+            :tabindex="folder ? -1 : undefined"
+            :aria-hidden="folder ? true : undefined"
+            :aria-label="leaf.label"
+            :aria-expanded="open"
+            @click="emit('toggle')"
+        >
+            <ChevronRight
+                class="size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none"
+                :class="{ 'rotate-90': open }"
+                :stroke-width="1.7"
                 aria-hidden="true"
             />
-            <span
-                v-if="leaf.badge && !collapsed"
-                class="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-(--dash-blue-to) px-1.5 text-[10.5px]/3 font-semibold text-(--dash-blue-text) tabular-nums"
-                :aria-label="$t(':count left', { count: String(leaf.badge) })"
-                >{{ leaf.badge }}</span
-            >
-        </component>
-    </component>
+        </button>
+    </div>
 </template>

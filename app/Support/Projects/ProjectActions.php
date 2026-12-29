@@ -121,7 +121,7 @@ final class ProjectActions
         return $project->environments()->whereKey((int) $id)->firstOrFail();
     }
 
-    /** @return Collection<int, array{name: string, kind: 'app'|'cache'|'database'|'storage'|'websockets', template: string|null}> */
+    /** @return Collection<int, array{name: string, label: string|null, kind: 'app'|'cache'|'database'|'storage'|'websockets', template: string|null}> */
     public function deployed(Machine $machine): Collection
     {
         return DaemonJob::query()
@@ -134,12 +134,13 @@ final class ProjectActions
             ->get()
             ->unique('service')
             ->filter(fn (DaemonJob $job) => self::status($machine, (string) $job->service) !== null)
-            ->map(function (DaemonJob $job) {
+            ->map(function (DaemonJob $job) use ($machine) {
                 $template = $this->connections->templateOf($job);
                 $isApp = filled($job->command['job']['repo'] ?? null) || $template === null;
 
                 return [
                     'name' => (string) $job->service,
+                    'label' => Placement::label($machine, (string) $job->service),
                     'kind' => $isApp ? 'app' : Connections::TEMPLATES[$template]['kind'],
                     'template' => $isApp ? null : $template,
                 ];

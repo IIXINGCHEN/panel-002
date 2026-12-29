@@ -53,7 +53,7 @@ function dismiss(): void {
                 <p class="text-[12px]/4 tracking-[-0.005em] text-fg-muted">
                     {{
                         $t(
-                            'Each page on its own panel, with search at the top. You can switch back any time.',
+                            'The pages you use most first, a shorter sidebar and less on each page. You can switch back any time.',
                         )
                     }}
                 </p>

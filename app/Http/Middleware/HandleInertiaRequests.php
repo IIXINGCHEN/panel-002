@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Http\Controllers\GitHubAppSetupController;
 use App\Mcp\Install\PanelReleases;
+use App\Models\AgentTask;
 use App\Models\Workspace;
 use App\Support\Admin\Impersonation;
 use App\Support\Brand;
@@ -159,6 +160,14 @@ class HandleInertiaRequests extends Middleware
             'agentsPreview' => (bool) config('serveros.agents'),
             'mobileLayout' => fn () => MobileLayout::enabled($request->user()),
             'serverlessEnabled' => (bool) config('serverless.enabled'),
+            // Few people use agents, so the sidebar lists them only where there's something on the page.
+            'navInUse' => function () use ($request): ?array {
+                $workspace = self::workspacePage($request);
+
+                return $workspace === null || $request->user() === null ? null : [
+                    'agents' => (bool) config('serveros.agents') && AgentTask::query()->where('workspace_id', $workspace->id)->exists(),
+                ];
+            },
             'panelVersion' => fn () => $request->user() === null ? null : InstallPing::version(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'staff' => fn () => [

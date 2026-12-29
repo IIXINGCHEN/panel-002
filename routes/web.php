@@ -93,6 +93,7 @@ use App\Http\Controllers\StartWithAgentsController;
 use App\Http\Controllers\StatusIncidentController;
 use App\Http\Controllers\StatusSubscriptionController;
 use App\Http\Controllers\SupportBundleController;
+use App\Http\Controllers\SupportReportController;
 use App\Http\Controllers\TagController;
 use App\Http\Controllers\TailnetController;
 use App\Http\Controllers\ThemeShareController;
@@ -653,6 +654,7 @@ Route::domain(Dashboard::host())
         Route::put('settings/panel-backups', [PanelBackupController::class, 'update'])->middleware('throttle:10,1')->name('workspace.panel-backups.update');
         Route::post('settings/panel-backups/key', [PanelBackupController::class, 'key'])->middleware('throttle:5,1')->name('workspace.panel-backups.key');
         Route::post('settings/panel-backups/key/confirm', [PanelBackupController::class, 'confirmKey'])->middleware('throttle:10,1')->name('workspace.panel-backups.confirm-key');
+        Route::get('settings/support-report', SupportReportController::class)->middleware('throttle:20,1')->name('workspace.support-report');
         Route::get('settings/support-bundle', SupportBundleController::class)->middleware('throttle:5,1')->name('workspace.support-bundle');
         Route::delete('settings/github/{installation}', [GitHubConnectionController::class, 'destroy'])->withoutScopedBindings()->name('workspace.github.destroy');
         Route::post('settings/registries', [WorkspaceRegistryController::class, 'store'])->middleware('throttle:20,1')->name('workspace.registries.store');

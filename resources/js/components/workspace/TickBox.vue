@@ -13,7 +13,8 @@ defineProps<{ disabled?: boolean }>();
             class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring) disabled:cursor-not-allowed"
         />
         <span
-            class="pointer-events-none flex size-4 items-center justify-center rounded-sm transition-colors duration-150"
+            :data-on="checked || undefined"
+            class="ds-tick pointer-events-none flex size-4 items-center justify-center rounded-sm transition-colors duration-150"
             :class="
                 checked
                     ? 'bg-(--ds-inverse)'

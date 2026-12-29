@@ -304,6 +304,7 @@ const focusRing =
         <Tile
             id="fleet-status-page"
             icon="monitors-fill"
+            class="settings-lead"
             :title="$t('Fleet status page')"
             :padded="false"
         >

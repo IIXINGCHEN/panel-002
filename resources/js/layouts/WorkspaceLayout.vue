@@ -26,9 +26,11 @@ import AppSidebar from '@/components/workspace/shell/AppSidebar.vue';
 import DropToDeploy from '@/components/workspace/shell/DropToDeploy.vue';
 import ExtensionSlot from '@/components/ExtensionSlot.vue';
 import type { Component } from 'vue';
+import AccountMenu from '@/components/workspace/AccountMenu.vue';
+import SidebarHead from '@/components/workspace/shell/SidebarHead.vue';
+import SettingsSidebar from '@/components/workspace/settings/SettingsSidebar.vue';
+import { backHref, useSettingsNav } from '@/components/workspace/settingsNav';
 import PaneledSidebar from '@/components/workspace/shell/PaneledSidebar.vue';
-import ShellPixels from '@/components/workspace/shell/ShellPixels.vue';
-import ShellRail from '@/components/workspace/shell/ShellRail.vue';
 import ShellTopBar from '@/components/workspace/shell/ShellTopBar.vue';
 import ConnectionBar from '@/components/workspace/shell/mobile/ConnectionBar.vue';
 import MobileMoreSheet from '@/components/workspace/shell/mobile/MobileMoreSheet.vue';
@@ -41,7 +43,6 @@ import { useCommandPalette } from '@/composables/useCommandPalette';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { useKeyboardInset } from '@/composables/useKeyboardInset';
 import { useMobileLayout } from '@/composables/useMobileLayout';
-import { useShellRail } from '@/composables/useShellRail';
 import { useDashShell } from '@/composables/useDashShell';
 import { useWorkspaceSwitch } from '@/composables/useWorkspaceSwitch';
 import { usePageLoading } from '@/composables/usePageLoading';
@@ -74,10 +75,9 @@ usePanelUpdates();
 const NO_SIDEBAR = ['workspace/WorkflowEditor'];
 const OWN_HEADER = ['workspace/AgentTaskShow'];
 
-const page = usePage();
+const page = usePage<{ workspace?: { slug: string; name: string } }>();
 const shell = useDashShell();
 const { isNew: paneled } = useDashboardDesign();
-const { hidden: railHidden } = useShellRail();
 const { switchingTo } = useWorkspaceSwitch();
 const { loading: pageLoading, shape: pageShape } = usePageLoading();
 const { open: searching } = useCommandPalette();
@@ -115,10 +115,33 @@ const sidebarMode = computed(() => {
     return paneled.value && mode === 'custom' ? 'app' : mode;
 });
 
+// On a settings page the new dashboard's sidebar is the settings menu, with a way back, so there's
+// only ever one menu. Pages of their own that the menu lists (Partners) keep it too.
+const settingsNav = useSettingsNav();
+const inSettings = computed(
+    () =>
+        paneled.value &&
+        settingsNav.value.some((group) =>
+            group.items.some((item) => item.current),
+        ),
+);
+
 const ownHeader = computed(() => OWN_HEADER.includes(page.component));
 
 const COLLAPSED_KEY = 'workspace-sidebar-collapsed';
-const collapsed = ref(false);
+const collapsed = ref(savedCollapsed());
+
+// Read before the first paint, so a sidebar left closed doesn't open and slide shut on every load.
+function savedCollapsed(): boolean {
+    try {
+        return window.localStorage.getItem(COLLAPSED_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+// The settings menu is for reading, so it's never down to icons.
+const narrow = computed(() => collapsed.value && !inSettings.value);
 
 function toggleCollapsed(): void {
     collapsed.value = !collapsed.value;
@@ -209,10 +232,6 @@ onMounted(() => {
     syncDesktop();
     desktopQuery.addEventListener('change', syncDesktop);
 
-    try {
-        collapsed.value = window.localStorage.getItem(COLLAPSED_KEY) === '1';
-    } catch {}
-
     preloadWorkspacePages();
 });
 onBeforeUnmount(() => {
@@ -252,11 +271,11 @@ watch(
                   : 'bg-surface-sidebar'
         "
     >
-        <SubscriptionBanner />
+        <SubscriptionBanner v-if="!paneled" />
         <div
             class="relative flex min-h-0 flex-1 overflow-hidden font-ui text-fg-primary antialiased"
             :class="paneled ? 'flex-col bg-surface-ground' : 'bg-surface-main'"
-            :style="{ '--rail-offset': paneled ? '7rem' : '3.5rem' }"
+            :style="{ '--rail-offset': '3.5rem' }"
         >
             <a
                 href="#main"
@@ -265,32 +284,29 @@ watch(
                 {{ ' ' + $t('Skip to content') + ' ' }}
             </a>
 
-            <template v-if="paneled">
-                <ShellPixels />
-                <ShellTopBar
-                    data-theme-part="topbar"
-                    :collapsed="collapsed"
-                    @menu="mobileOpen = true"
-                    @toggle="toggleCollapsed"
-                />
-            </template>
+            <!-- Under 1024px the sidebar is out of view, so its logo, workspace, search and account
+                 sit in a bar at the top instead. -->
+            <ShellTopBar
+                v-if="paneled"
+                data-theme-part="topbar"
+                class="lg:hidden"
+                @menu="mobileOpen = true"
+            />
 
             <div
                 :class="
-                    paneled
-                        ? 'relative z-10 flex min-h-0 flex-1 pr-2 pb-2 max-lg:p-0'
-                        : 'contents'
+                    paneled ? 'relative z-10 flex min-h-0 flex-1' : 'contents'
                 "
             >
                 <aside
                     v-show="sidebarMode !== 'none'"
                     data-theme-part="sidebar"
-                    class="relative hidden shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none lg:block"
+                    class="relative hidden shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none"
                     :class="[
                         paneled
-                            ? ''
-                            : 'border-r-[0.5px] border-edge bg-surface-sidebar',
-                        collapsed && sidebarMode === 'app'
+                            ? 'lg:flex lg:flex-col'
+                            : 'border-r-[0.5px] border-edge bg-surface-sidebar lg:block',
+                        narrow && sidebarMode === 'app'
                             ? paneled
                                 ? 'w-[60px]'
                                 : 'w-14'
@@ -299,6 +315,11 @@ watch(
                               : 'w-[224px]',
                     ]"
                 >
+                    <SidebarHead
+                        v-if="paneled && sidebarMode === 'app' && !inSettings"
+                        :collapsed="collapsed"
+                        @toggle="toggleCollapsed"
+                    />
                     <div
                         v-show="sidebarMode === 'custom'"
                         id="dash-sidebar-custom"
@@ -306,11 +327,14 @@ watch(
                     />
                     <div
                         v-if="sidebarMode === 'app'"
-                        class="relative h-full overflow-hidden"
+                        class="relative min-h-0 grow overflow-hidden"
+                        :class="{ 'h-full': !paneled }"
                     >
                         <Transition
                             :name="
-                                inAgents ? 'side-to-agents' : 'side-to-servers'
+                                inAgents || inSettings
+                                    ? 'side-to-agents'
+                                    : 'side-to-servers'
                             "
                         >
                             <AgentsSidebar
@@ -320,6 +344,23 @@ watch(
                                 :collapsed="collapsed"
                                 collapsible
                                 @toggle="toggleCollapsed"
+                            />
+                            <SettingsSidebar
+                                v-else-if="inSettings"
+                                key="settings"
+                                class="absolute inset-0"
+                                paneled
+                                :groups="settingsNav"
+                                :back-href="
+                                    backHref(page.props.workspace?.slug ?? '')
+                                "
+                                :back-label="
+                                    $t('Back to :name', {
+                                        name: String(
+                                            page.props.workspace?.name ?? '',
+                                        ),
+                                    })
+                                "
                             />
                             <PaneledSidebar
                                 v-else-if="paneled"
@@ -337,6 +378,16 @@ watch(
                             />
                         </Transition>
                     </div>
+                    <div
+                        v-if="paneled && sidebarMode === 'app'"
+                        class="shrink-0 px-3 pb-2.5"
+                    >
+                        <AccountMenu
+                            display="row"
+                            side="top"
+                            :collapsed="narrow"
+                        />
+                    </div>
                 </aside>
 
                 <div
@@ -344,16 +395,21 @@ watch(
                     class="relative isolate flex min-h-0 min-w-0 flex-1 flex-col bg-surface-main"
                     :class="
                         paneled && [
-                            'overflow-hidden rounded-[12px] border-[0.5px] border-edge-panel shadow-panel max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0',
-                            { 'lg:ml-2': sidebarMode === 'none' },
+                            'overflow-hidden border-edge-panel max-lg:border-t-[0.5px]',
+                            {
+                                'lg:border-l-[0.5px]': sidebarMode !== 'none',
+                            },
                         ]
                     "
                 >
+                    <SubscriptionBanner v-if="paneled" />
                     <AppHeader
-                        :data-theme-part="paneled ? undefined : 'topbar'"
+                        data-theme-part="topbar"
                         :in-panel="paneled"
+                        :collapsed="sidebarMode === 'app' && narrow"
                         :class="{ 'lg:hidden': ownHeader }"
                         @menu="mobileOpen = true"
+                        @toggle="toggleCollapsed"
                     />
 
                     <main
@@ -420,19 +476,16 @@ watch(
                     id="assistant-panel"
                     data-theme-part="assistant"
                     class="hidden shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none lg:block"
-                    :class="[
+                    :class="
                         assistantOpen
                             ? 'opacity-100'
-                            : 'pointer-events-none opacity-0',
-                        { 'pl-2': paneled },
-                    ]"
+                            : 'pointer-events-none opacity-0'
+                    "
                     :style="{
                         width: assistantOpen
                             ? assistantExpanded
                                 ? '50%'
-                                : paneled
-                                  ? '408px'
-                                  : '400px'
+                                : '400px'
                             : '0px',
                     }"
                     :inert="!assistantOpen"
@@ -445,7 +498,7 @@ watch(
                                 ? 'w-full min-w-[400px]'
                                 : 'w-[400px]',
                             paneled
-                                ? 'rounded-[12px] border-[0.5px] border-edge-panel shadow-panel'
+                                ? 'border-l-[0.5px] border-edge-panel'
                                 : 'border-l-[0.5px] border-edge',
                         ]"
                     >
@@ -456,11 +509,6 @@ watch(
                         />
                     </div>
                 </div>
-
-                <ShellRail
-                    v-if="paneled && !railHidden"
-                    class="max-lg:hidden"
-                />
             </div>
 
             <MobileTabBar

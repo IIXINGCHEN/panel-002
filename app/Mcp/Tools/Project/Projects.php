@@ -10,6 +10,7 @@ use App\Models\ProjectEnvironment;
 use App\Models\ProjectLink;
 use App\Models\ProjectMachine;
 use App\Models\ProjectNode;
+use App\Support\Projects\Placement;
 use App\Support\Projects\ProjectActions;
 
 final class Projects
@@ -84,6 +85,7 @@ final class Projects
             'parts' => $project->nodes->map(fn (ProjectNode $node) => [
                 'id' => $node->id,
                 'name' => $node->name,
+                'label' => Placement::label($node->machine, $node->name),
                 'kind' => $node->kind,
                 'template' => $node->template,
                 'environment' => $node->environment_id,

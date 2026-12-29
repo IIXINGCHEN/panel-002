@@ -640,7 +640,7 @@ test('an import isn’t discarded while a copy is under way or ServerOS still ho
 
     // Once the copy is over and the machine said it let go, it goes.
     ImportItem::query()->where('key', 'postgres:pg')->update(['data_state' => 'copied', 'data_adopted' => null]);
-    $this->actingAs($workspace->owner)->delete($url)->assertRedirect($workspace->url().'/projects');
+    $this->actingAs($workspace->owner)->delete($url)->assertRedirect($workspace->url().'/services');
     expect(Import::query()->whereKey($import->id)->exists())->toBeFalse();
 })->with([
     'adopting' => ['adopting', null],
@@ -653,7 +653,7 @@ test('an import whose machine is gone is discarded, with nothing left to let go 
     ImportItem::query()->where('key', 'postgres:pg')->update(['data_state' => 'copied', 'data_adopted' => 'docker:pg1']);
     $machine->delete();
 
-    $this->actingAs($workspace->owner)->delete($workspace->url()."/imports/{$import->id}")->assertRedirect($workspace->url().'/projects');
+    $this->actingAs($workspace->owner)->delete($workspace->url()."/imports/{$import->id}")->assertRedirect($workspace->url().'/services');
     expect(Import::query()->whereKey($import->id)->exists())->toBeFalse();
 });
 

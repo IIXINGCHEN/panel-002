@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ArrowDown, ArrowUp } from '@lucide/vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 
 const {
@@ -19,6 +21,9 @@ const {
     /** Set when this is the sorted column; the header shows the arrow and aria-sort. */
     sortDir?: 'asc' | 'desc' | null;
 }>();
+
+// The new dashboard's headers are words alone; the classic one keeps an icon on each.
+const { isNew } = useDashboardDesign();
 
 const emit = defineEmits<{ sort: [] }>();
 
@@ -55,12 +60,16 @@ defineSlots<{
             <button
                 v-if="sortable"
                 type="button"
-                class="flex h-full min-w-0 cursor-pointer items-center rounded-[5px] text-left hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
+                class="group/sort flex h-full min-w-0 cursor-pointer items-center rounded-[5px] text-left hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
                 :class="first ? 'gap-3' : 'gap-2'"
                 @click="emit('sort')"
             >
                 <slot name="lead" />
-                <FilledIcon v-if="icon" :name="icon" class="text-fg-muted" />
+                <FilledIcon
+                    v-if="icon && !isNew"
+                    :name="icon"
+                    class="text-fg-muted"
+                />
                 <span
                     class="truncate text-[13px]/5 font-medium tracking-[-0.01em] whitespace-nowrap"
                     :class="
@@ -71,7 +80,21 @@ defineSlots<{
                 >
                     <slot />
                 </span>
+                <!-- An arrow with a stem: a bare chevron reads as folding the list away. -->
+                <component
+                    :is="sortDir === 'asc' ? ArrowUp : ArrowDown"
+                    v-if="isNew"
+                    class="size-3.5 shrink-0"
+                    :class="
+                        sortDir !== null
+                            ? 'text-fg-primary'
+                            : 'text-fg-muted opacity-0 group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100'
+                    "
+                    :stroke-width="2"
+                    aria-hidden="true"
+                />
                 <FilledIcon
+                    v-else
                     :name="
                         sortDir === 'asc'
                             ? 'chevron-up'
@@ -90,7 +113,11 @@ defineSlots<{
             </button>
             <template v-else>
                 <slot name="lead" />
-                <FilledIcon v-if="icon" :name="icon" class="text-fg-muted" />
+                <FilledIcon
+                    v-if="icon && !isNew"
+                    :name="icon"
+                    class="text-fg-muted"
+                />
                 <span
                     class="truncate text-[13px]/5 font-medium tracking-[-0.01em] whitespace-nowrap text-fg-secondary"
                 >

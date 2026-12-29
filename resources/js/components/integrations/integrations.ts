@@ -26,6 +26,8 @@ export type Integration = {
     category: string;
     logo: string | null;
     initials: string | null;
+    /** What it's for, in a few words. */
+    line: string;
     description: string;
     tags: string[];
     connected: boolean;

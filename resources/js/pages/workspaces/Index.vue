@@ -13,6 +13,8 @@ import StatusBadge from '@/components/dash/StatusBadge.vue';
 import type { DashStatus } from '@/components/dash/StatusBadge.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import CreateWorkspaceDialog from '@/components/workspace/CreateWorkspaceDialog.vue';
+import WorkspaceList from '@/components/workspace/WorkspaceList.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { workspaceAddress } from '@/lib/workspaceRoute';
 import { workspaceInitial, workspaceTileColor } from '@/lib/workspaceTile';
 import type { Workspace } from '@/types';
@@ -32,6 +34,7 @@ const props = defineProps<{
 }>();
 
 const page = usePage();
+const { isNew } = useDashboardDesign();
 const domain = computed(() => new URL(page.props.dashboardUrl).host);
 const creating = ref(false);
 const search = ref('');
@@ -80,6 +83,7 @@ function open(workspace: WorkspaceRow): void {
 
     <div class="flex min-h-full flex-col font-ui">
         <header
+            v-if="!isNew || workspaces.length === 0"
             class="flex h-12 shrink-0 items-center gap-2.5 border-b-[0.5px] border-edge bg-surface-main pr-4 pl-5 max-lg:pl-4"
         >
             <h1
@@ -123,6 +127,12 @@ function open(workspace: WorkspaceRow): void {
                 @click="creating = true"
             />
         </div>
+
+        <WorkspaceList
+            v-else-if="isNew"
+            :workspaces="workspaces"
+            @create="creating = true"
+        />
 
         <template v-else>
             <div class="flex min-h-14 flex-wrap items-center gap-2 px-5 py-3">

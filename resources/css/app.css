@@ -1260,6 +1260,49 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
     scrollbar-color: var(--ds-scrollbar) transparent;
 }
 
+/* Dialogs and menus open outside .ds-root, so without this they get the browser's white scrollbar. */
+.ds-modal {
+    color-scheme: light;
+    scrollbar-color: var(--ds-scrollbar) transparent;
+}
+
+.dark .ds-modal {
+    color-scheme: dark;
+}
+
+/* A slim bar with no track or arrows, the same on every system. It sits in the list's right
+   padding, which is kept even when nothing scrolls, so rows stay centred. */
+.ds-thin-scroll {
+    scrollbar-width: thin;
+}
+
+@supports selector(::-webkit-scrollbar) {
+    .ds-thin-scroll {
+        padding-right: 0;
+        scrollbar-color: auto;
+        scrollbar-width: auto;
+        scrollbar-gutter: stable;
+    }
+
+    .ds-thin-scroll::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    .ds-thin-scroll::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .ds-thin-scroll::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 8px;
+        background: var(--ds-scrollbar) content-box;
+    }
+
+    .ds-thin-scroll::-webkit-scrollbar-thumb:hover {
+        background-color: var(--ds-border-stronger);
+    }
+}
+
 .dark.marketing-black {
     --ds-frame: #111111;
     --ds-text-faint: #7e7d78;
@@ -3397,213 +3440,217 @@ html.dark {
 }
 
 /*
- * The new dashboard in serveros.com's colours: the site's ink and white, its blue (#4455d9) for the
- * main buttons, and greys with a little of the ink's violet in them. Set on <html> so menus and
- * dialogs, which render outside the page, get them too. A workspace's own theme still wins: it's
- * added last, at the same weight.
+ * The new dashboard in the brand's colours (the brand guide, December 2026): Ink (#090915) under the
+ * dark theme and as the light theme's text, Ice (#f7f8fe) the other way round, ServerOS Blue (#4c5ee6)
+ * for the main buttons, Periwinkle (#a3b0e5) for links in the dark, and greys with a little of the Ink's
+ * blue in them. Set on <html> so menus and dialogs, which render outside the page, get them too. A
+ * workspace's own theme still wins: it's added last, at the same weight.
  */
 .dash-new {
-    --dash-fg-primary: #14131e;
-    --dash-fg-secondary: #3b3a46;
-    --dash-fg-tertiary: #5c5b68;
-    --dash-fg-muted: #73727e;
-    --dash-fg-faint: #a2a1ac;
+    --font-ui: 'Spline Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-ui-mono: 'Spline Sans Mono', ui-monospace, SFMono-Regular, monospace;
 
-    --dash-bg-sidebar: #f4f4f8;
-    --dash-bg-ground: #f4f4f8;
+    --dash-fg-primary: #090915;
+    --dash-fg-secondary: #34364a;
+    --dash-fg-tertiary: #55586e;
+    --dash-fg-muted: #6a6d82;
+    --dash-fg-faint: #a0a4b6;
+
+    --dash-bg-sidebar: #f4f5fb;
+    --dash-bg-ground: #f4f5fb;
     --dash-bg-main: #ffffff;
-    --dash-bg-canvas: #fafafc;
+    --dash-bg-canvas: #fafbff;
     --dash-bg-card: #ffffff;
-    --dash-bg-card-footer: #fafafc;
-    --dash-bg-raised: #ececf2;
-    --dash-bg-hover: #f5f5f9;
-    --dash-bg-well: #f5f5f9;
+    --dash-bg-card-footer: #fafbff;
+    --dash-bg-raised: #ecedf6;
+    --dash-bg-hover: #f5f6fc;
+    --dash-bg-well: #f5f6fc;
     --dash-bg-field: #ffffff;
-    --dash-bg-field-readonly: #f7f7fa;
+    --dash-bg-field-readonly: #f7f8fe;
     --dash-bg-control: #ffffff;
-    --dash-bg-tile: #f0f0f5;
-    --dash-bg-badge: #efeff4;
+    --dash-bg-tile: #f0f1f9;
+    --dash-bg-badge: #eff0f8;
     --dash-bg-checkbox: #ffffff;
-    --dash-bg-avatar: #ececf2;
+    --dash-bg-avatar: #ecedf6;
     --dash-bg-pill: #ffffff;
-    --dash-bg-tray: #f6f6f9;
+    --dash-bg-tray: #f1f2fa;
     --dash-bg-tray-panel: #ffffff;
 
-    --dash-edge: #e5e5ec;
-    --dash-edge-cell: #ececf2;
-    --dash-edge-tabs: #e5e5ec;
-    --dash-edge-card: #e3e3ea;
-    --dash-edge-row: #ececf2;
-    --dash-edge-control: #dcdce4;
-    --dash-edge-field: #dedee6;
-    --dash-edge-strong: #d4d4dd;
-    --dash-edge-tray: #e3e3ea;
-    --dash-edge-tray-panel: #e3e3ea;
-    --dash-edge-tile: #d0d0da;
-    --dash-edge-checkbox: #c8c8d2;
-    --dash-edge-checkbox-hover: #a8a8b4;
-    --dash-edge-panel: #e2e2ea;
-    --dash-tree: #d6d6de;
-    --dash-underline: #14131e;
+    --dash-edge: #e5e6f0;
+    --dash-edge-cell: #ecedf6;
+    --dash-edge-tabs: #e5e6f0;
+    --dash-edge-card: #dcdde9;
+    --dash-edge-row: #ecedf6;
+    --dash-edge-control: #dcdde8;
+    --dash-edge-field: #dedfea;
+    --dash-edge-strong: #d4d5e1;
+    --dash-edge-tray: #dcdde9;
+    --dash-edge-tray-panel: #dfe0eb;
+    --dash-edge-tile: #d0d1de;
+    --dash-edge-checkbox: #c8c9d6;
+    --dash-edge-checkbox-hover: #a4a8bc;
+    --dash-edge-panel: #e2e3ee;
+    --dash-tree: #d6d7e2;
+    --dash-underline: #090915;
 
-    --dash-blue: #4455d9;
-    --dash-blue-from: #5163e0;
-    --dash-blue-to: #4455d9;
-    --dash-blue-hover-from: #5a6be4;
-    --dash-blue-hover-to: #4a5bdc;
+    --dash-blue: #4c5ee6;
+    --dash-blue-from: #4c5ee6;
+    --dash-blue-to: #4c5ee6;
+    --dash-blue-hover-from: #3c4dd2;
+    --dash-blue-hover-to: #3c4dd2;
     --dash-shadow-panel:
-        0 1px 2px rgb(20 19 30 / 0.05), 0 2px 8px rgb(20 19 30 / 0.04);
-    --dash-ground-hover: rgb(20 19 30 / 0.045);
+        0 1px 2px rgb(9 9 21 / 0.05), 0 2px 8px rgb(9 9 21 / 0.04);
+    --dash-ground-hover: rgb(9 9 21 / 0.045);
 
-    --ds-primary-bg: #4455d9;
-    --ds-primary-bg-hover: #3646c9;
-    --ds-primary-border: rgb(68 85 217 / 0.6);
-    --ds-primary-border-hover: #5566e3;
-    --ds-frame: #f7f7fa;
+    --ds-primary-bg: #4c5ee6;
+    --ds-primary-bg-hover: #3c4dd2;
+    --ds-primary-border: rgb(76 94 230 / 0.6);
+    --ds-primary-border-hover: #5a6bea;
+    --ds-frame: #f7f8fe;
     --ds-panel: #ffffff;
     --ds-card: #ffffff;
     --ds-field: #ffffff;
-    --ds-subtle: #f4f4f8;
-    --ds-hover: #f0f0f5;
-    --ds-row-hover: #fafafc;
-    --ds-active: #e9e9f0;
-    --ds-avatar: #e4e4ec;
-    --ds-segment-track: #ededf2;
+    --ds-subtle: #f4f5fb;
+    --ds-hover: #f0f1f9;
+    --ds-row-hover: #fafbff;
+    --ds-active: #e9eaf4;
+    --ds-avatar: #e4e5f0;
+    --ds-segment-track: #edeef6;
     --ds-segment-thumb: #ffffff;
-    --ds-divider: #efeff4;
-    --ds-border: #e6e6ed;
-    --ds-border-strong: #dedee6;
-    --ds-border-stronger: #d6d6df;
-    --ds-border-hover: #c9c9d3;
-    --ds-border-focus: #b5b5c0;
-    --ds-text: #14131e;
-    --ds-text-strong: #14131e;
-    --ds-text-secondary: #3e3d49;
-    --ds-text-muted: #6b6a77;
-    --ds-text-faint: #8e8d99;
-    --ds-text-subtle: #9a99a5;
-    --ds-inverse: #14131e;
-    --ds-code: #f7f7fa;
-    --ds-ring: #4455d9;
-    --ds-blue: #4455d9;
-    --ds-blue-strong: #3646c9;
-    --ds-blue-bg: #eef0ff;
-    --ds-blue-border: #c9cff8;
-    --ds-panel-ring: #e2e2ea;
-    --ds-overlay: rgb(20 19 30 / 0.32);
-    --ds-scrollbar: #d6d6df;
-    --ds-shimmer-base: #efeff4;
+    --ds-divider: #eff0f8;
+    --ds-border: #e6e7f1;
+    --ds-border-strong: #dedfea;
+    --ds-border-stronger: #d6d7e3;
+    --ds-border-hover: #c9cad7;
+    --ds-border-focus: #b5b6c4;
+    --ds-text: #090915;
+    --ds-text-strong: #090915;
+    --ds-text-secondary: #373a4e;
+    --ds-text-muted: #626579;
+    --ds-text-faint: #868a9e;
+    --ds-text-subtle: #9296a9;
+    --ds-inverse: #090915;
+    --ds-code: #f7f8fe;
+    --ds-ring: #4c5ee6;
+    --ds-blue: #4c5ee6;
+    --ds-blue-strong: #3c4dd2;
+    --ds-blue-bg: #eef0fe;
+    --ds-blue-border: #c9d0f8;
+    --ds-panel-ring: #e2e3ee;
+    --ds-overlay: rgb(9 9 21 / 0.32);
+    --ds-scrollbar: #d6d7e3;
+    --ds-shimmer-base: #eff0f8;
 }
 
 .dash-new:where(.dark) {
-    --dash-fg-primary: #ededed;
-    --dash-fg-secondary: #b6b5c0;
-    --dash-fg-tertiary: #9b9aa7;
-    --dash-fg-muted: #81808d;
-    --dash-fg-faint: #5e5d6a;
+    --dash-fg-primary: #f7f8fe;
+    --dash-fg-secondary: #d7d9e3;
+    --dash-fg-tertiary: #b4b8cb;
+    --dash-fg-muted: #9ea2b9;
+    --dash-fg-faint: #797e98;
 
-    --dash-bg-sidebar: #0e0d14;
-    --dash-bg-ground: #0e0d14;
-    --dash-bg-main: #16151c;
-    --dash-bg-canvas: #1a1920;
-    --dash-bg-card: #19181f;
-    --dash-bg-card-footer: #1c1b23;
-    --dash-bg-raised: #22212a;
-    --dash-bg-hover: #1e1d26;
-    --dash-bg-well: #121118;
-    --dash-bg-field: #111017;
-    --dash-bg-field-readonly: #15141b;
-    --dash-bg-control: #1b1a22;
-    --dash-bg-tile: #2a2933;
-    --dash-bg-badge: #24232c;
-    --dash-bg-checkbox: #1b1a22;
-    --dash-bg-avatar: #23222b;
-    --dash-bg-pill: #23222b;
-    --dash-bg-tray: #1d1c24;
-    --dash-bg-tray-panel: #16151c;
+    --dash-bg-sidebar: #0b0b18;
+    --dash-bg-ground: #0b0b18;
+    --dash-bg-main: #0b0b18;
+    --dash-bg-canvas: #0f101c;
+    --dash-bg-card: #111320;
+    --dash-bg-card-footer: #151726;
+    --dash-bg-raised: #151724;
+    --dash-bg-hover: #131522;
+    --dash-bg-well: #080814;
+    --dash-bg-field: #080814;
+    --dash-bg-field-readonly: #0a0b18;
+    --dash-bg-control: #10111e;
+    --dash-bg-tile: #1e1f2d;
+    --dash-bg-badge: #171826;
+    --dash-bg-checkbox: #10111e;
+    --dash-bg-avatar: #161724;
+    --dash-bg-pill: #161724;
+    --dash-bg-tray: #1a1c2a;
+    --dash-bg-tray-panel: #0d0d1b;
 
-    --dash-edge: #23222b;
-    --dash-edge-cell: #25242d;
-    --dash-edge-tabs: #26252e;
-    --dash-edge-card: #2a2933;
-    --dash-edge-row: #27262f;
-    --dash-edge-control: #302f39;
-    --dash-edge-field: #2c2b35;
-    --dash-edge-strong: #36353f;
-    --dash-edge-tray: #2b2a34;
-    --dash-edge-tray-panel: #2a2933;
-    --dash-edge-tile: #3c3b46;
-    --dash-edge-checkbox: #3a3944;
-    --dash-edge-checkbox-hover: #4a4955;
-    --dash-edge-panel: #2a2933;
-    --dash-tree: #34333d;
-    --dash-underline: #ededed;
+    --dash-edge: #161724;
+    --dash-edge-cell: #191a28;
+    --dash-edge-tabs: #191a28;
+    --dash-edge-card: #292a3c;
+    --dash-edge-row: #1a1b28;
+    --dash-edge-control: #232432;
+    --dash-edge-field: #20212f;
+    --dash-edge-strong: #292938;
+    --dash-edge-tray: #2e2f42;
+    --dash-edge-tray-panel: #292a3c;
+    --dash-edge-tile: #2e2f3e;
+    --dash-edge-checkbox: #2c2d3c;
+    --dash-edge-checkbox-hover: #3a3b4b;
+    --dash-edge-panel: #1e1f2d;
+    --dash-tree: #262735;
+    --dash-underline: #f7f8fe;
 
-    --dash-blue: #5566e3;
-    --dash-blue-from: #5566e3;
-    --dash-blue-to: #4455d9;
-    --dash-blue-hover-from: #6070ea;
-    --dash-blue-hover-to: #4e5fe0;
-    --dash-button-from: #24232c;
-    --dash-button-to: #1c1b23;
-    --dash-button-hover-from: #2a2933;
-    --dash-button-hover-to: #21202a;
+    --dash-blue: #5a6bea;
+    --dash-blue-from: #4c5ee6;
+    --dash-blue-to: #4c5ee6;
+    --dash-blue-hover-from: #5d6eec;
+    --dash-blue-hover-to: #5d6eec;
+    --dash-button-from: #2d2e41;
+    --dash-button-to: #262739;
+    --dash-button-hover-from: #34354a;
+    --dash-button-hover-to: #2d2e41;
     --dash-shadow-panel: 0 0 2px rgb(0 0 0 / 0.5), 0 1px 4px rgb(0 0 0 / 0.45);
     --dash-ground-hover: rgb(255 255 255 / 0.045);
 
-    --ds-primary-bg: #4455d9;
-    --ds-primary-bg-hover: #5566e3;
-    --ds-primary-border: rgb(85 102 227 / 0.6);
-    --ds-primary-border-hover: #7684ee;
-    --ds-frame: #1a1920;
-    --ds-panel: #16151c;
-    --ds-card: #19181f;
-    --ds-field: #111017;
-    --ds-subtle: #15141b;
-    --ds-hover: #1f1e27;
-    --ds-row-hover: #1d1c24;
-    --ds-active: #25242d;
-    --ds-avatar: #23222b;
-    --ds-segment-track: #121118;
-    --ds-segment-thumb: #23222b;
-    --ds-divider: #23222b;
-    --ds-border: #27262f;
-    --ds-border-strong: #2c2b35;
-    --ds-border-stronger: #302f39;
-    --ds-border-hover: #3c3b46;
-    --ds-border-focus: #4c4b57;
-    --ds-text: #ededed;
-    --ds-text-strong: #ededed;
-    --ds-text-secondary: #b6b5c0;
-    --ds-text-muted: #9b9aa7;
-    --ds-text-faint: #81808d;
-    --ds-text-subtle: #5e5d6a;
-    --ds-inverse: #ededed;
-    --ds-code: #111017;
-    --ds-inverse-text: #16151c;
-    --ds-ring: #6a78f0;
-    --ds-blue: #8c98ff;
-    --ds-blue-strong: #aab3ff;
-    --ds-blue-bg: #191b3a;
-    --ds-blue-border: #2c3270;
-    --ds-panel-ring: #23222b;
-    --ds-overlay: rgb(8 7 14 / 0.65);
-    --ds-scrollbar: #34333d;
-    --ds-shimmer-base: #1d1c24;
+    --ds-primary-bg: #4c5ee6;
+    --ds-primary-bg-hover: #5a6bea;
+    --ds-primary-border: rgb(90 107 234 / 0.6);
+    --ds-primary-border-hover: #7e8cf2;
+    --ds-frame: #0f101c;
+    --ds-panel: #0b0b18;
+    --ds-card: #0e0f1c;
+    --ds-field: #080814;
+    --ds-subtle: #0a0b18;
+    --ds-hover: #131522;
+    --ds-row-hover: #121320;
+    --ds-active: #191a28;
+    --ds-avatar: #161724;
+    --ds-segment-track: #080814;
+    --ds-segment-thumb: #161724;
+    --ds-divider: #161724;
+    --ds-border: #1a1b28;
+    --ds-border-strong: #20212f;
+    --ds-border-stronger: #232432;
+    --ds-border-hover: #2e2f3e;
+    --ds-border-focus: #3c3d4d;
+    --ds-text: #f7f8fe;
+    --ds-text-strong: #f7f8fe;
+    --ds-text-secondary: #d7d9e3;
+    --ds-text-muted: #b4b8cb;
+    --ds-text-faint: #9ea2b9;
+    --ds-text-subtle: #797e98;
+    --ds-inverse: #f7f8fe;
+    --ds-code: #080814;
+    --ds-inverse-text: #090916;
+    --ds-ring: #7e8cf2;
+    --ds-blue: #a3b0e5;
+    --ds-blue-strong: #c3cbf2;
+    --ds-blue-bg: #1d234c;
+    --ds-blue-border: #333d80;
+    --ds-panel-ring: #161724;
+    --ds-overlay: rgb(4 4 12 / 0.65);
+    --ds-scrollbar: #262735;
+    --ds-shimmer-base: #121320;
 
-    --background: #16151c;
-    --card: #19181f;
-    --popover: #1a1920;
-    --secondary: #22212a;
-    --muted: #22212a;
-    --accent: #22212a;
-    --border: #27262f;
-    --input: #2c2b35;
-    --ring: #6a78f0;
-    --sidebar-background: #0e0d14;
-    --sidebar: #0e0d14;
-    --sidebar-accent: #22212a;
-    --sidebar-border: #23222b;
+    --background: #0b0b18;
+    --card: #0e0f1c;
+    --popover: #0f101c;
+    --secondary: #151724;
+    --muted: #151724;
+    --accent: #151724;
+    --border: #1a1b28;
+    --input: #20212f;
+    --ring: #7e8cf2;
+    --sidebar-background: #0b0b18;
+    --sidebar: #0b0b18;
+    --sidebar-accent: #151724;
+    --sidebar-border: #161724;
 }
 
 /*
@@ -3619,6 +3666,40 @@ html.dark {
 
     & > table > tbody > tr:last-child > td {
         border-bottom-color: transparent;
+    }
+}
+
+/* A titled section (DashTray) is a raised frame with its content set into it. */
+.dash-new .dash-tray > .dash-tray-head h2 {
+    font-size: 13.5px;
+}
+
+/* Rows are enough to read a table by: no rule between every column. */
+.dash-new .dash-table :is(th, td) {
+    border-right-width: 0;
+}
+
+/* With no rows, the page's empty state says so; a header alone over it says nothing. */
+.dash-new .dash-table:not(:has(> table > tbody > tr)) {
+    display: none;
+}
+
+/* A thin bar under a table that is wider than its frame, below the last row and not over it. */
+.dash-new .dash-table {
+    scrollbar-color: auto;
+
+    &::-webkit-scrollbar {
+        height: 8px;
+    }
+
+    &::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 8px;
+        background: var(--ds-scrollbar) content-box;
     }
 }
 
@@ -3711,179 +3792,276 @@ html.dark {
 }
 
 .dash-new:where(.dark) {
-    --ds-modal-bg: linear-gradient(180deg, #17161d 50%, #1a1920);
+    --ds-modal-bg: linear-gradient(180deg, #0c0c1a 50%, #0f101c);
     /* Menus and dropdowns in the same ink as dialogs, not the classic neutral grey. */
-    --ds-menu: #1c1b23;
-    --ds-menu-icon: #9897a4;
-    --ds-menu-rule: #2a2933;
-    --ds-menu-hover: #26252f;
+    --ds-menu: #111220;
+    --ds-menu-icon: #a5a9bd;
+    --ds-menu-rule: #1e1f2d;
+    --ds-menu-hover: #191a28;
 }
 
 .dash-new.dark .ds-modal {
     box-shadow:
-        #2c2b35 0 0.8px 0 inset,
+        #20212f 0 0.8px 0 inset,
         rgb(255 255 255 / 0.08) 0 1px 2px -1px inset,
         rgb(0 0 0 / 0.5) 0 2px 4px -1px,
         rgb(0 0 0 / 0.55) 0 24px 64px -12px;
 }
 
+/* A tip sits over the page and its tables, so it is a shade lifted from both. */
+.dash-new.dark .dash-tip {
+    background: #27293e;
+    box-shadow:
+        inset 0 0 0 1px rgb(255 255 255 / 0.1),
+        0 8px 24px -4px rgb(0 0 0 / 0.6);
+}
+
+/* Ask AI's bubbles, suggestions and message box */
+.dash-new.dark :is(.assistant-bubble, .assistant-key) {
+    background: linear-gradient(180deg, #121320 50%, #1a1b28);
+    box-shadow:
+        #232432 0 0.8px 0 inset,
+        rgb(255 255 255 / 0.08) 0 1px 2px -1px inset,
+        rgb(0 0 0 / 0.5) 0 2px 4px -1px;
+}
+.dash-new.dark .assistant-bubble {
+    color: #f7f8fe;
+}
+.dash-new.dark .assistant-key {
+    color: #a5a9bd;
+
+    &:hover:not(:disabled) {
+        color: #f7f8fe;
+    }
+}
+.dash-new.dark .assistant-input {
+    background-color: #080814;
+}
+.dash-new:not(.dark) .assistant-input {
+    background-color: #f0f1f9;
+}
+
 .dash-new.dark .dark\:bg-\[\#101010\] {
-    background-color: #100f17;
+    background-color: #080814;
 }
 .dash-new.dark .dark\:bg-\[\#131313\] {
-    background-color: #13121a;
+    background-color: #080814;
 }
 .dash-new.dark .dark\:bg-\[\#141414\] {
-    background-color: #14131b;
+    background-color: #090916;
 }
 .dash-new.dark .dark\:bg-\[\#151515\] {
-    background-color: #15141c;
+    background-color: #0a0b18;
 }
 .dash-new.dark .dark\:bg-\[\#161616\] {
-    background-color: #16151d;
+    background-color: #0b0b19;
 }
 .dash-new.dark .dark\:bg-\[\#171717\] {
-    background-color: #17161e;
+    background-color: #0c0c1a;
 }
 .dash-new.dark .dark\:bg-\[\#181818\] {
-    background-color: #18171f;
+    background-color: #0d0d1b;
 }
 .dash-new.dark .dark\:bg-\[\#191919\] {
-    background-color: #191820;
+    background-color: #0e0f1c;
 }
 .dash-new.dark .dark\:bg-\[\#1a1a1a\] {
-    background-color: #1a1921;
+    background-color: #0f101c;
 }
 .dash-new.dark .dark\:bg-\[\#1b1b1b\] {
-    background-color: #1b1a22;
+    background-color: #10111e;
 }
 .dash-new.dark .dark\:bg-\[\#1c1c1c\] {
-    background-color: #1c1b23;
+    background-color: #111220;
 }
 .dash-new.dark .dark\:bg-\[\#1d1d1d\] {
-    background-color: #1d1c24;
+    background-color: #121320;
 }
 .dash-new.dark .dark\:bg-\[\#1e1e1e\] {
-    background-color: #1e1d25;
+    background-color: #131522;
 }
 .dash-new.dark .dark\:bg-\[\#1f1f1f\] {
-    background-color: #1f1e26;
+    background-color: #131522;
 }
 .dash-new.dark .dark\:bg-\[\#202020\] {
-    background-color: #201f27;
+    background-color: #141522;
 }
 .dash-new.dark .dark\:bg-\[\#212121\] {
-    background-color: #212028;
+    background-color: #141624;
 }
 .dash-new.dark .dark\:bg-\[\#232323\] {
-    background-color: #23222a;
+    background-color: #161724;
 }
 .dash-new.dark .dark\:bg-\[\#242424\] {
-    background-color: #24232b;
+    background-color: #171826;
 }
 .dash-new.dark .dark\:bg-\[\#262626\] {
-    background-color: #26252d;
+    background-color: #191a28;
 }
 .dash-new.dark .dark\:bg-\[\#272727\] {
-    background-color: #27262e;
+    background-color: #1a1b28;
 }
 .dash-new.dark .dark\:bg-\[\#292929\] {
-    background-color: #292830;
+    background-color: #1d1e2c;
 }
 .dash-new.dark .dark\:bg-\[\#2a2a2a\] {
-    background-color: #2a2931;
+    background-color: #1e1f2d;
 }
 .dash-new.dark .dark\:bg-\[\#2b2b2b\] {
-    background-color: #2b2a32;
+    background-color: #1f202e;
 }
 .dash-new.dark .dark\:bg-\[\#2d2d2d\] {
-    background-color: #2d2c34;
+    background-color: #212230;
 }
 .dash-new.dark .dark\:bg-\[\#2e2e2e\] {
-    background-color: #2e2d35;
+    background-color: #222331;
 }
 .dash-new.dark .dark\:bg-\[\#3a3a3a\] {
-    background-color: #3a3941;
+    background-color: #2c2d3c;
 }
 .dash-new.dark .dark\:bg-\[\#3d3d3d\] {
-    background-color: #3d3c44;
+    background-color: #2f303f;
 }
 .dash-new.dark .dark\:border-\[\#232323\] {
-    border-color: #23222a;
+    border-color: #161724;
 }
 .dash-new.dark .dark\:border-\[\#262626\] {
-    border-color: #26252d;
+    border-color: #191a28;
 }
 .dash-new.dark .dark\:border-\[\#292929\] {
-    border-color: #292830;
+    border-color: #1d1e2c;
 }
 .dash-new.dark .dark\:border-\[\#2a2a2a\] {
-    border-color: #2a2931;
+    border-color: #1e1f2d;
 }
 .dash-new.dark .dark\:border-\[\#2c2c2c\] {
-    border-color: #2c2b33;
+    border-color: #20212f;
 }
 .dash-new.dark .dark\:border-\[\#2d2d2d\] {
-    border-color: #2d2c34;
+    border-color: #212230;
 }
 .dash-new.dark .dark\:border-\[\#2e2e2e\] {
-    border-color: #2e2d35;
+    border-color: #222331;
 }
 .dash-new.dark .dark\:border-\[\#303030\] {
-    border-color: #302f37;
+    border-color: #232432;
 }
 .dash-new.dark .dark\:border-\[\#323232\] {
-    border-color: #323139;
+    border-color: #252634;
 }
 .dash-new.dark .dark\:border-\[\#343434\] {
-    border-color: #34333b;
+    border-color: #262735;
 }
 .dash-new.dark .dark\:border-\[\#353535\] {
-    border-color: #35343c;
+    border-color: #272736;
 }
 .dash-new.dark .dark\:border-\[\#363636\] {
-    border-color: #36353d;
+    border-color: #292938;
 }
 .dash-new.dark .dark\:border-\[\#383838\] {
-    border-color: #38373f;
+    border-color: #2a2b3a;
 }
 .dash-new.dark .dark\:border-\[\#3d3d3d\] {
-    border-color: #3d3c44;
+    border-color: #2f303f;
 }
 .dash-new.dark .dark\:border-\[\#404040\] {
-    border-color: #403f47;
+    border-color: #323342;
+}
+.dash-new.dark .dark\:aria-pressed\:bg-\[\#212121\][aria-pressed='true'] {
+    background-color: #141523;
+}
+.dash-new.dark .dark\:bg-\[\#111\] {
+    background-color: #080813;
+}
+.dash-new.dark .dark\:bg-\[\#222\] {
+    background-color: #151624;
+}
+.dash-new.dark .dark\:bg-\[\#424242\] {
+    background-color: #353644;
+}
+.dash-new.dark .dark\:border-\[\#2b2b2b\] {
+    border-color: #1e1f2d;
+}
+.dash-new.dark .dark\:border-\[\#333\] {
+    border-color: #262735;
+}
+.dash-new.dark .dark\:border-\[\#424242\] {
+    border-color: #353644;
+}
+.dash-new.dark .dark\:border-\[\#474747\] {
+    border-color: #3a3b49;
+}
+.dash-new.dark .dark\:focus-within\:border-\[\#4a4a4a\]:focus-within {
+    border-color: #3d3e4c;
+}
+@media (hover: hover) {
+    .dash-new.dark .dark\:disabled\:hover\:border-\[\#2c2c2c\]:disabled:hover {
+        border-color: #1f202e;
+    }
+    .dash-new.dark .dark\:enabled\:hover\:bg-\[\#242424\]:enabled:hover {
+        background-color: #171826;
+    }
+    .dash-new.dark
+        .group\/card:hover
+        .dark\:group-hover\/card\:bg-\[\#333333\] {
+        background-color: #262735;
+    }
+    .dash-new.dark .group\/row:hover .dark\:group-hover\/row\:bg-\[\#272727\] {
+        background-color: #1a1b29;
+    }
+    .dash-new.dark .group:hover .dark\:group-hover\:border-\[\#383838\] {
+        border-color: #2b2c3a;
+    }
+    .dash-new.dark .dark\:hover\:bg-\[\#1f1f1f\]:hover {
+        background-color: #121321;
+    }
+    .dash-new.dark .dark\:hover\:bg-\[\#202020\]:hover {
+        background-color: #131422;
+    }
+    .dash-new.dark .dark\:hover\:bg-\[\#222\]:hover {
+        background-color: #151624;
+    }
+    .dash-new.dark .dark\:hover\:bg-\[\#242424\]:hover {
+        background-color: #171826;
+    }
+    .dash-new.dark .dark\:hover\:bg-\[\#262626\]:hover {
+        background-color: #191a28;
+    }
+    .dash-new.dark .dark\:hover\:bg-\[\#2a2a2a\]:hover {
+        background-color: #1d1e2c;
+    }
 }
 .dash-new.dark .dark\:from-\[\#1e1e1e\] {
-    --tw-gradient-from: #1e1d25;
+    --tw-gradient-from: #131522;
 }
 .dash-new.dark .dark\:from-\[\#292929\] {
-    --tw-gradient-from: #292830;
+    --tw-gradient-from: #1d1e2c;
 }
 .dash-new.dark .dark\:from-\[\#2e2e2e\] {
-    --tw-gradient-from: #2e2d35;
+    --tw-gradient-from: #222331;
 }
 .dash-new.dark .dark\:stroke-\[\#262626\] {
-    stroke: #26252d;
+    stroke: #191a28;
 }
 .dash-new.dark .dark\:stroke-\[\#2a2a2a\] {
-    stroke: #2a2931;
+    stroke: #1e1f2d;
 }
 .dash-new.dark .dark\:stroke-\[\#3a3a3a\] {
-    stroke: #3a3941;
+    stroke: #2c2d3c;
 }
 .dash-new.dark .dark\:to-\[\#202020\] {
-    --tw-gradient-to: #201f27;
+    --tw-gradient-to: #141522;
 }
 .dash-new.dark .dark\:to-\[\#232323\] {
-    --tw-gradient-to: #23222a;
+    --tw-gradient-to: #161724;
 }
 
 .dash-new.dark
     .dark\:bg-\[linear-gradient\(164\.5deg\,\#222222_14\.286\%\,\#161616_85\.714\%\)\] {
     background-image: linear-gradient(
         164.5deg,
-        #222129 14.286%,
-        #16151d 85.714%
+        #151724 14.286%,
+        #0b0b19 85.714%
     );
 }
 
@@ -3900,10 +4078,7 @@ html.dark {
     padding: 0 6px;
     overflow: hidden;
     border-radius: 999px;
-    background: linear-gradient(135deg, #4a73ff 0%, #3361ff 45%, #6d4bff 100%);
-    box-shadow:
-        inset 0 0.5px 0 rgb(255 255 255 / 0.35),
-        0 1px 2px rgb(20 30 120 / 0.35);
+    background: #4c5ee6;
     color: #ffffff;
     font-size: 10.5px;
     font-weight: 600;
@@ -3974,6 +4149,77 @@ html.dark {
         );
         color: var(--dash-fg-primary);
     }
+}
+
+/*
+ * Buttons as on serveros.com: one flat ServerOS Blue, one white, and the site's dark button in
+ * toolbars and menus. The white one is for the actions in a page's header, beside the blue one.
+ */
+.dash-new .dash-button {
+    transition:
+        background 150ms ease,
+        filter 150ms ease,
+        scale 120ms ease-out;
+}
+
+.dash-new :is(.dash-button--primary, .dash-button--danger) {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.24),
+        0 1px 3px rgb(4 6 20 / 0.5);
+}
+
+.dash-new:where(:not(.dark)) :is(.dash-button--primary, .dash-button--danger) {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.24),
+        0 1px 2px rgb(9 9 21 / 0.2);
+}
+
+.dash-new.dark {
+    --dash-button-shadow:
+        inset 0 0 0 0.5px #393c51, 0 1px 3px rgb(4 6 20 / 0.5);
+    --dash-button-inset: inset 0 1px 0 rgb(255 255 255 / 0.07);
+}
+
+/* A workspace's own theme keeps its own buttons and background, so none of this is for it. */
+.dash-new.dark:not(:has(> head > #workspace-theme)) {
+    &
+        #dash-header-actions
+        :is(.dash-button--secondary, .ds-raised-button):not(
+            .dash-button--icon,
+            :disabled,
+            [aria-disabled='true']
+        ) {
+        background: linear-gradient(#ffffff, #e3e8ff);
+        box-shadow: 0 1px 3px rgb(4 6 20 / 0.5);
+        color: #090915;
+
+        &:hover {
+            filter: brightness(0.94);
+        }
+    }
+
+    /* The light of the home page's hero, coming up from under the sidebar. */
+    & [data-theme-part='sidebar'] {
+        background: radial-gradient(
+                140% 300px at 50% calc(100% + 130px),
+                #8fa2ff 0,
+                #4c5ee6 26%,
+                #2a36a8 50%,
+                rgb(27 38 120 / 0.45) 74%,
+                rgb(16 22 63 / 0) 100%
+            )
+            no-repeat;
+    }
+}
+
+.dash-new:not(:has(> head > #workspace-theme)) .workspace-panel {
+    --primary: #4c5ee6;
+    --primary-foreground: #ffffff;
+}
+
+/* Titles in the brand's headline face. */
+.dash-new h1 {
+    font-family: 'Mona Sans', var(--font-ui);
 }
 
 .dash-new label.ds-raised-button {
@@ -4120,12 +4366,12 @@ html.dark {
 }
 
 /* ---------- Sign-in pages (AuthPanelLayout), as serveros.com draws them ----------
-   The navy split from the site's ColourAuth: the form on #14131e, the pixel band and the dashboard beside it.
+   The navy split from the site's ColourAuth: the form on #060612, the pixel band and the dashboard beside it.
    Pages use the au-* classes; shared pieces (the Google, GitHub, SSO and passkey buttons, Input, PasswordInput)
    take the look from the tokens and the rules under them, so they need no changes of their own. */
 .au {
-    --au-ground: #14131e;
-    --au-sunk: #0f0e18;
+    --au-ground: #060612;
+    --au-sunk: #060611;
     --au-royal: #4455d9;
     --au-royal-hover: #5566e3;
     --au-ink: #edeef0;
@@ -4141,11 +4387,11 @@ html.dark {
     --ds-primary-text: #fff;
     --ds-primary-bg-hover: var(--au-royal-hover);
     --ds-primary-border-hover: var(--au-royal-hover);
-    --ds-field: #232232;
-    --ds-hover: #2a2939;
+    --ds-field: #151522;
+    --ds-hover: #1b1c29;
     --ds-border: rgb(255 255 255 / 0.1);
-    --ds-border-strong: #343349;
-    --ds-border-hover: #403f57;
+    --ds-border-strong: #181825;
+    --ds-border-hover: #232431;
     --ds-divider: rgb(255 255 255 / 0.08);
     --ds-text: var(--au-ink);
     --ds-text-secondary: var(--au-soft);
@@ -4163,7 +4409,7 @@ html.dark {
 /* The page behind the split (overscroll, anything taller than the screen) is the same navy */
 html:has(.au),
 html:has(.au) body {
-    background-color: #14131e;
+    background-color: #060612;
 }
 
 .au-title {
@@ -4337,8 +4583,8 @@ html:has(.au) body {
 .au-btn-secondary,
 .au :is(a, button)[class*='bg-(--ds-field)'] {
     color: #fff;
-    background: linear-gradient(to bottom, #262536, #1f1e2d);
-    border-color: #343349;
+    background: linear-gradient(to bottom, #181825, #11121e);
+    border-color: #181825;
 }
 @media (hover: hover) and (pointer: fine) {
     .au-btn-primary:hover:not(:disabled),
@@ -4348,7 +4594,7 @@ html:has(.au) body {
     }
     .au-btn-secondary:hover:not(:disabled),
     .au :is(a, button)[class*='bg-(--ds-field)']:hover {
-        background: linear-gradient(to bottom, #2c2b3e, #252434);
+        background: linear-gradient(to bottom, #10111e, #171724);
     }
 }
 @media (pointer: coarse) {
@@ -4395,7 +4641,7 @@ html:has(.au) body {
 .au [data-slot='input']:focus {
     outline: none;
     border-color: rgb(255 255 255 / 0.26);
-    background-color: #191826;
+    background-color: #0b0b18;
     --tw-ring-shadow: 0 0 #0000;
 }
 .au-field:focus-visible,
@@ -4478,7 +4724,7 @@ html:has(.au) body {
 }
 .au [data-slot='slug-input']:focus-within {
     border-color: rgb(255 255 255 / 0.26);
-    background-color: #191826;
+    background-color: #0b0b18;
 }
 .au [data-slot='label'] {
     font-size: 13px;
@@ -4556,4 +4802,18 @@ html:has(.au) body {
         border-radius: 999px;
         background: var(--color-edge-strong);
     }
+}
+
+/* On is the brand's blue, the same on every switch and tick box. */
+.dash-new .ds-toggle[aria-checked='true'],
+.dash-new .ds-tick[data-on] {
+    background-color: #4c5ee6;
+}
+
+.dash-new .ds-toggle[aria-checked='true'] > span {
+    background-color: #ffffff;
+}
+
+.dash-new .ds-tick[data-on] path {
+    stroke: #ffffff;
 }

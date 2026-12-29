@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import serverosLoader from '@/components/dash/assets/serveros-loader.svg?raw';
 import {
     holdsUnsavedInput,
     installPanelRestart,
@@ -100,15 +100,11 @@ onBeforeUnmount(() => {
         @cancel.prevent
         @close="reopen"
     >
-        <div class="flex flex-col items-center gap-5" aria-hidden="true">
-            <span
-                class="flex h-[36px] w-[32px] text-(--ds-text) [&_svg]:size-full"
-                v-html="serverosMark"
-            />
-            <span class="restart-px flex gap-1">
-                <i v-for="n in 8" :key="n" />
-            </span>
-        </div>
+        <span
+            class="flex h-8 [&_svg]:h-full"
+            aria-hidden="true"
+            v-html="serverosLoader"
+        />
 
         <div
             role="status"
@@ -202,67 +198,9 @@ onBeforeUnmount(() => {
     }
 }
 
-.restart-px i {
-    width: 7px;
-    height: 7px;
-    border-radius: 1.5px;
-    opacity: 0.16;
-    animation: restart-px 1400ms ease-in-out infinite;
-}
-
-.restart-px i:nth-child(1) {
-    background: #ff7cc4;
-    animation-delay: 0ms;
-}
-.restart-px i:nth-child(2) {
-    background: #ff5fa8;
-    animation-delay: 90ms;
-}
-.restart-px i:nth-child(3) {
-    background: #e264e6;
-    animation-delay: 180ms;
-}
-.restart-px i:nth-child(4) {
-    background: #b072ff;
-    animation-delay: 270ms;
-}
-.restart-px i:nth-child(5) {
-    background: #8a82ff;
-    animation-delay: 360ms;
-}
-.restart-px i:nth-child(6) {
-    background: #5fa6ff;
-    animation-delay: 450ms;
-}
-.restart-px i:nth-child(7) {
-    background: #5cc8ff;
-    animation-delay: 540ms;
-}
-.restart-px i:nth-child(8) {
-    background: #5fa6ff;
-    animation-delay: 630ms;
-}
-
-@keyframes restart-px {
-    0%,
-    70%,
-    100% {
-        opacity: 0.16;
-    }
-    25%,
-    45% {
-        opacity: 1;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .restart-screen[open] {
         animation: none;
-    }
-
-    .restart-px i {
-        animation: none;
-        opacity: 0.7;
     }
 }
 </style>

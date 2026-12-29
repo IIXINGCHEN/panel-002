@@ -221,6 +221,7 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
 
     <Tile
         wide
+        class="settings-lead"
         :title="$t('Your own domains')"
         :description="
             $t(

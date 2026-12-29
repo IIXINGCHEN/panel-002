@@ -224,7 +224,7 @@ export function useSubscriptionNotice(): ComputedRef<SubscriptionNotice | null> 
                 }),
                 action: trans('Get :amount off', { amount: credit }),
                 choose: null,
-                tone: 'urgent',
+                tone: 'calm',
                 dismissible: true,
                 promo: null,
                 href: workspacePath('/cloud?new'),

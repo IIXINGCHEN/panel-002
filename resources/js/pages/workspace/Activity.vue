@@ -10,10 +10,12 @@ import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTable from '@/components/dash/DashTable.vue';
 import DashTd from '@/components/dash/DashTd.vue';
 import DashTh from '@/components/dash/DashTh.vue';
+import EmptyArt from '@/components/dash/EmptyArt.vue';
 import DashTr from '@/components/dash/DashTr.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import ToolbarButton from '@/components/dash/ToolbarButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
+import ActivityTabs from '@/components/workspace/ActivityTabs.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import {
     DropdownMenu,
@@ -25,7 +27,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import activityRoutes from '@/routes/workspace/activity';
-import evidenceRoutes from '@/routes/workspace/evidence';
 import machinesRoutes from '@/routes/workspace/machines';
 import type { Workspace } from '@/types';
 
@@ -134,10 +135,6 @@ function query(
 
 const filtered = computed(() =>
     Object.values(props.filters).some((value) => value !== null),
-);
-
-const evidenceHref = computed(
-    () => onWorkspace(evidenceRoutes.index(props.workspace.slug)).url,
 );
 
 const exportHref = computed(() => {
@@ -478,14 +475,6 @@ const dateField =
             >
                 {{ $t('Clear filters') }}
             </button>
-            <Link
-                v-if="canExport"
-                :href="evidenceHref"
-                class="dash-button dash-button--secondary"
-            >
-                <FilledIcon name="lock-fill" />
-                {{ $t('Evidence') }}
-            </Link>
             <a
                 v-if="canExport"
                 :href="exportHref"
@@ -500,6 +489,7 @@ const dateField =
     </DashHeader>
 
     <div class="flex min-h-full flex-col">
+        <ActivityTabs active="activity" />
         <div class="flex min-h-14 flex-wrap items-center gap-2 px-5 py-3">
             <SearchWell
                 v-model="search"
@@ -766,12 +756,7 @@ const dateField =
             v-if="entries.length === 0"
             class="flex flex-1 flex-col items-center justify-center border-t-[0.5px] border-edge-tabs px-6 py-20 text-center"
         >
-            <span
-                class="flex size-10 items-center justify-center rounded-[10px] border-[0.5px] border-edge-control bg-surface-raised text-fg-tertiary shadow-tile"
-                aria-hidden="true"
-            >
-                <FilledIcon name="activity-fill" :size="20" />
-            </span>
+            <EmptyArt chip="activity-fill" />
             <h2
                 class="mt-4 text-[15px]/6 font-medium tracking-[-0.01em] text-fg-primary"
             >

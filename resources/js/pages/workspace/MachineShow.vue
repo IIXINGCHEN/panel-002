@@ -33,6 +33,7 @@ import type { DaemonJob } from '@/components/machines/JobLogDialog.vue';
 import MachineBackupsTab from '@/components/machines/MachineBackupsTab.vue';
 import MachineHistoryTab from '@/components/machines/MachineHistoryTab.vue';
 import MachineConsole from '@/components/machines/MachineConsole.vue';
+import OfflineBanner from '@/components/machines/OfflineBanner.vue';
 import MachineIssues from '@/components/machines/MachineIssues.vue';
 import MachineOverview from '@/components/machines/MachineOverview.vue';
 import type {
@@ -92,7 +93,7 @@ import type { HealthIssue } from '@/lib/healthIssues';
 import { toast } from '@/lib/toast';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import machinesRoutes from '@/routes/workspace/machines';
-import projectsRoutes from '@/routes/workspace/projects';
+import servicesRoutes from '@/routes/workspace/services';
 import type { Workspace, WorkspaceAccess } from '@/types';
 
 const DeployServiceDialog = defineAsyncComponent(
@@ -169,7 +170,7 @@ const machineBase = computed(
 const importUrl = computed(
     () =>
         onWorkspace(
-            projectsRoutes.index(slug.value, {
+            servicesRoutes.index(slug.value, {
                 query: {
                     import: props.importPlatform ?? 'dokploy',
                     machine: props.machine.id!,
@@ -871,6 +872,10 @@ onBeforeUnmount(() => {
                     "
                     :can-manage="canManage"
                 />
+                <OfflineBanner
+                    v-if="machine.connection === 'offline'"
+                    :machine="machine"
+                />
                 <MachineIssues v-if="issues?.length" :issues="issues" />
                 <div
                     v-if="importPlatform && machine.id"
@@ -902,20 +907,13 @@ onBeforeUnmount(() => {
                     :can-manage="canManage"
                 />
                 <p
-                    v-if="
-                        machine.connection === 'offline' ||
-                        machine.connection === 'connecting'
-                    "
+                    v-if="machine.connection === 'connecting'"
                     class="dash-card px-[18px] py-3 text-[13px]/5 text-fg-secondary"
                 >
                     {{
-                        machine.connection === 'offline'
-                            ? $t(
-                                  'The daemon is offline. This page shows what it last reported; reconnect it to deploy or get fresh readings.',
-                              )
-                            : $t(
-                                  'The daemon is connecting. Readings show up here once it reports in.',
-                              )
+                        $t(
+                            'The daemon is connecting. Readings show up here once it reports in.',
+                        )
                     }}
                 </p>
             </template>
@@ -1062,6 +1060,7 @@ onBeforeUnmount(() => {
         v-model:open="updatesOpen"
         :machine-id="machine.id"
         :machine-name="machine.name"
+        :online="machine.connection !== 'offline'"
     />
     <JobLogDialog
         v-if="machine.id"

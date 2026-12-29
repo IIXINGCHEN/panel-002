@@ -12,6 +12,7 @@ import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import ConnectDialog from '@/components/integrations/ConnectDialog.vue';
 import IntegrationLogo from '@/components/integrations/IntegrationLogo.vue';
+import IntegrationList from '@/components/integrations/IntegrationList.vue';
 import IntegrationRow from '@/components/integrations/IntegrationRow.vue';
 import type {
     Integration,
@@ -21,6 +22,7 @@ import type {
 } from '@/components/integrations/integrations';
 import UnavailableDialog from '@/components/integrations/UnavailableDialog.vue';
 import AlertsDialog from '@/components/monitors/AlertsDialog.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import settingsRoutes from '@/routes/workspace/settings';
 import type { Workspace } from '@/types';
@@ -41,6 +43,7 @@ type Props = {
 };
 
 const props = defineProps<Props>();
+const { isNew } = useDashboardDesign();
 const page = usePage<{ feedbackUrl: string | null }>();
 
 const requestUrl = computed(() =>
@@ -113,6 +116,7 @@ const groups = computed(() => {
 });
 
 const alertsOpen = ref(false);
+const alertsNote = ref<string | null>(null);
 const unavailable = ref<Integration | null>(null);
 const unavailableOpen = ref(false);
 const connecting = ref<Integration | null>(null);
@@ -148,6 +152,7 @@ function act(integration: Integration): void {
     }
 
     if (integration.action?.alerts && props.alerts) {
+        alertsNote.value = isNew.value ? (integration.note ?? null) : null;
         alertsOpen.value = true;
     }
 }
@@ -166,7 +171,13 @@ function onKeydown(event: KeyboardEvent): void {
         target?.isContentEditable ||
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '');
 
-    if (event.key === '/' && !typing && !event.metaKey && !event.ctrlKey) {
+    if (
+        !isNew.value &&
+        event.key === '/' &&
+        !typing &&
+        !event.metaKey &&
+        !event.ctrlKey
+    ) {
         event.preventDefault();
         searchWell.value?.focus();
     }
@@ -199,7 +210,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         </template>
     </DashHeader>
 
-    <div class="@container flex min-h-full min-w-0 flex-col">
+    <IntegrationList
+        v-if="isNew"
+        :categories="categories"
+        :integrations="integrations"
+        :connections="connections"
+        :can-alert="!!alerts"
+        :api-href="apiHref"
+        :mcp-href="mcpHref"
+        @act="act"
+        @alerts="
+            alertsNote = null;
+            alertsOpen = true;
+        "
+    />
+
+    <div v-else class="@container flex min-h-full min-w-0 flex-col">
         <DashTabs>
             <DashTab
                 v-for="item in tabs"
@@ -398,11 +424,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         </div>
     </div>
 
-    <AlertsDialog v-if="alerts" v-model:open="alertsOpen" :alerts="alerts" />
+    <AlertsDialog
+        v-if="alerts"
+        v-model:open="alertsOpen"
+        :alerts="alerts"
+        :note="alertsNote"
+    />
     <ConnectDialog
         v-model:open="connectOpen"
         :provider="connectProvider"
         :logo="connecting?.logo"
+        :about="isNew ? connecting?.description : null"
     />
     <UnavailableDialog
         v-model:open="unavailableOpen"

@@ -1,18 +1,26 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
 import { computed } from 'vue';
+import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashTray from '@/components/dash/DashTray.vue';
 import GaugeDial from '@/components/dash/GaugeDial.vue';
 import CardLine from '@/components/summary/CardLine.vue';
 import type { CardLineState } from '@/components/summary/CardLine.vue';
 import SeverityRing from '@/components/summary/SeverityRing.vue';
 import StatGrid from '@/components/summary/StatGrid.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { severityColour, severityLabel, shortAgo } from './updates';
-import type { RolloutDetail, SecuritySummary, UpdatesSummary } from './updates';
+import type {
+    RolloutDetail,
+    SecuritySummary,
+    UpdatesMachine,
+    UpdatesSummary,
+} from './updates';
 
-const { summary, security, rollout, checking } = defineProps<{
+const { summary, security, machines, rollout, checking } = defineProps<{
     summary: UpdatesSummary;
     security: SecuritySummary;
+    machines: UpdatesMachine[];
     rollout: RolloutDetail | null;
     checking: number;
 }>();
@@ -88,6 +96,21 @@ const levels = computed(() =>
                       : where,
         };
     }),
+);
+
+const { isNew } = useDashboardDesign();
+
+const SHOWN = 3;
+const insecure = computed(() =>
+    machines
+        .filter((machine) => machine.security > 0)
+        .sort(
+            (a, b) => b.security - a.security || a.name.localeCompare(b.name),
+        ),
+);
+/** With no CVEs known there are no severities to show, so the card says where the updates are. */
+const byMachine = computed(
+    () => isNew.value && security.cves === 0 && insecure.value.length > 0,
 );
 
 const securityNote = computed(() =>
@@ -170,7 +193,7 @@ const rolloutNote = computed(() => {
     }
 
     return trans(':finished of :total done', {
-        finished: String(rollout.finished),
+        finished: String(rollout.finished - rollout.skipped),
         total: String(rollout.total),
     });
 });
@@ -215,8 +238,49 @@ const rolloutNote = computed(() => {
             <template #meta>
                 <span class="text-fg-tertiary">{{ securityNote }}</span>
             </template>
+            <template v-if="byMachine">
+                <div
+                    v-for="machine in insecure.slice(0, SHOWN)"
+                    :key="machine.id"
+                    class="flex items-start gap-3"
+                >
+                    <span class="pt-0.5">
+                        <BrandLogo :name="machine.provider" />
+                    </span>
+                    <span class="flex min-w-0 flex-col">
+                        <span
+                            class="truncate text-[13px]/[18px] font-medium tracking-[-0.01em] text-fg-primary"
+                            >{{ machine.name }}</span
+                        >
+                        <span class="text-[13px]/5 text-fg-secondary">{{
+                            machine.security === 1
+                                ? $t('1 security update')
+                                : $t(':count security updates', {
+                                      count: String(machine.security),
+                                  })
+                        }}</span>
+                    </span>
+                </div>
+                <span
+                    v-if="insecure.length > SHOWN"
+                    class="text-[12px]/4 text-fg-tertiary"
+                    >{{
+                        $t(':count more', {
+                            count: String(insecure.length - SHOWN),
+                        })
+                    }}</span
+                >
+            </template>
+            <p
+                v-else-if="isNew && security.cves === 0"
+                class="text-[13px]/5 text-pretty text-fg-tertiary"
+            >
+                {{ $t('No security updates are waiting on any machine.') }}
+            </p>
             <div
-                v-for="level in levels"
+                v-for="level in byMachine || (isNew && !security.cves)
+                    ? []
+                    : levels"
                 :key="level.severity"
                 class="flex items-start gap-3"
             >
@@ -242,8 +306,8 @@ const rolloutNote = computed(() => {
 
         <DashTray
             v-if="rollout"
-            icon="lock-fill"
-            :title="rollout.name"
+            icon="upload-fill"
+            :title="isNew ? $t('Rollouts') : rollout.name"
             class="relative min-w-0 flex-1 transition-colors hover:border-edge-control"
             panel-class="gap-2.5 px-[18px] py-3"
         >
@@ -258,6 +322,12 @@ const rolloutNote = computed(() => {
                 "
                 @click="$emit('openRollout', rollout.id)"
             />
+            <span
+                v-if="isNew"
+                class="truncate text-[13px]/[18px] font-medium tracking-[-0.01em] text-fg-primary"
+                :title="rollout.name"
+                >{{ rollout.name }}</span
+            >
             <CardLine
                 v-for="line in lines"
                 :key="line.key"
@@ -268,7 +338,7 @@ const rolloutNote = computed(() => {
         </DashTray>
         <DashTray
             v-else
-            icon="lock-fill"
+            icon="upload-fill"
             :title="$t('Rollouts')"
             class="min-w-0 flex-1"
             panel-class="px-[18px] py-3"

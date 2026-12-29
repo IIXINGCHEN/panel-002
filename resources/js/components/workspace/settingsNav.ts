@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import type { Component, ComputedRef } from 'vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { extensionIcon } from '@/lib/extensionIcons';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import { home } from '@/routes/workspace';
@@ -61,6 +62,16 @@ type ExtensionSettingsItem = {
     sections: Section[];
 };
 
+/** A page an extension adds to the workspace, like Partners. */
+type ExtensionPage = {
+    key: string;
+    label: string;
+    icon: string;
+    path: string;
+    group: string;
+    components: string[];
+};
+
 const EXTENSION_ICONS: Record<string, FilledIconName> = {
     billing: 'setup-fill',
     'credit-card': 'setup-fill',
@@ -80,8 +91,13 @@ export function useSettingsNav(): ComputedRef<Group[]> {
     const page = usePage<{
         workspace: Workspace;
         githubAppSetup?: boolean;
-        extensions?: { settings: ExtensionSettingsItem[] } | null;
+        extensions?: {
+            nav: ExtensionPage[];
+            settings: ExtensionSettingsItem[];
+        } | null;
     }>();
+    // The classic sidebar has its own row for Config as code.
+    const { isNew } = useDashboardDesign();
 
     return computed<Group[]>(() =>
         withExtensions(
@@ -89,18 +105,49 @@ export function useSettingsNav(): ComputedRef<Group[]> {
                 page.props.workspace,
                 page.component,
                 page.props.githubAppSetup === true,
+                isNew.value,
             ),
             page.props.extensions?.settings ?? [],
+            isNew.value ? (page.props.extensions?.nav ?? []) : [],
             page.component,
-        ).map((group) =>
-            group.key === 'account'
-                ? {
-                      ...group,
-                      inSidebar: group.items.some((item) => item.current),
-                  }
-                : group,
-        ),
+        ).map((group, _, all) => {
+            const onAccount = all.some(
+                ({ key, items }) =>
+                    key === 'account' && items.some((item) => item.current),
+            );
+
+            return {
+                ...group,
+                items: isNew.value ? inOrder(group.items) : group.items,
+                // The classic menu adds your own settings only while you're on them; the new one
+                // always has them, last.
+                inSidebar: group.key !== 'account' || isNew.value || onAccount,
+            };
+        }),
     );
+}
+
+/** The new dashboard's order: what most people come for first. Pages not listed keep their place after these. */
+const ORDER = [
+    'workspace/settings/General',
+    'workspace/settings/Members',
+    'workspace/Billing',
+    'workspace/settings/Domains',
+    'workspace/settings/StatusPage',
+    'workspace/settings/Theme',
+    'workspace/settings/Mcp',
+    'workspace/settings/Api',
+    'code',
+];
+
+function inOrder(items: NavItem[]): NavItem[] {
+    const place = (item: NavItem): number => {
+        const index = ORDER.indexOf(item.key);
+
+        return index === -1 ? ORDER.length : index;
+    };
+
+    return [...items].sort((a, b) => place(a) - place(b));
 }
 
 export function backHref(slug: string): string {
@@ -110,6 +157,7 @@ export function backHref(slug: string): string {
 function withExtensions(
     own: Group[],
     extensions: ExtensionSettingsItem[],
+    pages: ExtensionPage[],
     component: string,
 ): Group[] {
     return own.map((group) => ({
@@ -128,6 +176,22 @@ function withExtensions(
                     keywords: extension.keywords,
                     sections: extension.sections,
                 })),
+            // In the new dashboard a workspace page like Partners is listed here, not in the sidebar.
+            ...(group.key === 'workspace' ? pages : [])
+                .filter(
+                    (entry) =>
+                        entry.group === 'workspace' && entry.key !== 'billing',
+                )
+                .map((entry) => ({
+                    label: entry.label,
+                    description: null,
+                    icon: extensionNavIcon(entry.icon),
+                    href: workspacePath(entry.path),
+                    key: entry.key,
+                    current: entry.components.includes(component),
+                    keywords: '',
+                    sections: [],
+                })),
         ],
     }));
 }
@@ -136,6 +200,7 @@ function ownGroups(
     workspace: Workspace,
     component: string,
     githubApp: boolean,
+    paneled: boolean,
 ): Group[] {
     const slug = workspace.slug;
     const item = (
@@ -278,7 +343,7 @@ function ownGroups(
         },
         {
             key: 'developers',
-            label: trans('Developers'),
+            label: paneled ? trans('Connections') : trans('Developers'),
             href: onWorkspace(code.index(slug)).url,
             inSidebar: true,
             items: [
@@ -327,6 +392,21 @@ function ownGroups(
                         name: workspace.name,
                     }),
                 ),
+                ...(paneled
+                    ? [
+                          {
+                              ...item(
+                                  trans('Config as code'),
+                                  'code-fill',
+                                  onWorkspace(code.index(slug)).url,
+                                  'Code',
+                                  'yaml files git repository pull request',
+                              ),
+                              key: 'code',
+                              current: component.startsWith('workspace/code/'),
+                          },
+                      ]
+                    : []),
                 ...(githubApp
                     ? [
                           item(
@@ -354,14 +434,24 @@ function ownGroups(
                     'name avatar picture',
                     [
                         {
+                            label: trans('Support report'),
+                            anchor: 'support-report',
+                            keywords:
+                                'help ticket export diagnostics logs debug contact',
+                        },
+                        {
                             label: trans('Your emails from this workspace'),
                             anchor: 'emails',
                             keywords: 'notifications digest unsubscribe',
                         },
                     ],
-                    trans(
-                        'Only you see these. They follow you to every workspace.',
-                    ),
+                    paneled
+                        ? trans(
+                              'Your name, picture and emails, in every workspace.',
+                          )
+                        : trans(
+                              'Only you see these. They follow you to every workspace.',
+                          ),
                 ),
                 item(
                     trans('Appearance'),

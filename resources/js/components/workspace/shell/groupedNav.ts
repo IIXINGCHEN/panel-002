@@ -13,10 +13,10 @@ import fixes from '@/routes/workspace/fixes';
 import evidence from '@/routes/workspace/evidence';
 import logs from '@/routes/workspace/logs';
 
-// The new dashboard's sidebar. The pages people use every day are always in view: Home and
-// Projects, then servers, deploys and what's watching them. Under them, Integrations and one
-// Settings row: everything set up once (members, domains, billing, keys) has its own menu on the
-// settings pages, so the sidebar stays short. It's the one sidebar on every page, so Settings
+// The new dashboard's sidebar: one short list with the most used pages first. The phone layout and the command palette read the
+// same pages in groups. Under them Workflows, Integrations and one Settings row (members,
+// domains, billing, keys and config as code have their own menu on the settings pages). Fixes
+// and Evidence are tabs on Activity. So the sidebar stays short. It's the one sidebar on every page, so Settings
 // doesn't swap it for another. It builds on the classic sidebar's list (workspaceNav.ts) and the
 // settings list (settingsNav.ts), so extensions, the setup guide's count and the page that's on
 // its way light up the same way everywhere.
@@ -25,33 +25,46 @@ export type NavLeaf = {
     key: string;
     label: string;
     icon: FilledIconName | Component;
-    /** The filled Reicon the new sidebar draws, when the row has one. */
+    /** The filled Reicon the new dashboard draws, when the row has one. */
     reicon?: ReiconName;
     href: string;
     current: boolean;
     external?: boolean;
     badge?: number | null;
+    /** A problem to see from any page, in red at the end of the row ("2 offline"). */
+    alert?: string | null;
     /** Shows a "New" badge until the person first opens it. */
     fresh?: boolean;
+    /** False for a page whose load does something, so it's never loaded before it's opened. */
+    prefetch?: boolean;
 };
 
-export type NavGroupKey = 'servers' | 'deploy' | 'observe';
+/** A row of the sidebar, with the pages folded under it. */
+export type NavRow = NavLeaf & { children: NavLeaf[] };
+
+export type NavGroupKey = 'apps' | 'servers' | 'monitoring';
 
 export type NavGroup = {
     key: NavGroupKey;
     label: string;
     items: NavLeaf[];
     current: boolean;
-    /** Opens and closes; the others are always open. */
-    collapsible: boolean;
 };
 
 export type GroupedNav = {
+    /** The sidebar's rows, in groups with a gap between them. */
+    rows: NavRow[][];
+    /** Sits at the foot of the sidebar, with Help. */
+    settings: NavLeaf | null;
     top: NavLeaf[];
     groups: NavGroup[];
-    /** Integrations and Settings, under the groups. Settings' own pages have their own menu. */
+    /** Workflows, Integrations and Settings, under the groups. Settings' own pages have their own menu. */
     more: NavLeaf[];
+    /** Pages reached from a tab on Activity: no row of their own, but the command palette lists them. */
+    tabs: NavLeaf[];
     setup: NavLeaf | null;
+    /** Connecting Claude, ChatGPT or Cursor: the AI and MCP settings page, one press away. */
+    ai: NavLeaf | null;
     help: NavLeaf | null;
 };
 
@@ -66,9 +79,11 @@ const REICONS: Record<string, ReiconName> = {
     backups: 'archive',
     cloud: 'cloud',
     deployments: 'rocket',
+    serverless: 'global',
     workflows: 'hierarchy',
     code: 'code',
     agents: 'magic-star',
+    monitoring: 'chart',
     monitors: 'activity',
     logs: 'document-text',
     activity: 'history',
@@ -78,6 +93,7 @@ const REICONS: Record<string, ReiconName> = {
     integrations: 'puzzle',
     partners: 'handshake',
     setup: 'task-square',
+    ai: 'plug',
     help: 'lifebuoy',
     'workspace/Billing': 'card',
     'workspace/settings/General': 'setting',
@@ -121,7 +137,10 @@ const is = (component: string, ...names: string[]): boolean =>
 export function useGroupedNav(): ComputedRef<GroupedNav> {
     const items = useWorkspaceNav();
     const settingsGroups = useSettingsNav();
-    const page = usePage<{ workspace?: { slug: string } }>();
+    const page = usePage<{
+        workspace?: { slug: string };
+        rail?: { machines: { state: string }[]; more: number } | null;
+    }>();
 
     return computed(() => {
         const slug = page.props.workspace?.slug ?? '';
@@ -171,7 +190,12 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
         }
         const activity = own('activity');
         if (activity) {
-            activity.current = is(component, 'workspace/Activity');
+            activity.current = is(
+                component,
+                'workspace/Activity',
+                'workspace/Fixes',
+                'workspace/Evidence',
+            );
         }
         // Evidence for an audit: for the people who can change the workspace's settings.
         const access = (
@@ -230,7 +254,7 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
         }
 
         // Extensions' own pages: server pages (Cloud) go with the machines, workspace pages
-        // (Partners) into Settings, anything else sits at the top with Home and Projects.
+        // (Partners) into Settings (settingsNav.ts), anything else sits at the top with Home.
         const servers = (byKey.get('machines')?.children ?? [])
             .filter(
                 (entry) =>
@@ -241,6 +265,7 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
             'home',
             'projects',
             'marketplace',
+            'serverless',
             'machines',
             'monitors',
             'workflows',
@@ -257,51 +282,56 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
         ]);
         const extensions = items.value.filter((item) => !builtIn.has(item.key));
 
+        // Machines that are down show on the Machines row, so they're seen from every page.
+        const machines = own('machines');
+        const offline = (page.props.rail?.machines ?? []).filter(
+            (machine) => machine.state === 'offline',
+        ).length;
+        if (machines && offline > 0) {
+            machines.alert = trans(':count offline', {
+                count: String(offline),
+            });
+        }
+
+        const marketplaceFound = own('marketplace');
+        const marketplaceLeaf = marketplaceFound
+            ? { ...marketplaceFound, fresh: true }
+            : null;
+
+        const serverless =
+            byKey.get('serverless')?.section === 'menu'
+                ? own('serverless')
+                : null;
+
         const groups: NavGroup[] = [
+            {
+                key: 'apps',
+                label: trans('Apps'),
+                items: present([
+                    own('projects'),
+                    child('machines', 'services'),
+                    deploymentsLeaf,
+                    serverless,
+                    marketplaceLeaf,
+                ]),
+                current: false,
+            },
             {
                 key: 'servers',
                 label: trans('Servers'),
                 items: present([
-                    own('machines'),
-                    child('machines', 'services'),
+                    machines,
                     child('machines', 'updates'),
                     child('machines', 'backups'),
                     ...servers,
                 ]),
                 current: false,
-                collapsible: false,
             },
             {
-                key: 'deploy',
-                label: trans('Deploy'),
-                items: present([
-                    deploymentsLeaf,
-                    own('workflows'),
-                    (() => {
-                        // "Code" reads like source code; it's your setup written as files.
-                        const code = child('developers', 'code');
-
-                        return code
-                            ? { ...code, label: trans('Config as code') }
-                            : null;
-                    })(),
-                    child('developers', 'agents'),
-                ]),
+                key: 'monitoring',
+                label: trans('Monitoring'),
+                items: present([monitors, logsLeaf, activity]),
                 current: false,
-                collapsible: false,
-            },
-            {
-                key: 'observe',
-                label: trans('Observe'),
-                items: present([
-                    monitors,
-                    logsLeaf,
-                    activity,
-                    evidenceLeaf,
-                    fixesLeaf,
-                ]),
-                current: false,
-                collapsible: false,
             },
         ];
 
@@ -311,45 +341,96 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
         }
 
         const setup = own('setup');
-        const marketplaceFound = own('marketplace');
-        const marketplaceLeaf = marketplaceFound
-            ? { ...marketplaceFound, fresh: true }
+
+        // It has its own row, so on that page the row lights up and Settings doesn't.
+        const aiPage = workspaceSettings.find(
+            (entry) => entry.key === 'workspace/settings/Mcp',
+        );
+        const ai: NavLeaf | null = aiPage
+            ? {
+                  ...aiPage,
+                  key: 'ai',
+                  label: trans('Connect an AI app'),
+                  href: `${aiPage.href}#connect`,
+              }
             : null;
 
+        const top = present([
+            own('home'),
+            ...extensions.filter((item) => item.section === 'menu').map(leaf),
+        ]).map(lined);
+        const more = present([
+            own('workflows'),
+            own('integrations'),
+            child('developers', 'agents'),
+            {
+                key: 'settings',
+                label: trans('Settings'),
+                icon: 'settings-fill',
+                href: workspaceSettings[0]?.href ?? own('settings')?.href ?? '',
+                current: [...workspaceSettings, ...accountSettings].some(
+                    (entry) => entry.current && entry !== aiPage,
+                ),
+            },
+        ]).map(lined);
+
+        // The sidebar's list: Home, then the servers, the apps on them, and what runs by itself,
+        // with a gap between. Groups, and the pages in each, go by how many workspaces used them
+        // (counted December 2026 on the ones that came back).
+        const row = (leaf: NavLeaf, children: NavLeaf[] = []): NavRow => ({
+            ...leaf,
+            children,
+        });
+        const pages = groups.flatMap((group) => group.items);
+        const pick = (...keys: string[]): NavLeaf[] =>
+            present(keys.map((key) => pages.find((leaf) => leaf.key === key)));
+        const watching = pick('monitors', 'logs', 'activity');
+        const rows: NavRow[][] = [
+            top.map((leaf) => row(leaf)),
+            [
+                ...pick('machines', 'updates', 'backups'),
+                ...present(servers).map(lined),
+            ].map((leaf) => row(leaf)),
+            pick(
+                'services',
+                'deployments',
+                'serverless',
+                'projects',
+                'marketplace',
+            ).map((leaf) => row(leaf)),
+            [
+                ...(watching.length > 0
+                    ? [
+                          row(
+                              lined({
+                                  key: 'monitoring',
+                                  label: trans('Monitoring'),
+                                  icon: 'monitors-fill',
+                                  href: watching[0].href,
+                                  current: false,
+                              }),
+                              watching,
+                          ),
+                      ]
+                    : []),
+                ...more
+                    .filter((leaf) => leaf.key !== 'settings')
+                    .map((leaf) => row(leaf)),
+            ],
+        ].filter((group) => group.length > 0);
+
         return {
-            top: present([
-                own('home'),
-                own('projects'),
-                // Near the top, with a New badge until it's opened: most people never scrolled
-                // down to it at the bottom of the sidebar.
-                marketplaceLeaf,
-                ...extensions
-                    .filter((item) => item.section === 'menu')
-                    .map(leaf),
-            ]).map(lined),
+            rows,
+            settings: more.find((leaf) => leaf.key === 'settings') ?? null,
+            top,
             groups: groups.filter((group) => group.items.length > 0),
-            more: present([
-                own('integrations'),
-                ...extensions
-                    .filter((item) => item.section === 'other')
-                    .map(leaf),
-                {
-                    key: 'settings',
-                    label: trans('Settings'),
-                    icon: 'settings-fill',
-                    href:
-                        workspaceSettings[0]?.href ??
-                        own('settings')?.href ??
-                        '',
-                    current: [...workspaceSettings, ...accountSettings].some(
-                        (entry) => entry.current,
-                    ),
-                },
-            ]).map(lined),
+            more,
+            tabs: present([fixesLeaf, evidenceLeaf]).map(lined),
             setup:
                 setup && byKey.get('setup')?.section !== 'hidden'
                     ? lined(setup)
                     : null,
+            ai: ai ? lined(ai) : null,
             help: (() => {
                 const help = own('help');
 
@@ -359,59 +440,62 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
     });
 }
 
-const OPEN_KEY = 'workspace-nav-open';
+const OPEN_KEY = 'workspace-nav-rows';
 
-function readOpen(): string[] {
+function readOpen(): Record<string, boolean> {
     try {
-        const raw = window.localStorage.getItem(OPEN_KEY);
-        const parsed: unknown = raw ? JSON.parse(raw) : null;
+        const parsed: unknown = JSON.parse(
+            window.localStorage.getItem(OPEN_KEY) ?? 'null',
+        );
 
-        return Array.isArray(parsed)
-            ? parsed.filter(
-                  (entry): entry is string => typeof entry === 'string',
-              )
-            : [];
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? (parsed as Record<string, boolean>)
+            : {};
     } catch {
-        return [];
+        return {};
     }
 }
 
-const opened = ref<string[]>(typeof window === 'undefined' ? [] : readOpen());
+const chosen = ref<Record<string, boolean>>(
+    typeof window === 'undefined' ? {} : readOpen(),
+);
 
-function saveOpen(): void {
-    try {
-        window.localStorage.setItem(OPEN_KEY, JSON.stringify(opened.value));
-    } catch {}
-}
-
-/** Settings starts shut and stays as you leave it, on this device; it opens when you're on one of its pages. */
-export function useOpenGroups(nav: ComputedRef<GroupedNav>): {
-    isOpen: (group: NavGroup) => boolean;
-    toggle: (key: NavGroupKey) => void;
+/**
+ * Which rows show the pages under them. One you opened or closed stays that way on this device;
+ * otherwise it's open while you're on it or one of its pages.
+ */
+export function useOpenRows(nav: ComputedRef<GroupedNav>): {
+    isOpen: (row: NavRow) => boolean;
+    toggle: (row: NavRow) => void;
 } {
-    function toggle(key: NavGroupKey): void {
-        opened.value = opened.value.includes(key)
-            ? opened.value.filter((entry) => entry !== key)
-            : [...opened.value, key];
-        saveOpen();
+    const inside = (row: NavRow): boolean =>
+        row.children.length > 0 &&
+        (row.current || row.children.some((leaf) => leaf.current));
+    const isOpen = (row: NavRow): boolean =>
+        row.children.length > 0 && (chosen.value[row.key] ?? inside(row));
+
+    function save(next: Record<string, boolean>): void {
+        chosen.value = next;
+        try {
+            window.localStorage.setItem(OPEN_KEY, JSON.stringify(next));
+        } catch {}
     }
 
+    // Going to a page inside a closed row opens it, so the page you're on is always in view.
     watch(
-        () =>
-            nav.value.groups.find((group) => group.collapsible && group.current)
-                ?.key,
+        () => nav.value.rows.flat().find(inside)?.key,
         (key) => {
-            if (key && !opened.value.includes(key)) {
-                opened.value = [...opened.value, key];
-                saveOpen();
+            if (key && chosen.value[key] === false) {
+                const rest = { ...chosen.value };
+                delete rest[key];
+                save(rest);
             }
         },
         { immediate: true },
     );
 
     return {
-        isOpen: (group: NavGroup) =>
-            !group.collapsible || opened.value.includes(group.key),
-        toggle,
+        isOpen,
+        toggle: (row) => save({ ...chosen.value, [row.key]: !isOpen(row) }),
     };
 }

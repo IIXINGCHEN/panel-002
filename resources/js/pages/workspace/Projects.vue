@@ -15,14 +15,18 @@ import DashTd from '@/components/dash/DashTd.vue';
 import DashTh from '@/components/dash/DashTh.vue';
 import DashTr from '@/components/dash/DashTr.vue';
 import EmptyArt from '@/components/dash/EmptyArt.vue';
+import EmptyNote from '@/components/dash/EmptyNote.vue';
 import LogoStack from '@/components/dash/LogoStack.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
 import ToolbarButton from '@/components/dash/ToolbarButton.vue';
-import FilledIcon from '@/components/icons/FilledIcon.vue';
-import ImportDialog from '@/components/imports/ImportDialog.vue';
-import type { ImportPlatform, ImportSetup } from '@/components/imports/types';
-import { ago, logoName, stackLabel } from '@/components/projects/format';
+import NewProjectDialog from '@/components/home/NewProjectDialog.vue';
+import {
+    ago,
+    logoName,
+    stackLabel,
+    stateBadge,
+} from '@/components/projects/format';
 import ProjectIcon from '@/components/projects/ProjectIcon.vue';
 import type { DashStatus, Summary } from '@/components/projects/types';
 import SavedViewCreate from '@/components/saved-views/SavedViewCreate.vue';
@@ -51,7 +55,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { useSavedViews } from '@/composables/useSavedViews';
 import type {
     SavedView,
@@ -59,7 +62,6 @@ import type {
 } from '@/composables/useSavedViews';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
-import machineRoutes from '@/routes/workspace/machines';
 import projectRoutes from '@/routes/workspace/projects';
 import tagRoutes from '@/routes/workspace/tags';
 import type { Workspace, WorkspaceAccess } from '@/types';
@@ -97,7 +99,6 @@ const props = defineProps<{
     tags: Tag[];
     savedViews: SavedView<ProjectView>[];
     activeView: number | null;
-    importSetup?: ImportSetup | null;
 }>();
 
 const page = usePage<{ workspaceAccess: WorkspaceAccess | null }>();
@@ -106,34 +107,6 @@ const canManage = computed(
         page.props.workspaceAccess?.permissions.includes('manage-machines') ??
         false,
 );
-const canImport = computed(
-    () =>
-        page.props.workspaceAccess?.permissions.includes('manage-settings') ??
-        false,
-);
-const importing = ref(false);
-const importMachine = ref<number | null>(null);
-const importPlatform = ref<ImportPlatform | null>(null);
-
-function openImport(
-    machine: number | null = null,
-    platform: ImportPlatform | null = null,
-): void {
-    importMachine.value = machine;
-    importPlatform.value = platform;
-    importing.value = true;
-    router.reload({ only: ['importSetup'] });
-}
-
-const connectUrl = computed(
-    () =>
-        onWorkspace(
-            machineRoutes.index(props.workspace.slug, {
-                query: { connect: 1 },
-            }),
-        ).url,
-);
-
 function projectUrl(row: Row): string {
     const first = row.project.environments[0];
 
@@ -165,10 +138,18 @@ const sort = ref<SortKey>('newest');
 const tagFilter = ref<number[]>([]);
 const tagMatch = ref<TagMatch>('any');
 
+function clearFilters(): void {
+    tab.value = null;
+    query.value = '';
+    statuses.value = [];
+    machineFilter.value = [];
+    tagFilter.value = [];
+}
+
 const statusOptions: { value: DashStatus; label: string }[] = [
     { value: 'live', label: 'Live' },
     { value: 'deploying', label: 'Deploying' },
-    { value: 'pending', label: 'Pending' },
+    { value: 'pending', label: 'Not running yet' },
     { value: 'down', label: 'Down' },
     { value: 'stopped', label: 'Stopped' },
 ];
@@ -377,35 +358,13 @@ watch(
 );
 
 const creating = ref(false);
-const name = ref('');
-const saving = ref(false);
 
 onMounted(() => {
     const query = new URLSearchParams(window.location.search);
     if (query.has('new') && canManage.value) {
         creating.value = true;
     }
-    const from = query.get('import');
-    if ((from === 'dokploy' || from === 'coolify') && canImport.value) {
-        openImport(Number(query.get('machine')) || null, from);
-    }
 });
-
-function create(): void {
-    if (!name.value.trim()) return;
-    saving.value = true;
-    router.post(
-        onWorkspace(projectRoutes.store(props.workspace.slug)).url,
-        { name: name.value },
-        {
-            onError: (errors) =>
-                toast.error(
-                    Object.values(errors)[0] ?? trans('Couldn’t create it.'),
-                ),
-            onFinish: () => (saving.value = false),
-        },
-    );
-}
 
 const removing = ref(false);
 const removingBusy = ref(false);
@@ -665,6 +624,10 @@ const viewSummary = computed<SavedViewSummaryRow[]>(() => {
     ];
 });
 
+const hasTags = computed(() =>
+    props.projects.some((project) => project.tags.length > 0),
+);
+
 const countLabel = computed(() => {
     const count = rows.value.length;
 
@@ -678,19 +641,7 @@ const countLabel = computed(() => {
     <Head :title="$t('Projects')" />
 
     <DashHeader :crumbs="[{ label: $t('Projects') }]">
-        <template v-if="canManage || canImport" #actions>
-            <DashButton
-                v-if="canImport"
-                icon="download"
-                :label="$t('Import projects')"
-                @click="openImport()"
-            />
-            <DashButton
-                v-if="canManage"
-                icon="plug"
-                :label="$t('Connect machine')"
-                :href="connectUrl"
-            />
+        <template v-if="canManage && projects.length" #actions>
             <DashButton
                 v-if="canManage"
                 variant="primary"
@@ -702,7 +653,17 @@ const countLabel = computed(() => {
     </DashHeader>
 
     <div class="flex min-h-full flex-col">
-        <DashTabs>
+        <p
+            v-if="projects.length"
+            class="px-5 pt-4 pb-1.5 text-[13px]/5 text-pretty text-fg-tertiary"
+        >
+            {{
+                $t(
+                    'A project is one app and what it needs to run, like its database and cache. They can be on different machines.',
+                )
+            }}
+        </p>
+        <DashTabs v-if="projects.length">
             <DashTab
                 :label="$t('All projects')"
                 icon="table-fill"
@@ -892,32 +853,34 @@ const countLabel = computed(() => {
 
         <div
             v-if="!projects.length"
-            class="flex grow flex-col items-center justify-center border-t-[0.5px] border-edge-tabs px-6 pt-10 pb-16 text-center"
+            class="flex grow flex-col items-center justify-center px-6 pt-10 pb-16 text-center"
         >
             <EmptyArt kind="project-graph" />
             <h2
                 class="mt-6 text-[15px]/6 font-medium tracking-[-0.01em] text-fg-primary"
             >
-                {{ $t('Put an app and its services together') }}
+                {{ $t('Keep an app and what it needs together') }}
             </h2>
             <p class="mt-1 max-w-md text-[13px]/5 text-pretty text-fg-tertiary">
                 {{
                     $t(
-                        'Add an app you’ve deployed, then a database, a cache or storage. They can sit on different machines and still reach each other privately.',
+                        'A project is one app with its database, cache and storage. They can be on different machines and still reach each other privately. Add a Staging environment to try changes before they go live.',
                     )
                 }}
             </p>
-            <DashButton
-                v-if="canManage"
-                class="mt-5"
-                :icon="Plus"
-                :label="$t('New project')"
-                @click="creating = true"
-            />
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+                <DashButton
+                    v-if="canManage"
+                    variant="primary"
+                    :icon="Plus"
+                    :label="$t('New project')"
+                    @click="creating = true"
+                />
+            </div>
         </div>
 
-        <div v-else class="border-t-[0.5px] border-edge-tabs">
-            <DashTable>
+        <div v-else>
+            <DashTable class="border-t-[0.5px] border-edge-tabs">
                 <template #head>
                     <DashTh icon="projects-fill" :width="224" first>
                         <template v-if="canManage" #lead>
@@ -928,22 +891,15 @@ const countLabel = computed(() => {
                             />
                         </template>
                         {{ $t('Project') }}
-                        <template v-if="canManage" #trail>
-                            <button
-                                type="button"
-                                class="flex cursor-pointer text-fg-muted transition-colors hover:text-fg-secondary"
-                                :aria-label="$t('New project')"
-                                @click="creating = true"
-                            >
-                                <FilledIcon name="plus-fill" />
-                            </button>
-                        </template>
                     </DashTh>
-                    <DashTh icon="tag-fill" :width="184">{{
+                    <DashTh icon="monitors-fill" :width="156">{{
+                        $t('Status')
+                    }}</DashTh>
+                    <DashTh v-if="hasTags" icon="tag-fill" :width="184">{{
                         $t('Tags')
                     }}</DashTh>
                     <DashTh icon="layers-fill" :width="216">{{
-                        $t('Stack')
+                        $t('Works with')
                     }}</DashTh>
                     <DashTh icon="machines-fill" :width="176">{{
                         $t('Machine')
@@ -951,14 +907,8 @@ const countLabel = computed(() => {
                     <DashTh icon="globe-fill" :width="168">{{
                         $t('Domain')
                     }}</DashTh>
-                    <DashTh icon="monitors-fill" :width="132">{{
-                        $t('Status')
-                    }}</DashTh>
-                    <DashTh icon="user-fill" :width="160">{{
-                        $t('Deployed by')
-                    }}</DashTh>
                     <DashTh icon="activity-fill" fill>{{
-                        $t('Updated')
+                        $t('Last deployed')
                     }}</DashTh>
                 </template>
 
@@ -997,6 +947,13 @@ const countLabel = computed(() => {
                         </span>
                     </DashTd>
                     <DashTd>
+                        <StatusBadge
+                            v-if="row.env.state"
+                            v-bind="stateBadge(row.env)"
+                        />
+                        <span v-else class="text-fg-faint">–</span>
+                    </DashTd>
+                    <DashTd v-if="hasTags">
                         <span
                             v-if="row.project.tags.length"
                             class="flex min-w-0 items-center gap-1 overflow-hidden"
@@ -1064,99 +1021,36 @@ const countLabel = computed(() => {
                         <span v-else class="text-fg-faint">–</span>
                     </DashTd>
                     <DashTd>
-                        <StatusBadge
-                            v-if="row.env.state"
-                            :status="row.env.state"
+                        <DashAvatar
+                            v-if="row.env.by"
+                            :src="row.env.by.avatar"
+                            :name="row.env.by.name"
+                            :title="row.env.by.name"
                         />
-                        <span v-else class="text-fg-faint">–</span>
-                    </DashTd>
-                    <DashTd>
-                        <template v-if="row.env.by">
-                            <DashAvatar
-                                :src="row.env.by.avatar"
-                                :name="row.env.by.name"
-                            />
-                            <span
-                                class="truncate font-medium tracking-[-0.01em]"
-                                >{{ row.env.by.name }}</span
-                            >
-                        </template>
-                        <span v-else class="text-fg-faint">–</span>
-                    </DashTd>
-                    <DashTd>
-                        <span class="text-fg-muted">{{
-                            ago(row.env.at ?? row.project.createdAt)
-                        }}</span>
+                        <span
+                            :class="
+                                row.env.at ? 'text-fg-muted' : 'text-fg-faint'
+                            "
+                            >{{ row.env.at ? ago(row.env.at) : '–' }}</span
+                        >
                     </DashTd>
                 </DashTr>
-
-                <tr v-if="!rows.length">
-                    <td colspan="8" class="px-5 py-10 text-center">
-                        <p class="text-[13px]/5 text-fg-tertiary">
-                            {{
-                                tab && !tabRows.length
-                                    ? $t('No project has :name yet.', {
-                                          name: tab,
-                                      })
-                                    : $t('No projects match.')
-                            }}
-                        </p>
-                    </td>
-                </tr>
             </DashTable>
+            <EmptyNote
+                v-if="!rows.length"
+                :title="
+                    tab && !tabRows.length
+                        ? $t('No project has :name yet.', {
+                              name: tab,
+                          })
+                        : $t('No projects match.')
+                "
+                :clearable="!tab || tabRows.length > 0"
+                @clear="clearFilters"
+            />
         </div>
 
-        <ImportDialog
-            v-if="canImport"
-            v-model:open="importing"
-            :workspace-slug="workspace.slug"
-            :setup="importSetup ?? null"
-            :machine="importMachine"
-            :platform="importPlatform"
-        />
-
-        <Dialog v-model:open="creating">
-            <DialogContent
-                class="workspace-panel ds-modal gap-0 p-0 font-ui text-foreground sm:max-w-md"
-            >
-                <form class="flex flex-col gap-4 p-5" @submit.prevent="create">
-                    <div class="flex flex-col gap-1">
-                        <DialogTitle class="text-base/6 font-semibold">{{
-                            $t('New project')
-                        }}</DialogTitle>
-                        <DialogDescription
-                            class="text-[13px]/5 text-(--ds-text-muted)"
-                        >
-                            {{
-                                $t(
-                                    'Name it after the app, like Shop or Shop staging. You add what’s in it next.',
-                                )
-                            }}
-                        </DialogDescription>
-                    </div>
-                    <Input
-                        v-model="name"
-                        maxlength="80"
-                        required
-                        autofocus
-                        :placeholder="$t('Shop')"
-                        :aria-label="$t('Project name')"
-                    />
-                    <div class="flex justify-end gap-2">
-                        <DashButton
-                            :label="$t('Cancel')"
-                            @click="creating = false"
-                        />
-                        <DashButton
-                            type="submit"
-                            variant="primary"
-                            :label="$t('Create project')"
-                            :disabled="saving || !name.trim()"
-                        />
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
+        <NewProjectDialog v-if="canManage" v-model:open="creating" />
 
         <Dialog v-model:open="tagging">
             <DialogContent

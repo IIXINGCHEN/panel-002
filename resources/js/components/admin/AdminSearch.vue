@@ -281,7 +281,7 @@ const kbd =
                 :id="listId"
                 role="listbox"
                 aria-label="Results"
-                class="max-h-[min(420px,56vh)] scroll-py-2 overflow-y-auto p-2"
+                class="ds-thin-scroll max-h-[min(420px,56vh)] scroll-py-2 overflow-y-auto p-2"
             >
                 <p
                     v-if="results.length === 0"

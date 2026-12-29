@@ -134,7 +134,7 @@ export function useAutoCrumbs(): ComputedRef<DashCrumb[]> {
             case 'workspace/Workflows':
                 return [{ label: crumb('workflows').label }];
             case 'workspace/Fixes':
-                return [{ label: crumb('fixes').label }];
+                return [crumb('activity'), { label: trans('Fixes') }];
             case 'workspace/Billing':
                 return [crumb('settings'), { label: trans('Billing') }];
         }

@@ -23,6 +23,8 @@ const props = defineProps<{
         muted?: string[];
         telegram?: { chat: string | null; set: boolean };
     };
+    /** Something to know first, about the chat app this was opened for. */
+    note?: string | null;
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
@@ -181,6 +183,12 @@ function submit(): void {
                             ' '
                         }}
                     </DialogDescription>
+                    <p
+                        v-if="note"
+                        class="mt-1 text-[13px]/5 text-pretty text-fg-secondary"
+                    >
+                        {{ note }}
+                    </p>
                 </div>
 
                 <div

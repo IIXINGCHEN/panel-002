@@ -18,7 +18,7 @@ const variants: Record<AppButtonVariant, string> = {
     primary:
         'border-(--ds-primary-border) bg-(--ds-primary-bg) text-(--ds-primary-text) hover:border-(--ds-primary-border-hover) hover:bg-(--ds-primary-bg-hover)',
     secondary:
-        'border-(--ds-border-strong) bg-(--ds-field) text-(--ds-text) hover:border-(--ds-border-hover) hover:bg-(--ds-hover)',
+        'app-button-secondary border-(--ds-border-strong) bg-(--ds-field) text-(--ds-text) hover:border-(--ds-border-hover) hover:bg-(--ds-hover)',
     quiet: 'border-transparent text-(--ds-text-secondary) hover:bg-(--ds-hover) hover:text-(--ds-text)',
     danger: 'border-transparent text-(--ds-text-secondary) hover:border-(--ds-red)/30 hover:bg-(--ds-red)/10 hover:text-(--ds-red)',
 };

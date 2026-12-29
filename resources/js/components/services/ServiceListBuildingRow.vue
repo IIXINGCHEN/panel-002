@@ -6,11 +6,20 @@ import DashTd from '@/components/dash/DashTd.vue';
 import DashTr from '@/components/dash/DashTr.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { BuildingService } from '@/components/machines/buildingServices';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 
-const { entry, machineName } = defineProps<{
+const {
+    entry,
+    machineName = null,
+    showUsage = true,
+} = defineProps<{
     entry: BuildingService;
-    machineName: string;
+    /** Left out when the row already sits under its machine. */
+    machineName?: string | null;
+    showUsage?: boolean;
 }>();
+
+const { isNew } = useDashboardDesign();
 
 const emit = defineEmits<{ open: [] }>();
 
@@ -73,6 +82,7 @@ const phase = computed(() =>
         </DashTd>
         <DashTd :height="51.5">
             <span
+                v-if="!isNew"
                 class="size-1.5 shrink-0 rounded-full"
                 :class="[
                     status.dot,
@@ -88,10 +98,10 @@ const phase = computed(() =>
                 }}</span></span
             >
         </DashTd>
-        <DashTd :height="51.5">
+        <DashTd v-if="machineName !== null" :height="51.5">
             <span class="truncate tracking-[-0.005em]">{{ machineName }}</span>
         </DashTd>
-        <DashTd v-for="n in 3" :key="n" :height="51.5">
+        <DashTd v-for="n in showUsage ? 3 : 1" :key="n" :height="51.5">
             <span class="text-fg-faint">–</span>
         </DashTd>
         <DashTd :height="51.5" class="border-r-0!">

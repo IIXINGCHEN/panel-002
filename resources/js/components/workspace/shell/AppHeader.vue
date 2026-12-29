@@ -3,23 +3,33 @@ import { Link } from '@inertiajs/vue3';
 import { ChevronLeft, Menu, Search } from '@lucide/vue';
 import { computed } from 'vue';
 import DashBreadcrumb from '@/components/dash/DashBreadcrumb.vue';
+import ReIcon from '@/components/icons/ReIcon.vue';
+import IconTip from '@/components/workspace/IconTip.vue';
 import WorkspaceMenu from '@/components/workspace/WorkspaceMenu.vue';
 import { useAutoCrumbs } from '@/components/workspace/shell/useAutoCrumbs';
+import { useAssistant } from '@/composables/useAssistant';
 import { useCommandPalette } from '@/composables/useCommandPalette';
 import { useDashShell } from '@/composables/useDashShell';
 import { useMobileLayout } from '@/composables/useMobileLayout';
 
-const { menu = true, inPanel = false } = defineProps<{
+const {
+    menu = true,
+    inPanel = false,
+    collapsed = false,
+} = defineProps<{
     menu?: boolean;
-    /** At the top of the new dashboard's panel: the top bar has the workspace, menu and search. */
+    /** In the new dashboard: the sidebar has the workspace and search. */
     inPanel?: boolean;
+    /** The new dashboard's sidebar is closed: the button that opens it is here. */
+    collapsed?: boolean;
 }>();
 
-const emit = defineEmits<{ menu: [] }>();
+const emit = defineEmits<{ menu: []; toggle: [] }>();
 
 const shell = useDashShell();
 const auto = useAutoCrumbs();
 const palette = useCommandPalette();
+const assistant = useAssistant();
 
 const crumbs = computed(() => shell.crumbs.value ?? auto.value);
 
@@ -40,7 +50,7 @@ const iconButton =
         class="flex shrink-0 items-center gap-2.5 border-b-[0.5px] border-edge bg-surface-main pr-4 font-ui"
         :class="
             inPanel
-                ? 'h-12 pl-5 max-lg:pl-4 max-sm:h-auto max-sm:min-h-12 max-sm:flex-wrap max-sm:gap-y-2 max-sm:py-2'
+                ? 'h-12 pl-5 max-lg:pl-4 max-sm:h-auto max-sm:min-h-12 max-sm:flex-wrap max-sm:gap-y-2 max-sm:py-2 lg:pr-3'
                 : 'h-14 pl-5 max-lg:pl-3'
         "
     >
@@ -53,6 +63,17 @@ const iconButton =
             @click="emit('menu')"
         >
             <Menu class="size-[18px]" :stroke-width="1.6" />
+        </button>
+        <button
+            v-if="inPanel && collapsed"
+            type="button"
+            class="-ml-2 max-lg:hidden"
+            :class="iconButton"
+            :aria-label="$t('Expand sidebar')"
+            aria-expanded="false"
+            @click="emit('toggle')"
+        >
+            <ReIcon name="sidebar-open" :size="17" />
         </button>
         <div
             v-if="phone && inPanel && title"
@@ -94,6 +115,22 @@ const iconButton =
             id="dash-header-actions"
             class="flex shrink-0 items-center gap-2 empty:hidden max-sm:min-w-0 max-sm:shrink max-sm:flex-wrap"
         />
+        <IconTip v-if="inPanel" :label="$t('Ask AI')" hint="⌘J">
+            <button
+                type="button"
+                class="max-lg:hidden"
+                :class="[
+                    iconButton,
+                    assistant.open.value && 'bg-surface-hover text-fg-primary!',
+                ]"
+                :aria-label="$t('Ask AI')"
+                :aria-pressed="assistant.open.value"
+                data-test="header-ask-ai"
+                @click="assistant.toggle()"
+            >
+                <ReIcon name="sparkle" :size="16" />
+            </button>
+        </IconTip>
         <button
             v-if="!inPanel"
             type="button"

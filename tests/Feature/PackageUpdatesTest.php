@@ -429,6 +429,8 @@ test('the Updates page shows every machine’s updates, and viewers can only loo
         ->where('machines.0.name', 'web-1')
         ->where('machines.0.os', 'Ubuntu 24.04.1 LTS')
         ->where('machines.0.updates', 2)
+        ->where('machines.0.security', 1)
+        ->where('machines.0.iconUrl', null)
         ->where('machines.0.held', ['nginx'])
         ->where('workspaceAccess.permissions', fn ($permissions) => ! collect($permissions)->contains('manage-machines')));
 
@@ -571,4 +573,18 @@ test('a package listed once per architecture is one update to review, pick and c
     pkgFinish($machine, pkgJob($machine, 'package_install')->id, result: ['manager' => 'apt', 'applied' => true, 'reboot_required' => false, 'packages' => [], 'held' => []]);
     expect(MachinePackageUpdate::query()->where('machine_id', $machine->id)->where('name', 'ibus-gtk3')->exists())->toBeFalse()
         ->and($machine->fresh()->updates_count)->toBe(2);
+});
+
+test('a machine’s security updates on the Updates page are never fewer than the ones listed for it', function () {
+    $workspace = pkgWorkspace();
+    $machine = pkgMachine($workspace, 'web-1');
+    pkgSnapshot($machine, ['openssl' => ['1', '2', true], 'curl' => ['1', '2', true], 'nano' => ['1', '2']]);
+
+    $machine->forceFill(['security_updates_count' => 1])->save();
+    $this->actingAs($workspace->owner)->get(pkgUrl($workspace, '/updates'))
+        ->assertInertia(fn (Assert $page) => $page->where('machines.0.security', 2)->where('summary.security', 2));
+
+    // An older daemon counts more than it lists.
+    $machine->forceFill(['security_updates_count' => 40])->save();
+    $this->get(pkgUrl($workspace, '/updates'))->assertInertia(fn (Assert $page) => $page->where('machines.0.security', 40));
 });

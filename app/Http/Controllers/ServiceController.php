@@ -10,9 +10,11 @@ use App\Models\Workspace;
 use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\AppReleases;
+use App\Support\Imports\Imports;
 use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -44,6 +46,9 @@ class ServiceController extends Controller
                 'id' => $machine->id,
                 'name' => $machine->name,
                 'connection' => MachineResource::connection($machine),
+                'provider' => $machine->provider ?: null,
+                'iconUrl' => $machine->iconUrl(),
+                'lastSeen' => $machine->last_seen_at?->diffForHumans(['short' => true]),
                 'scanned' => $machine->inventory !== null,
                 'scannedAt' => $machine->inventory['scanned_at'] ?? null,
                 'memoryBytes' => is_numeric($machine->facts['memory_bytes'] ?? null) ? (int) $machine->facts['memory_bytes'] : null,
@@ -66,6 +71,7 @@ class ServiceController extends Controller
                 'error' => is_array($job->error) ? Arr::only($job->error, ['message', 'next_step']) : null,
             ])->values(),
             'templates' => fn () => $templates->toPageProps(),
+            'importSetup' => Inertia::optional(fn () => Gate::allows('manageSettings', $workspace) ? Imports::setup($workspace) : null),
             'deployEnabled' => (bool) config('daemon.commands_enabled') && filled(config('daemon.gateway_internal_url')),
         ]);
     }

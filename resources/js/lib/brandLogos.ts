@@ -47,6 +47,7 @@ import {
 import type { SimpleIcon } from 'simple-icons';
 import awsSvg from '@/components/dash/assets/aws.svg?raw';
 import netbirdSvg from '@/components/dash/assets/netbird.svg?raw';
+import teamsSvg from '@/components/dash/assets/microsoft-teams.svg?raw';
 import slackSvg from '@/components/dash/assets/slack.svg?raw';
 import { AI_BRANDS } from '@/lib/aiBrands';
 import { providerBrand } from '@/lib/providerBrand';
@@ -106,6 +107,11 @@ export const brandLogos = {
     cloudflare: mark(siCloudflare),
     backblaze: mark(siBackblaze),
     telegram: mark(siTelegram),
+    'microsoft-teams': {
+        kind: 'svg',
+        title: 'Microsoft Teams',
+        svg: teamsSvg,
+    },
     slack: { kind: 'svg', title: 'Slack', svg: slackSvg },
     gitlab: mark(siGitlab),
     sentry: mono(siSentry),

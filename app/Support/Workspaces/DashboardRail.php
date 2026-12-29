@@ -8,13 +8,13 @@ use App\Models\Workspace;
 use Illuminate\Http\Request;
 
 /**
- * The side rail on the new dashboard: every machine in the workspace as one small square, so
- * which are up and which need a look shows on every page. Only for people on the new dashboard,
- * and only on a workspace's pages.
+ * The machines count in the new dashboard's top bar: the state of each machine in the workspace,
+ * so how many are up shows on every page. Only for people on the new dashboard, and only on a
+ * workspace's pages.
  */
 final class DashboardRail
 {
-    /** Squares beyond this are counted, not drawn. */
+    /** Machines beyond this are counted, without their state. */
     public const int LIMIT = 40;
 
     /** @return array{machines: list<array{id: int, name: string, state: string}>, more: int}|null */

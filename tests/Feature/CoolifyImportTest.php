@@ -352,7 +352,7 @@ test('a machine running Coolify offers its import, and the dialog picks it', fun
     $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$helper->id)
         ->assertInertia(fn (Assert $p) => $p->where('importPlatform', null));
 
-    $this->actingAs($workspace->owner)->get($workspace->url().'/projects')
+    $this->actingAs($workspace->owner)->get($workspace->url().'/services')
         ->assertInertia(fn (Assert $page) => $page->reloadOnly('importSetup', fn (Assert $reload) => $reload
             ->where('importSetup.machines', [
                 ['id' => $coolify->id, 'name' => 'old-box', 'platform' => 'coolify'],

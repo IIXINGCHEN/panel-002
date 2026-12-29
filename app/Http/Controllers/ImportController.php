@@ -239,7 +239,7 @@ class ImportController extends Controller
         $import->delete();
         Activity::record($workspace, 'import.delete', $import->label);
 
-        return to_route('workspace.projects.index', $workspace);
+        return to_route('workspace.services.index', $workspace);
     }
 
     private function owned(Workspace $workspace, Import $import): void

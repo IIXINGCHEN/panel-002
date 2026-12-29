@@ -247,7 +247,7 @@ final class StartAgents extends Tool
         }
         $github = $this->tasks->pullRequest($context->workspace, $link, fresh: true);
         if ($github === null || $github['headRef'] === null) {
-            throw new ToolError("GitHub didn’t show ServerOS {$link}. The person may need to install the ServerOS GitHub app on {$owner}/{$name} (Settings → Integrations).");
+            throw new ToolError("GitHub didn’t show ServerOS {$link}. The person may need to install the ServerOS GitHub app on {$owner}/{$name} (under Integrations in the workspace).");
         }
         if ($github['state'] !== 'open') {
             throw new ToolError("{$link} is {$github['state']}. Agents work on open pull requests; pass repo and branch to start from a branch instead.");

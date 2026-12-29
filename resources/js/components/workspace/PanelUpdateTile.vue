@@ -10,6 +10,7 @@ import ShellCommand from '@/components/workspace/ShellCommand.vue';
 import Tile from '@/components/workspace/Tile.vue';
 import { suspectRestart, watchForRestart } from '@/composables/usePanelRestart';
 import { appButtonClasses } from '@/lib/appButton';
+import WhenPicker from '@/components/workspace/WhenPicker.vue';
 import { localInput, tomorrowEarly } from '@/lib/localInput';
 import { isAwayStatus } from '@/lib/panelHealth';
 import { SolarCopy as Copy, SolarDownload as Download } from '@/lib/solarIcons';
@@ -444,16 +445,13 @@ onBeforeUnmount(() => clearInterval(timer));
                             {{ $t('Later') }}
                         </button>
                     </div>
-                    <Input
+                    <WhenPicker
                         v-if="later"
                         v-model="runAt"
-                        type="datetime-local"
-                        :aria-label="$t('Starts')"
+                        :label="$t('Starts')"
                         :min="localInput(new Date(Date.now() + 60000))"
                         :max="localInput(new Date(Date.now() + 30 * 86400000))"
-                        class="w-auto max-w-full"
                         :disabled="busy"
-                        required
                     />
                 </template>
                 <AppButton

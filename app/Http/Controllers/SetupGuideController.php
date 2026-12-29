@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Machine;
+use App\Models\McpToken;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Deploys\AppReleases;
@@ -44,6 +45,17 @@ class SetupGuideController extends Controller
         $members = $workspace->members()->orderBy('user_workspace.created_at')->get();
         $invited = $workspace->invitations()->count();
 
+        $agents = McpToken::query()->active()
+            ->where('workspace_id', $workspace->id)
+            ->where('user_id', $user->id)
+            ->where('audience', McpToken::WORKSPACE)
+            ->whereNotNull('last_used_at')
+            ->with('client:id,name')
+            ->latest('last_used_at')
+            ->get()
+            ->map(fn (McpToken $token) => $token->label())
+            ->unique()->values();
+
         return [
             'machine' => [
                 'summary' => trans_choice(':count machine connected|:count machines connected', $machines->count()),
@@ -66,6 +78,14 @@ class SetupGuideController extends Controller
             'backups' => [
                 'summary' => $lastBackup === null ? null : $this->t('Last backup :time', ['time' => $lastBackup->diffForHumans()]),
                 'logos' => [],
+            ],
+            'agent' => [
+                'summary' => match ($agents->count()) {
+                    0 => null,
+                    1 => $this->t(':name is connected', ['name' => (string) $agents->first()]),
+                    default => trans_choice(':count AI app connected|:count AI apps connected', $agents->count()),
+                },
+                'logos' => array_values($agents->map(fn (string $name) => ['name' => $name, 'icon' => null])->all()),
             ],
             'members' => [
                 'summary' => $invited > 0

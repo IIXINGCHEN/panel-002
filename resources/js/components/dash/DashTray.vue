@@ -35,17 +35,20 @@ const titled = computed(() => title !== '' || slots.title !== undefined);
 <template>
     <component
         :is="as"
-        class="flex min-w-0 flex-col rounded-[14px] border-[0.5px] border-edge-tray bg-surface-tray px-[5px] pb-[5px] shadow-card"
+        class="dash-tray flex min-w-0 flex-col rounded-[14px] border-[0.5px] border-edge-tray bg-surface-tray px-[5px] pb-[5px] shadow-card"
         :aria-labelledby="titled ? headingId : undefined"
     >
         <header
-            class="flex min-h-[43px] min-w-0 items-center gap-[9px] pt-3 pr-[11px] pb-[11px] pl-[13px]"
+            class="dash-tray-head flex min-h-[43px] min-w-0 items-center gap-[9px] pt-3 pr-[11px] pb-[11px] pl-[13px]"
             :class="{ 'max-sm:flex-wrap max-sm:gap-y-3': stacked }"
         >
             <span
                 v-if="icon || $slots.icon"
                 class="flex h-5 shrink-0 items-center"
-                :class="{ 'self-start': stacked }"
+                :class="{
+                    'self-start': stacked,
+                    'dash-tray-icon': !$slots.icon,
+                }"
             >
                 <slot name="icon">
                     <FilledIcon
@@ -90,7 +93,7 @@ const titled = computed(() => title !== '' || slots.title !== undefined);
             <slot v-else name="actions" />
         </header>
         <div
-            class="flex min-h-0 grow flex-col overflow-hidden rounded-[10px] border-[0.5px] border-edge-tray-panel bg-surface-tray-panel shadow-[0_-0.5px_0_var(--dash-tray-panel-lip)]"
+            class="dash-tray-panel flex min-h-0 grow flex-col overflow-hidden rounded-[10px] border-[0.5px] border-edge-tray-panel bg-surface-tray-panel shadow-[0_-0.5px_0_var(--dash-tray-panel-lip)]"
             :class="panelClass"
         >
             <slot />

@@ -36,6 +36,7 @@ import {
     navReicon,
     useGroupedNav,
 } from '@/components/workspace/shell/groupedNav';
+import WorkspaceIcon from '@/components/workspace/WorkspaceIcon.vue';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { useUpgradeLink } from '@/composables/useUpgradeLink';
 import { useWorkspaceSwitch } from '@/composables/useWorkspaceSwitch';
@@ -132,11 +133,12 @@ const pages = computed<Command[]>(() => {
         });
     };
 
-    const { top, groups, more, setup, help } = nav.value;
+    const { top, groups, more, tabs, setup, help } = nav.value;
     for (const leaf of [
         ...top,
         ...groups.flatMap((group) => group.items),
         ...more.filter((leaf) => leaf.key !== 'settings'),
+        ...tabs,
         ...(setup ? [setup] : []),
         ...(help ? [help] : []),
     ]) {
@@ -457,7 +459,7 @@ onBeforeUnmount(() => {
                 :id="listId"
                 role="listbox"
                 :aria-label="$t('Results')"
-                class="max-h-[min(420px,56vh)] scroll-py-2 overflow-y-auto p-2"
+                class="ds-thin-scroll max-h-[min(420px,56vh)] scroll-py-2 overflow-y-auto p-2"
             >
                 <p
                     v-if="results.length === 0"
@@ -508,15 +510,21 @@ onBeforeUnmount(() => {
                                     workspaceTileColor(command.workspace.id)
                                 "
                             >
-                                <img
-                                    v-if="command.workspace.logoUrl"
-                                    :src="command.workspace.logoUrl"
-                                    alt=""
-                                    class="size-full object-cover"
+                                <WorkspaceIcon
+                                    v-if="isNew"
+                                    :workspace="command.workspace"
                                 />
-                                <template v-else>{{
-                                    workspaceInitial(command.workspace.name)
-                                }}</template>
+                                <template v-else
+                                    ><img
+                                        v-if="command.workspace.logoUrl"
+                                        :src="command.workspace.logoUrl"
+                                        alt=""
+                                        class="size-full object-cover"
+                                    />
+                                    <template v-else>{{
+                                        workspaceInitial(command.workspace.name)
+                                    }}</template></template
+                                >
                             </span>
                             <ReIcon
                                 v-else-if="

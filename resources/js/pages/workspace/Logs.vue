@@ -26,6 +26,7 @@ import {
     watch,
 } from 'vue';
 import AppButton from '@/components/workspace/AppButton.vue';
+import EmptyArt from '@/components/dash/EmptyArt.vue';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { toast } from '@/lib/toast';
 import ConnectMachineButton from '@/components/workspace/ConnectMachineButton.vue';
@@ -1190,9 +1191,11 @@ watch(live, (on) => {
 
         <div
             v-if="machines.length === 0"
-            class="ds-tile flex flex-col items-center px-6 py-20 text-center"
+            class="flex flex-col items-center px-6 py-20 text-center"
+            :class="!isNew && 'ds-tile'"
         >
-            <div class="ds-icon-chip" aria-hidden="true">
+            <EmptyArt v-if="isNew" />
+            <div v-else class="ds-icon-chip" aria-hidden="true">
                 <ScrollText class="size-4.5" :stroke-width="2" />
             </div>
             <h2 class="mt-5 text-base/6 font-semibold">
@@ -1214,9 +1217,11 @@ watch(live, (on) => {
 
         <div
             v-else-if="!shipping"
-            class="ds-tile flex flex-col items-center px-6 py-20 text-center"
+            class="flex flex-col items-center px-6 py-20 text-center"
+            :class="!isNew && 'ds-tile'"
         >
-            <div class="ds-icon-chip" aria-hidden="true">
+            <EmptyArt v-if="isNew" />
+            <div v-else class="ds-icon-chip" aria-hidden="true">
                 <ScrollText class="size-4.5" :stroke-width="2" />
             </div>
             <h2 class="mt-5 text-base/6 font-semibold">

@@ -15,10 +15,10 @@
             <meta name="apple-mobile-web-app-title" content="{{ config('app.name') }}">
             @php($groundMode = $themeAppearance ?? (in_array($appearance ?? 'system', ['light', 'dark'], true) ? $appearance : null))
             @if ($groundMode !== null)
-                <meta name="theme-color" content="{{ $groundMode === 'dark' ? '#0e0d14' : '#f4f4f8' }}">
+                <meta name="theme-color" content="{{ $groundMode === 'dark' ? '#0b0b18' : '#f7f8fe' }}">
             @else
-                <meta name="theme-color" content="#f4f4f8" media="(prefers-color-scheme: light)">
-                <meta name="theme-color" content="#0e0d14" media="(prefers-color-scheme: dark)">
+                <meta name="theme-color" content="#f7f8fe" media="(prefers-color-scheme: light)">
+                <meta name="theme-color" content="#0b0b18" media="(prefers-color-scheme: dark)">
             @endif
         @endif
         <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -51,24 +51,12 @@
             {{-- The new dashboard's boot screen: painted before any script runs, shown only if
                  loading takes a moment, and faded out by app.ts once the page has mounted. --}}
             <style>
-                #boot { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #f4f4f8; color: #14131e; opacity: 0; animation: boot-in 240ms ease-out 150ms forwards; transition: opacity 260ms ease; }
-                html.dark #boot { background: #0e0d14; color: #ededed; }
+                #boot { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; background: #f7f8fe; color: #14131e; opacity: 0; animation: boot-in 240ms ease-out 300ms forwards; transition: opacity 260ms ease; }
+                html.dark #boot { background: #0b0b18; color: #f7f8fe; }
                 #boot.boot-done { opacity: 0 !important; animation: none; pointer-events: none; }
-                #boot svg { width: 36px; height: 41px; }
-                #boot .boot-px { display: flex; gap: 4px; }
-                #boot .boot-px i { width: 7px; height: 7px; border-radius: 1.5px; opacity: 0.14; animation: boot-px 1400ms ease-in-out infinite; }
-                #boot .boot-px i:nth-child(1) { background: #ff7cc4; animation-delay: 0ms; }
-                #boot .boot-px i:nth-child(2) { background: #ff5fa8; animation-delay: 90ms; }
-                #boot .boot-px i:nth-child(3) { background: #e264e6; animation-delay: 180ms; }
-                #boot .boot-px i:nth-child(4) { background: #b072ff; animation-delay: 270ms; }
-                #boot .boot-px i:nth-child(5) { background: #8a82ff; animation-delay: 360ms; }
-                #boot .boot-px i:nth-child(6) { background: #5fa6ff; animation-delay: 450ms; }
-                #boot .boot-px i:nth-child(7) { background: #5cc8ff; animation-delay: 540ms; }
-                #boot .boot-px i:nth-child(8) { background: #5fa6ff; animation-delay: 630ms; }
-                #boot p { margin: 0; font: 500 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.01em; opacity: 0.62; }
+                #boot svg { height: 32px; }
+                #boot p { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
                 @keyframes boot-in { to { opacity: 1; } }
-                @keyframes boot-px { 0%, 70%, 100% { opacity: 0.14; } 25%, 45% { opacity: 1; } }
-                @media (prefers-reduced-motion: reduce) { #boot .boot-px i { animation: none; opacity: 0.7; } }
             </style>
         @endif
 
@@ -124,7 +112,7 @@
             @include('partials.favicons')
         @endif
 
-        @fonts(['instrument-sans', 'mona-sans', 'geist', 'geist-mono', 'cabin', 'inter', 'schibsted-grotesk'])
+        @fonts(['instrument-sans', 'mona-sans', 'geist', 'geist-mono', 'spline-sans', 'spline-sans-mono', 'cabin', 'inter', 'schibsted-grotesk'])
 
         @if (($headTags = app(\App\Support\Extensions\Extensions::class)->headTags($page)) !== [])
             @foreach ($headTags as $headTag)
@@ -171,8 +159,7 @@
         @endif
         @if ($dashNew)
             <div id="boot" role="status" aria-live="polite">
-                {!! file_get_contents(resource_path('js/components/dash/assets/serveros-mark.svg')) !!}
-                <span class="boot-px" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                {!! file_get_contents(resource_path('js/components/dash/assets/serveros-loader.svg')) !!}
                 <p>{{ __('Loading your workspace…') }}</p>
             </div>
             <script>setTimeout(function () { var boot = document.getElementById('boot'); if (boot) boot.remove(); }, 15000);</script>

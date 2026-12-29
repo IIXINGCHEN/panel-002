@@ -76,6 +76,7 @@ const nextKey = computed(
 const groupIcons: Record<string, FilledIconName> = {
     connect: 'machines-fill',
     safe: 'monitors-fill',
+    agent: 'sparkle-fill',
     team: 'user-fill',
 };
 
@@ -113,6 +114,7 @@ const labels: Record<string, { next: string; todo: string }> = {
     service: { next: trans('Deploy a service'), todo: trans('Deploy') },
     monitor: { next: trans('Add a monitor'), todo: trans('Add') },
     backups: { next: trans('Set up backups'), todo: trans('Set up') },
+    agent: { next: trans('Connect an AI app'), todo: trans('Connect') },
     members: { next: trans('Invite a teammate'), todo: trans('Invite') },
     security: { next: trans('Turn on two-factor'), todo: trans('Turn on') },
 };
@@ -274,8 +276,11 @@ const machinesHref = computed(
                     :locked="group.locked"
                     :next-label="label(step.key, 'next')"
                     :todo-label="label(step.key, 'todo')"
-                    :dialog="step.key === 'machine' && canManage"
-                    @act="connect"
+                    :dialog="
+                        step.key === 'agent' ||
+                        (step.key === 'machine' && canManage)
+                    "
+                    @act="step.key === 'agent' ? (mcpOpen = true) : connect()"
                 >
                     <template v-if="step.key === 'backups'" #extra>
                         <div class="flex flex-wrap items-center gap-1.5 pt-2.5">
@@ -354,13 +359,6 @@ const machinesHref = computed(
                     :description="$t('Automate ServerOS')"
                     icon="code-fill"
                     :href="onWorkspace(settingsRoutes.api(workspace.slug)).url"
-                />
-                <RailRow
-                    :title="$t('MCP')"
-                    :description="$t('Connect your agent')"
-                    logo="claude"
-                    dialog
-                    @click="mcpOpen = true"
                 />
             </RailSection>
 

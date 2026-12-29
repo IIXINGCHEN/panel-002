@@ -54,7 +54,7 @@ function create(): void {
                     <DialogDescription class="text-[13px]/5 text-fg-tertiary">
                         {{
                             $t(
-                                'Name it after the app, like Shop or Shop staging. You add what’s in it next.',
+                                'Name it after your app, like Shop. You add the app and its database next. Staging goes inside the project later, as an environment.',
                             )
                         }}
                     </DialogDescription>

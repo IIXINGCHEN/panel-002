@@ -19,6 +19,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { SelectMenu } from '@/components/ui/select';
+import ActivityTabs from '@/components/workspace/ActivityTabs.vue';
 import WorkspacePage from '@/components/workspace/WorkspacePage.vue';
 import { appButtonClasses } from '@/lib/appButton';
 import { renderMarkdown } from '@/lib/markdown';
@@ -413,6 +414,7 @@ const field =
 
 <template>
     <Head :title="$t('Fixes')" />
+    <ActivityTabs active="fixes" />
     <WorkspacePage :title="$t('Fixes')">
         <template #description>
             {{
@@ -452,7 +454,7 @@ const field =
         </template>
 
         <div
-            class="grid h-[calc(100dvh-17.5rem)] min-h-[560px] overflow-hidden rounded-xl border border-(--ds-border) bg-(--ds-surface,transparent) md:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)]"
+            class="grid h-[calc(100dvh-20.25rem)] min-h-[560px] overflow-hidden rounded-xl border border-(--ds-border) bg-(--ds-surface,transparent) md:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)]"
         >
             <nav
                 class="flex flex-col gap-0.5 overflow-y-auto border-b border-(--ds-border) p-3 md:border-r md:border-b-0"

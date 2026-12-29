@@ -79,7 +79,11 @@ const icons: Record<Rollout['state'], Component> = {
             <DashTd>
                 <TintBadge
                     :tone="tones[rolloutStatus(rollout).tone]"
-                    :icon="icons[rollout.state]"
+                    :icon="
+                        rollout.state === 'done' && !rollout.done
+                            ? CircleDashed
+                            : icons[rollout.state]
+                    "
                     :spin="rollout.state === 'running'"
                     :label="rolloutStatus(rollout).label"
                 />
@@ -87,9 +91,12 @@ const icons: Record<Rollout['state'], Component> = {
             <DashTd>
                 <span class="tabular-nums">{{
                     $t(':finished of :total done', {
-                        finished: String(rollout.finished),
+                        finished: String(rollout.finished - rollout.skipped),
                         total: String(rollout.total),
                     })
+                }}</span>
+                <span v-if="rollout.skipped" class="text-fg-muted">{{
+                    $t(':count skipped', { count: String(rollout.skipped) })
                 }}</span>
                 <span v-if="rollout.failed" class="text-status-down">{{
                     $t(':count failed', { count: String(rollout.failed) })

@@ -19,7 +19,7 @@ const page = usePage<{
 }>();
 
 const message = useSubscriptionNotice();
-// The new dashboard: the notice sits on the ground like the top bar, with the site's pixels.
+// The new dashboard: one quiet line at the top of the page, in line with the page's header.
 const { isNew } = useDashboardDesign();
 const upgrade = useUpgradeLink();
 
@@ -59,15 +59,15 @@ const canManageBilling = computed(
 <template>
     <div
         v-if="message"
-        class="flex min-h-11 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-1.5 font-ui text-[13px]/5"
+        class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 py-1.5 font-ui text-[13px]/5"
         :class="
             isNew
-                ? 'border-b-[0.5px] border-edge-strong/60 bg-surface-ground text-fg-secondary'
+                ? 'min-h-10 border-b-[0.5px] border-edge bg-surface-main pr-3 pl-5 text-fg-secondary max-lg:pl-4'
                 : message.tone === 'brand'
-                  ? 'bg-[linear-gradient(90deg,#1621D1,#2B45E3)] text-white'
+                  ? 'min-h-11 justify-center bg-[linear-gradient(90deg,#3c4dd2,#4c5ee6)] px-4 text-white'
                   : message.tone === 'urgent'
-                    ? 'bg-(--ds-amber-bg) text-(--ds-amber-strong)'
-                    : 'bg-(--ds-panel) text-(--ds-text-secondary)'
+                    ? 'min-h-11 justify-center bg-(--ds-amber-bg) px-4 text-(--ds-amber-strong)'
+                    : 'min-h-11 justify-center bg-(--ds-panel) px-4 text-(--ds-text-secondary)'
         "
         :style="
             message.image && !isNew
@@ -80,11 +80,6 @@ const canManageBilling = computed(
         "
         role="status"
     >
-        <span v-if="isNew" class="flex shrink-0 gap-[3px]" aria-hidden="true">
-            <i class="size-[5px] rounded-[1px] bg-[#ff7cc4]" />
-            <i class="size-[5px] rounded-[1px] bg-[#b072ff]" />
-            <i class="size-[5px] rounded-[1px] bg-[#5fa6ff]" />
-        </span>
         <span>{{ message.text }}</span>
         <span
             v-if="message.promo && canManageBilling"
@@ -116,8 +111,13 @@ const canManageBilling = computed(
             :rel="message.newTab ? 'noopener' : undefined"
             :class="
                 isNew || message.tone !== 'brand'
-                    ? appButtonClasses('primary', 'sm')
-                    : 'inline-flex h-7 items-center rounded-md bg-white px-2.5 text-[13px] font-medium text-[#1621D1] shadow-[0_1px_2px_rgb(0_0_0/.2)] transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+                    ? appButtonClasses(
+                          isNew && message.tone !== 'urgent'
+                              ? 'secondary'
+                              : 'primary',
+                          'sm',
+                      )
+                    : 'inline-flex h-7 items-center rounded-md bg-white px-2.5 text-[13px] font-medium text-[#3c4dd2] shadow-[0_1px_2px_rgb(0_0_0/.2)] transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
             "
         >
             {{ message.action }}
@@ -127,9 +127,7 @@ const canManageBilling = computed(
             :href="billingHref"
             :class="
                 appButtonClasses(
-                    isNew || message.tone === 'urgent'
-                        ? 'primary'
-                        : 'secondary',
+                    message.tone === 'urgent' ? 'primary' : 'secondary',
                     'sm',
                 )
             "

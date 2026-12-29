@@ -24,14 +24,17 @@ import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTab from '@/components/dash/DashTab.vue';
 import DashTabs from '@/components/dash/DashTabs.vue';
+import DashTray from '@/components/dash/DashTray.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import {
+    nodeName,
     kindLabels,
     listSentence,
     logoName,
     softwareName,
     stackLabel,
+    stateBadge,
     ago,
 } from '@/components/projects/format';
 import ProjectIcon from '@/components/projects/ProjectIcon.vue';
@@ -88,6 +91,7 @@ type PromotionRow = {
 };
 type Candidate = {
     name: string;
+    label: string | null;
     kind: Kind;
     template: string | null;
     machine: { id: number; name: string };
@@ -256,7 +260,7 @@ const description = computed(() => {
     if (main?.kind !== 'app') {
         return unique.length
             ? trans(':what with :rest', {
-                  what: what ?? main?.name ?? '',
+                  what: what ?? (main ? nodeName(main) : ''),
                   rest: listSentence(unique),
               })
             : what;
@@ -270,20 +274,6 @@ const description = computed(() => {
         : trans('An app with :rest', { rest: listSentence(unique) });
 });
 
-const network = computed(() => {
-    const count = props.members.length;
-    if (count === 0) return null;
-
-    return count === 1
-        ? trans('Private network :cidr on 1 machine', {
-              cidr: props.project.cidr,
-          })
-        : trans('Private network :cidr across :count machines', {
-              cidr: props.project.cidr,
-              count: String(count),
-          });
-});
-
 const titleParts = computed(() => {
     const parts: { text: string; tone: string }[] = [];
     if (domain.value) {
@@ -291,9 +281,6 @@ const titleParts = computed(() => {
     }
     if (description.value) {
         parts.push({ text: description.value, tone: 'text-fg-tertiary' });
-    }
-    if (network.value) {
-        parts.push({ text: network.value, tone: 'text-fg-tertiary' });
     }
 
     return parts;
@@ -420,7 +407,7 @@ function confirmDelete(): void {
             if (node.href) {
                 toast.success(
                     trans('Deleting :name from :machine.', {
-                        name: node.name,
+                        name: nodeName(node),
                         machine: node.machine.name,
                     }),
                 );
@@ -880,7 +867,7 @@ const pullRequestUrl = computed(() =>
     </DashHeader>
 
     <div class="flex min-h-full flex-col">
-        <div class="flex items-center gap-3.5 px-6 pt-5 pb-[18px]">
+        <div class="flex items-center gap-3.5 px-5 pt-5 pb-4">
             <span
                 class="flex size-10 shrink-0 items-center justify-center rounded-[10px] border-[0.5px] border-edge-strong bg-surface-raised shadow-tile"
             >
@@ -900,7 +887,7 @@ const pullRequestUrl = computed(() =>
                     </h1>
                     <StatusBadge
                         v-if="summary?.state"
-                        :status="summary.state"
+                        v-bind="stateBadge(summary)"
                     />
                     <TagPicker
                         v-if="canManage || tagNames.length"
@@ -926,8 +913,7 @@ const pullRequestUrl = computed(() =>
                         class="min-w-0 whitespace-normal text-fg-tertiary"
                         >{{
                             $t(
-                                'Add an app, then what it uses. They’ll share a private network: :cidr.',
-                                { cidr: project.cidr },
+                                'Add the app first, then its database, cache or storage. They reach each other privately, even on different machines.',
                             )
                         }}</span
                     >
@@ -1104,52 +1090,13 @@ const pullRequestUrl = computed(() =>
             </div>
         </div>
 
-        <div class="flex flex-col gap-4 px-5 pt-[18px] pb-6">
-            <div class="flex flex-col gap-4 xl:flex-row xl:items-start">
-                <ProjectMap
-                    class="min-w-0 grow"
-                    :groups="groups"
-                    :links="envLinks"
-                    :can-manage="canManage"
-                    :busy="busy"
-                    :can-deploy="machines.length > 0"
-                    :resource-kinds="resourceKinds"
-                    :empty-title="
-                        isFirst
-                            ? $t('Nothing in this project yet')
-                            : $t('Nothing in :name yet', {
-                                  name: env?.name ?? '',
-                              })
-                    "
-                    @settings="openSettings"
-                    @connect="connect"
-                    @disconnect="disconnect"
-                    @remove="remove"
-                    @delete="openDelete"
-                    @add-app="openAdd('app')"
-                    @add-existing="openAdd('resource')"
-                    @add-resource="addResource"
-                />
-                <ProjectRail
-                    class="shrink-0 xl:w-[300px]"
-                    :cidr="project.cidr"
-                    :members="members"
-                    :previews="previews"
-                    :production="environments[0]?.name ?? $t('Production')"
-                    :can-manage="canManage"
-                    :busy="busy"
-                    @toggle="togglePreviews"
-                    @configure="openPreviews()"
-                />
-            </div>
-
-            <section v-if="envNodes.length" class="flex flex-col gap-2.5">
-                <h2
-                    class="flex items-center gap-2 text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                >
-                    {{ $t('Services') }}
-                    <span class="text-fg-faint">{{ envNodes.length }}</span>
-                </h2>
+        <div class="flex flex-col gap-4 px-5 pt-5 pb-8">
+            <DashTray
+                v-if="envNodes.length"
+                icon="layers-fill"
+                :title="$t('Services')"
+                :meta="String(envNodes.length)"
+            >
                 <ProjectServices
                     :nodes="envNodes"
                     :links="envLinks"
@@ -1161,7 +1108,42 @@ const pullRequestUrl = computed(() =>
                     @remove="remove"
                     @delete="openDelete"
                 />
-            </section>
+            </DashTray>
+
+            <ProjectMap
+                class="min-w-0"
+                :groups="groups"
+                :links="envLinks"
+                :can-manage="canManage"
+                :busy="busy"
+                :can-deploy="machines.length > 0"
+                :resource-kinds="resourceKinds"
+                :empty-title="
+                    isFirst
+                        ? $t('Nothing in this project yet')
+                        : $t('Nothing in :name yet', {
+                              name: env?.name ?? '',
+                          })
+                "
+                @settings="openSettings"
+                @connect="connect"
+                @disconnect="disconnect"
+                @remove="remove"
+                @delete="openDelete"
+                @add-app="openAdd('app')"
+                @add-existing="openAdd('resource')"
+                @add-resource="addResource"
+            />
+            <ProjectRail
+                :cidr="project.cidr"
+                :members="members"
+                :previews="previews"
+                :production="environments[0]?.name ?? $t('Production')"
+                :can-manage="canManage"
+                :busy="busy"
+                @toggle="togglePreviews"
+                @configure="openPreviews()"
+            />
         </div>
     </div>
 
@@ -1216,7 +1198,7 @@ const pullRequestUrl = computed(() =>
                 >
                     <BrandLogo :name="c.template ?? c.name" />
                     <span class="min-w-0 truncate font-medium">{{
-                        c.name
+                        c.label ?? c.name
                     }}</span>
                     <span class="text-(--ds-text-muted)">{{
                         c.template
@@ -1708,7 +1690,9 @@ const pullRequestUrl = computed(() =>
             >
                 <div class="flex flex-col gap-1">
                     <DialogTitle class="text-base/6 font-semibold">{{
-                        $t('Delete :name?', { name: deletingNode.name })
+                        $t('Delete :name?', {
+                            name: nodeName(deletingNode),
+                        })
                     }}</DialogTitle>
                     <DialogDescription
                         class="text-[13px]/5 text-pretty text-(--ds-text-muted)"
@@ -1780,6 +1764,7 @@ const pullRequestUrl = computed(() =>
         v-model:open="editingOpen"
         :machine-id="editing.machine.id"
         :app="editing.name"
+        :label="editing.label"
     />
     <Dialog v-model:open="previewing">
         <DialogContent

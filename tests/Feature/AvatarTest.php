@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\AccountEvent;
 use App\Models\User;
+use App\Models\Workspace;
+use App\Support\AvatarIcons;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -49,4 +52,66 @@ test('profile pictures must be small images', function () {
     $this->actingAs(User::factory()->create())
         ->post(route('profile.avatar.update'), ['avatar' => UploadedFile::fake()->image('huge.jpg')->size(6000)])
         ->assertSessionHasErrors('avatar');
+});
+
+test('users can pick an icon as their profile picture', function (string $icon) {
+    Storage::fake('public');
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('profile.avatar.update'), ['icon' => $icon])
+        ->assertSessionHasNoErrors();
+
+    $path = $user->refresh()->avatar_path;
+    expect(AvatarIcons::picked($path))->toBe($icon)
+        ->and(Storage::disk('public')->get($path))->toBe(file_get_contents(public_path("images/avatars/{$icon}.png")))
+        ->and(AccountEvent::query()->where('user_id', $user->id)->pluck('event')->all())->toBe(['avatar.changed']);
+})->with(AvatarIcons::NAMES);
+
+test('picking an icon replaces an uploaded picture, and an upload replaces the icon', function () {
+    Storage::fake('public');
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('profile.avatar.update'), ['avatar' => UploadedFile::fake()->image('me.jpg')]);
+    $upload = $user->refresh()->avatar_path;
+    expect(AvatarIcons::picked($upload))->toBeNull();
+
+    $this->actingAs($user)->post(route('profile.avatar.update'), ['icon' => 'helmet']);
+    $icon = $user->refresh()->avatar_path;
+    Storage::disk('public')->assertMissing($upload);
+    Storage::disk('public')->assertExists($icon);
+
+    $this->actingAs($user)->post(route('profile.avatar.update'), ['avatar' => UploadedFile::fake()->image('me.jpg')]);
+    Storage::disk('public')->assertMissing($icon);
+});
+
+test('only our own icons can be picked', function (mixed $icon) {
+    Storage::fake('public');
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('profile.avatar.update'), ['icon' => $icon])
+        ->assertSessionHasErrors();
+
+    expect($user->refresh()->avatar_path)->toBeNull();
+})->with(['unknown' => 'nope', 'a path' => '../../../.env', 'a list' => [['helmet']], 'empty' => '']);
+
+test('a workspace can pick an icon as its logo, and an upload replaces it', function () {
+    Storage::fake('public');
+    $workspace = Workspace::factory()->create();
+    $this->actingAs($workspace->owner);
+
+    $this->post($workspace->url('settings/logo'), ['icon' => 'chip'])->assertSessionHasNoErrors();
+    $icon = $workspace->refresh()->logo_path;
+    expect(AvatarIcons::picked($icon))->toBe('chip')
+        ->and(Storage::disk('public')->get($icon))->toBe(file_get_contents(public_path('images/avatars/chip.png')));
+    $this->get($workspace->url('settings/general'))
+        ->assertInertia(fn ($page) => $page->where('logoIcon', 'chip')->where('logoIcons', AvatarIcons::NAMES));
+
+    $this->post($workspace->url('settings/logo'), ['logo' => UploadedFile::fake()->image('logo.png')])->assertSessionHasNoErrors();
+    Storage::disk('public')->assertMissing($icon);
+    expect(AvatarIcons::picked($workspace->refresh()->logo_path))->toBeNull();
+
+    $this->post($workspace->url('settings/logo'), ['icon' => '../../../.env'])->assertSessionHasErrors('icon');
+    $this->post($workspace->url('settings/logo'), [])->assertSessionHasErrors('logo');
 });

@@ -34,14 +34,21 @@ import { send } from '@/routes/verification';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
 import SettingsRow from '@/components/workspace/SettingsRow.vue';
 import Tile from '@/components/workspace/Tile.vue';
+import AvatarIconPicker from '@/components/workspace/settings/AvatarIconPicker.vue';
+import SupportReportCard from '@/components/workspace/settings/SupportReportCard.vue';
 import PhoneNotificationTest from '@/components/workspace/settings/PhoneNotificationTest.vue';
 import type { PhoneNotification } from '@/native/bridge';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import ToggleSwitch from '@/components/workspace/ToggleSwitch.vue';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import settingsRoutes from '@/routes/workspace/settings';
 
+const { isNew } = useDashboardDesign();
 const props = defineProps<{
     workspace: { slug: string };
+    /** The ready-made pictures, and the one in use if there is one. */
+    avatarIcons: string[];
+    avatarIcon: string | null;
     mustVerifyEmail: boolean;
     status?: string;
     notifications: {
@@ -51,6 +58,8 @@ const props = defineProps<{
     };
     /** Whether they get ServerOS's emails about updates and offers; null where it isn't asked (self-hosted). */
     marketingEmails: boolean | null;
+    /** Where a support ticket starts with the report on it, when a package adds tickets. */
+    supportTicketPath?: string | null;
     /** Sample phone alerts, with the phone layout on (SERVEROS_MOBILE). */
     pushTests?: { key: string; message: PhoneNotification }[] | null;
     deleteAccount: {
@@ -139,8 +148,11 @@ function saveMarketingEmails(on: boolean): void {
 <template>
     <Head :title="$t('Profile')" />
 
+    <SupportReportCard :ticket-path="supportTicketPath" />
+
     <Tile
         id="profile"
+        class="settings-lead"
         :title="$t('Your profile')"
         :description="$t('Shown to people in every workspace you belong to.')"
         :icon="UserRound"
@@ -156,7 +168,20 @@ function saveMarketingEmails(on: boolean): void {
                     :fallback="getInitials(user.name)"
                     :upload-url="avatar.update().url"
                     :remove-url="avatar.destroy().url"
-                />
+                >
+                    <template #actions>
+                        <AvatarIconPicker
+                            :icons="avatarIcons"
+                            :picked="avatarIcon"
+                            :url="avatar.update().url"
+                            :description="
+                                $t(
+                                    'Shown as your profile picture in every workspace.',
+                                )
+                            "
+                        />
+                    </template>
+                </ImageUploadField>
             </SettingsRow>
 
             <Form
@@ -229,7 +254,9 @@ function saveMarketingEmails(on: boolean): void {
     <Tile
         id="screen-sharing"
         :title="$t('Screen sharing')"
-        :description="$t('Only for you, in every workspace.')"
+        :description="
+            isNew ? undefined : $t('Only for you, in every workspace.')
+        "
         :icon="EyeOff"
     >
         <div class="flex items-center justify-between gap-4">
@@ -333,7 +360,9 @@ function saveMarketingEmails(on: boolean): void {
         v-if="props.marketingEmails !== null"
         id="news"
         :title="$t('Emails from ServerOS')"
-        :description="$t('Only for you, in every workspace.')"
+        :description="
+            isNew ? undefined : $t('Only for you, in every workspace.')
+        "
         :icon="Mail"
     >
         <div class="flex items-center justify-between gap-4">

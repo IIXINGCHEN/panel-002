@@ -1,7 +1,7 @@
 // Filled icons from Reicon (reicon.dev, MIT; see reicon/LICENSE), copied in one by one as the new
 // dashboard needs them rather than installing the whole set. The new dashboard draws them for its
-// sidebar and in place of the panel's own FilledIcon set. All filled, except search-outline: a
-// filled magnifier reads as a blob.
+// sidebar and in place of the panel's own FilledIcon set. All filled, except search-outline, as a
+// filled magnifier reads as a blob, and sidebar-close and sidebar-open, whose arrow says what they do.
 import type { FilledIconName } from '@/components/icons/filledIcons';
 
 const files = import.meta.glob<string>('./reicon/*.svg', {
@@ -19,6 +19,7 @@ export const reiconNames = [
     'box',
     'branch-up',
     'card',
+    'chart',
     'check',
     'chevron-down',
     'chevron-right',
@@ -65,7 +66,9 @@ export const reiconNames = [
     'setting',
     'setting4',
     'shield-check',
+    'sidebar-close',
     'sidebar-left',
+    'sidebar-open',
     'sidebar-right',
     'sms',
     'sparkle',

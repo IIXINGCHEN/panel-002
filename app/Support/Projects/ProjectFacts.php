@@ -2,6 +2,7 @@
 
 namespace App\Support\Projects;
 
+use App\Http\Resources\MachineResource;
 use App\Models\DaemonJob;
 use App\Models\ProjectNode;
 use App\Support\Deploys\AppDeploys;
@@ -12,7 +13,7 @@ use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use Illuminate\Support\Collection;
 
 /**
- * @phpstan-type NodeFacts array{service: string|null, state: string, running: string|null, failed: bool, kind: array{slug: string, name: string}|null, image: string|null, icon: string|null, domain: string|null, port: int|null, by: array{name: string, avatar: string|null}|null, at: string|null}
+ * @phpstan-type NodeFacts array{label: string|null, service: string|null, state: string, running: string|null, failed: bool, kind: array{slug: string, name: string}|null, image: string|null, icon: string|null, domain: string|null, port: int|null, by: array{name: string, avatar: string|null}|null, at: string|null}
  */
 final class ProjectFacts
 {
@@ -44,7 +45,7 @@ final class ProjectFacts
     /**
      * @param  Collection<int, ProjectNode>  $nodes
      * @param  array<int, NodeFacts>  $facts
-     * @return array{state: string|null, app: int|null, kind: array{slug: string, name: string}|null, image: string|null, icon: string|null, machine: array{id: int, name: string, provider: string|null}|null, domain: string|null, by: array{name: string, avatar: string|null}|null, at: string|null, stack: list<array{name: string, kind: string, template: string|null, label: string|null, image: string|null, icon: string|null}>}
+     * @return array{state: string|null, app: int|null, kind: array{slug: string, name: string}|null, image: string|null, icon: string|null, machine: array{id: int, name: string, provider: string|null, offline: bool}|null, domain: string|null, by: array{name: string, avatar: string|null}|null, at: string|null, stack: list<array{name: string, kind: string, template: string|null, label: string|null, image: string|null, icon: string|null}>}
      */
     public function summary(Collection $nodes, array $facts): array
     {
@@ -66,7 +67,7 @@ final class ProjectFacts
         $stack = [];
         foreach ($rest as $node) {
             $stack[] = [
-                'name' => $node->name,
+                'name' => $facts[$node->id]['label'] ?? $node->name,
                 'kind' => $node->kind,
                 'template' => $node->template ?? ($facts[$node->id]['kind']['slug'] ?? null),
                 'label' => $facts[$node->id]['kind']['name'] ?? null,
@@ -81,7 +82,7 @@ final class ProjectFacts
             'kind' => $fact['kind'] ?? null,
             'image' => $fact['image'] ?? null,
             'icon' => $fact['icon'] ?? null,
-            'machine' => $main === null ? null : ['id' => $main->machine_id, 'name' => $main->machine->name, 'provider' => $main->machine->provider ?: null],
+            'machine' => $main === null ? null : ['id' => $main->machine_id, 'name' => $main->machine->name, 'provider' => $main->machine->provider ?: null, 'offline' => MachineResource::connection($main->machine) === 'offline'],
             'domain' => $fact['domain'] ?? null,
             'by' => $latest['by'] ?? null,
             'at' => $latest['at'] ?? null,
@@ -163,6 +164,7 @@ final class ProjectFacts
         $domains = DeployRequest::plainDomains(array_values((array) ($job['domains'] ?? [])));
 
         return [
+            'label' => Placement::label($node->machine, $node->name, $web),
             'state' => match (true) {
                 in_array($latest?->state, ['queued', 'running'], true) => 'deploying',
                 $running === 'running' => 'live',

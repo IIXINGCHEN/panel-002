@@ -6,6 +6,7 @@ use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\AppReleases;
+use App\Support\Deploys\ServiceLabels;
 
 final class Placement
 {
@@ -72,6 +73,27 @@ final class Placement
         sort($ports);
 
         return ['services' => $services, 'ports' => $ports];
+    }
+
+    /**
+     * The name someone gave a deploy on its service page, or null. A deploy of several services has one
+     * only through $web, the container its page opens.
+     *
+     * @param  array<string, mixed>|null  $web
+     */
+    public static function label(Machine $machine, string $name, ?array $web = null): ?string
+    {
+        if ($web !== null) {
+            return ServiceLabels::for($machine, $web);
+        }
+        $containers = self::containers($machine, $name);
+        if ($containers === []) {
+            return $machine->service_labels["app:{$name}"] ?? null;
+        }
+
+        return count(array_unique(array_map(ServiceLabels::identity(...), $containers))) === 1
+            ? ServiceLabels::for($machine, $containers[0])
+            : null;
     }
 
     /** @return list<array<string, mixed>> */

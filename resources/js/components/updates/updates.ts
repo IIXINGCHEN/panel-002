@@ -56,6 +56,8 @@ export type UpdatesMachine = {
     id: number;
     name: string;
     provider: string | null;
+    /** The machine's own icon, when it has one. */
+    iconUrl: string | null;
     ip: string | null;
     os: string | null;
     release: string;
@@ -161,7 +163,10 @@ export function rolloutStatus(rollout: Rollout): {
         case 'paused':
             return { label: trans('Paused'), tone: 'neutral', busy: false };
         case 'done':
-            return { label: trans('Done'), tone: 'green', busy: false };
+            // Every machine was offline or too old, so nothing was installed.
+            return rollout.total > 0 && rollout.skipped === rollout.total
+                ? { label: trans('Skipped'), tone: 'neutral', busy: false }
+                : { label: trans('Done'), tone: 'green', busy: false };
         case 'failed':
             return { label: trans('Failed'), tone: 'red', busy: false };
         default:
@@ -237,6 +242,25 @@ export function shortAgo(iso: string | null | undefined): string {
     if (hours < 24) return trans(':count h ago', { count: String(hours) });
 
     return trans(':count d ago', { count: String(Math.round(hours / 24)) });
+}
+
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
+/** Said in words, in days however long ago: how old a check is matters more than which month. */
+export function daysAgo(iso: string): string {
+    const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (minutes < 1) return trans('just now');
+    if (minutes < 60) return relative.format(-minutes, 'minute');
+    const hours = Math.round(minutes / 60);
+
+    return hours < 24
+        ? relative.format(-hours, 'hour')
+        : relative.format(-Math.round(hours / 24), 'day');
+}
+
+/** Machines are checked about once a day, so a check this old missed some. */
+export function staleCheck(iso: string): boolean {
+    return Date.now() - new Date(iso).getTime() > 3 * 86_400_000;
 }
 
 export function machineOnline(machine: UpdatesMachine): boolean {

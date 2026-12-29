@@ -4,10 +4,42 @@ namespace App\Support\Integrations;
 
 /**
  * @phpstan-type Category array{key: string, tab: string, title: string, subtitle: string, icon: string}
- * @phpstan-type Entry array{key: string, name: string, category: string, logo: string|null, initials: string|null, description: string, tags: list<string>}
+ * @phpstan-type Entry array{key: string, name: string, category: string, logo: string|null, initials: string|null, line: string, description: string, tags: list<string>}
  */
 final class IntegrationCatalogue
 {
+    /** What each one is for, in a few words. */
+    private const array LINES = [
+        'github' => 'Deploy from your repos, with previews',
+        'gitlab' => 'Deploy your projects on every push',
+        'cloudflare' => 'Point domains at your machines',
+        'docker-hub' => 'Deploy your images, private ones too',
+        'sentry' => 'See new errors after each deploy',
+        'openbao' => 'Check ServerOS can see your secrets',
+        'slack' => 'Get alerts and deploys in a channel',
+        'discord' => 'Get alerts and deploys in your server',
+        'telegram' => 'Get alerts from your own bot',
+        'linear' => 'Open an issue when something breaks',
+        'pagerduty' => 'Page whoever is on call',
+        'teams' => 'Get alerts and deploys in a channel',
+        'hetzner' => 'Make, import and resize servers',
+        'digitalocean' => 'Make, import and resize droplets',
+        'aws' => 'Make, import and resize EC2 instances',
+        'ovhcloud' => 'Make, import and resize instances',
+        'vultr' => 'Make, import and upgrade servers',
+        'proxmox' => 'Clone VMs from your templates',
+        'tailscale' => 'Put machines on your tailnet',
+        'netbird' => 'See your peers and their addresses',
+        'backblaze' => 'Keep backups in a private bucket',
+        'r2' => 'Keep backups in an R2 bucket',
+        'anthropic' => 'Use Claude on your own key',
+        'openai' => 'Use GPT models on your own key',
+        'openrouter' => 'Use hundreds of models on one key',
+        'ollama' => 'Use models you host yourself',
+        'n8n' => 'Start n8n workflows from ServerOS',
+        'grafana' => 'See your metrics in Grafana',
+    ];
+
     /** @return list<Category> */
     public static function categories(): array
     {
@@ -28,6 +60,7 @@ final class IntegrationCatalogue
             'category' => $category,
             'logo' => $logo,
             'initials' => $initials,
+            'line' => self::t(self::LINES[$key]),
             'description' => $description,
             'tags' => array_values(array_map(fn (string $tag) => self::t($tag), $tags)),
         ];
@@ -45,7 +78,7 @@ final class IntegrationCatalogue
             $entry('telegram', 'Telegram', 'communication', 'telegram', self::t('Alerts in a Telegram chat from your own bot, with buttons to check, restart and mute, and /status, /machine and /checknow from the chat.'), ['Alerts', 'Commands']),
             $entry('linear', 'Linear', 'communication', 'linear', self::t('Opens an issue when something stays broken, comments as it changes and closes it when it’s fixed.'), ['Issues', 'Incidents']),
             $entry('pagerduty', 'PagerDuty', 'communication', 'pagerduty', self::t('Pages whoever is on call when a monitor or machine goes down, and resolves it when it’s back.'), ['Incidents', 'On call']),
-            $entry('teams', 'Microsoft Teams', 'communication', null, self::t('Alert and deploy cards in a Teams channel through a Teams workflow, each with a link to it in ServerOS.'), ['Alerts', 'Deploys'], 'MT'),
+            $entry('teams', 'Microsoft Teams', 'communication', 'microsoft-teams', self::t('Alert and deploy cards in a Teams channel through a Teams workflow, each with a link to it in ServerOS.'), ['Alerts', 'Deploys']),
 
             $entry('hetzner', 'Hetzner', 'cloud', 'hetzner', self::t('Make, import and resize servers, restart them and take snapshots.'), ['Machines', 'Snapshots']),
             $entry('digitalocean', 'DigitalOcean', 'cloud', 'digitalocean', self::t('Make, import and resize droplets, restart them and take snapshots.'), ['Machines', 'Snapshots']),

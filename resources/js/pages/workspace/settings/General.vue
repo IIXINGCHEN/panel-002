@@ -31,8 +31,11 @@ import PanelUpdateTile from '@/components/workspace/PanelUpdateTile.vue';
 import type { PanelUpdateState } from '@/components/workspace/PanelUpdateTile.vue';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
 import SupportBundleTile from '@/components/workspace/SupportBundleTile.vue';
+import WorkspaceIcon from '@/components/workspace/WorkspaceIcon.vue';
+import AvatarIconPicker from '@/components/workspace/settings/AvatarIconPicker.vue';
 import SettingsItemRow from '@/components/workspace/settings/SettingsItemRow.vue';
 import SettingsSection from '@/components/workspace/settings/SettingsSection.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { onWorkspace, workspaceAddress } from '@/lib/workspaceRoute';
 import githubRoutes from '@/routes/workspace/github';
 import alertRoutes from '@/routes/workspace/monitors/alerts';
@@ -43,6 +46,8 @@ import type { Workspace } from '@/types';
 
 type Props = {
     workspace: Workspace;
+    logoIcons: string[];
+    logoIcon: string | null;
     canManageSettings: boolean;
     canDelete: boolean;
     canManageAlerts: boolean;
@@ -118,6 +123,7 @@ const address = computed(() => {
           };
 });
 
+const { isNew } = useDashboardDesign();
 const logoInput = useTemplateRef<HTMLInputElement>('logoInput');
 const uploadingLogo = ref(false);
 
@@ -337,6 +343,7 @@ const fieldLabel =
     <SettingsSection
         id="workspace"
         icon="settings-fill"
+        class="settings-lead"
         :title="$t('Workspace')"
         :description="
             canManageSettings
@@ -410,15 +417,18 @@ const fieldLabel =
                     "
                     aria-hidden="true"
                 >
-                    <img
-                        v-if="workspace.logoUrl"
-                        :src="workspace.logoUrl"
-                        alt=""
-                        class="size-full object-cover"
-                    />
-                    <template v-else>{{
-                        workspace.name.charAt(0).toUpperCase()
-                    }}</template>
+                    <WorkspaceIcon v-if="isNew" :workspace="workspace" />
+                    <template v-else
+                        ><img
+                            v-if="workspace.logoUrl"
+                            :src="workspace.logoUrl"
+                            alt=""
+                            class="size-full object-cover"
+                        />
+                        <template v-else>{{
+                            workspace.name.charAt(0).toUpperCase()
+                        }}</template></template
+                    >
                 </span>
             </template>
             <InputError :message="page.props.errors.logo" class="mt-1" />
@@ -438,6 +448,18 @@ const fieldLabel =
                     :loading="uploadingLogo"
                     @click="logoInput?.click()"
                 />
+                <AvatarIconPicker
+                    v-if="isNew"
+                    :icons="logoIcons"
+                    :picked="logoIcon"
+                    :url="onWorkspace(logo.update(workspace.slug)).url"
+                    :description="$t('Shown wherever the workspace’s logo is.')"
+                    square
+                >
+                    <template #trigger="{ show }">
+                        <DashButton :label="$t('Pick an icon')" @click="show" />
+                    </template>
+                </AvatarIconPicker>
                 <DashButton
                     v-if="workspace.logoUrl"
                     :label="$t('Remove')"

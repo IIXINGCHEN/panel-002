@@ -2,12 +2,29 @@
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import SettingsNavIcon from '@/components/workspace/settings/SettingsNavIcon.vue';
+import SettingsScope from '@/components/workspace/settings/SettingsScope.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import type { Group } from '@/components/workspace/settingsNav';
 
 const { groups } = defineProps<{ groups: Group[] }>();
 
+const { isNew } = useDashboardDesign();
+
+const onAccount = computed(() =>
+    groups.some(
+        (group) =>
+            group.key === 'account' && group.items.some((item) => item.current),
+    ),
+);
 const links = computed(() =>
-    groups.filter((group) => group.inSidebar).flatMap((group) => group.items),
+    groups
+        .filter(
+            (group) =>
+                group.inSidebar &&
+                // The switch above picks between your own pages and the workspace's.
+                (!isNew.value || (group.key === 'account') === onAccount.value),
+        )
+        .flatMap((group) => group.items),
 );
 
 // Pages whose load changes something: GitHub App writes a one-time setup state into the session,
@@ -24,6 +41,7 @@ const NO_PREFETCH = new Set([
         :aria-label="$t('Settings')"
         class="-mx-5 overflow-x-auto border-b-[0.5px] border-edge px-5 sm:-mx-10 sm:px-10"
     >
+        <SettingsScope v-if="isNew" :groups="groups" class="mb-1.5" />
         <div class="flex h-11 items-center gap-0.5">
             <Link
                 v-for="link in links"
@@ -42,6 +60,7 @@ const NO_PREFETCH = new Set([
                 :aria-current="link.current ? 'page' : undefined"
             >
                 <SettingsNavIcon
+                    v-if="!isNew"
                     :icon="link.icon"
                     :size="16"
                     class="text-fg-tertiary"

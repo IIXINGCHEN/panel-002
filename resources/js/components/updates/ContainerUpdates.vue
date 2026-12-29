@@ -17,9 +17,11 @@ import DashTable from '@/components/dash/DashTable.vue';
 import DashTd from '@/components/dash/DashTd.vue';
 import DashTh from '@/components/dash/DashTh.vue';
 import DashTr from '@/components/dash/DashTr.vue';
+import EmptyNote from '@/components/dash/EmptyNote.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import TintBadge from '@/components/summary/TintBadge.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { errorMessage } from '@/lib/errors';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -66,6 +68,7 @@ const props = defineProps<{
 }>();
 
 const page = usePage<{ workspace: { slug: string } }>();
+const { isNew } = useDashboardDesign();
 
 const filter = ref<'attention' | 'all'>('attention');
 const search = ref('');
@@ -233,7 +236,23 @@ function pick(id: number, on: boolean): void {
 </script>
 
 <template>
-    <section class="flex flex-col" aria-labelledby="containers-heading">
+    <EmptyNote
+        v-if="isNew && !containers.length"
+        :title="
+            $t(
+                'No containers checked yet. Machines need ServerOS daemon 0.1.1-pre.49 or newer.',
+            )
+        "
+    >
+        <DashButton
+            v-if="canManage"
+            icon="update-fill"
+            :label="$t('Check registries now')"
+            :loading="checking"
+            @click="checkNow"
+        />
+    </EmptyNote>
+    <section v-else class="flex flex-col" aria-labelledby="containers-heading">
         <h2 id="containers-heading" class="sr-only">
             {{ $t('Containers') }}
         </h2>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\MachineResource;
 use App\Models\Activity;
 use App\Models\GitHubInstallation;
 use App\Models\Machine;
@@ -18,8 +19,6 @@ use App\Support\Deploys\AppNodes;
 use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\DeployRequest;
 use App\Support\GitHub\GitHubApp;
-use App\Support\Imports\Imports;
-use App\Support\Imports\Installs;
 use App\Support\Integrations\OpenBao\SecretReferences;
 use App\Support\Projects\AppSettings;
 use App\Support\Projects\Connections;
@@ -86,7 +85,6 @@ class ProjectController extends Controller
                 ];
             })->values(),
             'tags' => Tags::forPage($workspace),
-            'importSetup' => Inertia::optional(fn () => Gate::allows('manageSettings', $workspace) ? self::importSetup($workspace) : null),
             ...SavedViews::props($request, $workspace, 'projects'),
         ]);
     }
@@ -140,6 +138,7 @@ class ProjectController extends Controller
                     'id' => $node->id,
                     'environment' => $node->environment_id,
                     'name' => $node->name,
+                    'label' => $fact['label'],
                     'kind' => $node->kind,
                     'template' => $node->template,
                     'origin' => $node->origin_id,
@@ -148,7 +147,7 @@ class ProjectController extends Controller
                         'error' => $node->data_error,
                         'at' => $node->data_at?->toIso8601String(),
                     ],
-                    'machine' => ['id' => $node->machine_id, 'name' => $node->machine->name, 'provider' => $node->machine->provider ?: null],
+                    'machine' => ['id' => $node->machine_id, 'name' => $node->machine->name, 'provider' => $node->machine->provider ?: null, 'offline' => MachineResource::connection($node->machine) === 'offline'],
                     'status' => $fact['running'],
                     'failed' => $fact['failed'],
                     'state' => $fact['state'],
@@ -178,7 +177,8 @@ class ProjectController extends Controller
                 'name' => $member->machine->name,
                 'provider' => $member->machine->provider ?: null,
                 'address' => $member->setRelation('project', $project)->address(),
-                'state' => $member->state,
+                // Joined, but nobody's home: green would say the others can reach it.
+                'state' => $member->state === 'up' && MachineResource::connection($member->machine) === 'offline' ? 'offline' : $member->state,
                 'error' => $member->error,
             ])->values(),
             'candidates' => Inertia::optional(fn () => $machines->flatMap(fn (Machine $machine) => $this->actions->deployed($machine)
@@ -557,24 +557,6 @@ class ProjectController extends Controller
         Activity::record($workspace, 'project.previews', $project->name, meta: ['enabled' => (bool) $data['enabled'], 'repo' => $data['repo'] ?? null]);
 
         return back();
-    }
-
-    /**
-     * What the import dialog offers: the machines to move to (those running
-     * Dokploy or Coolify first in mind), and the imports to go back to.
-     *
-     * @return array{machines: list<array{id: int, name: string, platform: string|null}>, imports: list<array<string, mixed>>}
-     */
-    private static function importSetup(Workspace $workspace): array
-    {
-        $installs = Installs::machines($workspace);
-
-        return [
-            'machines' => array_values($workspace->machines()->orderBy('name')->get(['id', 'name'])
-                ->map(fn (Machine $machine) => ['id' => $machine->id, 'name' => $machine->name, 'platform' => $installs[$machine->id] ?? null])
-                ->all()),
-            'imports' => Imports::recent($workspace),
-        ];
     }
 
     private function owned(Workspace $workspace, Project $project): void

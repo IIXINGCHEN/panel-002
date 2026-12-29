@@ -83,8 +83,8 @@ export function useWorkspaceNav(): ComputedRef<WorkspaceNavItem[]> {
         setupGuide?: SetupGuide | null;
         setupStepsLeft?: number | null;
         docsUrl: string;
-        agentsPreview?: boolean;
         serverlessEnabled?: boolean;
+        navInUse?: { agents: boolean } | null;
         githubAppSetup?: boolean;
         extensions?: { nav: ExtensionNavItem[] } | null;
     }>();
@@ -167,7 +167,9 @@ export function useWorkspaceNav(): ComputedRef<WorkspaceNavItem[]> {
                       },
                   ]
                 : []),
-            ...(page.props.agentsPreview
+            // Only where the workspace has agent tasks, or you're on the page.
+            ...(page.props.navInUse?.agents ||
+            component.startsWith('workspace/Agent')
                 ? [
                       {
                           key: 'agents',
@@ -229,13 +231,13 @@ export function useWorkspaceNav(): ComputedRef<WorkspaceNavItem[]> {
                 ),
                 children: machineChildren,
             },
+            // Unless the panel has serverless switched off.
             {
                 key: 'serverless',
                 label: trans('Serverless'),
                 icon: 'globe-fill',
                 href: url(onWorkspace(serverless.index(slug))),
-                section:
-                    page.props.serverlessEnabled === false ? 'hidden' : 'menu',
+                section: page.props.serverlessEnabled ? 'menu' : 'hidden',
                 current: is(
                     component,
                     'workspace/Serverless',

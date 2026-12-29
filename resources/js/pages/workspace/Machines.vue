@@ -22,6 +22,7 @@ import DashTd from '@/components/dash/DashTd.vue';
 import DashTh from '@/components/dash/DashTh.vue';
 import DashTr from '@/components/dash/DashTr.vue';
 import EmptyArt from '@/components/dash/EmptyArt.vue';
+import EmptyNote from '@/components/dash/EmptyNote.vue';
 import ExtensionSlot from '@/components/ExtensionSlot.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
@@ -31,6 +32,7 @@ import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import InputError from '@/components/InputError.vue';
 import ClearDataDialog from '@/components/machines/ClearDataDialog.vue';
+import MachineLabel from '@/components/machines/MachineLabel.vue';
 import MachineLogoStack from '@/components/machines/MachineLogoStack.vue';
 import ServiceLogo from '@/components/machines/ServiceLogo.vue';
 import UsageMeter from '@/components/machines/UsageMeter.vue';
@@ -73,6 +75,7 @@ import AppButton from '@/components/workspace/AppButton.vue';
 import ConnectMachineButton from '@/components/workspace/ConnectMachineButton.vue';
 import DangerButton from '@/components/workspace/DangerButton.vue';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { usePagination } from '@/composables/usePagination';
 import { useSavedViews } from '@/composables/useSavedViews';
 import type {
@@ -142,6 +145,8 @@ type MachineRowEntry = {
     nested: boolean;
 };
 
+const { isNew } = useDashboardDesign();
+
 const props = defineProps<Props>();
 
 // What a package adds under the empty state's Connect button.
@@ -203,19 +208,29 @@ const environmentDots: Record<Environment, string> = {
     development: 'bg-fg-muted',
 };
 
-const tabs = computed(() => [
-    {
-        value: 'all' as const,
-        label: trans('All machines'),
-        count: machines.value.length,
-    },
-    ...(Object.keys(environmentLabels) as Environment[]).map((value) => ({
-        value,
-        label: environmentLabels[value],
-        count: machines.value.filter((machine) => machine.environment === value)
-            .length,
-    })),
-]);
+const tabs = computed(() => {
+    const total = machines.value.length;
+    const environments = (Object.keys(environmentLabels) as Environment[]).map(
+        (value) => ({
+            value,
+            label: environmentLabels[value],
+            count: machines.value.filter(
+                (machine) => machine.environment === value,
+            ).length,
+        }),
+    );
+
+    return [
+        { value: 'all' as const, label: trans('All machines'), count: total },
+        // The new dashboard leaves out a tab that is empty, or the same list as All machines.
+        ...environments.filter(
+            (tab) =>
+                !isNew.value ||
+                tab.value === environment.value ||
+                (tab.count > 0 && tab.count < total),
+        ),
+    ];
+});
 
 function detailValue(machine: Machine, field: string): string | null {
     const value =
@@ -343,6 +358,13 @@ watch([tagFilter, tagMatch, () => views.active], () =>
 function pickTab(value: EnvironmentFilter): void {
     views.leave();
     environment.value = value;
+}
+
+function clearFilters(): void {
+    pickTab('all');
+    search.value = '';
+    detailFilters.value = {};
+    tagFilter.value = [];
 }
 
 function toggleFilter(field: string, value: string): void {
@@ -737,7 +759,13 @@ function connectionLine(machine: Machine): { text: string; tone: string } {
     if (machine.maintenance)
         return { text: trans('In maintenance'), tone: 'text-[#f5a833]' };
     if (machine.connection === 'offline')
-        return { text: trans('Daemon offline'), tone: 'text-[#f0695a]' };
+        return {
+            text:
+                isNew.value && machine.lastSeen
+                    ? trans('Offline, seen :when', { when: machine.lastSeen })
+                    : trans('Offline'),
+            tone: 'text-[#f0695a]',
+        };
     if (machine.connection === 'degraded')
         return { text: trans('Daemon delayed'), tone: 'text-[#f5a833]' };
     if (machine.connection === 'connecting')
@@ -771,6 +799,36 @@ function pair(value: { used: number; total: number }) {
     return sizePair(value.used, value.total);
 }
 
+const hasTags = computed(() =>
+    machines.value.some((machine) => tagsOf(machine).length > 0),
+);
+/** The new dashboard names the environment beside the address, and only when the list has more than one. */
+const mixedEnvironments = computed(
+    () =>
+        new Set(visibleMachines.value.map((machine) => machine.environment))
+            .size > 1,
+);
+function onlineLine(summary: Summary): string {
+    if (summary.count === 0) return trans('Empty');
+
+    return summary.online === summary.count
+        ? trans('All online')
+        : trans(':online of :total online', {
+              online: String(summary.online),
+              total: String(summary.count),
+          });
+}
+const rowHeight = computed(() => (isNew.value ? 60 : 51.5));
+const showTotals = computed(
+    () => !isNew.value || (totals.value.count > 1 && totals.value.cpu !== null),
+);
+const anyOnline = computed(() =>
+    machines.value.some((machine) => machine.connection !== 'offline'),
+);
+
+/** With every machine offline there is no usage to put in its columns. */
+const showUsage = computed(() => !isNew.value || anyOnline.value);
+
 const updatedAt = ref(Date.now());
 const now = ref(Date.now());
 const updatedLabel = computed(() => {
@@ -779,9 +837,11 @@ const updatedLabel = computed(() => {
         Math.round((now.value - updatedAt.value) / 1000),
     );
 
-    return trans('Live · updated :ago ago', {
-        ago: seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)}m`,
-    });
+    const ago = seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)}m`;
+
+    return anyOnline.value
+        ? trans('Live · updated :ago ago', { ago })
+        : trans('Checked :ago ago', { ago });
 });
 
 async function copyIp(machine: Machine): Promise<void> {
@@ -1268,17 +1328,13 @@ function formatBytes(bytes: number | undefined): string {
             <span
                 class="flex items-center gap-2 text-[12px]/4 whitespace-nowrap text-fg-muted max-md:hidden"
             >
-                <span
-                    class="size-1.5 rounded-full bg-status-live"
-                    aria-hidden="true"
-                />
                 {{ updatedLabel }}
             </span>
         </div>
 
         <DashTable class="border-t-[0.5px] border-edge-tabs">
             <template #head>
-                <DashTh :width="180" first>
+                <DashTh :width="180" :fill="isNew" first>
                     <template #lead>
                         <span class="-mr-1 flex items-center gap-2">
                             <DashCheckbox
@@ -1286,37 +1342,44 @@ function formatBytes(bytes: number | undefined): string {
                                 :indeterminate="someSelected"
                                 :label="$t('Select all')"
                             />
-                            <FilledIcon
-                                name="machines-fill"
-                                class="text-fg-muted"
-                            />
                         </span>
                     </template>
                     {{ $t('Machine') }}
                 </DashTh>
-                <DashTh icon="branch-fill" :width="132">{{
+                <DashTh v-if="!isNew" icon="branch-fill" :width="132">{{
                     $t('Environment')
                 }}</DashTh>
-                <DashTh icon="tag-fill" :width="200">{{ $t('Tags') }}</DashTh>
-                <DashTh icon="globe-fill" :width="140">{{
+                <DashTh v-if="hasTags" icon="tag-fill" :width="200">{{
+                    $t('Tags')
+                }}</DashTh>
+                <DashTh v-if="!isNew" icon="globe-fill" :width="140">{{
                     $t('Provider')
                 }}</DashTh>
-                <DashTh icon="monitors-fill" :width="104">{{
-                    $t('CPU')
-                }}</DashTh>
-                <DashTh icon="package-fill" :width="150">{{
-                    $t('Memory')
-                }}</DashTh>
-                <DashTh icon="database-fill" :width="158">{{
-                    $t('Disk')
-                }}</DashTh>
-                <DashTh icon="layers-fill" :width="104">{{
+                <DashTh
+                    v-if="showUsage"
+                    icon="monitors-fill"
+                    :width="isNew ? 116 : 104"
+                    >{{ $t('CPU') }}</DashTh
+                >
+                <DashTh
+                    v-if="showUsage"
+                    icon="package-fill"
+                    :width="isNew ? 148 : 150"
+                    >{{ $t('Memory') }}</DashTh
+                >
+                <DashTh
+                    v-if="showUsage"
+                    icon="database-fill"
+                    :width="isNew ? 156 : 158"
+                    >{{ $t('Disk') }}</DashTh
+                >
+                <DashTh icon="layers-fill" :width="isNew ? 120 : 104">{{
                     $t('Services')
                 }}</DashTh>
-                <DashTh icon="upload-fill" :width="126">{{
+                <DashTh icon="upload-fill" :width="isNew ? 124 : 126">{{
                     $t('Last backup')
                 }}</DashTh>
-                <DashTh fill class="border-r-0!">
+                <DashTh :width="76" :fill="!isNew" class="border-r-0!">
                     <span class="sr-only">{{ $t('Actions') }}</span>
                 </DashTh>
             </template>
@@ -1353,19 +1416,24 @@ function formatBytes(bytes: number | undefined): string {
                                     class="truncate font-medium tracking-[-0.01em] text-fg-primary"
                                     >{{ row.name }}</span
                                 >
-                                <span class="text-[11.5px]/4 text-fg-faint">{{
-                                    row.machines.length === 1
-                                        ? $t('1 machine')
-                                        : $t(':count machines', {
-                                              count: String(
-                                                  row.machines.length,
-                                              ),
-                                          })
-                                }}</span>
+                                <span class="text-[11.5px]/4 text-fg-faint"
+                                    >{{
+                                        row.machines.length === 1
+                                            ? $t('1 machine')
+                                            : $t(':count machines', {
+                                                  count: String(
+                                                      row.machines.length,
+                                                  ),
+                                              })
+                                    }}<template v-if="isNew">
+                                        ·
+                                        {{ onlineLine(row.summary) }}</template
+                                    ></span
+                                >
                             </span>
                         </span>
                     </DashTd>
-                    <DashTd :height="51.5">
+                    <DashTd v-if="!isNew" :height="51.5">
                         <span
                             class="size-1.5 shrink-0 rounded-full"
                             :class="
@@ -1378,19 +1446,10 @@ function formatBytes(bytes: number | undefined): string {
                                         : 'bg-[#f5a833]'
                             "
                         />
-                        {{
-                            row.summary.count === 0
-                                ? $t('Empty')
-                                : row.summary.online === row.summary.count
-                                  ? $t('All online')
-                                  : $t(':online of :total online', {
-                                        online: String(row.summary.online),
-                                        total: String(row.summary.count),
-                                    })
-                        }}
+                        {{ onlineLine(row.summary) }}
                     </DashTd>
-                    <DashTd :height="51.5" />
-                    <DashTd :height="51.5">
+                    <DashTd v-if="hasTags" :height="51.5" />
+                    <DashTd v-if="!isNew" :height="51.5">
                         <span class="text-fg-muted">{{
                             row.summary.providers === 1
                                 ? $t('1 provider')
@@ -1399,7 +1458,7 @@ function formatBytes(bytes: number | undefined): string {
                                   })
                         }}</span>
                     </DashTd>
-                    <DashTd :height="51.5">
+                    <DashTd v-if="showUsage" :height="51.5">
                         <UsageMeter
                             v-if="row.summary.cpu !== null"
                             :percent="row.summary.cpu"
@@ -1408,7 +1467,7 @@ function formatBytes(bytes: number | undefined): string {
                         >
                         <span v-else class="text-fg-faint">–</span>
                     </DashTd>
-                    <DashTd :height="51.5">
+                    <DashTd v-if="showUsage" :height="51.5">
                         <UsageMeter
                             v-if="row.summary.memory"
                             :percent="row.summary.memory.percent"
@@ -1420,7 +1479,7 @@ function formatBytes(bytes: number | undefined): string {
                         >
                         <span v-else class="text-fg-faint">–</span>
                     </DashTd>
-                    <DashTd :height="51.5">
+                    <DashTd v-if="showUsage" :height="51.5">
                         <UsageMeter
                             v-if="row.summary.disk"
                             :percent="row.summary.disk.percent"
@@ -1456,7 +1515,7 @@ function formatBytes(bytes: number | undefined): string {
                     :clickable="!!row.machine.id"
                     @click="open(row.machine, $event)"
                 >
-                    <DashTd first :height="51.5">
+                    <DashTd first :height="rowHeight">
                         <template #lead>
                             <span
                                 v-if="row.nested"
@@ -1476,7 +1535,31 @@ function formatBytes(bytes: number | undefined): string {
                                 "
                             />
                         </template>
-                        <span class="flex min-w-0 flex-col gap-px">
+                        <MachineLabel
+                            v-if="isNew"
+                            :name="row.machine.name"
+                            :provider="row.machine.provider"
+                            :icon-url="row.machine.iconUrl"
+                            :href="
+                                row.machine.id ? machineUrl(row.machine) : null
+                            "
+                            :offline="row.machine.connection === 'offline'"
+                        >
+                            <span
+                                :class="
+                                    connectionLine(row.machine).text ===
+                                    row.machine.ip
+                                        ? 'font-ui-mono text-[11.5px]/4'
+                                        : connectionLine(row.machine).tone
+                                "
+                                >{{ connectionLine(row.machine).text }}</span
+                            >
+                            <template v-if="mixedEnvironments">
+                                ·
+                                {{ environmentLabels[row.machine.environment] }}
+                            </template>
+                        </MachineLabel>
+                        <span v-else class="flex min-w-0 flex-col gap-px">
                             <Link
                                 v-if="row.machine.id"
                                 :href="machineUrl(row.machine)"
@@ -1495,15 +1578,24 @@ function formatBytes(bytes: number | undefined): string {
                                 >{{ row.machine.name }}</span
                             >
                             <span
-                                class="font-ui-mono text-[11.5px]/4"
-                                :class="connectionLine(row.machine).tone"
+                                class="text-[11.5px]/4"
+                                :class="[
+                                    connectionLine(row.machine).tone,
+                                    connectionLine(row.machine).text ===
+                                    row.machine.ip
+                                        ? 'font-ui-mono'
+                                        : 'font-ui',
+                                ]"
                                 >{{ connectionLine(row.machine).text }}</span
                             >
                         </span>
                     </DashTd>
-                    <DashTd :height="51.5">
+                    <DashTd v-if="!isNew" :height="rowHeight">
                         <StatusBadge
-                            v-if="row.machine.setup"
+                            v-if="
+                                row.machine.setup &&
+                                row.machine.connection !== 'offline'
+                            "
                             status="deploying"
                             :label="setupLabels[row.machine.setup]"
                         />
@@ -1522,6 +1614,7 @@ function formatBytes(bytes: number | undefined): string {
                         />
                         <template v-else>
                             <span
+                                v-if="!isNew"
                                 class="size-1.5 shrink-0 rounded-full"
                                 :class="
                                     environmentDots[row.machine.environment]
@@ -1530,7 +1623,7 @@ function formatBytes(bytes: number | undefined): string {
                             {{ environmentLabels[row.machine.environment] }}
                         </template>
                     </DashTd>
-                    <DashTd :height="51.5">
+                    <DashTd v-if="hasTags" :height="rowHeight">
                         <span
                             v-if="tagsOf(row.machine).length"
                             class="flex min-w-0 items-center gap-1 overflow-hidden"
@@ -1557,7 +1650,7 @@ function formatBytes(bytes: number | undefined): string {
                         </span>
                         <span v-else class="text-fg-faint">–</span>
                     </DashTd>
-                    <DashTd :height="51.5">
+                    <DashTd v-if="!isNew" :height="rowHeight">
                         <BrandLogo :name="row.machine.provider" />
                         <span class="truncate">{{
                             row.machine.provider === 'Other'
@@ -1565,70 +1658,116 @@ function formatBytes(bytes: number | undefined): string {
                                 : row.machine.provider
                         }}</span>
                     </DashTd>
-                    <DashTd :height="51.5">
-                        <UsageMeter
-                            v-if="
-                                reporting(row.machine) &&
-                                !row.machine.setup &&
-                                row.machine.cpu !== null
-                            "
-                            :percent="row.machine.cpu"
-                            >{{ row.machine.cpu }}%</UsageMeter
-                        >
-                        <span v-else class="text-fg-faint">–</span>
+                    <DashTd
+                        v-if="
+                            isNew &&
+                            row.machine.connection !== 'offline' &&
+                            row.machine.setup
+                        "
+                        colspan="3"
+                        :height="rowHeight"
+                    >
+                        <StatusBadge
+                            status="deploying"
+                            :label="setupLabels[row.machine.setup]"
+                        />
                     </DashTd>
-                    <DashTd :height="51.5">
-                        <UsageMeter
-                            v-if="
-                                reporting(row.machine) &&
-                                !row.machine.setup &&
-                                memoryOf(row.machine)
-                            "
-                            :percent="memoryOf(row.machine)!.percent"
-                            >{{ pair(memoryOf(row.machine)!).used
-                            }}<span class="text-fg-faint">
-                                / {{ pair(memoryOf(row.machine)!).total }}</span
-                            ></UsageMeter
+                    <template
+                        v-else-if="
+                            isNew && row.machine.connection === 'offline'
+                        "
+                    >
+                        <DashTd
+                            v-for="n in showUsage ? 3 : 0"
+                            :key="n"
+                            :height="rowHeight"
                         >
-                        <span
-                            v-else-if="
-                                reporting(row.machine) &&
-                                !row.machine.setup &&
-                                row.machine.memoryMb
-                            "
-                            class="tabular-nums"
-                            >{{ row.machine.memory }}</span
-                        >
-                        <span v-else class="text-fg-faint">–</span>
-                    </DashTd>
-                    <DashTd :height="51.5">
-                        <UsageMeter
-                            v-if="
-                                reporting(row.machine) &&
-                                !row.machine.setup &&
-                                diskOf(row.machine)
-                            "
-                            :percent="diskOf(row.machine)!.percent"
-                            >{{ pair(diskOf(row.machine)!).used
-                            }}<span class="text-fg-faint">
-                                / {{ pair(diskOf(row.machine)!).total }}</span
-                            ></UsageMeter
-                        >
-                        <UsageMeter
-                            v-else-if="
-                                reporting(row.machine) &&
-                                !row.machine.setup &&
-                                typeof row.machine.diskPercent === 'number'
-                            "
-                            :percent="row.machine.diskPercent"
-                            >{{ row.machine.diskPercent }}%</UsageMeter
-                        >
-                        <span v-else class="text-fg-faint">–</span>
-                    </DashTd>
-                    <DashTd :height="51.5">
+                            <span class="text-fg-faint">–</span>
+                        </DashTd>
+                    </template>
+                    <template v-else>
+                        <DashTd :height="rowHeight">
+                            <UsageMeter
+                                v-if="
+                                    reporting(row.machine) &&
+                                    !row.machine.setup &&
+                                    row.machine.cpu !== null
+                                "
+                                :percent="row.machine.cpu"
+                                >{{ row.machine.cpu }}%</UsageMeter
+                            >
+                            <span v-else class="text-fg-faint">–</span>
+                        </DashTd>
+                        <DashTd :height="rowHeight">
+                            <UsageMeter
+                                v-if="
+                                    reporting(row.machine) &&
+                                    !row.machine.setup &&
+                                    memoryOf(row.machine)
+                                "
+                                :percent="memoryOf(row.machine)!.percent"
+                                >{{ pair(memoryOf(row.machine)!).used
+                                }}<span class="text-fg-faint">
+                                    /
+                                    {{
+                                        pair(memoryOf(row.machine)!).total
+                                    }}</span
+                                ></UsageMeter
+                            >
+                            <span
+                                v-else-if="
+                                    reporting(row.machine) &&
+                                    !row.machine.setup &&
+                                    row.machine.memoryMb
+                                "
+                                class="tabular-nums"
+                                >{{ row.machine.memory }}</span
+                            >
+                            <span v-else class="text-fg-faint">–</span>
+                        </DashTd>
+                        <DashTd :height="rowHeight">
+                            <UsageMeter
+                                v-if="
+                                    reporting(row.machine) &&
+                                    !row.machine.setup &&
+                                    diskOf(row.machine)
+                                "
+                                :percent="diskOf(row.machine)!.percent"
+                                >{{ pair(diskOf(row.machine)!).used
+                                }}<span class="text-fg-faint">
+                                    /
+                                    {{ pair(diskOf(row.machine)!).total }}</span
+                                ></UsageMeter
+                            >
+                            <UsageMeter
+                                v-else-if="
+                                    reporting(row.machine) &&
+                                    !row.machine.setup &&
+                                    typeof row.machine.diskPercent === 'number'
+                                "
+                                :percent="row.machine.diskPercent"
+                                >{{ row.machine.diskPercent }}%</UsageMeter
+                            >
+                            <span v-else class="text-fg-faint">–</span>
+                        </DashTd>
+                    </template>
+                    <DashTd :height="rowHeight">
                         <span v-if="row.machine.setup" class="text-fg-faint"
                             >–</span
                         >
+                        <StatusBadge
+                            v-else-if="isNew && row.machine.setupFindings"
+                            status="pending"
+                            :label="
+                                row.machine.setupFindings === 1
+                                    ? $t('1 to check')
+                                    : $t(':count to check', {
+                                          count: String(
+                                              row.machine.setupFindings,
+                                          ),
+                                      })
+                            "
+                        />
                         <MachineLogoStack
                             v-else-if="logosOf(row.machine).length"
                             :logos="logosOf(row.machine)"
@@ -1643,12 +1782,13 @@ function formatBytes(bytes: number | undefined): string {
                             >{{ row.machine.services || '–' }}</span
                         >
                     </DashTd>
-                    <DashTd :height="51.5">
+                    <DashTd :height="rowHeight">
                         <span v-if="row.machine.setup" class="text-fg-faint"
                             >–</span
                         >
                         <template v-else>
                             <span
+                                v-if="!isNew"
                                 class="size-1.5 shrink-0 rounded-full"
                                 :class="
                                     staleBackup(row.machine)
@@ -1673,7 +1813,7 @@ function formatBytes(bytes: number | undefined): string {
                             >
                         </template>
                     </DashTd>
-                    <DashTd :height="51.5" class="border-r-0!">
+                    <DashTd :height="rowHeight" class="border-r-0!">
                         <span class="ml-auto flex items-center gap-0.5">
                             <DropdownMenu v-if="row.machine.id">
                                 <DropdownMenuTrigger as-child>
@@ -1748,16 +1888,10 @@ function formatBytes(bytes: number | undefined): string {
                 </DashTr>
             </template>
 
-            <tr v-if="visibleMachines.length === 0">
-                <td
-                    colspan="10"
-                    class="h-26 border-b-[0.5px] border-b-edge text-center text-[13px]/5 text-fg-muted"
-                >
-                    {{ $t('No machines match your filters.') }}
-                </td>
-            </tr>
-
-            <tr v-else class="bg-surface-card-footer">
+            <tr
+                v-if="visibleMachines.length && showTotals"
+                class="bg-surface-card-footer"
+            >
                 <DashTd first :height="43.5">
                     <span class="font-medium tracking-[-0.01em]">{{
                         totals.count === 1
@@ -1767,9 +1901,9 @@ function formatBytes(bytes: number | undefined): string {
                               })
                     }}</span>
                 </DashTd>
-                <DashTd :height="43.5" />
-                <DashTd :height="43.5" />
-                <DashTd :height="43.5">
+                <DashTd v-if="!isNew" :height="43.5" />
+                <DashTd v-if="hasTags" :height="43.5" />
+                <DashTd v-if="!isNew" :height="43.5">
                     <span class="text-fg-muted">{{
                         totals.providers === 1
                             ? $t('1 provider')
@@ -1778,7 +1912,7 @@ function formatBytes(bytes: number | undefined): string {
                               })
                     }}</span>
                 </DashTd>
-                <DashTd :height="43.5">
+                <DashTd v-if="showUsage" :height="43.5">
                     <UsageMeter
                         v-if="totals.cpu !== null"
                         :percent="totals.cpu"
@@ -1786,7 +1920,7 @@ function formatBytes(bytes: number | undefined): string {
                         >{{ totals.cpu }}%</UsageMeter
                     >
                 </DashTd>
-                <DashTd :height="43.5">
+                <DashTd v-if="showUsage" :height="43.5">
                     <UsageMeter
                         v-if="totals.memory"
                         :percent="totals.memory.percent"
@@ -1797,7 +1931,7 @@ function formatBytes(bytes: number | undefined): string {
                         ></UsageMeter
                     >
                 </DashTd>
-                <DashTd :height="43.5">
+                <DashTd v-if="showUsage" :height="43.5">
                     <UsageMeter
                         v-if="totals.disk"
                         :percent="totals.disk.percent"
@@ -1824,6 +1958,12 @@ function formatBytes(bytes: number | undefined): string {
                 <DashTd :height="43.5" class="border-r-0!" />
             </tr>
         </DashTable>
+        <EmptyNote
+            v-if="visibleMachines.length === 0"
+            :title="$t('No machines match your filters.')"
+            clearable
+            @clear="clearFilters"
+        />
         <TablePagination
             v-if="groupBy === 'none'"
             v-model:page="tablePage"

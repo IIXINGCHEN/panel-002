@@ -22,9 +22,15 @@ import { onWorkspace } from '@/lib/workspaceRoute';
 import integrationRoutes from '@/routes/workspace/integrations';
 import type { Workspace } from '@/types';
 
-const { provider, logo = null } = defineProps<{
+const {
+    provider,
+    logo = null,
+    about = null,
+} = defineProps<{
     provider: ProviderInfo | null;
     logo?: string | null;
+    /** What connecting it does, where the page behind only names it. */
+    about?: string | null;
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
@@ -154,6 +160,7 @@ const fieldClass =
                             class="text-[13px]/5 text-fg-tertiary"
                         >
                             {{
+                                about ??
                                 $t(
                                     'ServerOS checks it with :name before saving it.',
                                     { name: provider.name },

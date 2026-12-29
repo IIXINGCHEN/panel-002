@@ -469,7 +469,7 @@ test('an import can change where it moves to, and be discarded', function () {
     expect($import->fresh()->machine_id)->toBe($machine->id);
 
     $this->actingAs($owner)->patch(importsUrl($workspace, '/'.$import->id), ['machine' => null])->assertSessionHasNoErrors();
-    $this->actingAs($owner)->delete(importsUrl($workspace, '/'.$import->id))->assertRedirect($workspace->url().'/projects');
+    $this->actingAs($owner)->delete(importsUrl($workspace, '/'.$import->id))->assertRedirect($workspace->url().'/services');
     expect(Import::query()->count())->toBe(0)
         ->and(Activity::query()->orderBy('id')->get()->map(fn (Activity $a) => ActivityLine::sentence($a))->all())->toBe([
             "{$owner->name} chose the machine for the import from https://dokploy.example.com (web-1)",
@@ -492,7 +492,7 @@ test('a machine running Dokploy offers the import, and the dialog picks it', fun
     $this->actingAs($workspace->owner)->get($workspace->url().'/machines/'.$plain->id)
         ->assertInertia(fn (Assert $p) => $p->where('importPlatform', null));
 
-    $this->actingAs($workspace->owner)->get($workspace->url().'/projects')
+    $this->actingAs($workspace->owner)->get($workspace->url().'/services')
         ->assertInertia(fn (Assert $page) => $page->missing('importSetup')->reloadOnly('importSetup', fn (Assert $reload) => $reload
             ->where('importSetup.machines', [
                 ['id' => $plain->id, 'name' => 'new-box', 'platform' => null],

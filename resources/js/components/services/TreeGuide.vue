@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
+
 const { kind } = defineProps<{ kind: 'start' | 'middle' | 'last' }>();
+
+// Under the middle of the group's icon, which sits further left on the new dashboard.
+const { isNew } = useDashboardDesign();
 </script>
 
 <template>
@@ -9,7 +14,8 @@ const { kind } = defineProps<{ kind: 'start' | 'middle' | 'last' }>();
         height="12"
         viewBox="0 0 1 12"
         fill="none"
-        class="pointer-events-none absolute top-[36.5px] left-[50.5px] text-[#d4d4d4] dark:text-[#424242]"
+        class="pointer-events-none absolute top-[36.5px] text-[#d4d4d4] dark:text-[#424242]"
+        :class="isNew ? 'left-[29.5px]' : 'left-[50.5px]'"
         aria-hidden="true"
     >
         <path d="M0.5 0.5V11.5" stroke="currentColor" stroke-linecap="round" />
@@ -20,7 +26,8 @@ const { kind } = defineProps<{ kind: 'start' | 'middle' | 'last' }>();
         height="53"
         viewBox="0 0 15 53"
         fill="none"
-        class="pointer-events-none absolute top-[-0.5px] left-[50.5px] text-[#d4d4d4] dark:text-[#424242]"
+        class="pointer-events-none absolute top-[-0.5px] text-[#d4d4d4] dark:text-[#424242]"
+        :class="isNew ? 'left-[29.5px]' : 'left-[50.5px]'"
         aria-hidden="true"
     >
         <path
@@ -35,7 +42,8 @@ const { kind } = defineProps<{ kind: 'start' | 'middle' | 'last' }>();
         height="27"
         viewBox="0 0 15 27"
         fill="none"
-        class="pointer-events-none absolute top-[-0.5px] left-[50.5px] text-[#d4d4d4] dark:text-[#424242]"
+        class="pointer-events-none absolute top-[-0.5px] text-[#d4d4d4] dark:text-[#424242]"
+        :class="isNew ? 'left-[29.5px]' : 'left-[50.5px]'"
         aria-hidden="true"
     >
         <path

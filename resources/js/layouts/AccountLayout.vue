@@ -2,12 +2,11 @@
 import { usePage } from '@inertiajs/vue3';
 import { Search } from '@lucide/vue';
 import { onMounted, watch } from 'vue';
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import ServerosLogo from '@/components/dash/ServerosLogo.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import AccountMenu from '@/components/workspace/AccountMenu.vue';
 import CommandPalette from '@/components/workspace/CommandPalette.vue';
 import NotchToaster from '@/components/workspace/NotchToaster.vue';
-import ShellPixels from '@/components/workspace/shell/ShellPixels.vue';
 import { useCommandPalette } from '@/composables/useCommandPalette';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { panelShadow } from '@/lib/workspacePanel';
@@ -43,22 +42,16 @@ const focusRing =
             {{ ' ' + $t('Skip to content') + ' ' }}
         </a>
 
-        <ShellPixels />
-
         <header
             class="relative z-10 grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 pr-2 pl-3 max-md:grid-cols-[1fr_auto]"
         >
             <div class="flex min-w-0 items-center gap-1">
                 <a
                     :href="page.props.appUrl"
-                    class="flex size-8 shrink-0 items-center justify-center rounded-[8px] text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
+                    class="flex h-8 shrink-0 items-center justify-center rounded-[8px] px-2 text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--ds-ring)"
                     :aria-label="page.props.name"
                 >
-                    <span
-                        class="flex h-[18px] w-[15.93px]"
-                        aria-hidden="true"
-                        v-html="serverosMark"
-                    />
+                    <ServerosLogo />
                 </a>
                 <span
                     class="mr-1.5 ml-0.5 h-4 w-px shrink-0 rotate-[18deg] bg-edge-strong"
@@ -106,10 +99,10 @@ const focusRing =
             </div>
         </header>
 
-        <div class="relative z-10 flex min-h-0 flex-1 px-2 pb-2 max-lg:p-0">
+        <div class="relative z-10 flex min-h-0 flex-1">
             <main
                 id="main"
-                class="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-panel bg-surface-main shadow-panel max-lg:rounded-none max-lg:border-x-0 max-lg:border-b-0"
+                class="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-t-[0.5px] border-edge-panel bg-surface-main"
             >
                 <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     <slot />

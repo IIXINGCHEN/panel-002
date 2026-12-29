@@ -475,6 +475,8 @@ export default defineConfig({
                 webFont('Mona Sans', [400, 500, 600], [400, 500]),
                 webFont('Geist', [400, 500, 600], [400, 500]),
                 webFont('Geist Mono', [400, 500]),
+                webFont('Spline Sans', [400, 500, 600], [400, 500]),
+                webFont('Spline Sans Mono', [400, 500]),
                 webFont('Inter', [400, 500, 600]),
             ]),
         }),

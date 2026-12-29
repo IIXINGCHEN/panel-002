@@ -24,6 +24,8 @@ type Variables = {
 const props = defineProps<{
     machineId: number;
     app: string;
+    /** What to call it, when it was given another name. */
+    label?: string | null;
 }>();
 const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{ saved: [jobId: string | null] }>();
@@ -158,7 +160,7 @@ async function save(): Promise<void> {
             <form class="flex max-h-[80dvh] flex-col" @submit.prevent="save">
                 <div class="flex flex-col gap-1 p-5 pb-4">
                     <DialogTitle class="text-base/6 font-semibold">{{
-                        $t(':name’s settings', { name: app })
+                        $t(':name’s settings', { name: label ?? app })
                     }}</DialogTitle>
                     <DialogDescription
                         class="text-[13px]/5 text-pretty text-(--ds-text-muted)"
@@ -305,7 +307,7 @@ async function save(): Promise<void> {
                                         ? $t('No settings yet.')
                                         : $t(
                                               ':name hasn’t deployed yet, so it has no settings to change.',
-                                              { name: app },
+                                              { name: label ?? app },
                                           )
                                 }}
                             </li>

@@ -443,7 +443,7 @@ const dialogItems = computed<GroupDialogItem<string>[]>(() => {
             id: memberKey(service),
             label:
                 service.label ?? service.app ?? service.found ?? service.name,
-            detail: `${service.manager} · ${service.kind}${service.ports.length ? ` · ${service.ports.map((p) => `:${p}`).join(' ')}` : ''}`,
+            detail: `${[service.manager, service.kind].filter(Boolean).join(' · ')}${service.ports.length ? ` · ${service.ports.map((p) => `:${p}`).join(' ')}` : ''}`,
             groupName: inGroup.get(memberKey(service)) ?? null,
         }));
 });

@@ -18,6 +18,8 @@ import FilledIcon from '@/components/icons/FilledIcon.vue';
 import logoutFill from '@/components/workspace/account/logout-fill.svg?raw';
 import moonFill from '@/components/workspace/account/moon-fill.svg?raw';
 import proFill from '@/components/workspace/account/pro-fill.svg?raw';
+import AccountMenuPanel from '@/components/workspace/AccountMenuPanel.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { useAssistant } from '@/composables/useAssistant';
 import { useWhatsNew } from '@/composables/useWhatsNew';
 import { useAppearance } from '@/composables/useAppearance';
@@ -40,15 +42,18 @@ const slotParts = import.meta.glob<Component>(
 );
 
 type Props = {
-    display?: 'full' | 'avatar' | 'sidebar';
+    display?: 'full' | 'avatar' | 'sidebar' | 'row';
     side?: 'top' | 'right' | 'bottom';
     align?: 'start' | 'end';
+    /** A row in a closed sidebar: only the picture shows. */
+    collapsed?: boolean;
 };
 
 const {
     display = 'full',
     side = 'top',
     align = 'start',
+    collapsed = false,
 } = defineProps<Props>();
 
 const page = usePage<{
@@ -56,6 +61,7 @@ const page = usePage<{
     locale: string;
     locales: Record<string, string>;
     panelVersion?: string | null;
+    brand?: { discord?: string | null };
     workspace?: Workspace;
     extensions?: { nav: { key: string; label: string; path: string }[] } | null;
 }>();
@@ -85,6 +91,7 @@ const support = computed(
         null,
 );
 const docs = computed(() => docsUrl(page.props.docsUrl));
+const discord = computed(() => page.props.brand?.discord ?? null);
 const feedback = computed(() =>
     page.props.feedbackUrl
         ? `${page.props.feedbackUrl.replace(/\/$/, '')}/`
@@ -93,6 +100,7 @@ const feedback = computed(() =>
 
 const { appearance, updateAppearance } = useAppearance();
 const whatsNew = useWhatsNew();
+const { isNew } = useDashboardDesign();
 const assistant = useAssistant();
 
 const themes = computed(
@@ -202,6 +210,46 @@ const shortcut =
                 />
             </button>
         </DropdownMenuTrigger>
+        <!-- One line at the bottom of the new dashboard's sidebar; closed, only the picture. -->
+        <DropdownMenuTrigger v-else-if="display === 'row'" as-child>
+            <button
+                type="button"
+                class="group flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-[8px] px-1.5 text-left font-ui transition-colors hover:bg-black/[0.035] focus-visible:outline-2 focus-visible:outline-(--ds-ring) data-[state=open]:bg-black/[0.055] dark:hover:bg-white/[0.045] dark:data-[state=open]:bg-white/[0.075]"
+                :aria-label="
+                    $t('Account menu for :name', {
+                        name: String(user.name),
+                    })
+                "
+                data-test="workspace-user-menu"
+            >
+                <span class="relative shrink-0">
+                    <DashAvatar
+                        :src="user.avatar"
+                        :name="user.name"
+                        :size="24"
+                    />
+                    <span
+                        v-if="whatsNew.unread.value"
+                        class="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-dash-blue ring-2 ring-surface-ground"
+                    >
+                        <span class="sr-only">{{
+                            $t('Something new in What’s new')
+                        }}</span>
+                    </span>
+                </span>
+                <span
+                    class="min-w-0 flex-1 truncate text-[13.5px]/5 tracking-[-0.01em] text-fg-secondary transition-[color,opacity] duration-150 group-hover:text-fg-primary motion-reduce:transition-none"
+                    :class="{ 'opacity-0': collapsed }"
+                    >{{ user.name }}</span
+                >
+                <FilledIcon
+                    name="chevrons-up-down"
+                    :size="14"
+                    class="shrink-0 text-fg-muted transition-opacity duration-150 motion-reduce:transition-none"
+                    :class="{ 'opacity-0': collapsed }"
+                />
+            </button>
+        </DropdownMenuTrigger>
         <DropdownMenuTrigger v-else as-child>
             <button
                 type="button"
@@ -249,7 +297,19 @@ const shortcut =
             </button>
         </DropdownMenuTrigger>
 
-        <DropdownMenuPortal>
+        <AccountMenuPanel
+            v-if="isNew"
+            :in-sidebar="display === 'row'"
+            :side="side"
+            :align="align"
+            :account-settings="accountSettings"
+            :billing-href="upgrade?.href ?? null"
+            :support="support"
+            :version="version"
+            :themes="themes"
+            :slot-parts="slotParts"
+        />
+        <DropdownMenuPortal v-else>
             <DropdownMenuContent
                 :class="content"
                 :side="side"
@@ -459,6 +519,23 @@ const shortcut =
                                     >
                                         <span class="flex-1">{{
                                             $t('Docs')
+                                        }}</span>
+                                        <FilledIcon
+                                            name="open-fill"
+                                            :size="14"
+                                            class="text-fg-faint"
+                                        />
+                                    </a>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem v-if="discord" as-child>
+                                    <a
+                                        :href="discord"
+                                        target="_blank"
+                                        rel="noopener"
+                                        :class="subRow"
+                                    >
+                                        <span class="flex-1">{{
+                                            $t('Join the Discord')
                                         }}</span>
                                         <FilledIcon
                                             name="open-fill"

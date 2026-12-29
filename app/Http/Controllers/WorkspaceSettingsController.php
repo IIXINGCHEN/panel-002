@@ -16,6 +16,7 @@ use App\Models\Workspace;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\Audit\NotAudited;
+use App\Support\AvatarIcons;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use App\Support\GitHub\GitHubApp;
@@ -47,6 +48,8 @@ class WorkspaceSettingsController extends Controller
 
         return Inertia::render('workspace/settings/General', [
             'workspace' => $workspace->toPageProps(),
+            'logoIcons' => AvatarIcons::NAMES,
+            'logoIcon' => AvatarIcons::picked($workspace->logo_path),
             'canManageSettings' => $request->user()->can('manageSettings', $workspace),
             'canDelete' => $request->user()->can('delete', $workspace),
             'canManageAlerts' => $canAlerts,
@@ -173,13 +176,16 @@ class WorkspaceSettingsController extends Controller
         Gate::authorize('manageSettings', $workspace);
 
         $request->validate([
-            'logo' => ['required', 'image', 'mimes:png,jpg,jpeg,webp,gif', 'max:5120', 'dimensions:max_width=8000,max_height=8000'],
+            'icon' => ['nullable', 'string', Rule::in(AvatarIcons::NAMES)],
+            'logo' => ['required_without:icon', 'image', 'mimes:png,jpg,jpeg,webp,gif', 'max:5120', 'dimensions:max_width=8000,max_height=8000'],
         ]);
 
         $previous = $workspace->logo_path;
 
         $workspace->forceFill([
-            'logo_path' => $request->file('logo')->store('workspace-logos', 'public'),
+            'logo_path' => $request->filled('icon')
+                ? AvatarIcons::store($request->string('icon')->value(), 'workspace-logos')
+                : $request->file('logo')->store('workspace-logos', 'public'),
         ])->save();
 
         if ($previous !== null) {
@@ -223,6 +229,8 @@ class WorkspaceSettingsController extends Controller
 
         return Inertia::render('workspace/settings/Profile', [
             'workspace' => $workspace->toPageProps(),
+            'avatarIcons' => AvatarIcons::NAMES,
+            'avatarIcon' => AvatarIcons::picked($request->user()->avatar_path),
             'notifications' => [
                 'alertEmails' => $membership->alert_emails ?? 'all',
                 'weeklySummary' => (bool) ($membership->weekly_summary ?? true),
@@ -243,6 +251,7 @@ class WorkspaceSettingsController extends Controller
                 'blocking' => ProfileDeleteRequest::sharedWorkspaces($request->user()),
                 'support' => (string) config('mail.support.address'),
             ],
+            ...app(Extensions::class)->pagePropsFor('workspace/settings/Profile', $request, $workspace),
         ]);
     }
 

@@ -41,6 +41,10 @@ test('the services page lists every machine\'s services with where they run and 
             ->where('services.1.stat', null)
             ->where('machines.0.connection', 'online')
             ->where('machines.1.connection', 'offline')
+            // What the list shows on each machine's own row.
+            ->where('machines.1.provider', $offline->provider)
+            ->has('machines.1.iconUrl')
+            ->has('machines.1.lastSeen')
             ->has('templates')
             ->etc());
 });

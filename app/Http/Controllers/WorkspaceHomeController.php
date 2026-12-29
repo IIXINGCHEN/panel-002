@@ -13,6 +13,8 @@ use App\Models\Machine;
 use App\Models\MachinePackageUpdate;
 use App\Models\MachineVulnerability;
 use App\Models\Monitor;
+use App\Models\Project;
+use App\Models\ProjectNode;
 use App\Models\Vulnerability;
 use App\Models\WorkflowRun;
 use App\Models\Workspace;
@@ -26,6 +28,8 @@ use App\Support\Extensions\Extensions;
 use App\Support\Health\WorkspaceHealth;
 use App\Support\Licensing\SupportAsk;
 use App\Support\Projects\Placement;
+use App\Support\Projects\ProjectFacts;
+use App\Support\Projects\ProjectIcons;
 use App\Support\Updates\PanelUpdates;
 use App\Support\Workflows\AgentRuns;
 use Carbon\CarbonImmutable;
@@ -41,7 +45,7 @@ use Inertia\Response;
 /**
  * @phpstan-type HomeIssue array{id: string, severity: string, title: string, detail: string, brief: string, href: string, action: string, since: string|null, machineId: int|null, ask: string|null, dismissible: bool, linked?: array{key: string, url: string}|null}
  * @phpstan-type InfraService array{key: string, name: string, logo: string, icon: string|null}
- * @phpstan-type InfraMachine array{id: int, name: string, provider: string|null, region: string|null, environment: string, connection: string, cpu: int|null, memory: int|null, disk: int|null, services: list<InfraService>, total: int, running: int, failing: int, securityUpdates: int, lastBackupAt: string|null}
+ * @phpstan-type InfraMachine array{id: int, name: string, provider: string|null, region: string|null, environment: string, connection: string, cpu: int|null, memory: int|null, disk: int|null, services: list<InfraService>, total: int, running: int, failing: int, securityUpdates: int, updatesChecked: bool, lastBackupAt: string|null}
  * @phpstan-type Security array{package: string|null, severity: string|null, cves: int, exploited: int, machines: list<array{id: int, name: string}>, affected: int, critical: int, high: int, updates: int, checkedAt: string|null}
  */
 class WorkspaceHomeController extends Controller
@@ -60,6 +64,9 @@ class WorkspaceHomeController extends Controller
     private const int INFRA_MACHINES = 48;
 
     private const int INFRA_SERVICES = 6;
+
+    /** Projects on the new dashboard's Home; the rest are on the Projects page. */
+    private const int PROJECTS = 6;
 
     public function __invoke(Request $request, Workspace $workspace, WorkspaceHealth $health): Response|RedirectResponse
     {
@@ -134,7 +141,8 @@ class WorkspaceHomeController extends Controller
             'issues' => $issuesOf,
             'recentDeploys' => fn () => $this->recentDeploys($machines),
             'busiest' => fn () => $this->busiest($machines),
-            // The new dashboard opens on everything you run: each machine and the services on it.
+            // The new dashboard opens on everything you run: the projects, then each machine and the services on it.
+            'projects' => fn () => $request->user()->dashboard_design === 'new' ? $this->projects($workspace) : null,
             'infra' => fn () => $request->user()->dashboard_design === 'new' ? $this->infra($machines) : null,
             'security' => $securityOf,
             'backups' => fn () => $this->backups($machines, $recentBackupsOf()),
@@ -226,7 +234,8 @@ class WorkspaceHomeController extends Controller
             'offline' => array_values($offline->map(fn (Machine $machine) => $machine->name)->all()),
             'connecting' => $connections->filter(fn (string $connection) => $connection === 'connecting')->count(),
             'services' => (int) $machines->sum('services_count'),
-            'running' => (int) $machines->sum(fn (Machine $machine) => count(array_filter(
+            // What ran on a machine that has gone quiet is from before: it isn't counted as running.
+            'running' => (int) $machines->reject(fn (Machine $machine) => $connections[$machine->id] === 'offline')->sum(fn (Machine $machine) => count(array_filter(
                 is_array($machine->inventory['services'] ?? null) ? $machine->inventory['services'] : [],
                 fn ($service) => is_array($service) && ($service['status'] ?? null) === 'running' && ! ServiceLabels::isHidden($machine, $service),
             ))),
@@ -256,6 +265,40 @@ class WorkspaceHomeController extends Controller
         }
 
         return $checks === 0 ? null : round($ok / $checks * 100, 3);
+    }
+
+    /**
+     * The newest projects as they are in their first environment (Production), the way the Projects page has them.
+     *
+     * @return array{list: list<array<string, mixed>>, more: int}
+     */
+    private function projects(Workspace $workspace): array
+    {
+        $projects = $workspace->projects()
+            ->with(['environments', 'nodes.machine'])
+            ->latest()
+            ->orderByDesc('id')
+            ->limit(self::PROJECTS)
+            ->get();
+        $facts = app(ProjectFacts::class);
+        $known = $facts->nodes($projects->flatMap(fn (Project $project) => $project->nodes)->values());
+
+        return [
+            'list' => array_values($projects->map(function (Project $project) use ($workspace, $facts, $known): array {
+                $first = $project->environments->first();
+                $nodes = $project->nodes
+                    ->filter(fn (ProjectNode $node) => $first === null || ($node->environment_id ?? $first->id) === $first->id)
+                    ->values();
+
+                return [
+                    'uid' => $project->uid,
+                    'name' => $project->name,
+                    'projectIcon' => ProjectIcons::url($project->setRelation('workspace', $workspace)),
+                    ...$facts->summary($nodes, $known),
+                ];
+            })->all()),
+            'more' => $projects->count() < self::PROJECTS ? 0 : max(0, $workspace->projects()->count() - self::PROJECTS),
+        ];
     }
 
     /**
@@ -305,6 +348,7 @@ class WorkspaceHomeController extends Controller
                 'running' => $services->where('status', 'running')->count(),
                 'failing' => $services->whereIn('status', ['failed', 'restarting'])->count(),
                 'securityUpdates' => (int) ($securityUpdates[$machine->id] ?? 0),
+                'updatesChecked' => $machine->updates_checked_at !== null,
                 'lastBackupAt' => $machine->last_backup_at?->toIso8601String(),
             ];
         });
