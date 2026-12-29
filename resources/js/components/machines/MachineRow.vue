@@ -93,15 +93,16 @@ const tone = computed(() =>
         : {
               row: 'text-[#D6D5D0] border-(color:--dark-22)',
               selected: 'bg-(color:--dark-1a)',
-              checked: 'bg-[#EEEEEC]',
+              checked: 'bg-(color:--light-ee)',
               checkmark: 'stroke-(color:--dark-11)',
               unchecked: 'border-(color:--dark-3a) hover:border-[#5A5955]',
               box: 'border-(color:--dark-3a)',
-              name: 'text-[#EEEEEC]',
+              name: 'text-(color:--light-ee)',
               meta: 'text-[#7C7B76]',
               backup: 'bg-[#4ADE80]',
               actions: 'text-[#8F8E89]',
-              actionHover: 'hover:bg-(color:--dark-22) hover:text-[#EEEEEC]',
+              actionHover:
+                  'hover:bg-(color:--dark-22) hover:text-(color:--light-ee)',
           },
 );
 

@@ -269,7 +269,7 @@ const shown = computed(() => readout ?? `${Math.round(value)}%`);
             :style="{ scale: size / 124 }"
         >
             <span
-                class="text-[22px]/[26px] font-medium tracking-[-0.03em] text-[#ededed]"
+                class="text-[22px]/[26px] font-medium tracking-[-0.03em] text-(color:--light-ed)"
                 >{{ shown }}</span
             >
             <span v-if="label" class="text-[11.5px]/3.5 text-[#9a9a9a]">{{

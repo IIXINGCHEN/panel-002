@@ -919,7 +919,7 @@ const dockButton =
             role="toolbar"
             :aria-label="$t('Canvas')"
             data-canvas-overlay
-            class="absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100%-40px)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] border-[0.5px] border-[#e0e0e0] bg-white p-1.5 shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:border-(color:--dark-2c) dark:bg-(color:--dark-1a)"
+            class="absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100%-40px)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] border-[0.5px] border-(color:--light-e0) bg-white p-1.5 shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:border-(color:--dark-2c) dark:bg-(color:--dark-1a)"
             @pointerdown.stop
         >
             <template v-if="$slots.dock">
@@ -1037,11 +1037,11 @@ const dockButton =
                             ).icon
                         "
                         :size="22"
-                        class="text-[#ededed]"
+                        class="text-(color:--light-ed)"
                     />
                     <span class="flex min-w-0 flex-col">
                         <span
-                            class="truncate text-[13.5px]/[18px] font-medium text-[#ededed]"
+                            class="truncate text-[13.5px]/[18px] font-medium text-(color:--light-ed)"
                             >{{ STEPS[palette.kind].title }}</span
                         >
                         <span class="truncate text-[12px]/4 text-[#9a9a9a]">{{

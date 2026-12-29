@@ -423,7 +423,7 @@ onBeforeUnmount(() => {
                         "
                     >
                         <span
-                            class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] dark:border-(color:--dark-42) dark:bg-(color:--dark-26)"
+                            class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-(color:--light-dc) bg-(color:--light-f4) dark:border-(color:--dark-42) dark:bg-(color:--dark-26)"
                         >
                             <FilledIcon
                                 v-if="service.kind === 'site'"
@@ -779,7 +779,7 @@ onBeforeUnmount(() => {
                         {{ $t('Ask about :name', { name: machineName }) }}
                     </h2>
                     <form
-                        class="flex h-9 items-center gap-2 rounded-[9px] border-[0.5px] border-[#d4d4d4] bg-surface-field px-2.5 focus-within:border-edge-strong dark:border-[#333] dark:bg-(color:--dark-13)"
+                        class="flex h-9 items-center gap-2 rounded-[9px] border-[0.5px] border-(color:--light-d4) bg-surface-field px-2.5 focus-within:border-edge-strong dark:border-(color:--dark-33) dark:bg-(color:--dark-13)"
                         @submit.prevent="ask"
                     >
                         <FilledIcon

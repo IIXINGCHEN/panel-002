@@ -28,7 +28,7 @@ const lit = computed(() =>
             :class="
                 index <= lit
                     ? 'bg-linear-to-b from-[#8aa4ff] to-[#3d63ff] shadow-[0_0_6px_0_rgb(61_99_255/0.35)]'
-                    : 'bg-[#e6e6e6] dark:bg-(color:--dark-26)'
+                    : 'bg-(color:--light-e6) dark:bg-(color:--dark-26)'
             "
         />
     </span>

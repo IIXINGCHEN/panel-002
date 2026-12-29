@@ -128,7 +128,7 @@ const blurb = computed(() => {
                 </p>
                 <button
                     type="button"
-                    class="flex h-8 w-full cursor-pointer items-center gap-2 rounded-[8px] border-[0.5px] border-[#dedede] bg-white px-2.5 text-left transition-colors hover:border-edge-tile disabled:cursor-default disabled:hover:border-[#dedede] dark:border-(color:--dark-2c) dark:bg-(color:--dark-1e) dark:disabled:hover:border-(color:--dark-2c)"
+                    class="flex h-8 w-full cursor-pointer items-center gap-2 rounded-[8px] border-[0.5px] border-(color:--light-de) bg-white px-2.5 text-left transition-colors hover:border-edge-tile disabled:cursor-default disabled:hover:border-(color:--light-de) dark:border-(color:--dark-2c) dark:bg-(color:--dark-1e) dark:disabled:hover:border-(color:--dark-2c)"
                     :disabled="!canManage"
                     @click="emit('configure')"
                 >

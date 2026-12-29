@@ -22,7 +22,7 @@ const more = computed(() => Math.max(0, logos.length - max));
                 side="top"
             >
                 <span
-                    class="flex size-5 shrink-0 items-center justify-center overflow-clip rounded-full border-[1.5px] border-surface-main bg-[#f0f0f0] not-last:-mr-[5px] dark:bg-(color:--dark-20)"
+                    class="flex size-5 shrink-0 items-center justify-center overflow-clip rounded-full border-[1.5px] border-surface-main bg-(color:--light-f0) not-last:-mr-[5px] dark:bg-(color:--dark-20)"
                     :style="{ zIndex: shown.length - index }"
                 >
                     <BrandLogo

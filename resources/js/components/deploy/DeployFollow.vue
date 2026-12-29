@@ -397,7 +397,7 @@ defineExpose({ finished, failed });
 
         <div
             ref="logBox"
-            class="max-h-[300px] min-h-28 overflow-y-auto rounded-[10px] border-[0.5px] border-[#e2e2e2] bg-[#fafafa] py-2.5 font-ui-mono text-[11.5px]/5 dark:border-(color:--dark-2a) dark:bg-(color:--dark-10)"
+            class="max-h-[300px] min-h-28 overflow-y-auto rounded-[10px] border-[0.5px] border-(color:--light-e2) bg-(color:--light-fa) py-2.5 font-ui-mono text-[11.5px]/5 dark:border-(color:--dark-2a) dark:bg-(color:--dark-10)"
             role="log"
             :aria-label="$t('Deploy log')"
             aria-live="polite"

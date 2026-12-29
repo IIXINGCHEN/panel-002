@@ -56,11 +56,11 @@ const stateLabel = computed(
         :style="{ translate: `${node.x}px ${node.y}px` }"
     >
         <div
-            class="flex size-full flex-col rounded-[19px] border-[0.5px] bg-[#f3f3f3] p-[5px] drop-shadow-[0_6px_8px_rgb(0_0_0/0.08)] transition-[border-color,box-shadow] duration-150 dark:bg-(color:--dark-10) dark:drop-shadow-[0_8px_9px_rgb(0_0_0/0.55)]"
+            class="flex size-full flex-col rounded-[19px] border-[0.5px] bg-(color:--light-f3) p-[5px] drop-shadow-[0_6px_8px_rgb(0_0_0/0.08)] transition-[border-color,box-shadow] duration-150 dark:bg-(color:--dark-10) dark:drop-shadow-[0_8px_9px_rgb(0_0_0/0.55)]"
             :class="[
                 selected || targeted
                     ? 'border-dash-blue shadow-[0_0_0_1px_var(--dash-blue)]'
-                    : 'border-[#e0e0e0] dark:border-(color:--dark-26)',
+                    : 'border-(color:--light-e0) dark:border-(color:--dark-26)',
                 readOnly
                     ? 'cursor-pointer'
                     : 'cursor-grab group-data-dragging/node:cursor-grabbing',
@@ -70,7 +70,7 @@ const stateLabel = computed(
             @dblclick="emit('open', node.id)"
         >
             <div
-                class="relative flex min-h-0 flex-1 items-center gap-3 overflow-clip rounded-[14px] border-[0.5px] border-[#e4e4e4] bg-[linear-gradient(164.5deg,#ffffff_14.286%,#f7f7f7_85.714%)] px-4 dark:border-(color:--dark-2e) dark:bg-[linear-gradient(164.5deg,#222222_14.286%,#161616_85.714%)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]"
+                class="relative flex min-h-0 flex-1 items-center gap-3 overflow-clip rounded-[14px] border-[0.5px] border-(color:--light-e4) bg-[linear-gradient(164.5deg,#ffffff_14.286%,#f7f7f7_85.714%)] px-4 dark:border-(color:--dark-2e) dark:bg-[linear-gradient(164.5deg,#222222_14.286%,#161616_85.714%)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]"
             >
                 <span
                     v-if="active"

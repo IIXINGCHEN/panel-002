@@ -44,7 +44,9 @@ const valueClass = computed(() => {
             : 'text-(--ds-text-secondary)';
     }
 
-    return isHot.value ? 'font-medium text-[#F2F2F0]' : 'text-[#B5B3AD]';
+    return isHot.value
+        ? 'font-medium text-(color:--light-f2)'
+        : 'text-[#B5B3AD]';
 });
 
 const bars = computed(() => {

@@ -14,7 +14,7 @@ const { isNew } = useDashboardDesign();
         height="12"
         viewBox="0 0 1 12"
         fill="none"
-        class="pointer-events-none absolute top-[36.5px] text-[#d4d4d4] dark:text-(color:--dark-42)"
+        class="pointer-events-none absolute top-[36.5px] text-(color:--light-d4) dark:text-(color:--dark-42)"
         :class="isNew ? 'left-[29.5px]' : 'left-[50.5px]'"
         aria-hidden="true"
     >
@@ -26,7 +26,7 @@ const { isNew } = useDashboardDesign();
         height="53"
         viewBox="0 0 15 53"
         fill="none"
-        class="pointer-events-none absolute top-[-0.5px] text-[#d4d4d4] dark:text-(color:--dark-42)"
+        class="pointer-events-none absolute top-[-0.5px] text-(color:--light-d4) dark:text-(color:--dark-42)"
         :class="isNew ? 'left-[29.5px]' : 'left-[50.5px]'"
         aria-hidden="true"
     >
@@ -42,7 +42,7 @@ const { isNew } = useDashboardDesign();
         height="27"
         viewBox="0 0 15 27"
         fill="none"
-        class="pointer-events-none absolute top-[-0.5px] text-[#d4d4d4] dark:text-(color:--dark-42)"
+        class="pointer-events-none absolute top-[-0.5px] text-(color:--light-d4) dark:text-(color:--dark-42)"
         :class="isNew ? 'left-[29.5px]' : 'left-[50.5px]'"
         aria-hidden="true"
     >

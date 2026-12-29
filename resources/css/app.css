@@ -3440,10 +3440,36 @@ html.dark {
 }
 
 /*
- * The dark greys components use directly, by their lightness: neutral on the classic dashboard, the
+ * The greys components use directly, by their lightness: neutral on the classic dashboard, the
  * brand's ink blues on the new one (below). Use these rather than a fixed grey like #1c1c1c.
  */
 :root {
+    --light-c4: #c4c4c4;
+    --light-cf: #cfcfcf;
+    --light-d4: #d4d4d4;
+    --light-d6: #d6d6d6;
+    --light-d9: #d9d9d9;
+    --light-dc: #dcdcdc;
+    --light-de: #dedede;
+    --light-e0: #e0e0e0;
+    --light-e2: #e2e2e2;
+    --light-e3: #e3e3e3;
+    --light-e4: #e4e4e4;
+    --light-e6: #e6e6e6;
+    --light-e8: #e8e8e8;
+    --light-e9: #e9e9e9;
+    --light-ec: #ececec;
+    --light-ed: #ededed;
+    --light-ee: #eeeeee;
+    --light-f0: #f0f0f0;
+    --light-f1: #f1f1f1;
+    --light-f2: #f2f2f2;
+    --light-f3: #f3f3f3;
+    --light-f4: #f4f4f4;
+    --light-f5: #f5f5f5;
+    --light-f7: #f7f7f7;
+    --light-fa: #fafafa;
+    --light-fb: #fbfbfb;
     --dark-0c: #0c0c0c;
     --dark-10: #101010;
     --dark-11: #111111;
@@ -3502,6 +3528,32 @@ html.dark {
  * workspace's own theme still wins: it's added last, at the same weight.
  */
 .dash-new {
+    --light-c4: #c0c2d1;
+    --light-cf: #cccedc;
+    --light-d4: #d1d3e1;
+    --light-d6: #d3d5e3;
+    --light-d9: #d6d8e6;
+    --light-dc: #dadce9;
+    --light-de: #dcdeeb;
+    --light-e0: #dee0ed;
+    --light-e2: #e0e1ef;
+    --light-e3: #e1e2f0;
+    --light-e4: #e2e3f1;
+    --light-e6: #e4e5f2;
+    --light-e8: #e6e7f4;
+    --light-e9: #e7e8f4;
+    --light-ec: #eaebf6;
+    --light-ed: #ebecf7;
+    --light-ee: #ecedf8;
+    --light-f0: #eeeff9;
+    --light-f1: #eff0fa;
+    --light-f2: #f0f1fa;
+    --light-f3: #f1f2fb;
+    --light-f4: #f3f4fc;
+    --light-f5: #f4f5fc;
+    --light-f7: #f6f7fe;
+    --light-fa: #f9faff;
+    --light-fb: #fafbff;
     --dark-0c: #080814;
     --dark-10: #080814;
     --dark-11: #090915;

@@ -1859,7 +1859,7 @@ watch(
                 class="fixed inset-0 z-50 bg-black/[0.62] backdrop-blur-[3px] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
             />
             <DialogContent
-                class="workspace-panel fixed top-1/2 left-1/2 z-50 flex h-[min(680px,calc(100dvh-2rem))] w-[min(920px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-clip rounded-[12px] border-[0.5px] border-[#e2e2e2] bg-white font-ui text-fg-primary shadow-[0_24px_48px_-12px_rgb(0_0_0/0.25),0_1px_2px_rgb(0_0_0/0.1)] outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] dark:border-(color:--dark-2c) dark:bg-(color:--dark-16) dark:shadow-[0_24px_48px_-12px_rgb(0_0_0/0.55),0_1px_2px_rgb(0_0_0/0.5)]"
+                class="workspace-panel fixed top-1/2 left-1/2 z-50 flex h-[min(680px,calc(100dvh-2rem))] w-[min(920px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-clip rounded-[12px] border-[0.5px] border-(color:--light-e2) bg-white font-ui text-fg-primary shadow-[0_24px_48px_-12px_rgb(0_0_0/0.25),0_1px_2px_rgb(0_0_0/0.1)] outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] dark:border-(color:--dark-2c) dark:bg-(color:--dark-16) dark:shadow-[0_24px_48px_-12px_rgb(0_0_0/0.55),0_1px_2px_rgb(0_0_0/0.5)]"
                 @open-auto-focus.prevent="focusFirst"
             >
                 <input
@@ -1883,7 +1883,7 @@ watch(
 
                 <!-- Header -->
                 <header
-                    class="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-3 border-b-[0.5px] border-[#e8e8e8] py-[18px] pr-[18px] pl-5 dark:border-(color:--dark-26)"
+                    class="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-3 border-b-[0.5px] border-(color:--light-e8) py-[18px] pr-[18px] pl-5 dark:border-(color:--dark-26)"
                 >
                     <button
                         v-if="step === 'configure' || step === 'destination'"
@@ -1904,7 +1904,7 @@ watch(
                                 ? 'bg-[#3ec46d]/15 text-[#3ec46d]'
                                 : step === 'follow' && followState === 'failed'
                                   ? 'bg-status-down/12 text-status-down'
-                                  : 'bg-[#f2f2f2] text-fg-tertiary dark:bg-[#222]'
+                                  : 'bg-(color:--light-f2) text-fg-tertiary dark:bg-(color:--dark-22)'
                         "
                         aria-hidden="true"
                     >
@@ -2077,7 +2077,7 @@ watch(
                     </div>
                     <label
                         v-if="step === 'pick'"
-                        class="order-last flex h-[34px] w-full items-center gap-2 rounded-[6px] border-[0.5px] border-[#dcdcdc] bg-[#f5f5f5] px-2.5 shadow-[inset_0_1px_2px_rgb(0_0_0/0.06)] focus-within:border-[#a3a3a3] sm:order-none sm:w-[272px] dark:border-(color:--dark-2a) dark:bg-(color:--dark-10) dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)] dark:focus-within:border-(color:--dark-4a)"
+                        class="order-last flex h-[34px] w-full items-center gap-2 rounded-[6px] border-[0.5px] border-(color:--light-dc) bg-(color:--light-f5) px-2.5 shadow-[inset_0_1px_2px_rgb(0_0_0/0.06)] focus-within:border-[#a3a3a3] sm:order-none sm:w-[272px] dark:border-(color:--dark-2a) dark:bg-(color:--dark-10) dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)] dark:focus-within:border-(color:--dark-4a)"
                     >
                         <FilledIcon
                             name="search-fill"
@@ -2106,7 +2106,7 @@ watch(
                         />
                     </label>
                     <kbd
-                        class="hidden shrink-0 rounded-[5px] border-[0.5px] border-[#dcdcdc] bg-[#f7f7f7] px-[7px] py-0.5 font-ui-mono text-[11px]/4 text-fg-tertiary shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] sm:block dark:border-[#333] dark:bg-(color:--dark-1f) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
+                        class="hidden shrink-0 rounded-[5px] border-[0.5px] border-(color:--light-dc) bg-(color:--light-f7) px-[7px] py-0.5 font-ui-mono text-[11px]/4 text-fg-tertiary shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] sm:block dark:border-(color:--dark-33) dark:bg-(color:--dark-1f) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
                         aria-hidden="true"
                         >Esc</kbd
                     >
@@ -2118,7 +2118,7 @@ watch(
                     class="flex min-h-0 flex-1 flex-col sm:flex-row"
                 >
                     <div
-                        class="flex shrink-0 gap-1 overflow-x-auto border-b-[0.5px] border-[#e8e8e8] px-3 py-2 sm:hidden dark:border-(color:--dark-26)"
+                        class="flex shrink-0 gap-1 overflow-x-auto border-b-[0.5px] border-(color:--light-e8) px-3 py-2 sm:hidden dark:border-(color:--dark-26)"
                         role="group"
                         :aria-label="$t('Category')"
                     >
@@ -2126,7 +2126,7 @@ watch(
                             v-for="option in railOptions"
                             :key="option"
                             type="button"
-                            class="h-7 shrink-0 cursor-pointer rounded-[6px] px-2.5 text-[12.5px]/4 font-medium whitespace-nowrap text-fg-tertiary aria-pressed:bg-[#f2f2f2] aria-pressed:text-fg-primary dark:aria-pressed:bg-(color:--dark-21)"
+                            class="h-7 shrink-0 cursor-pointer rounded-[6px] px-2.5 text-[12.5px]/4 font-medium whitespace-nowrap text-fg-tertiary aria-pressed:bg-(color:--light-f2) aria-pressed:text-fg-primary dark:aria-pressed:bg-(color:--dark-21)"
                             :aria-pressed="category === option"
                             @click="category = option"
                         >
@@ -2183,7 +2183,7 @@ watch(
                             <!-- SSH: a deploy key for a private repository -->
                             <div
                                 v-if="ssh"
-                                class="flex flex-col gap-3 rounded-[10px] border-[0.5px] border-[#e2e2e2] bg-[#fafafa] p-4 text-[13px]/5 dark:border-(color:--dark-2a) dark:bg-(color:--dark-1a)"
+                                class="flex flex-col gap-3 rounded-[10px] border-[0.5px] border-(color:--light-e2) bg-(color:--light-fa) p-4 text-[13px]/5 dark:border-(color:--dark-2a) dark:bg-(color:--dark-1a)"
                             >
                                 <p class="break-all text-fg-secondary">
                                     {{
@@ -2356,7 +2356,7 @@ watch(
                             <!-- Looking inside -->
                             <div
                                 v-else-if="scanning || uploadPhase"
-                                class="flex items-center gap-3 rounded-[10px] border-[0.5px] border-[#e2e2e2] bg-[#fafafa] px-4 py-3.5 dark:border-(color:--dark-2a) dark:bg-(color:--dark-1a)"
+                                class="flex items-center gap-3 rounded-[10px] border-[0.5px] border-(color:--light-e2) bg-(color:--light-fa) px-4 py-3.5 dark:border-(color:--dark-2a) dark:bg-(color:--dark-1a)"
                                 role="status"
                                 aria-live="polite"
                             >
@@ -2505,11 +2505,11 @@ watch(
                                             :class="
                                                 dragging
                                                     ? 'border-[rgb(77_123_255/0.9)] bg-[rgb(51_97_255/0.06)]'
-                                                    : 'border-[#e2e2e2] bg-white dark:border-(color:--dark-2a) dark:bg-(color:--dark-1c)'
+                                                    : 'border-(color:--light-e2) bg-white dark:border-(color:--dark-2a) dark:bg-(color:--dark-1c)'
                                             "
                                         >
                                             <span
-                                                class="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-[#f2f2f2] text-fg-secondary shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-(color:--dark-26)"
+                                                class="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-(color:--light-f2) text-fg-secondary shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-(color:--dark-26)"
                                                 aria-hidden="true"
                                             >
                                                 <FilledIcon
@@ -2568,7 +2568,7 @@ watch(
                                         </div>
                                         <button
                                             type="button"
-                                            class="flex cursor-pointer items-center gap-3 rounded-[8px] border-[0.5px] border-[#e2e2e2] bg-white px-3 py-2.5 text-left transition-colors hover:bg-[#fafafa] focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:border-(color:--dark-2a) dark:bg-(color:--dark-1c) dark:hover:bg-(color:--dark-20)"
+                                            class="flex cursor-pointer items-center gap-3 rounded-[8px] border-[0.5px] border-(color:--light-e2) bg-white px-3 py-2.5 text-left transition-colors hover:bg-(color:--light-fa) focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:border-(color:--dark-2a) dark:bg-(color:--dark-1c) dark:hover:bg-(color:--dark-20)"
                                             @click="
                                                 choose(
                                                     templateBySlug(
@@ -2578,7 +2578,7 @@ watch(
                                             "
                                         >
                                             <span
-                                                class="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-[#f2f2f2] shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-(color:--dark-26)"
+                                                class="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-(color:--light-f2) shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-(color:--dark-26)"
                                                 aria-hidden="true"
                                             >
                                                 <TemplateLogo
@@ -3055,7 +3055,7 @@ watch(
                         <section
                             v-if="isAppLike"
                             id="deploy-advanced"
-                            class="flex scroll-mt-4 flex-col gap-4 border-t-[0.5px] border-[#ececec] pt-4 dark:border-(color:--dark-26)"
+                            class="flex scroll-mt-4 flex-col gap-4 border-t-[0.5px] border-(color:--light-ec) pt-4 dark:border-(color:--dark-26)"
                         >
                             <button
                                 type="button"
@@ -3403,7 +3403,7 @@ watch(
 
                 <!-- Footer -->
                 <footer
-                    class="flex h-[60px] shrink-0 items-center gap-2.5 border-t-[0.5px] border-[#e8e8e8] bg-[#fafafa] pr-3.5 pl-5 dark:border-(color:--dark-26) dark:bg-(color:--dark-15)"
+                    class="flex h-[60px] shrink-0 items-center gap-2.5 border-t-[0.5px] border-(color:--light-e8) bg-(color:--light-fa) pr-3.5 pl-5 dark:border-(color:--dark-26) dark:bg-(color:--dark-15)"
                 >
                     <p
                         v-if="step === 'destination'"
@@ -3414,7 +3414,7 @@ watch(
                     <template v-if="step === 'pick' || step === 'configure'">
                         <template v-if="step === 'configure' && selected">
                             <span
-                                class="hidden size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-[#f0f0f0] shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] min-[560px]:flex dark:bg-(color:--dark-2d) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
+                                class="hidden size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-(color:--light-f0) shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] min-[560px]:flex dark:bg-(color:--dark-2d) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
                             >
                                 <TemplateLogo
                                     :icon="selected.icon"
@@ -3428,7 +3428,7 @@ watch(
                         </template>
                         <template v-else-if="!isOwnCode && pickedTemplate">
                             <span
-                                class="hidden size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-[#f0f0f0] shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] min-[560px]:flex dark:bg-(color:--dark-2d) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
+                                class="hidden size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-(color:--light-f0) shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] min-[560px]:flex dark:bg-(color:--dark-2d) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
                             >
                                 <TemplateLogo
                                     :icon="pickedTemplate.icon"

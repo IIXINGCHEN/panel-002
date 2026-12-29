@@ -506,7 +506,7 @@ const rowValue =
                 :error="imageError[kind]"
             >
                 <span
-                    class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[7px] border-[0.5px] border-[#d4d4d4] bg-[#f2f2f2] shadow-card dark:border-(color:--dark-38) dark:bg-(color:--dark-24)"
+                    class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[7px] border-[0.5px] border-(color:--light-d4) bg-(color:--light-f2) shadow-card dark:border-(color:--dark-38) dark:bg-(color:--dark-24)"
                 >
                     <img
                         v-if="

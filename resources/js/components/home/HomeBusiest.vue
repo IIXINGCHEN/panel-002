@@ -31,7 +31,7 @@ function tone(cpu: number): string {
     if (cpu >= BUSY_CPU) return 'bg-status-down';
     if (cpu >= WARM_CPU) return 'bg-[#d4900f] dark:bg-[#f5a833]';
 
-    return 'bg-[#d4d4d4] group-hover:bg-[#c4c4c4] dark:bg-(color:--dark-4d) dark:group-hover:bg-(color:--dark-5a)';
+    return 'bg-(color:--light-d4) group-hover:bg-(color:--light-c4) dark:bg-(color:--dark-4d) dark:group-hover:bg-(color:--dark-5a)';
 }
 
 function height(cpu: number): string {

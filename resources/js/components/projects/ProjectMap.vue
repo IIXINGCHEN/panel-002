@@ -512,7 +512,7 @@ onBeforeUnmount(() => observer?.disconnect());
 const control =
     'flex h-6 cursor-pointer items-center justify-center rounded-[6px] border-[0.5px] border-edge-control bg-white px-2 text-[12px]/4 font-medium text-fg-tertiary transition-colors hover:text-fg-primary disabled:cursor-default disabled:opacity-50 dark:bg-(color:--dark-1d)';
 const card =
-    'flex h-[60px] w-[228px] items-center gap-2.5 rounded-[10px] border-[0.5px] border-[#dcdcdc] bg-white px-3 text-left shadow-[0_3px_4px_-2px_rgb(0_0_0/0.12),0_1px_2px_rgb(0_0_0/0.12)] transition-colors dark:border-(color:--dark-32) dark:bg-(color:--dark-1e) dark:shadow-[0_3px_4px_-2px_rgb(0_0_0/0.4),0_1px_2px_rgb(0_0_0/0.5)]';
+    'flex h-[60px] w-[228px] items-center gap-2.5 rounded-[10px] border-[0.5px] border-(color:--light-dc) bg-white px-3 text-left shadow-[0_3px_4px_-2px_rgb(0_0_0/0.12),0_1px_2px_rgb(0_0_0/0.12)] transition-colors dark:border-(color:--dark-32) dark:bg-(color:--dark-1e) dark:shadow-[0_3px_4px_-2px_rgb(0_0_0/0.4),0_1px_2px_rgb(0_0_0/0.5)]';
 const ghost =
     'flex h-[60px] w-[228px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-edge-strong text-[13px]/5 font-medium text-fg-muted transition-colors hover:border-edge-tile hover:text-fg-secondary disabled:pointer-events-none disabled:opacity-50';
 
@@ -622,7 +622,7 @@ defineExpose({ fit });
                                       : pointed !== null &&
                                           wire.ends.includes(pointed)
                                         ? 'stroke-dash-blue'
-                                        : 'stroke-[#c4c4c4] dark:stroke-(color:--dark-4a)',
+                                        : 'stroke-(color:--light-c4) dark:stroke-(color:--dark-4a)',
                             ]"
                         />
                         <circle
@@ -644,7 +644,7 @@ defineExpose({ fit });
                     <div
                         v-for="group in column"
                         :key="group.id"
-                        class="relative flex grow flex-col justify-center rounded-[12px] border border-dashed border-[#d4d4d4] bg-black/[0.01] px-[20.5px] pt-[35px] pb-[15px] dark:border-(color:--dark-34) dark:bg-white/[0.01]"
+                        class="relative flex grow flex-col justify-center rounded-[12px] border border-dashed border-(color:--light-d4) bg-black/[0.01] px-[20.5px] pt-[35px] pb-[15px] dark:border-(color:--dark-34) dark:bg-white/[0.01]"
                     >
                         <p
                             class="absolute top-2 left-[11px] flex items-center gap-1.5"
@@ -694,7 +694,7 @@ defineExpose({ fit });
                                         "
                                     >
                                         <span
-                                            class="flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-[#f4f4f4] dark:border-(color:--dark-38) dark:bg-(color:--dark-26)"
+                                            class="flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-(color:--light-e0) bg-(color:--light-f4) dark:border-(color:--dark-38) dark:bg-(color:--dark-26)"
                                         >
                                             <BrandLogo
                                                 :name="nodeLogo(node)"
@@ -758,7 +758,7 @@ defineExpose({ fit });
                                 :class="card"
                             >
                                 <span
-                                    class="flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-[#f4f4f4] dark:border-(color:--dark-38) dark:bg-(color:--dark-26)"
+                                    class="flex size-8 shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-(color:--light-e0) bg-(color:--light-f4) dark:border-(color:--dark-38) dark:bg-(color:--dark-26)"
                                 >
                                     <BrandLogo
                                         :name="nodeLogo(node)"

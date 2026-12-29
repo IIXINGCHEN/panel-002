@@ -129,7 +129,7 @@ const gridLines = [10.81, 98.17, 186.44, 265.7] as const;
                         class="start-card-float absolute top-[12px] left-[110px] flex size-[54px] items-center justify-center"
                     >
                         <span
-                            class="relative flex size-[48px] -rotate-4 items-center justify-center overflow-clip rounded-[13px] border-[0.37px] border-white/60 bg-linear-to-b from-white to-[#e0e0e0] shadow-[0_4px_8px_-1px_rgb(0_0_0/0.45)]"
+                            class="relative flex size-[48px] -rotate-4 items-center justify-center overflow-clip rounded-[13px] border-[0.37px] border-white/60 bg-linear-to-b from-white to-(color:--light-e0) shadow-[0_4px_8px_-1px_rgb(0_0_0/0.45)]"
                         >
                             <svg
                                 width="28"

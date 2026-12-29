@@ -124,7 +124,7 @@ function toggle(key: string): void {
     <aside
         :aria-label="$t('What happens next?')"
         data-canvas-overlay
-        class="absolute top-5 right-5 z-20 flex max-h-[calc(100%-40px)] w-[300px] flex-col overflow-hidden rounded-[14px] border-[0.5px] border-edge-field bg-[#fafafa] shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-(color:--dark-17)"
+        class="absolute top-5 right-5 z-20 flex max-h-[calc(100%-40px)] w-[300px] flex-col overflow-hidden rounded-[14px] border-[0.5px] border-edge-field bg-(color:--light-fa) shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-(color:--dark-17)"
         @pointerdown.stop
     >
         <div class="flex shrink-0 flex-col gap-2.5 px-4 pt-3.5 pb-3">
@@ -140,7 +140,7 @@ function toggle(key: string): void {
                 >
             </h2>
             <label
-                class="flex h-[34px] items-center gap-2 rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-white px-2.5 focus-within:border-edge-checkbox-hover dark:border-(color:--dark-2c) dark:bg-(color:--dark-1e)"
+                class="flex h-[34px] items-center gap-2 rounded-[8px] border-[0.5px] border-(color:--light-e0) bg-white px-2.5 focus-within:border-edge-checkbox-hover dark:border-(color:--dark-2c) dark:bg-(color:--dark-1e)"
             >
                 <FilledIcon name="search-fill" class="text-fg-muted" />
                 <span class="sr-only">{{ $t('Search steps') }}</span>
@@ -168,7 +168,7 @@ function toggle(key: string): void {
                     @keydown="onKey(kind, $event)"
                 >
                     <span
-                        class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-white text-fg-secondary dark:border-(color:--dark-32) dark:bg-(color:--dark-20)"
+                        class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-(color:--light-e0) bg-white text-fg-secondary dark:border-(color:--dark-32) dark:bg-(color:--dark-20)"
                     >
                         <FilledIcon :name="group.icon" />
                     </span>
@@ -204,7 +204,7 @@ function toggle(key: string): void {
                         @click="toggle(group.key)"
                     >
                         <span
-                            class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-white text-fg-secondary dark:border-(color:--dark-32) dark:bg-(color:--dark-20)"
+                            class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-(color:--light-e0) bg-white text-fg-secondary dark:border-(color:--dark-32) dark:bg-(color:--dark-20)"
                         >
                             <FilledIcon :name="group.icon" />
                         </span>
@@ -219,7 +219,7 @@ function toggle(key: string): void {
                             >
                         </span>
                         <span
-                            class="flex size-7 shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-[#dcdcdc] text-fg-secondary shadow-[0_1px_2px_rgb(0_0_0/0.15)] transition-transform group-hover/row:bg-white dark:border-[#333] dark:bg-(color:--dark-1c) dark:shadow-[0_1px_2px_rgb(0_0_0/0.5)] dark:group-hover/row:bg-(color:--dark-27)"
+                            class="flex size-7 shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-(color:--light-dc) text-fg-secondary shadow-[0_1px_2px_rgb(0_0_0/0.15)] transition-transform group-hover/row:bg-white dark:border-(color:--dark-33) dark:bg-(color:--dark-1c) dark:shadow-[0_1px_2px_rgb(0_0_0/0.5)] dark:group-hover/row:bg-(color:--dark-27)"
                             :class="{
                                 'bg-white dark:bg-(color:--dark-27)':
                                     opened === group.key,

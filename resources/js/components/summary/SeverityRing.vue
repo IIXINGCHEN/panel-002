@@ -26,7 +26,7 @@ const dash = computed(() => {
             :r="RADIUS"
             stroke="currentColor"
             stroke-width="2.88"
-            class="text-[#e6e6e6] dark:text-(color:--dark-2a)"
+            class="text-(color:--light-e6) dark:text-(color:--dark-2a)"
         />
         <circle
             v-if="value > 0"

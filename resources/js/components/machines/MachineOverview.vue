@@ -816,7 +816,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                             >{{ storage.percent }}%</span
                         >
                         <span
-                            class="relative h-1 w-10 overflow-hidden rounded-[2px] bg-[#e6e6e6] dark:bg-(color:--dark-2a)"
+                            class="relative h-1 w-10 overflow-hidden rounded-[2px] bg-(color:--light-e6) dark:bg-(color:--dark-2a)"
                             aria-hidden="true"
                         >
                             <span
@@ -884,7 +884,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                                 class="flex h-[22px] cursor-pointer items-center rounded-[5px] px-[9px] text-[12px]/4 font-medium tracking-[-0.01em] focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
                                 :class="
                                     metric === key
-                                        ? 'border-[0.5px] border-[#dcdcdc] bg-white text-fg-primary shadow-card dark:border-(color:--dark-36) dark:bg-(color:--dark-26)'
+                                        ? 'border-[0.5px] border-(color:--light-dc) bg-white text-fg-primary shadow-card dark:border-(color:--dark-36) dark:bg-(color:--dark-26)'
                                         : 'text-fg-tertiary hover:text-fg-secondary'
                                 "
                                 :aria-pressed="metric === key"
@@ -1173,7 +1173,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                     <Link
                         v-if="link.href"
                         :href="link.href"
-                        class="group flex h-[34px] items-center gap-2.5 rounded-[8px] px-2.5 text-[13px]/5 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:hover:bg-[#222]"
+                        class="group flex h-[34px] items-center gap-2.5 rounded-[8px] px-2.5 text-[13px]/5 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:hover:bg-(color:--dark-22)"
                     >
                         <FilledIcon :name="link.icon" class="text-fg-muted" />
                         <span
@@ -1189,7 +1189,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                     <button
                         v-else
                         type="button"
-                        class="group flex h-[34px] cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 text-left text-[13px]/5 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:hover:bg-[#222]"
+                        class="group flex h-[34px] cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 text-left text-[13px]/5 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:hover:bg-(color:--dark-22)"
                         @click="link.tab && emit('tab', link.tab)"
                     >
                         <FilledIcon :name="link.icon" class="text-fg-muted" />
@@ -1237,7 +1237,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                             r="6.88"
                             fill="none"
                             stroke-width="2.24"
-                            class="stroke-[#e4e4e4] dark:stroke-(color:--dark-26)"
+                            class="stroke-(color:--light-e4) dark:stroke-(color:--dark-26)"
                         />
                         <path
                             d="M8 1.12a6.88 6.88 0 0 1 6.88 6.88"

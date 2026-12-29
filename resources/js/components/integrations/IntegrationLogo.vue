@@ -15,7 +15,7 @@ const {
 
 <template>
     <span
-        class="flex shrink-0 items-center justify-center overflow-hidden border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] dark:border-(color:--dark-42) dark:bg-(color:--dark-26)"
+        class="flex shrink-0 items-center justify-center overflow-hidden border-[0.5px] border-(color:--light-dc) bg-(color:--light-f4) dark:border-(color:--dark-42) dark:bg-(color:--dark-26)"
         :class="small ? 'size-[26px] rounded-[7px]' : 'size-9 rounded-[9px]'"
         aria-hidden="true"
     >

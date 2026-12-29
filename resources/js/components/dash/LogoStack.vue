@@ -29,7 +29,7 @@ const shown = computed(() =>
 );
 
 const circle =
-    'flex size-[22px] shrink-0 items-center justify-center overflow-clip rounded-full border-[1.5px] border-surface-main bg-[#f0f0f0] not-last:-mr-1.5 dark:bg-(color:--dark-1f)';
+    'flex size-[22px] shrink-0 items-center justify-center overflow-clip rounded-full border-[1.5px] border-surface-main bg-(color:--light-f0) not-last:-mr-1.5 dark:bg-(color:--dark-1f)';
 </script>
 
 <template>

@@ -13,7 +13,7 @@ const icon = 'text-fg-tertiary group-aria-pressed/rail:text-fg-primary';
 
 <template>
     <nav
-        class="hidden w-[212px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r-[0.5px] border-[#e8e8e8] bg-[#f7f7f7] px-2.5 py-3 sm:flex dark:border-(color:--dark-26) dark:bg-(color:--dark-14)"
+        class="hidden w-[212px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r-[0.5px] border-(color:--light-e8) bg-(color:--light-f7) px-2.5 py-3 sm:flex dark:border-(color:--dark-26) dark:bg-(color:--dark-14)"
         :aria-label="$t('Category')"
     >
         <button
@@ -28,7 +28,7 @@ const icon = 'text-fg-tertiary group-aria-pressed/rail:text-fg-primary';
             }}</span>
         </button>
         <div
-            class="my-1.5 h-[0.5px] w-full shrink-0 bg-[#e8e8e8] dark:bg-(color:--dark-26)"
+            class="my-1.5 h-[0.5px] w-full shrink-0 bg-(color:--light-e8) dark:bg-(color:--dark-26)"
             aria-hidden="true"
         />
         <button

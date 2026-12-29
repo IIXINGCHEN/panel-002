@@ -141,7 +141,7 @@ useTableLabels(useTemplateRef<HTMLTableElement>('table'));
                     <td class="p-0 pl-4">
                         <div class="flex items-center gap-2 pr-3">
                             <span
-                                class="flex size-7 shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-[#e0e0e0] bg-[#f4f4f4] dark:border-(color:--dark-35) dark:bg-(color:--dark-23)"
+                                class="flex size-7 shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-(color:--light-e0) bg-(color:--light-f4) dark:border-(color:--dark-35) dark:bg-(color:--dark-23)"
                             >
                                 <BrandLogo
                                     :name="nodeLogo(node)"

@@ -123,7 +123,7 @@ const figures = computed<Figure[]>(() => {
                 <span class="flex min-w-0 items-center gap-2">
                     <span
                         v-if="figure.meter !== undefined"
-                        class="relative h-1 w-9 shrink-0 overflow-hidden rounded-[2px] bg-[#e4e4e4] dark:bg-(color:--dark-2e)"
+                        class="relative h-1 w-9 shrink-0 overflow-hidden rounded-[2px] bg-(color:--light-e4) dark:bg-(color:--dark-2e)"
                         aria-hidden="true"
                     >
                         <span

@@ -837,7 +837,7 @@ const dateField =
                                 />
                                 <span
                                     v-else
-                                    class="flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-[#e9e9e9] text-fg-primary shadow-[0_1px_1.5px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.05)] dark:bg-(color:--dark-26)"
+                                    class="flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-(color:--light-e9) text-fg-primary shadow-[0_1px_1.5px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.05)] dark:bg-(color:--dark-26)"
                                     aria-hidden="true"
                                 >
                                     <FilledIcon

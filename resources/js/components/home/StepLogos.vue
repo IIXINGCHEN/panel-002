@@ -42,7 +42,7 @@ const shown = computed(() => {
         <span
             v-for="(logo, index) in shown"
             :key="`${logo.name}-${index}`"
-            class="flex size-6 shrink-0 items-center justify-center overflow-clip rounded-full border-2 border-surface-card bg-[#ededed] not-last:-mr-1 dark:bg-(color:--dark-29)"
+            class="flex size-6 shrink-0 items-center justify-center overflow-clip rounded-full border-2 border-surface-card bg-(color:--light-ed) not-last:-mr-1 dark:bg-(color:--dark-29)"
             :style="{ zIndex: shown.length - index }"
             :title="logo.name"
         >

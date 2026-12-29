@@ -52,7 +52,7 @@ const risks = {
 <template>
     <div
         class="flex flex-col border-t-[0.5px] border-edge-tabs"
-        :class="{ 'bg-[#f7f7f7] dark:bg-(color:--dark-1d)': open }"
+        :class="{ 'bg-(color:--light-f7) dark:bg-(color:--dark-1d)': open }"
     >
         <button
             type="button"
@@ -68,7 +68,7 @@ const risks = {
                 >{{ ops[change.op].sign }}</span
             >
             <span
-                class="flex size-6 shrink-0 items-center justify-center rounded-md border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_1.5px_rgb(0_0_0/0.15)] dark:border-(color:--dark-2d) dark:bg-surface-raised dark:shadow-[0_1px_1.5px_rgb(0_0_0/0.55)]"
+                class="flex size-6 shrink-0 items-center justify-center rounded-md border-[0.5px] border-(color:--light-e2) bg-white shadow-[0_1px_1.5px_rgb(0_0_0/0.15)] dark:border-(color:--dark-2d) dark:bg-surface-raised dark:shadow-[0_1px_1.5px_rgb(0_0_0/0.55)]"
             >
                 <BrandLogo v-if="change.logo" :name="change.logo" :size="14" />
                 <FilledIcon v-else :name="change.icon" class="text-fg-muted" />

@@ -57,7 +57,7 @@ const block = computed(() =>
         </span>
         <span
             v-else
-            class="relative h-1 w-9 shrink-0 overflow-hidden rounded-[2px] bg-[#e6e6e6] dark:bg-(color:--dark-2e)"
+            class="relative h-1 w-9 shrink-0 overflow-hidden rounded-[2px] bg-(color:--light-e6) dark:bg-(color:--dark-2e)"
             aria-hidden="true"
         >
             <span

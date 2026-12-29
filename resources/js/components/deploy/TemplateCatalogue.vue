@@ -44,14 +44,14 @@ function onDrop(event: DragEvent): void {
             :class="
                 dragging
                     ? 'border-[rgb(77_123_255/0.9)] bg-[rgb(51_97_255/0.06)]'
-                    : 'border-[#d4d4d4] bg-[#fafafa] dark:border-(color:--dark-38) dark:bg-(color:--dark-1a)'
+                    : 'border-(color:--light-d4) bg-(color:--light-fa) dark:border-(color:--dark-38) dark:bg-(color:--dark-1a)'
             "
             @dragover.prevent="dragging = true"
             @dragleave.prevent="dragging = false"
             @drop.prevent="onDrop"
         >
             <span
-                class="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-linear-to-b from-white to-[#f2f2f2] text-[#555] shadow-[0_1px_2px_rgb(0_0_0/0.1),0_0_0_0.5px_rgb(0_0_0/0.1)] dark:from-(color:--dark-2e) dark:to-(color:--dark-23) dark:text-[#d0d0d0] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.07),0_3px_6px_-2px_rgb(0_0_0/0.35),0_1px_1.5px_rgb(0_0_0/0.55)]"
+                class="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-linear-to-b from-white to-(color:--light-f2) text-[#555] shadow-[0_1px_2px_rgb(0_0_0/0.1),0_0_0_0.5px_rgb(0_0_0/0.1)] dark:from-(color:--dark-2e) dark:to-(color:--dark-23) dark:text-[#d0d0d0] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.07),0_3px_6px_-2px_rgb(0_0_0/0.35),0_1px_1.5px_rgb(0_0_0/0.55)]"
                 aria-hidden="true"
             >
                 <FilledIcon name="upload-fill" />

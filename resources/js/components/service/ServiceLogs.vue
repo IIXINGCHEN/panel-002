@@ -298,7 +298,7 @@ const footer = computed(() => {
 const field =
     'flex h-8 w-[280px] shrink-0 cursor-text items-center gap-2 rounded-[8px] border-[0.5px] border-edge-card bg-surface-field px-2.5 shadow-field focus-within:border-edge-checkbox-hover max-sm:w-full';
 const select =
-    'flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-[8px] border-[0.5px] border-edge-control bg-[#f7f7f7] pr-2.5 pl-3 text-[13px]/5 font-medium tracking-[-0.005em] whitespace-nowrap text-fg-secondary shadow-card hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring) data-[state=open]:text-fg-primary dark:bg-(color:--dark-1c)';
+    'flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-[8px] border-[0.5px] border-edge-control bg-(color:--light-f7) pr-2.5 pl-3 text-[13px]/5 font-medium tracking-[-0.005em] whitespace-nowrap text-fg-secondary shadow-card hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring) data-[state=open]:text-fg-primary dark:bg-(color:--dark-1c)';
 </script>
 
 <template>

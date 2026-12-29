@@ -95,7 +95,7 @@ function tagDetails(tag: DockerHubTag): string {
                 </span>
                 <span class="min-w-2 flex-1" />
                 <label
-                    class="flex h-7 w-[236px] max-w-full items-center gap-[7px] rounded-[6px] border-[0.5px] border-[#dcdcdc] bg-[#f5f5f5] px-[9px] shadow-[inset_0_1px_2px_rgb(0_0_0/0.06)] focus-within:border-(color:--dark-4a) dark:border-(color:--dark-2a) dark:bg-(color:--dark-10) dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]"
+                    class="flex h-7 w-[236px] max-w-full items-center gap-[7px] rounded-[6px] border-[0.5px] border-(color:--light-dc) bg-(color:--light-f5) px-[9px] shadow-[inset_0_1px_2px_rgb(0_0_0/0.06)] focus-within:border-(color:--dark-4a) dark:border-(color:--dark-2a) dark:bg-(color:--dark-10) dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]"
                 >
                     <FilledIcon
                         name="search-fill"
@@ -130,18 +130,18 @@ function tagDetails(tag: DockerHubTag): string {
 
         <div
             v-if="list === null"
-            class="h-[81px] animate-pulse rounded-[8px] bg-[#f2f2f2] dark:bg-(color:--dark-1c)"
+            class="h-[81px] animate-pulse rounded-[8px] bg-(color:--light-f2) dark:bg-(color:--dark-1c)"
             :aria-label="$t('Loading your images')"
         />
 
         <ul
             v-else-if="list.connected"
-            class="overflow-clip rounded-[8px] border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06)] dark:border-(color:--dark-2a) dark:bg-(color:--dark-1c) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_3px_6px_-2px_rgb(0_0_0/0.3),0_1px_1.5px_rgb(0_0_0/0.5)]"
+            class="overflow-clip rounded-[8px] border-[0.5px] border-(color:--light-e2) bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06)] dark:border-(color:--dark-2a) dark:bg-(color:--dark-1c) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_3px_6px_-2px_rgb(0_0_0/0.3),0_1px_1.5px_rgb(0_0_0/0.5)]"
         >
             <li
                 v-for="row in matches"
                 :key="row.repository"
-                class="border-b-[0.5px] border-[#ececec] last:border-b-0 dark:border-(color:--dark-26)"
+                class="border-b-[0.5px] border-(color:--light-ec) last:border-b-0 dark:border-(color:--dark-26)"
             >
                 <button
                     type="button"
@@ -150,7 +150,7 @@ function tagDetails(tag: DockerHubTag): string {
                     @click="toggle(row.repository)"
                 >
                     <span
-                        class="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-[#f2f2f2] shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-(color:--dark-26) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
+                        class="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-(color:--light-f2) shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-(color:--dark-26) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
                     >
                         <BrandLogo name="docker" :size="15" />
                     </span>
@@ -187,7 +187,7 @@ function tagDetails(tag: DockerHubTag): string {
                 </button>
                 <div
                     v-if="open === row.repository"
-                    class="border-t-[0.5px] border-[#ececec] bg-[#fafafa] dark:border-(color:--dark-26) dark:bg-(color:--dark-18)"
+                    class="border-t-[0.5px] border-(color:--light-ec) bg-(color:--light-fa) dark:border-(color:--dark-26) dark:bg-(color:--dark-18)"
                 >
                     <p
                         v-if="tags[row.repository] === undefined"
@@ -215,7 +215,7 @@ function tagDetails(tag: DockerHubTag): string {
                                 row.repository
                             ] as DockerHubTag[]"
                             :key="tag.name"
-                            class="flex h-10 items-center gap-2.5 border-t-[0.5px] border-[#ececec] pr-1.5 pl-[46px] first:border-t-0 dark:border-(color:--dark-23)"
+                            class="flex h-10 items-center gap-2.5 border-t-[0.5px] border-(color:--light-ec) pr-1.5 pl-[46px] first:border-t-0 dark:border-(color:--dark-23)"
                         >
                             <span
                                 class="min-w-0 truncate font-ui-mono text-[12.5px]/5 text-fg-primary"
@@ -257,7 +257,7 @@ function tagDetails(tag: DockerHubTag): string {
             </li>
             <li
                 v-if="list.error"
-                class="flex min-h-10 items-center border-t-[0.5px] border-[#ececec] px-3 py-2 text-[12.5px]/4 text-status-down dark:border-(color:--dark-26)"
+                class="flex min-h-10 items-center border-t-[0.5px] border-(color:--light-ec) px-3 py-2 text-[12.5px]/4 text-status-down dark:border-(color:--dark-26)"
                 role="alert"
             >
                 {{

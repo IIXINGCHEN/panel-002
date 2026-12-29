@@ -132,10 +132,10 @@ const field =
     <div class="flex flex-col gap-2">
         <div
             v-if="rows.length"
-            class="overflow-clip rounded-[8px] border-[0.5px] border-[#e2e2e2] dark:border-(color:--dark-2a)"
+            class="overflow-clip rounded-[8px] border-[0.5px] border-(color:--light-e2) dark:border-(color:--dark-2a)"
         >
             <div
-                class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2 border-b-[0.5px] border-[#ececec] bg-[#fafafa] px-2.5 py-1.5 text-[11.5px]/4 font-medium text-fg-muted dark:border-(color:--dark-26) dark:bg-(color:--dark-1a)"
+                class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2 border-b-[0.5px] border-(color:--light-ec) bg-(color:--light-fa) px-2.5 py-1.5 text-[11.5px]/4 font-medium text-fg-muted dark:border-(color:--dark-26) dark:bg-(color:--dark-1a)"
             >
                 <span>{{ $t('Name') }}</span>
                 <span>{{ $t('Value') }}</span>
@@ -159,7 +159,7 @@ const field =
                 <li
                     v-for="row in rows"
                     :key="row.id"
-                    class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-start gap-2 border-b-[0.5px] border-[#ececec] px-2.5 py-1.5 last:border-b-0 dark:border-(color:--dark-26)"
+                    class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-start gap-2 border-b-[0.5px] border-(color:--light-ec) px-2.5 py-1.5 last:border-b-0 dark:border-(color:--dark-26)"
                 >
                     <input
                         v-model.trim="row.name"

@@ -231,7 +231,7 @@ const allFigures = computed<Figure[]>(() => [
                 <div
                     v-for="figure in figures"
                     :key="figure.key"
-                    class="relative flex min-w-0 flex-col border-[#e3e3e3] px-4 py-3.5 transition-colors hover:bg-surface-hover @max-3xl:odd:border-r-[0.5px] @3xl:not-last:border-r-[0.5px] dark:border-edge-row"
+                    class="relative flex min-w-0 flex-col border-(color:--light-e3) px-4 py-3.5 transition-colors hover:bg-surface-hover @max-3xl:odd:border-r-[0.5px] @3xl:not-last:border-r-[0.5px] dark:border-edge-row"
                     :class="{
                         '@max-3xl:[&:nth-child(-n+2)]:border-b-[0.5px]':
                             figures.length > 2,
