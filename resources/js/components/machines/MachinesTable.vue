@@ -120,7 +120,7 @@ function toggle(name: string): void {
         :class="
             dashboard
                 ? 'ds-tile'
-                : 'rounded-xl border border-[#2A2A28] bg-[#131312]'
+                : 'rounded-xl border border-(color:--dark-2a) bg-(color:--dark-13)'
         "
         role="table"
         :aria-label="$t('Machines')"
@@ -131,7 +131,7 @@ function toggle(name: string): void {
                 :class="
                     dashboard
                         ? 'ds-tile-head border-(--ds-divider) text-(--ds-text-muted)'
-                        : 'border-[#2A2A28] bg-[#151514] text-[#8F8E89]'
+                        : 'border-(color:--dark-2a) bg-(color:--dark-15) text-[#8F8E89]'
                 "
                 role="row"
             >

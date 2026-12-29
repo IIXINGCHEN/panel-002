@@ -266,15 +266,15 @@ onBeforeUnmount(() => {
                     :role="inline ? 'region' : 'dialog'"
                     :aria-modal="inline ? undefined : 'true'"
                     :aria-label="$t('Console')"
-                    class="dark workspace-panel relative flex flex-col overflow-hidden bg-[#151514] font-ui text-(--ds-text)"
+                    class="dark workspace-panel relative flex flex-col overflow-hidden bg-(color:--dark-15) font-ui text-(--ds-text)"
                     :class="
                         inline
-                            ? 'h-[min(62vh,520px)] rounded-[10px] border-[0.5px] border-[#282828] shadow-card'
+                            ? 'h-[min(62vh,520px)] rounded-[10px] border-[0.5px] border-(color:--dark-28) shadow-card'
                             : 'console-panel mx-2 mb-2 h-[min(80vh,780px)] rounded-2xl border border-white/[0.08] shadow-[0_-24px_80px_-20px_rgb(0_0_0/0.6)]'
                     "
                 >
                     <header
-                        class="flex h-12 shrink-0 items-center gap-3 border-b border-white/[0.06] bg-[#1b1b1a] px-4"
+                        class="flex h-12 shrink-0 items-center gap-3 border-b border-white/[0.06] bg-(color:--dark-1b) px-4"
                     >
                         <SquareTerminal
                             class="size-4 shrink-0 text-(--ds-text-muted)"

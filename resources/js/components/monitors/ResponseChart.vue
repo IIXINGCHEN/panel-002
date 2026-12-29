@@ -78,10 +78,10 @@ function tone(i: number): string {
     if (bar.failed > 0) {
         return hovered.value === i ? 'bg-[#f48b7f]' : 'bg-status-down';
     }
-    if (i === slowest.value) return 'bg-[#151515] dark:bg-[#d9d9d9]';
+    if (i === slowest.value) return 'bg-(color:--dark-15) dark:bg-[#d9d9d9]';
     if (i === hovered.value) return 'bg-[#8c8c8c] dark:bg-[#6b6b6b]';
 
-    return 'bg-[#d6d6d6] dark:bg-[#3d3d3d]';
+    return 'bg-[#d6d6d6] dark:bg-(color:--dark-3d)';
 }
 
 const tooltip = computed(() => {
@@ -148,7 +148,7 @@ const summary = computed(() => {
             <div
                 role="radiogroup"
                 :aria-label="$t('Range')"
-                class="flex shrink-0 items-center gap-0.5 rounded-[8px] border-[0.5px] border-edge-row bg-[#ededed] p-0.5 shadow-[inset_0_1px_2px_rgb(0_0_0/0.12)] dark:bg-[#101010] dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]"
+                class="flex shrink-0 items-center gap-0.5 rounded-[8px] border-[0.5px] border-edge-row bg-[#ededed] p-0.5 shadow-[inset_0_1px_2px_rgb(0_0_0/0.12)] dark:bg-(color:--dark-10) dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]"
             >
                 <button
                     v-for="option in ranges"
@@ -159,7 +159,7 @@ const summary = computed(() => {
                     class="flex h-[30px] cursor-pointer items-center rounded-[6px] border-[0.5px] px-3 font-ui text-[12.5px]/[18px] font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
                     :class="
                         range === option.value
-                            ? 'border-[#d4d4d4] bg-white text-fg-primary shadow-[0_1px_2px_rgb(0_0_0/0.12)] dark:border-[#404040] dark:bg-[#2b2b2b] dark:shadow-[0_1px_2px_rgb(0_0_0/0.5)]'
+                            ? 'border-[#d4d4d4] bg-white text-fg-primary shadow-[0_1px_2px_rgb(0_0_0/0.12)] dark:border-(color:--dark-40) dark:bg-(color:--dark-2b) dark:shadow-[0_1px_2px_rgb(0_0_0/0.5)]'
                             : 'border-transparent text-fg-muted hover:text-fg-secondary'
                     "
                     @click="range = option.value"
@@ -211,7 +211,7 @@ const summary = computed(() => {
                     </template>
                     <div
                         v-if="tooltip"
-                        class="pointer-events-none absolute z-10 flex flex-col rounded-[7px] border-[0.5px] border-[#dcdcdc] bg-white px-2 py-1.5 text-[12px]/4 tracking-[-0.005em] whitespace-nowrap shadow-[0_4px_8px_-4px_rgb(0_0_0/0.25),0_1px_2px_rgb(0_0_0/0.15)] dark:border-[#3d3d3d] dark:bg-[#292929] dark:shadow-[0_4px_8px_-4px_rgb(0_0_0/0.4),0_1px_2px_rgb(0_0_0/0.5)]"
+                        class="pointer-events-none absolute z-10 flex flex-col rounded-[7px] border-[0.5px] border-[#dcdcdc] bg-white px-2 py-1.5 text-[12px]/4 tracking-[-0.005em] whitespace-nowrap shadow-[0_4px_8px_-4px_rgb(0_0_0/0.25),0_1px_2px_rgb(0_0_0/0.15)] dark:border-(color:--dark-3d) dark:bg-(color:--dark-29) dark:shadow-[0_4px_8px_-4px_rgb(0_0_0/0.4),0_1px_2px_rgb(0_0_0/0.5)]"
                         :style="tooltip.style"
                         aria-hidden="true"
                     >

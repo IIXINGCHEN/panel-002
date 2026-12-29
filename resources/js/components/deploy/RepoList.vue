@@ -309,7 +309,7 @@ function submit(): void {
             <span class="min-w-2 flex-1" />
             <label
                 v-if="!searchless"
-                class="flex h-7 w-[236px] max-w-full items-center gap-[7px] rounded-[6px] border-[0.5px] border-[#dcdcdc] bg-[#f5f5f5] px-[9px] shadow-[inset_0_1px_2px_rgb(0_0_0/0.06)] focus-within:border-[#4a4a4a] dark:border-[#2a2a2a] dark:bg-[#101010] dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]"
+                class="flex h-7 w-[236px] max-w-full items-center gap-[7px] rounded-[6px] border-[0.5px] border-[#dcdcdc] bg-[#f5f5f5] px-[9px] shadow-[inset_0_1px_2px_rgb(0_0_0/0.06)] focus-within:border-(color:--dark-4a) dark:border-(color:--dark-2a) dark:bg-(color:--dark-10) dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]"
             >
                 <FilledIcon
                     name="search-fill"
@@ -337,7 +337,7 @@ function submit(): void {
 
         <div
             v-if="(available && github === null) || gitlab === null"
-            class="flex h-[168px] items-center justify-center rounded-[8px] border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06)] dark:border-[#2a2a2a] dark:bg-[#1c1c1c] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_3px_6px_-2px_rgb(0_0_0/0.3),0_1px_1.5px_rgb(0_0_0/0.5)]"
+            class="flex h-[168px] items-center justify-center rounded-[8px] border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06)] dark:border-(color:--dark-2a) dark:bg-(color:--dark-1c) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_3px_6px_-2px_rgb(0_0_0/0.3),0_1px_1.5px_rgb(0_0_0/0.5)]"
         >
             <BootLoader
                 :label="
@@ -354,14 +354,14 @@ function submit(): void {
                     ? !pasted && connected
                     : pasted || matches.length || connected
             "
-            class="overflow-clip rounded-[8px] border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06)] dark:border-[#2a2a2a] dark:bg-[#1c1c1c] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_3px_6px_-2px_rgb(0_0_0/0.3),0_1px_1.5px_rgb(0_0_0/0.5)]"
+            class="overflow-clip rounded-[8px] border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06)] dark:border-(color:--dark-2a) dark:bg-(color:--dark-1c) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_3px_6px_-2px_rgb(0_0_0/0.3),0_1px_1.5px_rgb(0_0_0/0.5)]"
         >
             <li
                 v-if="pasted"
                 class="flex h-10 items-center gap-2.5 pr-1.5 pl-2"
             >
                 <span
-                    class="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-[#f2f2f2] text-fg-secondary shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-[#262626] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
+                    class="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-[#f2f2f2] text-fg-secondary shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-(color:--dark-26) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
                 >
                     <FilledIcon name="branch-fill" :size="15" />
                 </span>
@@ -381,10 +381,10 @@ function submit(): void {
             <li
                 v-for="repository in pasted ? [] : matches"
                 :key="repository.url"
-                class="flex h-10 items-center gap-2.5 border-b-[0.5px] border-[#ececec] pr-1.5 pl-2 last:border-b-0 dark:border-[#262626]"
+                class="flex h-10 items-center gap-2.5 border-b-[0.5px] border-[#ececec] pr-1.5 pl-2 last:border-b-0 dark:border-(color:--dark-26)"
             >
                 <span
-                    class="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-[#f2f2f2] shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-[#262626] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
+                    class="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-[#f2f2f2] shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-(color:--dark-26) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
                 >
                     <BrandLogo
                         v-if="repository.provider === 'gitlab'"
@@ -456,7 +456,7 @@ function submit(): void {
             <li
                 v-for="item in pasted ? [] : failures"
                 :key="`error-${item.id}`"
-                class="flex min-h-10 items-center border-t-[0.5px] border-[#ececec] px-3 py-2 text-[12.5px]/4 text-status-down dark:border-[#262626]"
+                class="flex min-h-10 items-center border-t-[0.5px] border-[#ececec] px-3 py-2 text-[12.5px]/4 text-status-down dark:border-(color:--dark-26)"
                 role="alert"
             >
                 {{

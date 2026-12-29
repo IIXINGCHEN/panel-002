@@ -28,7 +28,7 @@ const dash = computed(() => {
             :r="RADIUS"
             fill="none"
             stroke-width="2.88"
-            class="stroke-[#e4e4e4] dark:stroke-[#2a2a2a]"
+            class="stroke-[#e4e4e4] dark:stroke-(color:--dark-2a)"
         />
         <circle
             v-if="percent"

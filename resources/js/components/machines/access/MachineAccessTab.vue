@@ -390,7 +390,7 @@ onBeforeUnmount(() => clearInterval(poll));
                             class="flex items-start gap-3"
                         >
                             <span
-                                class="flex size-5 shrink-0 items-center justify-center rounded-full border border-[#d6d6d6] text-[11px]/[14px] text-fg-muted dark:border-[#424242]"
+                                class="flex size-5 shrink-0 items-center justify-center rounded-full border border-[#d6d6d6] text-[11px]/[14px] text-fg-muted dark:border-(color:--dark-42)"
                                 >{{ index + 1 }}</span
                             >
                             <span class="flex min-w-0 flex-col">
@@ -502,7 +502,7 @@ onBeforeUnmount(() => clearInterval(poll));
                             >
                                 <span
                                     v-if="person.external"
-                                    class="flex size-[26px] shrink-0 items-center justify-center rounded-full border-[0.5px] border-dashed border-[#c4c4c4] bg-surface-badge text-[11px]/[14px] font-medium text-fg-secondary dark:border-[#424242] dark:bg-[#292929]"
+                                    class="flex size-[26px] shrink-0 items-center justify-center rounded-full border-[0.5px] border-dashed border-[#c4c4c4] bg-surface-badge text-[11px]/[14px] font-medium text-fg-secondary dark:border-(color:--dark-42) dark:bg-(color:--dark-29)"
                                     >{{ initials(person.name) }}</span
                                 >
                                 <DashAvatar
@@ -782,7 +782,7 @@ onBeforeUnmount(() => clearInterval(poll));
                                 event.kind === 'revoke_all' ||
                                 event.person.external
                             "
-                            class="flex size-[26px] shrink-0 items-center justify-center rounded-full border-[0.5px] border-dashed border-[#c4c4c4] bg-surface-badge text-[11px]/[14px] font-medium text-fg-secondary dark:border-[#424242] dark:bg-[#292929]"
+                            class="flex size-[26px] shrink-0 items-center justify-center rounded-full border-[0.5px] border-dashed border-[#c4c4c4] bg-surface-badge text-[11px]/[14px] font-medium text-fg-secondary dark:border-(color:--dark-42) dark:bg-(color:--dark-29)"
                         >
                             <FilledIcon
                                 v-if="event.kind === 'revoke_all'"
@@ -1011,7 +1011,7 @@ onBeforeUnmount(() => clearInterval(poll));
                 </div>
                 <div class="flex items-center gap-2.5">
                     <span
-                        class="flex size-7 shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-[#d9d9d9] bg-surface-badge dark:border-[#383838]"
+                        class="flex size-7 shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-[#d9d9d9] bg-surface-badge dark:border-(color:--dark-38)"
                     >
                         <FilledIcon
                             name="key-fill"

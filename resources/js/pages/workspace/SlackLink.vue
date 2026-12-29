@@ -69,7 +69,7 @@ function link(): void {
         >
             <div class="flex items-start gap-3">
                 <span
-                    class="flex size-9 shrink-0 items-center justify-center rounded-[9px] border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] dark:border-[#424242] dark:bg-[#262626]"
+                    class="flex size-9 shrink-0 items-center justify-center rounded-[9px] border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] dark:border-(color:--dark-42) dark:bg-(color:--dark-26)"
                     aria-hidden="true"
                 >
                     <BrandLogo name="slack" :size="20" />

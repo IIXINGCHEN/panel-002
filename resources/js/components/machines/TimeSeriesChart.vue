@@ -248,8 +248,8 @@ function draw(): void {
             tooltip: {
                 trigger: 'axis',
                 confine: true,
-                backgroundColor: '#1b1b1e',
-                borderColor: '#3a3a40',
+                backgroundColor: 'var(--dark-1b)',
+                borderColor: 'var(--dark-3a)',
                 borderWidth: 1,
                 padding: [8, 10],
                 extraCssText:

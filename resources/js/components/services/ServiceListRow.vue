@@ -113,7 +113,7 @@ const quiet = computed(
                         >
                         <span
                             v-if="!managed && !isNew"
-                            class="flex h-[18px] shrink-0 items-center rounded-[9px] border-[0.5px] border-edge-strong bg-surface-badge px-1.5 text-[11px]/3.5 font-medium text-fg-secondary dark:border-[#383838]"
+                            class="flex h-[18px] shrink-0 items-center rounded-[9px] border-[0.5px] border-edge-strong bg-surface-badge px-1.5 text-[11px]/3.5 font-medium text-fg-secondary dark:border-(color:--dark-38)"
                             >{{ $t('Found') }}</span
                         >
                     </span>

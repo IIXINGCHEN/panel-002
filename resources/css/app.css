@@ -3440,6 +3440,61 @@ html.dark {
 }
 
 /*
+ * The dark greys components use directly, by their lightness: neutral on the classic dashboard, the
+ * brand's ink blues on the new one (below). Use these rather than a fixed grey like #1c1c1c.
+ */
+:root {
+    --dark-0c: #0c0c0c;
+    --dark-10: #101010;
+    --dark-11: #111111;
+    --dark-13: #131313;
+    --dark-14: #141414;
+    --dark-15: #151515;
+    --dark-16: #161616;
+    --dark-17: #171717;
+    --dark-18: #181818;
+    --dark-19: #191919;
+    --dark-1a: #1a1a1a;
+    --dark-1b: #1b1b1b;
+    --dark-1c: #1c1c1c;
+    --dark-1d: #1d1d1d;
+    --dark-1e: #1e1e1e;
+    --dark-1f: #1f1f1f;
+    --dark-20: #202020;
+    --dark-21: #212121;
+    --dark-22: #222222;
+    --dark-23: #232323;
+    --dark-24: #242424;
+    --dark-26: #262626;
+    --dark-27: #272727;
+    --dark-28: #282828;
+    --dark-29: #292929;
+    --dark-2a: #2a2a2a;
+    --dark-2b: #2b2b2b;
+    --dark-2c: #2c2c2c;
+    --dark-2d: #2d2d2d;
+    --dark-2e: #2e2e2e;
+    --dark-30: #303030;
+    --dark-32: #323232;
+    --dark-33: #333333;
+    --dark-34: #343434;
+    --dark-35: #353535;
+    --dark-36: #363636;
+    --dark-38: #383838;
+    --dark-3a: #3a3a3a;
+    --dark-3c: #3c3c3c;
+    --dark-3d: #3d3d3d;
+    --dark-3f: #3f3f3f;
+    --dark-40: #404040;
+    --dark-42: #424242;
+    --dark-47: #474747;
+    --dark-4a: #4a4a4a;
+    --dark-4d: #4d4d4d;
+    --dark-5a: #5a5a5a;
+    --dark-5c: #5c5c5c;
+}
+
+/*
  * The new dashboard in the brand's colours (the brand guide, December 2026): Ink (#090915) under the
  * dark theme and as the light theme's text, Ice (#f7f8fe) the other way round, ServerOS Blue (#4c5ee6)
  * for the main buttons, Periwinkle (#a3b0e5) for links in the dark, and greys with a little of the Ink's
@@ -3447,6 +3502,55 @@ html.dark {
  * workspace's own theme still wins: it's added last, at the same weight.
  */
 .dash-new {
+    --dark-0c: #080814;
+    --dark-10: #080814;
+    --dark-11: #090915;
+    --dark-13: #0a0a17;
+    --dark-14: #0b0b18;
+    --dark-15: #0c0c19;
+    --dark-16: #0c0c1a;
+    --dark-17: #0d0d1a;
+    --dark-18: #0e0f1b;
+    --dark-19: #0e0f1c;
+    --dark-1a: #0f101d;
+    --dark-1b: #10111e;
+    --dark-1c: #111220;
+    --dark-1d: #121321;
+    --dark-1e: #121321;
+    --dark-1f: #131422;
+    --dark-20: #141523;
+    --dark-21: #151624;
+    --dark-22: #161726;
+    --dark-23: #171827;
+    --dark-24: #181928;
+    --dark-26: #1a1b2a;
+    --dark-27: #1c1d2b;
+    --dark-28: #1d1e2c;
+    --dark-29: #1e1f2d;
+    --dark-2a: #1f202e;
+    --dark-2b: #20212f;
+    --dark-2c: #212230;
+    --dark-2d: #222331;
+    --dark-2e: #232432;
+    --dark-30: #252634;
+    --dark-32: #272836;
+    --dark-33: #282937;
+    --dark-34: #282938;
+    --dark-35: #292a39;
+    --dark-36: #2a2b3a;
+    --dark-38: #2c2d3c;
+    --dark-3a: #2e2f3e;
+    --dark-3c: #303140;
+    --dark-3d: #313241;
+    --dark-3f: #333443;
+    --dark-40: #343544;
+    --dark-42: #363746;
+    --dark-47: #3a3b4b;
+    --dark-4a: #3d3e4e;
+    --dark-4d: #404152;
+    --dark-5a: #4d4e61;
+    --dark-5c: #4f5063;
+
     --font-ui: 'Spline Sans', ui-sans-serif, system-ui, sans-serif;
     --font-ui-mono: 'Spline Sans Mono', ui-monospace, SFMono-Regular, monospace;
 
@@ -3542,7 +3646,8 @@ html.dark {
     --ds-shimmer-base: #eff0f8;
 }
 
-.dash-new:where(.dark) {
+.dash-new:where(.dark),
+.dash-new :where(.dark) {
     --dash-fg-primary: #f7f8fe;
     --dash-fg-secondary: #d7d9e3;
     --dash-fg-tertiary: #b4b8cb;

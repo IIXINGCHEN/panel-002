@@ -79,7 +79,7 @@ const dots = {
 };
 
 const chipClass =
-    'flex h-9 shrink-0 items-center gap-[7.92px] rounded-[7.92px] border-[1.446px] border-black/10 bg-linear-to-b from-white to-[#f3f3f3] px-[10.56px] text-[11.22px]/[1.5] font-medium tracking-[-0.01em] text-[#4a4a4a] shadow-[inset_0_1.427px_8.559px_rgb(255_255_255/0.1)] dark:border-white/10 dark:from-[#1e1e1e] dark:to-[#0e1213] dark:text-[#b0b0b0]';
+    'flex h-9 shrink-0 items-center gap-[7.92px] rounded-[7.92px] border-[1.446px] border-black/10 bg-linear-to-b from-white to-[#f3f3f3] px-[10.56px] text-[11.22px]/[1.5] font-medium tracking-[-0.01em] text-(color:--dark-4a) shadow-[inset_0_1.427px_8.559px_rgb(255_255_255/0.1)] dark:border-white/10 dark:from-(color:--dark-1e) dark:to-[#0e1213] dark:text-[#b0b0b0]';
 </script>
 
 <template>
@@ -122,14 +122,14 @@ const chipClass =
                             {{ chip.label }}
                         </component>
                         <span
-                            class="h-px min-w-0 grow bg-[#d4d4d4] dark:bg-[#3a3a3a]"
+                            class="h-px min-w-0 grow bg-[#d4d4d4] dark:bg-(color:--dark-3a)"
                         />
                     </div>
                 </div>
                 <svg
                     :width="leftGap"
                     :height="HEIGHT"
-                    class="shrink-0 overflow-visible stroke-[#d4d4d4] dark:stroke-[#3a3a3a]"
+                    class="shrink-0 overflow-visible stroke-[#d4d4d4] dark:stroke-(color:--dark-3a)"
                     fill="none"
                 >
                     <path v-for="(d, index) in leftPaths" :key="index" :d="d" />
@@ -137,12 +137,12 @@ const chipClass =
             </template>
 
             <div
-                class="shrink-0 rounded-[14.676px] bg-[#ececec] p-[11px] shadow-[0_0_0_7.338px_rgb(0_0_0/0.04),inset_0_0_2.446px_rgb(0_0_0/0.12)] dark:bg-[#101010] dark:shadow-[0_0_0_7.338px_rgb(0_0_0/0.25),inset_0_0_2.446px_rgb(255_255_255/0.25)]"
+                class="shrink-0 rounded-[14.676px] bg-[#ececec] p-[11px] shadow-[0_0_0_7.338px_rgb(0_0_0/0.04),inset_0_0_2.446px_rgb(0_0_0/0.12)] dark:bg-(color:--dark-10) dark:shadow-[0_0_0_7.338px_rgb(0_0_0/0.25),inset_0_0_2.446px_rgb(255_255_255/0.25)]"
             >
                 <component
                     :is="center.href ? Link : 'span'"
                     :href="center.href"
-                    class="flex h-10 min-w-[94px] items-center justify-center gap-[6px] rounded-[7.92px] border-[1.32px] border-white/45 bg-linear-to-b from-[#343434] to-[#5c5c5c] px-[9px] text-[11.22px]/[1.5] font-medium tracking-[-0.01em] text-white shadow-[inset_0_13.71px_82.258px_rgb(255_255_255/0.1)]"
+                    class="flex h-10 min-w-[94px] items-center justify-center gap-[6px] rounded-[7.92px] border-[1.32px] border-white/45 bg-linear-to-b from-(color:--dark-34) to-(color:--dark-5c) px-[9px] text-[11.22px]/[1.5] font-medium tracking-[-0.01em] text-white shadow-[inset_0_13.71px_82.258px_rgb(255_255_255/0.1)]"
                     tabindex="-1"
                 >
                     <BrandLogo
@@ -168,7 +168,7 @@ const chipClass =
                 <svg
                     :width="rightGap"
                     :height="HEIGHT"
-                    class="shrink-0 overflow-visible stroke-[#d4d4d4] dark:stroke-[#3a3a3a]"
+                    class="shrink-0 overflow-visible stroke-[#d4d4d4] dark:stroke-(color:--dark-3a)"
                     fill="none"
                 >
                     <path

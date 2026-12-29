@@ -43,7 +43,7 @@ const variants: Record<
         },
     },
     development: {
-        badgeClass: 'border-[#3F3F43] bg-[#262628]',
+        badgeClass: 'border-(color:--dark-3f) bg-(color:--dark-26)',
         dotClass: 'bg-[#A1A1AA] shadow-[0_0_0_2px_#A1A1AA2E]',
         textClass: 'text-[#C4C4CC]',
         style: {

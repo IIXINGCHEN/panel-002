@@ -803,7 +803,7 @@ onBeforeUnmount(() => {
             <span
                 v-for="chip in chips"
                 :key="chip.key"
-                class="flex h-[26px] items-center gap-1.5 rounded-full border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] whitespace-nowrap text-fg-secondary dark:border-[#303030] dark:bg-[#202020]"
+                class="flex h-[26px] items-center gap-1.5 rounded-full border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] whitespace-nowrap text-fg-secondary dark:border-(color:--dark-30) dark:bg-(color:--dark-20)"
             >
                 <BrandLogo v-if="chip.logo" :name="chip.logo" :size="12" />
                 {{ chip.label }}

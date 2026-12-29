@@ -557,8 +557,8 @@ const segmentTone: Record<string, string> = {
 
 const dockButton =
     'flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] px-3 text-[13px]/5 font-medium tracking-[-0.01em] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:cursor-default disabled:opacity-40';
-const dockPrimary = `${dockButton} border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] text-fg-primary shadow-[0_1px_2px_rgb(0_0_0/0.15)] hover:bg-white dark:border-[#363636] dark:bg-[#242424] dark:shadow-[0_1px_2px_rgb(0_0_0/0.5)] dark:hover:bg-[#2a2a2a]`;
-const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:text-fg-primary dark:hover:bg-[#242424]`;
+const dockPrimary = `${dockButton} border-[0.5px] border-[#dcdcdc] bg-[#f4f4f4] text-fg-primary shadow-[0_1px_2px_rgb(0_0_0/0.15)] hover:bg-white dark:border-(color:--dark-36) dark:bg-(color:--dark-24) dark:shadow-[0_1px_2px_rgb(0_0_0/0.5)] dark:hover:bg-(color:--dark-2a)`;
+const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:text-fg-primary dark:hover:bg-(color:--dark-24)`;
 </script>
 
 <template>
@@ -861,7 +861,7 @@ const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:t
                 v-if="mode === 'runs'"
                 :aria-label="$t('Runs')"
                 data-canvas-overlay
-                class="absolute top-5 left-5 z-20 flex max-h-[calc(100%-110px)] w-[min(300px,calc(100%-40px))] flex-col overflow-hidden rounded-[14px] border-[0.5px] border-edge-field bg-[#fafafa] shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-[#171717]"
+                class="absolute top-5 left-5 z-20 flex max-h-[calc(100%-110px)] w-[min(300px,calc(100%-40px))] flex-col overflow-hidden rounded-[14px] border-[0.5px] border-edge-field bg-[#fafafa] shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-(color:--dark-17)"
                 @pointerdown.stop
             >
                 <div
@@ -893,9 +893,9 @@ const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:t
                     <li v-for="r in runs" :key="r.id">
                         <button
                             type="button"
-                            class="flex w-full cursor-pointer flex-col gap-0.5 rounded-[10px] px-2.5 py-2 text-left hover:bg-black/[0.04] dark:hover:bg-[#1f1f1f]"
+                            class="flex w-full cursor-pointer flex-col gap-0.5 rounded-[10px] px-2.5 py-2 text-left hover:bg-black/[0.04] dark:hover:bg-(color:--dark-1f)"
                             :class="{
-                                'bg-black/[0.04] dark:bg-[#1f1f1f]':
+                                'bg-black/[0.04] dark:bg-(color:--dark-1f)':
                                     run?.id === r.id,
                             }"
                             @click="openRun(r.id)"
@@ -938,7 +938,7 @@ const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:t
                 v-if="mode === 'edit' && lastRun && lastRunSteps"
                 type="button"
                 data-canvas-overlay
-                class="absolute bottom-5 left-5 z-20 flex w-[268px] cursor-pointer flex-col gap-2.5 rounded-[12px] border-[0.5px] border-edge-field bg-[#fafafa] px-3.5 pt-3 pb-3.5 text-left shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] hover:border-edge-checkbox-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring) max-md:hidden dark:bg-[#171717]"
+                class="absolute bottom-5 left-5 z-20 flex w-[268px] cursor-pointer flex-col gap-2.5 rounded-[12px] border-[0.5px] border-edge-field bg-[#fafafa] px-3.5 pt-3 pb-3.5 text-left shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] hover:border-edge-checkbox-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring) max-md:hidden dark:bg-(color:--dark-17)"
                 :title="$t('See what each step did')"
                 @pointerdown.stop
                 @click="openRun(lastRun.id)"

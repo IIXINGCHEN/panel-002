@@ -35,7 +35,7 @@ const remote = computed(() =>
 const empty = computed(() => !entry.value && apps.value.length === 0);
 
 const chipClass =
-    'relative z-10 flex w-max items-center gap-[7px] rounded-[8px] border-[0.5px] border-[#d6d6d6] bg-linear-to-b from-[#fbfbfb] to-[#f1f1f1] py-1.5 pr-[11px] pl-[9px] whitespace-nowrap shadow-[0_1px_2px_rgba(0,0,0,0.12)] dark:border-[#424242] dark:from-[#292929] dark:to-[#202020] dark:shadow-[0_1px_2px_rgba(0,0,0,0.45)]';
+    'relative z-10 flex w-max items-center gap-[7px] rounded-[8px] border-[0.5px] border-[#d6d6d6] bg-linear-to-b from-[#fbfbfb] to-[#f1f1f1] py-1.5 pr-[11px] pl-[9px] whitespace-nowrap shadow-[0_1px_2px_rgba(0,0,0,0.12)] dark:border-(color:--dark-42) dark:from-(color:--dark-29) dark:to-(color:--dark-20) dark:shadow-[0_1px_2px_rgba(0,0,0,0.45)]';
 
 function meta(
     chip: ReadmeChip & { machine?: { name: string } | null },
@@ -143,7 +143,7 @@ watch(
             class="relative mx-auto flex w-max min-w-full items-stretch justify-center px-4 py-[18px]"
         >
             <svg
-                class="pointer-events-none absolute inset-0 text-[#c4c4c4] dark:text-[#4a4a4a]"
+                class="pointer-events-none absolute inset-0 text-[#c4c4c4] dark:text-(color:--dark-4a)"
                 :width="size.width"
                 :height="size.height"
                 aria-hidden="true"
@@ -182,7 +182,7 @@ watch(
             </div>
 
             <div
-                class="relative flex min-h-[200px] items-center rounded-[12px] border border-dashed border-[#cfcfcf] bg-white/[0.01] pt-[42px] pr-[18px] pb-[21px] pl-[26px] dark:border-[#424242]"
+                class="relative flex min-h-[200px] items-center rounded-[12px] border border-dashed border-[#cfcfcf] bg-white/[0.01] pt-[42px] pr-[18px] pb-[21px] pl-[26px] dark:border-(color:--dark-42)"
                 :class="empty ? 'grow justify-center' : ''"
             >
                 <span

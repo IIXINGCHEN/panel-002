@@ -110,7 +110,7 @@ const actionable = computed(
                     class="text-fg-muted"
                 />
                 <span
-                    class="flex size-[26px] shrink-0 items-center justify-center overflow-hidden rounded-[7px] border-[0.5px] border-edge-strong bg-surface-badge shadow-tile dark:border-[#383838]"
+                    class="flex size-[26px] shrink-0 items-center justify-center overflow-hidden rounded-[7px] border-[0.5px] border-edge-strong bg-surface-badge shadow-tile dark:border-(color:--dark-38)"
                     aria-hidden="true"
                 >
                     <img

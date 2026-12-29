@@ -124,7 +124,7 @@ function toggle(key: string): void {
     <aside
         :aria-label="$t('What happens next?')"
         data-canvas-overlay
-        class="absolute top-5 right-5 z-20 flex max-h-[calc(100%-40px)] w-[300px] flex-col overflow-hidden rounded-[14px] border-[0.5px] border-edge-field bg-[#fafafa] shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-[#171717]"
+        class="absolute top-5 right-5 z-20 flex max-h-[calc(100%-40px)] w-[300px] flex-col overflow-hidden rounded-[14px] border-[0.5px] border-edge-field bg-[#fafafa] shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-(color:--dark-17)"
         @pointerdown.stop
     >
         <div class="flex shrink-0 flex-col gap-2.5 px-4 pt-3.5 pb-3">
@@ -140,7 +140,7 @@ function toggle(key: string): void {
                 >
             </h2>
             <label
-                class="flex h-[34px] items-center gap-2 rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-white px-2.5 focus-within:border-edge-checkbox-hover dark:border-[#2c2c2c] dark:bg-[#1e1e1e]"
+                class="flex h-[34px] items-center gap-2 rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-white px-2.5 focus-within:border-edge-checkbox-hover dark:border-(color:--dark-2c) dark:bg-(color:--dark-1e)"
             >
                 <FilledIcon name="search-fill" class="text-fg-muted" />
                 <span class="sr-only">{{ $t('Search steps') }}</span>
@@ -163,12 +163,12 @@ function toggle(key: string): void {
                     tabindex="0"
                     :title="STEPS[kind].help"
                     :data-dragging="draggingKind === kind || undefined"
-                    class="flex cursor-grab touch-none items-center gap-3 rounded-[10px] p-2 outline-none select-none hover:bg-black/[0.04] focus-visible:ring-1 focus-visible:ring-(--ds-ring) active:cursor-grabbing data-dragging:opacity-50 dark:hover:bg-[#1f1f1f]"
+                    class="flex cursor-grab touch-none items-center gap-3 rounded-[10px] p-2 outline-none select-none hover:bg-black/[0.04] focus-visible:ring-1 focus-visible:ring-(--ds-ring) active:cursor-grabbing data-dragging:opacity-50 dark:hover:bg-(color:--dark-1f)"
                     @pointerdown="emit('itemPointerdown', kind, $event)"
                     @keydown="onKey(kind, $event)"
                 >
                     <span
-                        class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-white text-fg-secondary dark:border-[#323232] dark:bg-[#202020]"
+                        class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-white text-fg-secondary dark:border-(color:--dark-32) dark:bg-(color:--dark-20)"
                     >
                         <FilledIcon :name="group.icon" />
                     </span>
@@ -195,16 +195,16 @@ function toggle(key: string): void {
                 <li v-for="group in groups" :key="group.key">
                     <button
                         type="button"
-                        class="group/row flex w-full cursor-pointer items-center gap-3 rounded-[10px] p-2 text-left outline-none hover:bg-black/[0.04] focus-visible:ring-1 focus-visible:ring-(--ds-ring) dark:hover:bg-[#1f1f1f]"
+                        class="group/row flex w-full cursor-pointer items-center gap-3 rounded-[10px] p-2 text-left outline-none hover:bg-black/[0.04] focus-visible:ring-1 focus-visible:ring-(--ds-ring) dark:hover:bg-(color:--dark-1f)"
                         :class="{
-                            'bg-black/[0.04] dark:bg-[#1f1f1f]':
+                            'bg-black/[0.04] dark:bg-(color:--dark-1f)':
                                 opened === group.key,
                         }"
                         :aria-expanded="opened === group.key"
                         @click="toggle(group.key)"
                     >
                         <span
-                            class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-white text-fg-secondary dark:border-[#323232] dark:bg-[#202020]"
+                            class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border-[0.5px] border-[#e0e0e0] bg-white text-fg-secondary dark:border-(color:--dark-32) dark:bg-(color:--dark-20)"
                         >
                             <FilledIcon :name="group.icon" />
                         </span>
@@ -219,9 +219,9 @@ function toggle(key: string): void {
                             >
                         </span>
                         <span
-                            class="flex size-7 shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-[#dcdcdc] text-fg-secondary shadow-[0_1px_2px_rgb(0_0_0/0.15)] transition-transform group-hover/row:bg-white dark:border-[#333] dark:bg-[#1c1c1c] dark:shadow-[0_1px_2px_rgb(0_0_0/0.5)] dark:group-hover/row:bg-[#272727]"
+                            class="flex size-7 shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-[#dcdcdc] text-fg-secondary shadow-[0_1px_2px_rgb(0_0_0/0.15)] transition-transform group-hover/row:bg-white dark:border-[#333] dark:bg-(color:--dark-1c) dark:shadow-[0_1px_2px_rgb(0_0_0/0.5)] dark:group-hover/row:bg-(color:--dark-27)"
                             :class="{
-                                'bg-white dark:bg-[#272727]':
+                                'bg-white dark:bg-(color:--dark-27)':
                                     opened === group.key,
                             }"
                         >
@@ -243,7 +243,7 @@ function toggle(key: string): void {
                             tabindex="0"
                             :title="STEPS[kind].help"
                             :data-dragging="draggingKind === kind || undefined"
-                            class="flex cursor-grab touch-none flex-col rounded-[8px] px-2 py-1.5 outline-none select-none hover:bg-black/[0.04] focus-visible:ring-1 focus-visible:ring-(--ds-ring) active:cursor-grabbing data-dragging:opacity-50 dark:hover:bg-[#1f1f1f]"
+                            class="flex cursor-grab touch-none flex-col rounded-[8px] px-2 py-1.5 outline-none select-none hover:bg-black/[0.04] focus-visible:ring-1 focus-visible:ring-(--ds-ring) active:cursor-grabbing data-dragging:opacity-50 dark:hover:bg-(color:--dark-1f)"
                             @pointerdown="emit('itemPointerdown', kind, $event)"
                             @keydown="onKey(kind, $event)"
                         >

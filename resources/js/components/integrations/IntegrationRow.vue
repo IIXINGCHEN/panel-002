@@ -60,7 +60,7 @@ defineEmits<{ act: [integration: Integration] }>();
             <li
                 v-for="tag in integration.tags"
                 :key="tag"
-                class="rounded-[5px] border-[0.5px] border-[#dcdcdc] bg-[#f2f2f2] px-[7px] py-0.5 text-[11px]/4 whitespace-nowrap text-fg-secondary dark:border-[#383838] dark:bg-surface-badge"
+                class="rounded-[5px] border-[0.5px] border-[#dcdcdc] bg-[#f2f2f2] px-[7px] py-0.5 text-[11px]/4 whitespace-nowrap text-fg-secondary dark:border-(color:--dark-38) dark:bg-surface-badge"
             >
                 {{ tag }}
             </li>

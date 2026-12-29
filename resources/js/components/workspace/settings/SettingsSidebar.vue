@@ -200,7 +200,7 @@ const leaf = (item: NavItem): NavLeaf => ({
                 @keydown="onSearchKeydown"
             />
             <kbd
-                class="flex h-[18px] shrink-0 items-center rounded-[4px] border-[0.5px] border-edge-control bg-surface-raised px-[5px] font-ui-mono text-[11px]/3.5 text-fg-tertiary dark:bg-[#1f1f1f]"
+                class="flex h-[18px] shrink-0 items-center rounded-[4px] border-[0.5px] border-edge-control bg-surface-raised px-[5px] font-ui-mono text-[11px]/3.5 text-fg-tertiary dark:bg-(color:--dark-1f)"
                 aria-hidden="true"
                 >/</kbd
             >

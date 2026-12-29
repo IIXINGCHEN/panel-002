@@ -196,7 +196,7 @@ function apply(): void {
 }
 
 const row =
-    'flex min-h-11 items-center gap-2.5 border-t-[0.5px] border-[#ececec] px-3.5 py-2 first:border-t-0 dark:border-[#262626]';
+    'flex min-h-11 items-center gap-2.5 border-t-[0.5px] border-[#ececec] px-3.5 py-2 first:border-t-0 dark:border-(color:--dark-26)';
 const text = 'min-w-0 flex-1 text-[13px]/5 tracking-[-0.005em]';
 const inline =
     'h-7 w-40 min-w-0 rounded-[6px] border-[0.5px] border-edge-field bg-surface-field px-2 font-ui-mono text-[12px]/5 text-fg-primary outline-none focus:border-edge-checkbox-hover';
@@ -204,14 +204,14 @@ const inline =
 
 <template>
     <section
-        class="overflow-clip rounded-[10px] border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.05)] dark:border-[#2a2a2a] dark:bg-[#1a1a1a] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_1px_1.5px_rgb(0_0_0/0.5)]"
+        class="overflow-clip rounded-[10px] border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.05)] dark:border-(color:--dark-2a) dark:bg-(color:--dark-1a) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_1px_1.5px_rgb(0_0_0/0.5)]"
         :aria-label="$t('What ServerOS found')"
         :aria-busy="busy || undefined"
     >
         <!-- What it is -->
         <div :class="row">
             <span
-                class="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-[#f2f2f2] shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-[#262626] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
+                class="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-[#f2f2f2] shadow-[0_1px_1.5px_rgb(0_0_0/0.08)] dark:bg-(color:--dark-26) dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_1px_1.5px_rgb(0_0_0/0.5)]"
             >
                 <TemplateLogo :icon="icon ?? 'code'" :size="15" />
             </span>
@@ -417,7 +417,7 @@ const inline =
                 detection.needsUpdate ||
                 detection.truncated
             "
-            class="flex flex-col gap-1 border-t-[0.5px] border-[#ececec] bg-[#fafafa] px-3.5 py-2.5 text-[12px]/4 tracking-[-0.005em] text-fg-muted dark:border-[#262626] dark:bg-[#161616]"
+            class="flex flex-col gap-1 border-t-[0.5px] border-[#ececec] bg-[#fafafa] px-3.5 py-2.5 text-[12px]/4 tracking-[-0.005em] text-fg-muted dark:border-(color:--dark-26) dark:bg-(color:--dark-16)"
         >
             <p v-if="detection.needsUpdate" class="text-status-pending">
                 {{ detection.needsUpdate }}

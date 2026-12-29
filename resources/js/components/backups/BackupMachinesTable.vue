@@ -397,7 +397,7 @@ const machineHref = (id: number) => workspacePath(`/machines/${id}`);
                         <DropdownMenuTrigger as-child>
                             <button
                                 type="button"
-                                class="flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[6px] border-[0.5px] border-edge-control bg-surface-badge pr-1.5 pl-[9px] text-[12.5px]/4 font-medium tracking-[-0.005em] shadow-[0_1px_1.5px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.04)] focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:cursor-not-allowed dark:border-[#303030] dark:bg-[#1f1f1f]"
+                                class="flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[6px] border-[0.5px] border-edge-control bg-surface-badge pr-1.5 pl-[9px] text-[12.5px]/4 font-medium tracking-[-0.005em] shadow-[0_1px_1.5px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.04)] focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:cursor-not-allowed dark:border-(color:--dark-30) dark:bg-(color:--dark-1f)"
                                 :class="
                                     machine.schedule === 'off'
                                         ? 'text-fg-tertiary'

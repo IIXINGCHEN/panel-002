@@ -12,7 +12,7 @@ const beams = {
 
 <template>
     <div
-        class="pointer-events-none absolute inset-0 -z-10 overflow-hidden [contain:strict] [--beam-band:#F7F7F6] [--beam-dim:#8FA3C7] [--beam-glow:rgb(196_214_247/0.9)] [--beam-lit:#B9C8E4] dark:[--beam-band:#0C0C0F] dark:[--beam-dim:#33405C] dark:[--beam-glow:rgb(30_52_100/0.9)] dark:[--beam-lit:#5D6F96]"
+        class="pointer-events-none absolute inset-0 -z-10 overflow-hidden [contain:strict] [--beam-band:#F7F7F6] [--beam-dim:#8FA3C7] [--beam-glow:rgb(196_214_247/0.9)] [--beam-lit:#B9C8E4] dark:[--beam-band:var(--dark-0c)] dark:[--beam-dim:#33405C] dark:[--beam-glow:rgb(30_52_100/0.9)] dark:[--beam-lit:#5D6F96]"
         aria-hidden="true"
     >
         <div

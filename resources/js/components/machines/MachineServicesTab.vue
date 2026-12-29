@@ -279,7 +279,7 @@ function serviceUrl(key: string): string {
                             class="flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[5px] px-2.5 text-[12.5px]/4 font-medium focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
                             :class="
                                 jobFilter === option.value
-                                    ? 'border-[0.5px] border-[#dcdcdc] bg-white text-fg-primary shadow-card dark:border-[#363636] dark:bg-[#262626]'
+                                    ? 'border-[0.5px] border-[#dcdcdc] bg-white text-fg-primary shadow-card dark:border-(color:--dark-36) dark:bg-(color:--dark-26)'
                                     : 'text-fg-tertiary hover:text-fg-secondary'
                             "
                             :aria-pressed="jobFilter === option.value"

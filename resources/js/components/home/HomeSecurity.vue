@@ -165,7 +165,7 @@ const graphLabel = computed(() =>
             />
         </div>
         <div
-            class="flex items-center gap-3 border-t-[0.5px] border-[#e3e3e3] py-3 pr-3 pl-4 dark:border-[#2a2a2a]"
+            class="flex items-center gap-3 border-t-[0.5px] border-[#e3e3e3] py-3 pr-3 pl-4 dark:border-(color:--dark-2a)"
         >
             <p
                 class="min-w-0 grow text-[13px]/5 tracking-[-0.005em] text-fg-secondary"

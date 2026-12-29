@@ -52,7 +52,7 @@ const risks = {
 <template>
     <div
         class="flex flex-col border-t-[0.5px] border-edge-tabs"
-        :class="{ 'bg-[#f7f7f7] dark:bg-[#1d1d1d]': open }"
+        :class="{ 'bg-[#f7f7f7] dark:bg-(color:--dark-1d)': open }"
     >
         <button
             type="button"
@@ -68,7 +68,7 @@ const risks = {
                 >{{ ops[change.op].sign }}</span
             >
             <span
-                class="flex size-6 shrink-0 items-center justify-center rounded-md border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_1.5px_rgb(0_0_0/0.15)] dark:border-[#2d2d2d] dark:bg-surface-raised dark:shadow-[0_1px_1.5px_rgb(0_0_0/0.55)]"
+                class="flex size-6 shrink-0 items-center justify-center rounded-md border-[0.5px] border-[#e2e2e2] bg-white shadow-[0_1px_1.5px_rgb(0_0_0/0.15)] dark:border-(color:--dark-2d) dark:bg-surface-raised dark:shadow-[0_1px_1.5px_rgb(0_0_0/0.55)]"
             >
                 <BrandLogo v-if="change.logo" :name="change.logo" :size="14" />
                 <FilledIcon v-else :name="change.icon" class="text-fg-muted" />
@@ -94,7 +94,7 @@ const risks = {
             >
             <span
                 v-if="change.machine"
-                class="hidden shrink-0 items-center gap-1.5 rounded-md border-[0.5px] border-edge-strong bg-surface-badge py-[3px] pr-2 pl-[7px] sm:inline-flex dark:border-[#303030]"
+                class="hidden shrink-0 items-center gap-1.5 rounded-md border-[0.5px] border-edge-strong bg-surface-badge py-[3px] pr-2 pl-[7px] sm:inline-flex dark:border-(color:--dark-30)"
             >
                 <BrandLogo :name="change.machine.provider" :size="11" />
                 <span class="text-[12px]/4 font-medium text-fg-secondary">{{

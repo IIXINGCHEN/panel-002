@@ -91,7 +91,7 @@ const gridLines = [10.81, 98.17, 186.44, 265.7] as const;
             :aria-label="$t('Get started')"
         >
             <div
-                class="relative flex flex-col overflow-clip rounded-[12px] border-[0.5px] border-[#262626] bg-[#181818] px-3.5 pt-3 pb-3.5 font-ui shadow-[0_8px_16px_-8px_rgb(0_0_0/0.35),0_1px_2px_rgb(0_0_0/0.5)]"
+                class="relative flex flex-col overflow-clip rounded-[12px] border-[0.5px] border-(color:--dark-26) bg-(color:--dark-18) px-3.5 pt-3 pb-3.5 font-ui shadow-[0_8px_16px_-8px_rgb(0_0_0/0.35),0_1px_2px_rgb(0_0_0/0.5)]"
             >
                 <div
                     class="relative h-[112px] w-[272px] shrink-0 overflow-clip"
@@ -143,7 +143,7 @@ const gridLines = [10.81, 98.17, 186.44, 265.7] as const;
                                     width="21"
                                     height="8"
                                     rx="2.4"
-                                    fill="#1c1c1c"
+                                    class="fill-(color:--dark-1c)"
                                 />
                                 <rect
                                     x="3.5"
@@ -151,7 +151,7 @@ const gridLines = [10.81, 98.17, 186.44, 265.7] as const;
                                     width="21"
                                     height="8"
                                     rx="2.4"
-                                    fill="#1c1c1c"
+                                    class="fill-(color:--dark-1c)"
                                 />
                                 <circle
                                     cx="8"
@@ -167,7 +167,7 @@ const gridLines = [10.81, 98.17, 186.44, 265.7] as const;
                                 />
                                 <path
                                     d="M12.5 8.5h8M12.5 19.5h8"
-                                    stroke="#5c5c5c"
+                                    class="stroke-(color:--dark-5c)"
                                     stroke-width="1.3"
                                     stroke-linecap="round"
                                 />
@@ -191,7 +191,7 @@ const gridLines = [10.81, 98.17, 186.44, 265.7] as const;
                         }"
                     >
                         <span
-                            class="relative flex shrink-0 items-center justify-center overflow-clip border-[0.37px] border-white/14 bg-linear-to-b from-[#3d3d3d] to-[#212121] text-white/80 shadow-[0_4px_8px_-1px_rgb(0_0_0/0.45)]"
+                            class="relative flex shrink-0 items-center justify-center overflow-clip border-[0.37px] border-white/14 bg-linear-to-b from-(color:--dark-3d) to-(color:--dark-21) text-white/80 shadow-[0_4px_8px_-1px_rgb(0_0_0/0.45)]"
                             :style="{
                                 width: `${tile.size}px`,
                                 height: `${tile.size}px`,

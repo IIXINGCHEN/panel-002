@@ -136,7 +136,7 @@ const dot: Record<string, string> = {
         v-if="editor.inspector.value && node && step"
         :aria-label="`${step.label} settings`"
         data-canvas-overlay
-        class="wf-inspector absolute top-5 right-5 z-30 flex max-h-[calc(100%-110px)] min-h-[260px] w-[min(440px,calc(100%-40px))] flex-col overflow-clip rounded-[14px] border-[0.5px] border-edge-field bg-[#fafafa] text-fg-primary shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-[#171717]"
+        class="wf-inspector absolute top-5 right-5 z-30 flex max-h-[calc(100%-110px)] min-h-[260px] w-[min(440px,calc(100%-40px))] flex-col overflow-clip rounded-[14px] border-[0.5px] border-edge-field bg-[#fafafa] text-fg-primary shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-(color:--dark-17)"
         :style="stepTheme(node.kind)"
         @pointerdown.stop
     >

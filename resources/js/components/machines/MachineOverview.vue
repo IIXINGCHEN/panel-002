@@ -816,7 +816,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                             >{{ storage.percent }}%</span
                         >
                         <span
-                            class="relative h-1 w-10 overflow-hidden rounded-[2px] bg-[#e6e6e6] dark:bg-[#2a2a2a]"
+                            class="relative h-1 w-10 overflow-hidden rounded-[2px] bg-[#e6e6e6] dark:bg-(color:--dark-2a)"
                             aria-hidden="true"
                         >
                             <span
@@ -884,7 +884,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                                 class="flex h-[22px] cursor-pointer items-center rounded-[5px] px-[9px] text-[12px]/4 font-medium tracking-[-0.01em] focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
                                 :class="
                                     metric === key
-                                        ? 'border-[0.5px] border-[#dcdcdc] bg-white text-fg-primary shadow-card dark:border-[#363636] dark:bg-[#262626]'
+                                        ? 'border-[0.5px] border-[#dcdcdc] bg-white text-fg-primary shadow-card dark:border-(color:--dark-36) dark:bg-(color:--dark-26)'
                                         : 'text-fg-tertiary hover:text-fg-secondary'
                                 "
                                 :aria-pressed="metric === key"
@@ -1237,7 +1237,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                             r="6.88"
                             fill="none"
                             stroke-width="2.24"
-                            class="stroke-[#e4e4e4] dark:stroke-[#262626]"
+                            class="stroke-[#e4e4e4] dark:stroke-(color:--dark-26)"
                         />
                         <path
                             d="M8 1.12a6.88 6.88 0 0 1 6.88 6.88"

@@ -180,7 +180,7 @@ onBeforeUnmount(() => observer?.disconnect());
                 v-if="width"
                 :width="width"
                 :height="HEIGHT"
-                class="absolute inset-0 text-[#151515] dark:text-white"
+                class="absolute inset-0 text-(color:--dark-15) dark:text-white"
                 aria-hidden="true"
             >
                 <circle

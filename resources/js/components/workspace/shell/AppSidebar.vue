@@ -168,7 +168,7 @@ const focusRing =
                             >{{ $t('Search') }}</span
                         >
                         <kbd
-                            class="flex h-[18px] shrink-0 items-center rounded-[4px] border-[0.5px] border-edge-control bg-surface-badge px-[5px] font-ui-mono text-[11px]/3.5 text-fg-tertiary dark:bg-[#1f1f1f] pointer-coarse:hidden"
+                            class="flex h-[18px] shrink-0 items-center rounded-[4px] border-[0.5px] border-edge-control bg-surface-badge px-[5px] font-ui-mono text-[11px]/3.5 text-fg-tertiary dark:bg-(color:--dark-1f) pointer-coarse:hidden"
                             aria-hidden="true"
                             >⌘K</kbd
                         >

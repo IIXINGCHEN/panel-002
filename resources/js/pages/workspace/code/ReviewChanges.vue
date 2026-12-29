@@ -353,11 +353,11 @@ function retry(): void {
             <span class="grow" />
             <span
                 v-if="repository"
-                class="flex h-[26px] items-center rounded-full border-[0.5px] border-edge-strong bg-surface-raised px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] text-fg-secondary dark:border-[#303030]"
+                class="flex h-[26px] items-center rounded-full border-[0.5px] border-edge-strong bg-surface-raised px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] text-fg-secondary dark:border-(color:--dark-30)"
                 >{{ repository.repo }}</span
             >
             <span
-                class="flex h-[26px] items-center gap-1.5 rounded-full border-[0.5px] border-edge-strong bg-surface-raised px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] text-fg-secondary dark:border-[#303030]"
+                class="flex h-[26px] items-center gap-1.5 rounded-full border-[0.5px] border-edge-strong bg-surface-raised px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] text-fg-secondary dark:border-(color:--dark-30)"
             >
                 <BrandLogo name="github" :size="12" />
                 {{
@@ -370,7 +370,7 @@ function retry(): void {
                 }}
             </span>
             <span
-                class="flex h-[26px] items-center rounded-full border-[0.5px] border-edge-strong bg-surface-raised px-2.5 font-ui-mono text-[12px]/4 tracking-[-0.005em] text-fg-secondary dark:border-[#303030]"
+                class="flex h-[26px] items-center rounded-full border-[0.5px] border-edge-strong bg-surface-raised px-2.5 font-ui-mono text-[12px]/4 tracking-[-0.005em] text-fg-secondary dark:border-(color:--dark-30)"
                 >{{ pullRequest.from }} → {{ pullRequest.to }}</span
             >
         </div>

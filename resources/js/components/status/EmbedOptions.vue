@@ -74,8 +74,8 @@ async function copy(key: string, value: string): Promise<void> {
 
 const backdrop = {
     light: 'bg-[#f6f7f9]',
-    dark: 'bg-[#0f1013]',
-    auto: 'bg-[#f6f7f9] [@media(prefers-color-scheme:dark)]:bg-[#0f1013]',
+    dark: 'bg-(color:--dark-10)',
+    auto: 'bg-[#f6f7f9] [@media(prefers-color-scheme:dark)]:bg-(color:--dark-10)',
 } as const;
 
 const views = [

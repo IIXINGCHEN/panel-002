@@ -13,8 +13,8 @@ const { days, uptime } = defineProps<{
 const hovered = ref<number | null>(null);
 
 const tones: Record<OutageTone, string> = {
-    none: 'bg-[#ececec] dark:bg-[#242424]',
-    up: 'bg-[#d4d4d4] dark:bg-[#424242]',
+    none: 'bg-[#ececec] dark:bg-(color:--dark-24)',
+    up: 'bg-[#d4d4d4] dark:bg-(color:--dark-42)',
     short: 'bg-[#f5a833]',
     long: 'bg-status-down',
     ongoing: 'bg-status-down',

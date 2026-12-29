@@ -14,10 +14,10 @@ defineSlots<{ icon?: () => unknown }>();
 
 <template>
     <div
-        class="flex h-[86px] w-[214px] shrink-0 flex-col rounded-[19px] border-[0.5px] border-[#e0e0e0] bg-[#f3f3f3] p-[5px] font-ui drop-shadow-[0_6px_8px_rgb(0_0_0/0.08)] dark:border-[#262626] dark:bg-[#101010] dark:drop-shadow-[0_8px_9px_rgb(0_0_0/0.55)]"
+        class="flex h-[86px] w-[214px] shrink-0 flex-col rounded-[19px] border-[0.5px] border-[#e0e0e0] bg-[#f3f3f3] p-[5px] font-ui drop-shadow-[0_6px_8px_rgb(0_0_0/0.08)] dark:border-(color:--dark-26) dark:bg-(color:--dark-10) dark:drop-shadow-[0_8px_9px_rgb(0_0_0/0.55)]"
     >
         <div
-            class="relative flex min-h-0 flex-1 items-center gap-3 overflow-clip rounded-[14px] border-[0.5px] border-[#e4e4e4] bg-[linear-gradient(164.5deg,#ffffff_14.286%,#f7f7f7_85.714%)] px-4 dark:border-[#2e2e2e] dark:bg-[linear-gradient(164.5deg,#222222_14.286%,#161616_85.714%)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]"
+            class="relative flex min-h-0 flex-1 items-center gap-3 overflow-clip rounded-[14px] border-[0.5px] border-[#e4e4e4] bg-[linear-gradient(164.5deg,#ffffff_14.286%,#f7f7f7_85.714%)] px-4 dark:border-(color:--dark-2e) dark:bg-[linear-gradient(164.5deg,#222222_14.286%,#161616_85.714%)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]"
         >
             <span class="flex size-[22px] shrink-0 items-center justify-center">
                 <slot name="icon" />

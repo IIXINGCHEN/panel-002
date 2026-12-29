@@ -828,7 +828,7 @@ const showPicker = computed(
 );
 
 const dockButton =
-    'flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] px-3 text-[13px]/5 font-medium tracking-[-0.01em] text-fg-secondary transition-colors hover:bg-black/[0.05] hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-[#242424]';
+    'flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] px-3 text-[13px]/5 font-medium tracking-[-0.01em] text-fg-secondary transition-colors hover:bg-black/[0.05] hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-(color:--dark-24)';
 </script>
 
 <template>
@@ -837,7 +837,7 @@ const dockButton =
         role="application"
         aria-roledescription="workflow canvas"
         :aria-label="$t('Workflow canvas')"
-        class="wf-root relative min-h-0 flex-1 touch-none overflow-hidden bg-surface-main font-ui select-none [--wf-dot:rgb(0_0_0/0.12)] [--wf-handle:#ffffff] [--wf-port-ring:#f4f4f4] [--wf-port:#b8b8b8] [--wf-wire-hover:#9a9a9a] [--wf-wire:#c6c6c6] dark:[--wf-dot:rgb(255_255_255/0.1)] dark:[--wf-handle:#1f1f1f] dark:[--wf-port-ring:#131313] dark:[--wf-port:#4a4a4a] dark:[--wf-wire-hover:#5c5c5c] dark:[--wf-wire:#3c3c3c]"
+        class="wf-root relative min-h-0 flex-1 touch-none overflow-hidden bg-surface-main font-ui select-none [--wf-dot:rgb(0_0_0/0.12)] [--wf-handle:#ffffff] [--wf-port-ring:#f4f4f4] [--wf-port:#b8b8b8] [--wf-wire-hover:#9a9a9a] [--wf-wire:#c6c6c6] dark:[--wf-dot:rgb(255_255_255/0.1)] dark:[--wf-handle:var(--dark-1f)] dark:[--wf-port-ring:var(--dark-13)] dark:[--wf-port:var(--dark-4a)] dark:[--wf-wire-hover:var(--dark-5c)] dark:[--wf-wire:var(--dark-3c)]"
         @pointerdown="onCanvasPointerdown"
     >
         <div
@@ -919,7 +919,7 @@ const dockButton =
             role="toolbar"
             :aria-label="$t('Canvas')"
             data-canvas-overlay
-            class="absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100%-40px)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] border-[0.5px] border-[#e0e0e0] bg-white p-1.5 shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:border-[#2c2c2c] dark:bg-[#1a1a1a]"
+            class="absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100%-40px)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] border-[0.5px] border-[#e0e0e0] bg-white p-1.5 shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:border-(color:--dark-2c) dark:bg-(color:--dark-1a)"
             @pointerdown.stop
         >
             <template v-if="$slots.dock">
@@ -1008,12 +1008,12 @@ const dockButton =
             }"
         >
             <div
-                class="flex h-[86px] w-[214px] origin-top-left flex-col rounded-[19px] border-[0.5px] border-[#262626] bg-[#101010] p-[5px] opacity-90 shadow-[0_12px_32px_rgb(0_0_0/0.5)] transition-opacity duration-150"
+                class="flex h-[86px] w-[214px] origin-top-left flex-col rounded-[19px] border-[0.5px] border-(color:--dark-26) bg-(color:--dark-10) p-[5px] opacity-90 shadow-[0_12px_32px_rgb(0_0_0/0.5)] transition-opacity duration-150"
                 :class="{ 'opacity-50!': palette.snap }"
                 :style="{ scale: String(view.zoom) }"
             >
                 <div
-                    class="flex flex-1 items-center gap-3 rounded-[14px] border-[0.5px] border-[#2e2e2e] bg-[linear-gradient(164.5deg,#222222_14.286%,#161616_85.714%)] px-4"
+                    class="flex flex-1 items-center gap-3 rounded-[14px] border-[0.5px] border-(color:--dark-2e) bg-[linear-gradient(164.5deg,#222222_14.286%,#161616_85.714%)] px-4"
                 >
                     <BrandLogo
                         v-if="STEPS[palette.kind].kind === 'agent'"

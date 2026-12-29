@@ -332,7 +332,7 @@ function copyFile(): void {
                             class="flex h-[88px] flex-col items-center justify-center gap-2 rounded-[10px] border-[0.5px] transition-colors duration-150"
                             :class="
                                 stack === entry.key
-                                    ? 'border-[#383838] bg-surface-badge shadow-card'
+                                    ? 'border-(color:--dark-38) bg-surface-badge shadow-card'
                                     : 'border-edge-tabs hover:bg-surface-hover'
                             "
                             @click="stack = entry.key"
@@ -380,7 +380,7 @@ function copyFile(): void {
                                 class="flex h-[26px] items-center rounded-md px-3 text-[12px]/4 font-medium transition-colors duration-150"
                                 :class="
                                     mode === option.key
-                                        ? 'border-[0.5px] border-edge-tile bg-white text-fg-primary shadow-card dark:border-[#404040] dark:bg-[#2b2b2b]'
+                                        ? 'border-[0.5px] border-edge-tile bg-white text-fg-primary shadow-card dark:border-(color:--dark-40) dark:bg-(color:--dark-2b)'
                                         : 'text-fg-muted hover:text-fg-secondary'
                                 "
                                 @click="mode = option.key"

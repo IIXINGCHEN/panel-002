@@ -33,8 +33,8 @@ const barColor = computed(() => {
 
 const emptyBar = computed(() =>
     props.themed
-        ? 'bg-[color:var(--ds-chart-empty,#E7E7E4)] dark:bg-[color:var(--ds-chart-empty,#222222)]'
-        : 'bg-[#2A2A28]',
+        ? 'bg-[color:var(--ds-chart-empty,#E7E7E4)] dark:bg-[color:var(--ds-chart-empty,var(--dark-22))]'
+        : 'bg-(color:--dark-2a)',
 );
 
 const valueClass = computed(() => {
