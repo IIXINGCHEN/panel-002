@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
-import { computed } from 'vue';
-import serverosMark from '@/components/dash/assets/serveros-mark.svg?raw';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
 import DashTray from '@/components/dash/DashTray.vue';
+import ServerosLogo from '@/components/dash/ServerosLogo.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import AddressStep from '@/components/install/AddressStep.vue';
@@ -38,6 +38,10 @@ const props = defineProps<{
     summary?: Summary;
 }>();
 
+// The new dashboard's colours: the account made here opens on it.
+onMounted(() => document.documentElement.classList.add('dash-new'));
+onBeforeUnmount(() => document.documentElement.classList.remove('dash-new'));
+
 const steps = computed<
     { key: InstallStep; label: string; icon: FilledIconName }[]
 >(() => [
@@ -67,16 +71,12 @@ const header = computed(() =>
         <main
             class="flex grow flex-col items-center justify-center gap-[22px] px-4 py-12"
         >
-            <span class="flex items-center gap-2.5 text-fg-primary">
-                <span
-                    class="flex h-5 w-[17.7px] shrink-0 [&>svg]:size-full"
-                    aria-hidden="true"
-                    v-html="serverosMark"
-                />
-                <span class="text-[17px]/5 font-semibold tracking-[-0.02em]"
-                    >ServerOS</span
-                >
-            </span>
+            <ServerosLogo
+                class="w-[125px]! text-fg-primary"
+                role="img"
+                aria-label="ServerOS"
+                aria-hidden="false"
+            />
 
             <DashTray
                 :icon="header.icon"

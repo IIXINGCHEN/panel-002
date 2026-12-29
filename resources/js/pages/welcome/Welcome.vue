@@ -16,6 +16,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import ExtensionSlot from '@/components/ExtensionSlot.vue';
 import ShellCommand from '@/components/workspace/ShellCommand.vue';
+import ServerosLogo from '@/components/dash/ServerosLogo.vue';
 import WelcomeBand from '@/components/welcome/WelcomeBand.vue';
 import { updateTheme } from '@/composables/useAppearance';
 import { track } from '@/lib/analytics';
@@ -110,9 +111,9 @@ const serverBands: Servers[] = ['1', '2-5', '6-20', '20+'];
 
 // The band's picture for each step: real screens from the dashboard.
 const shots: { step: Step; src: string; shown: number }[] = [
-    { step: 'about', src: '/images/welcome/dashboard.webp', shown: 1200 },
-    { step: 'control', src: '/images/welcome/services.webp', shown: 690 },
-    { step: 'connect', src: '/images/welcome/machines.webp', shown: 1200 },
+    { step: 'about', src: '/images/welcome/dashboard.webp?v=2', shown: 1200 },
+    { step: 'control', src: '/images/welcome/services.webp?v=2', shown: 690 },
+    { step: 'connect', src: '/images/welcome/machines.webp?v=2', shown: 1200 },
 ];
 
 const busy = ref(false);
@@ -532,17 +533,7 @@ onBeforeUnmount(() =>
             class="flex min-w-0 flex-1 flex-col px-5 pt-6 pb-8 sm:px-8 sm:pt-7"
         >
             <header class="flex items-center justify-between gap-4">
-                <span class="flex items-center gap-[9px] text-white">
-                    <img
-                        src="/images/landing/serveros-logo.svg"
-                        alt=""
-                        class="size-[20px] object-contain"
-                    />
-                    <span
-                        class="text-[19px]/[22px] font-semibold tracking-[-0.03em]"
-                        >ServerOS</span
-                    >
-                </span>
+                <ServerosLogo class="w-[125px]! text-white" />
                 <button type="button" class="wl-quiet" @click="signOut">
                     {{ $t('Sign out') }}
                 </button>
@@ -1159,10 +1150,10 @@ onBeforeUnmount(() =>
 
 <style scoped>
 .welcome {
-    --wl-ground: #14131e;
-    --wl-surface: #1a1927;
-    --wl-sunk: #0f0e18;
-    --wl-royal: #4455d9;
+    --wl-ground: #090915;
+    --wl-surface: #191928;
+    --wl-sunk: #0e0e1b;
+    --wl-royal: #4c5ee6;
     --wl-muted: #8b8e98;
     --wl-soft: #b4b6c0;
     --wl-ok: #7ee2a8;
@@ -1246,7 +1237,7 @@ onBeforeUnmount(() =>
 }
 .wl-btn-secondary {
     color: #fff;
-    background: linear-gradient(to bottom, #262536, #1f1e2d);
+    background: linear-gradient(to bottom, #252537, #1e1e2e);
     border-color: #343349;
 }
 .wl-btn-sm {
@@ -1271,8 +1262,8 @@ onBeforeUnmount(() =>
 }
 @media (hover: hover) and (pointer: fine) {
     .wl-btn-primary:hover:not(:disabled) {
-        background: #5566e3;
-        border-color: #5566e3;
+        background: #6072f0;
+        border-color: #6072f0;
     }
     .wl-btn-secondary:hover:not(:disabled) {
         filter: brightness(1.12);
@@ -1366,7 +1357,7 @@ onBeforeUnmount(() =>
     height: 30px;
     border-radius: 8px;
     color: var(--wl-muted);
-    background: #222132;
+    background: #212132;
     box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
     transition:
         color 150ms var(--wl-ease),
@@ -1437,7 +1428,7 @@ onBeforeUnmount(() =>
 }
 .wl-seg > label:has(:checked) {
     color: #fff;
-    background: linear-gradient(to bottom, #2c2b3e, #252434);
+    background: linear-gradient(to bottom, #2c2b3e, #242435);
     box-shadow:
         inset 0 0 0 0.5px #3a3950,
         inset 0 1px 0 rgb(255 255 255 / 0.06),
@@ -1563,10 +1554,10 @@ onBeforeUnmount(() =>
     overflow: hidden;
     border: 1px solid rgb(255 255 255 / 0.16);
     border-right: 0;
-    background: #181818;
+    background: #161625;
     box-shadow:
-        0 1px 2px rgb(20 19 30 / 0.5),
-        0 32px 80px -24px rgb(20 19 30 / 0.85);
+        0 1px 2px rgb(9 9 21 / 0.5),
+        0 32px 80px -24px rgb(9 9 21 / 0.85);
     opacity: 0;
     translate: 0 12px;
     transition:

@@ -4370,10 +4370,10 @@ html.dark {
    Pages use the au-* classes; shared pieces (the Google, GitHub, SSO and passkey buttons, Input, PasswordInput)
    take the look from the tokens and the rules under them, so they need no changes of their own. */
 .au {
-    --au-ground: #060612;
-    --au-sunk: #060611;
-    --au-royal: #4455d9;
-    --au-royal-hover: #5566e3;
+    --au-ground: #090915;
+    --au-sunk: #0e0e1b;
+    --au-royal: #4c5ee6;
+    --au-royal-hover: #6072f0;
     --au-ink: #edeef0;
     --au-soft: #b4b6c0;
     --au-muted: #8b8e98;
@@ -4409,7 +4409,7 @@ html.dark {
 /* The page behind the split (overscroll, anything taller than the screen) is the same navy */
 html:has(.au),
 html:has(.au) body {
-    background-color: #060612;
+    background-color: #090915;
 }
 
 .au-title {

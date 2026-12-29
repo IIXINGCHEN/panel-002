@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted } from 'vue';
+import ServerosLogo from '@/components/dash/ServerosLogo.vue';
 import WelcomeBand from '@/components/welcome/WelcomeBand.vue';
 import { getStoredAppearance, updateTheme } from '@/composables/useAppearance';
 import { home } from '@/routes';
 
 // Every sign-in page (sign in, sign up, two-factor, confirm password, reset, verify, invites, SSO), laid out
 // as serveros.com's own sign-in pages are (the site's ColourAuth): the form on the navy, with the title at
-// the top of its column, and on wide screens the pixel band with the real dashboard set into it. Below
+// the top of its column, and on wide screens the blue band with the real dashboard set into it. Below
 // 1024px the band goes and the form has the page to itself. It's the same on cloud and self-hosted.
 //
 // terms: the "By continuing you agree" line, for the pages that sign someone in or up. Steps taken once
@@ -34,17 +35,9 @@ onBeforeUnmount(() => updateTheme(getStoredAppearance() || 'system'));
                 <Link
                     :href="home()"
                     :aria-label="$t('Back to ServerOS')"
-                    class="inline-flex items-center gap-[9px] text-(--au-ink) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--au-muted)"
+                    class="inline-flex text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--au-muted)"
                 >
-                    <img
-                        src="/images/landing/serveros-logo.svg"
-                        alt=""
-                        class="size-[20px] object-contain"
-                    />
-                    <span
-                        class="text-[19px]/[22px] font-semibold tracking-[-0.03em]"
-                        >ServerOS</span
-                    >
+                    <ServerosLogo class="w-[125px]!" />
                 </Link>
             </header>
 
@@ -89,10 +82,10 @@ onBeforeUnmount(() => updateTheme(getStoredAppearance() || 'system'));
 
         <WelcomeBand class="hidden lg:block">
             <div
-                class="absolute top-[24%] left-[10%] w-[1200px] overflow-hidden border border-r-0 border-white/[0.16] bg-[#181818] shadow-[0_1px_2px_rgb(20_19_30/0.5),0_32px_80px_-24px_rgb(20_19_30/0.85)]"
+                class="absolute top-[24%] left-[10%] w-[1200px] overflow-hidden border border-r-0 border-white/[0.16] bg-[#161625] shadow-[0_1px_2px_rgb(9_9_21/0.5),0_32px_80px_-24px_rgb(9_9_21/0.85)]"
             >
                 <img
-                    src="/images/welcome/dashboard.webp"
+                    src="/images/welcome/dashboard.webp?v=2"
                     alt=""
                     width="1920"
                     height="1200"
