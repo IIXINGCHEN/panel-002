@@ -26,7 +26,31 @@ test('Redis asks for the password the install sets, and the panel sends it', fun
 test('the scheduler runs under an init, which collects its finished background tasks', function () {
     $compose = Yaml::parse(selfHostedFile('docker/self-hosted/compose.yaml'));
 
-    expect($compose['services']['scheduler'])->toHaveKey('init', true);
+    expect($compose['services']['scheduler'])->toHaveKey('init', true)
+        ->and(Yaml::parse(selfHostedFile('docker/dev/compose.yaml'))['services']['scheduler'])->toHaveKey('init', true);
+});
+
+test('the scheduler brings its own init when the compose file has none', function () {
+    // php and tini are stand-ins that say how they were called, so nothing here starts a scheduler.
+    $bin = sys_get_temp_dir().'/serveros-entrypoint-'.bin2hex(random_bytes(6));
+    mkdir($bin);
+    foreach (['php', 'tini'] as $command) {
+        file_put_contents("{$bin}/{$command}", "#!/bin/sh\necho {$command} \"\$@\"\n");
+        chmod("{$bin}/{$command}", 0755);
+    }
+    preg_match('/^    scheduler\)\n.*?^        ;;$/ms', selfHostedFile('docker/self-hosted/entrypoint.sh'), $role);
+    $run = fn (string $pid): string => trim((string) shell_exec("PATH={$bin} /bin/sh -c ".escapeshellarg(
+        'prepare_storage() { :; }; wait_for_database() { :; }; optimize() { :; }; case scheduler in '.str_replace('"$$"', $pid, $role[0]).' esac'
+    )));
+
+    try {
+        expect($run('1'))->toBe('tini -- php artisan schedule:work --no-interaction')
+            ->and($run('7'))->toBe('php artisan schedule:work --no-interaction')
+            ->and(selfHostedFile('docker/self-hosted/Dockerfile'))->toMatch('/apt-get install [^\n]* tini /');
+    } finally {
+        array_map(unlink(...), ["{$bin}/php", "{$bin}/tini"]);
+        rmdir($bin);
+    }
 });
 
 test('the gateway is built from the daemon commit the panel is tested with', function () {

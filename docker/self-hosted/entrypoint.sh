@@ -128,7 +128,12 @@ case "$role" in
         # Settings read afresh each minute, so what the web installer saves
         # applies without a restart.
         php artisan config:clear --no-interaction >/dev/null
-        exec php artisan schedule:work --no-interaction
+        # PHP as PID 1 never collects the background tasks that finish, and
+        # they pile up. compose.yaml's init does it; tini does when there
+        # isn't one, as with a compose file from before it.
+        set -- php artisan schedule:work --no-interaction
+        [ "$$" -ne 1 ] || set -- tini -- "$@"
+        exec "$@"
         ;;
     gateway)
         # An older .env points at Caddy's data, which the gateway no longer mounts.

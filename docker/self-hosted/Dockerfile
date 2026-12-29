@@ -48,7 +48,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:21ea814d9cbe65d779bc3f5275af30a5bee498e26fa0b40541189ca249cadab0 AS php
 RUN install-php-extensions bcmath exif gd intl opcache pcntl pdo_pgsql redis-6.3.0 sockets zip \
     && apt-get update \
-    && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl libcap2-bin \
+    && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl libcap2-bin tini \
     && rm -rf /var/lib/apt/lists/*
 
 # Composer and Node build the app: vendor/ and public/build.
