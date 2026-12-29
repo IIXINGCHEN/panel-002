@@ -22,6 +22,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import AppButton from '@/components/workspace/AppButton.vue';
+import LongNames from '@/components/machines/LongNames.vue';
 import StaleServicesNote from '@/components/machines/StaleServicesNote.vue';
 import {
     suspectLostReply,
@@ -529,7 +530,7 @@ onBeforeUnmount(() => {
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="workspace-panel ds-modal font-ui text-foreground sm:max-w-xl"
+            class="workspace-panel ds-modal flex max-h-[min(calc(100dvh-2rem),760px)] flex-col font-ui text-foreground *:shrink-0 sm:max-w-xl"
         >
             <DialogHeader>
                 <DialogTitle>{{
@@ -557,197 +558,209 @@ onBeforeUnmount(() => {
             </p>
 
             <template v-else-if="step === 'ready' && report">
-                <p
-                    v-if="!online && total"
-                    class="rounded-[10px] bg-(--ds-amber)/10 px-3.5 py-2.5 text-[13px]/5 text-(--ds-amber)"
-                    role="status"
-                >
-                    {{
-                        $t(
-                            'It’s offline, so nothing can install now. Plan it for later instead. If it’s still offline then, it’s skipped.',
-                        )
-                    }}
-                </p>
-
                 <div
-                    class="flex flex-wrap items-baseline gap-x-3 text-[13px]/5"
+                    class="-mx-6 flex min-h-0 shrink! flex-col gap-4 overflow-y-auto overscroll-contain border-b border-(--ds-divider) px-6 pb-4 *:shrink-0"
                 >
-                    <span class="font-medium">{{ summary }}</span>
-                    <span class="text-(--ds-text-muted)" role="status">
-                        <template v-if="refreshing">
-                            <LoaderCircle
-                                class="mr-1 inline size-3 animate-spin motion-reduce:animate-none"
-                                :stroke-width="2"
-                            />
-                            {{ $t('Checking for anything newer…') }}
-                        </template>
-                        <template v-else-if="checkedAt">{{
-                            $t('Checked :when', { when: daysAgo(checkedAt) })
-                        }}</template>
-                    </span>
-                </div>
-                <p v-if="refreshError" class="text-[13px]/5 text-(--ds-amber)">
-                    {{
-                        $t('Checking again didn’t work: :error', {
-                            error: refreshError,
-                        })
-                    }}
-                </p>
-
-                <div
-                    v-if="canPick && total > 1"
-                    class="-mb-1 flex items-center gap-3 text-[13px]/5"
-                >
-                    <label
-                        class="flex cursor-pointer items-center gap-2 text-(--ds-text-secondary) select-none"
+                    <p
+                        v-if="!online && total"
+                        class="rounded-[10px] bg-(--ds-amber)/10 px-3.5 py-2.5 text-[13px]/5 text-(--ds-amber)"
+                        role="status"
                     >
-                        <TickBox
-                            :model-value="allSelected"
-                            @update:model-value="pickAll"
-                        />
-                        {{ $t('Select all') + ' ' }}
-                    </label>
-                    <button
-                        v-if="security.length && security.length < total"
-                        type="button"
-                        class="cursor-pointer rounded-sm font-medium text-(--ds-text-muted) hover:text-(--ds-text) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
-                        @click="pickSecurity"
-                    >
-                        {{ ' ' + $t('Security only') + ' ' }}
-                    </button>
-                </div>
+                        {{
+                            $t(
+                                'It’s offline, so nothing can install now. Plan it for later instead. If it’s still offline then, it’s skipped.',
+                            )
+                        }}
+                    </p>
 
-                <ul
-                    v-if="total"
-                    class="max-h-64 divide-y divide-(--ds-divider) overflow-y-auto rounded-[10px] border border-(--ds-border)"
-                    :aria-label="$t('Waiting updates')"
-                >
-                    <li v-for="pkg in sorted" :key="pkg.name">
+                    <div
+                        class="flex flex-wrap items-baseline gap-x-3 text-[13px]/5"
+                    >
+                        <span class="font-medium">{{ summary }}</span>
+                        <span class="text-(--ds-text-muted)" role="status">
+                            <template v-if="refreshing">
+                                <LoaderCircle
+                                    class="mr-1 inline size-3 animate-spin motion-reduce:animate-none"
+                                    :stroke-width="2"
+                                />
+                                {{ $t('Checking for anything newer…') }}
+                            </template>
+                            <template v-else-if="checkedAt">{{
+                                $t('Checked :when', {
+                                    when: daysAgo(checkedAt),
+                                })
+                            }}</template>
+                        </span>
+                    </div>
+                    <p
+                        v-if="refreshError"
+                        class="text-[13px]/5 text-(--ds-amber)"
+                    >
+                        {{
+                            $t('Checking again didn’t work: :error', {
+                                error: refreshError,
+                            })
+                        }}
+                    </p>
+
+                    <div
+                        v-if="canPick && total > 1"
+                        class="-mb-1 flex items-center gap-3 text-[13px]/5"
+                    >
                         <label
-                            :class="
-                                canPick
-                                    ? 'cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] hover:bg-(--ds-row-hover)'
-                                    : 'grid-cols-[minmax(0,1fr)_auto]'
-                            "
-                            class="grid items-center gap-3 px-3.5 py-2 text-[13px]/5"
+                            class="flex cursor-pointer items-center gap-2 text-(--ds-text-secondary) select-none"
                         >
                             <TickBox
-                                v-if="canPick"
-                                :model-value="selected.includes(pkg.name)"
-                                :aria-label="
-                                    $t('Install :name', {
-                                        name: String(pkg.name),
-                                    })
-                                "
-                                @update:model-value="
-                                    (on: boolean) => pick(pkg.name, on)
-                                "
+                                :model-value="allSelected"
+                                @update:model-value="pickAll"
                             />
-                            <span class="flex min-w-0 items-center gap-2">
-                                <span class="truncate font-ui-mono text-xs/5">{{
-                                    pkg.name
-                                }}</span>
-                                <span
-                                    v-if="(pkg.archs?.length ?? 0) > 1"
-                                    class="hidden shrink-0 font-ui-mono text-[11px]/5 text-(--ds-text-faint) sm:inline"
-                                    >{{ pkg.archs!.join(', ') }}</span
-                                >
-                                <span
-                                    v-if="pkg.security && others"
-                                    class="shrink-0 rounded-[4px] bg-(--ds-amber)/12 px-1.5 text-[11px]/4.5 font-medium text-(--ds-amber)"
-                                    >{{ $t('Security') }}</span
-                                >
-                            </span>
-                            <span
-                                class="truncate font-ui-mono text-[11px]/5 text-(--ds-text-faint)"
-                                :title="`${pkg.from ?? ''} → ${pkg.to ?? ''}`"
-                                ><template v-if="total <= 5 && pkg.from"
-                                    >{{ pkg.from }} → </template
-                                >{{ pkg.to }}</span
-                            >
+                            {{ $t('Select all') + ' ' }}
                         </label>
-                    </li>
-                </ul>
+                        <button
+                            v-if="security.length && security.length < total"
+                            type="button"
+                            class="cursor-pointer rounded-sm font-medium text-(--ds-text-muted) hover:text-(--ds-text) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)"
+                            @click="pickSecurity"
+                        >
+                            {{ ' ' + $t('Security only') + ' ' }}
+                        </button>
+                    </div>
 
-                <p
-                    v-if="held.length"
-                    class="text-[13px]/5 text-(--ds-text-muted)"
-                >
-                    {{
-                        $t(
-                            'Held at their version, so updates leave them be: :names',
-                            {
-                                names: held.join(', '),
-                            },
-                        )
-                    }}
-                </p>
-                <StaleServicesNote
-                    v-if="report.restarts"
-                    :restarts="report.restarts"
-                    :busy="refreshing"
-                    @restart="restartServices"
-                />
-                <p
-                    v-else-if="report.rebootRequired"
-                    class="text-[13px]/5 text-(--ds-amber)"
-                >
-                    {{
-                        ' ' +
-                        $t(
-                            'An earlier update is waiting for a restart to finish.',
-                        ) +
-                        ' '
-                    }}
-                </p>
-                <template v-if="total && pickedKnown">
-                    <UpdateRestartsNote :restarts="pickedRestarts" />
-                    <p
-                        v-if="!pickedRestarts.some((r) => r.running)"
+                    <ul
+                        v-if="total"
+                        class="max-h-64 divide-y divide-(--ds-divider) overflow-y-auto rounded-[10px] border border-(--ds-border)"
+                        :aria-label="$t('Waiting updates')"
+                    >
+                        <li v-for="pkg in sorted" :key="pkg.name">
+                            <label
+                                :class="
+                                    canPick
+                                        ? 'cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] hover:bg-(--ds-row-hover)'
+                                        : 'grid-cols-[minmax(0,1fr)_auto]'
+                                "
+                                class="grid items-center gap-3 px-3.5 py-2 text-[13px]/5"
+                            >
+                                <TickBox
+                                    v-if="canPick"
+                                    :model-value="selected.includes(pkg.name)"
+                                    :aria-label="
+                                        $t('Install :name', {
+                                            name: String(pkg.name),
+                                        })
+                                    "
+                                    @update:model-value="
+                                        (on: boolean) => pick(pkg.name, on)
+                                    "
+                                />
+                                <span class="flex min-w-0 items-center gap-2">
+                                    <span
+                                        class="truncate font-ui-mono text-xs/5"
+                                        >{{ pkg.name }}</span
+                                    >
+                                    <span
+                                        v-if="(pkg.archs?.length ?? 0) > 1"
+                                        class="hidden shrink-0 font-ui-mono text-[11px]/5 text-(--ds-text-faint) sm:inline"
+                                        >{{ pkg.archs!.join(', ') }}</span
+                                    >
+                                    <span
+                                        v-if="pkg.security && others"
+                                        class="shrink-0 rounded-[4px] bg-(--ds-amber)/12 px-1.5 text-[11px]/4.5 font-medium text-(--ds-amber)"
+                                        >{{ $t('Security') }}</span
+                                    >
+                                </span>
+                                <span
+                                    class="truncate font-ui-mono text-[11px]/5 text-(--ds-text-faint)"
+                                    :title="`${pkg.from ?? ''} → ${pkg.to ?? ''}`"
+                                    ><template v-if="total <= 5 && pkg.from"
+                                        >{{ pkg.from }} → </template
+                                    >{{ pkg.to }}</span
+                                >
+                            </label>
+                        </li>
+                    </ul>
+
+                    <LongNames
+                        v-if="held.length"
+                        v-slot="{ names }"
+                        :names="held"
                         class="text-[13px]/5 text-(--ds-text-muted)"
                     >
                         {{
-                            $t('Nothing running here belongs to these updates.')
+                            $t(
+                                'Held at their version, so updates leave them be: :names',
+                                { names },
+                            )
+                        }}
+                    </LongNames>
+                    <StaleServicesNote
+                        v-if="report.restarts"
+                        :restarts="report.restarts"
+                        :busy="refreshing"
+                        @restart="restartServices"
+                    />
+                    <p
+                        v-else-if="report.rebootRequired"
+                        class="text-[13px]/5 text-(--ds-amber)"
+                    >
+                        {{
+                            ' ' +
+                            $t(
+                                'An earlier update is waiting for a restart to finish.',
+                            ) +
+                            ' '
                         }}
                     </p>
-                </template>
-                <p
-                    v-for="h in heldConfirm ? [] : pickedHeld"
-                    :key="h.name"
-                    class="text-[13px]/5 text-(--ds-amber)"
-                >
-                    {{
-                        when === 'later'
-                            ? $t(
-                                  'Held back: :name, because it may restart :units',
-                                  {
-                                      name: h.name,
-                                      units: listUnits(h.units, and),
-                                  },
-                              )
-                            : $t(
-                                  ':name may restart :units, which this machine protects. You’ll be asked to confirm.',
-                                  {
-                                      name: h.name,
-                                      units: listUnits(h.units, and),
-                                  },
-                              )
-                    }}
-                </p>
-                <p
-                    v-if="!canPick && total > 1"
-                    class="text-[13px]/5 text-(--ds-text-muted)"
-                >
-                    {{
-                        ' ' +
-                        $t(
-                            'To pick which updates to install, update this machine’s daemon first:',
-                        )
-                    }}
-                    <code class="font-ui-mono text-xs text-(--ds-text)"
-                        >sudo serverosd update</code
+                    <template v-if="total && pickedKnown">
+                        <UpdateRestartsNote :restarts="pickedRestarts" />
+                        <p
+                            v-if="!pickedRestarts.some((r) => r.running)"
+                            class="text-[13px]/5 text-(--ds-text-muted)"
+                        >
+                            {{
+                                $t(
+                                    'Nothing running here belongs to these updates.',
+                                )
+                            }}
+                        </p>
+                    </template>
+                    <p
+                        v-for="h in heldConfirm ? [] : pickedHeld"
+                        :key="h.name"
+                        class="text-[13px]/5 text-(--ds-amber)"
                     >
-                </p>
+                        {{
+                            when === 'later'
+                                ? $t(
+                                      'Held back: :name, because it may restart :units',
+                                      {
+                                          name: h.name,
+                                          units: listUnits(h.units, and),
+                                      },
+                                  )
+                                : $t(
+                                      ':name may restart :units, which this machine protects. You’ll be asked to confirm.',
+                                      {
+                                          name: h.name,
+                                          units: listUnits(h.units, and),
+                                      },
+                                  )
+                        }}
+                    </p>
+                    <p
+                        v-if="!canPick && total > 1"
+                        class="text-[13px]/5 text-(--ds-text-muted)"
+                    >
+                        {{
+                            ' ' +
+                            $t(
+                                'To pick which updates to install, update this machine’s daemon first:',
+                            )
+                        }}
+                        <code class="font-ui-mono text-xs text-(--ds-text)"
+                            >sudo serverosd update</code
+                        >
+                    </p>
+                </div>
 
                 <div
                     v-if="heldConfirm"
@@ -908,27 +921,31 @@ onBeforeUnmount(() => {
                         >{{ $t('You can close this; it keeps going.') }}</span
                     >
                 </p>
-                <pre
-                    ref="logBox"
-                    class="max-h-64 min-h-24 overflow-auto rounded-[10px] bg-(--ds-code) px-3.5 py-3 font-ui-mono text-[11px]/4.5 whitespace-pre-wrap text-(--ds-text-secondary)"
-                    >{{ log.join('\n') || $t('Starting…') }}</pre>
-                <StaleServicesNote
-                    v-if="step === 'done' && report?.restarts"
-                    :restarts="report.restarts"
-                    @restart="restartServices"
-                />
-                <p
-                    v-else-if="step === 'done' && report?.rebootRequired"
-                    class="text-[13px]/5 text-(--ds-amber)"
+                <div
+                    class="-mx-6 flex min-h-0 shrink! flex-col gap-4 overflow-y-auto overscroll-contain border-b border-(--ds-divider) px-6 pb-4 *:shrink-0"
                 >
-                    {{
-                        ' ' +
-                        $t(
-                            'Some updates finish after a restart, usually the kernel. Restarting takes your services offline for a minute or two.',
-                        ) +
-                        ' '
-                    }}
-                </p>
+                    <pre
+                        ref="logBox"
+                        class="max-h-64 min-h-24 overflow-auto rounded-[10px] bg-(--ds-code) px-3.5 py-3 font-ui-mono text-[11px]/4.5 whitespace-pre-wrap text-(--ds-text-secondary)"
+                        >{{ log.join('\n') || $t('Starting…') }}</pre>
+                    <StaleServicesNote
+                        v-if="step === 'done' && report?.restarts"
+                        :restarts="report.restarts"
+                        @restart="restartServices"
+                    />
+                    <p
+                        v-else-if="step === 'done' && report?.rebootRequired"
+                        class="text-[13px]/5 text-(--ds-amber)"
+                    >
+                        {{
+                            ' ' +
+                            $t(
+                                'Some updates finish after a restart, usually the kernel. Restarting takes your services offline for a minute or two.',
+                            ) +
+                            ' '
+                        }}
+                    </p>
+                </div>
                 <div
                     v-if="step === 'done'"
                     class="flex items-center justify-end gap-2"

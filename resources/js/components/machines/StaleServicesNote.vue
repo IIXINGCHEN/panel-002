@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { SolarRotateCw as RotateCw } from '@/lib/solarIcons';
 import { computed } from 'vue';
+import LongNames from '@/components/machines/LongNames.vue';
 import AppButton from '@/components/workspace/AppButton.vue';
 
 export type Restarts = {
@@ -61,9 +62,13 @@ const otherReasons = computed(() =>
                           })
                 }}
             </p>
-            <p class="text-(--ds-text-secondary)">
-                {{ names.join(', ') }}
-            </p>
+            <LongNames
+                v-slot="{ names: list }"
+                :names="names"
+                class="text-(--ds-text-secondary)"
+            >
+                {{ list }}
+            </LongNames>
             <p class="text-(--ds-text-muted)">
                 {{
                     restarts.reboot.length
@@ -90,14 +95,19 @@ const otherReasons = computed(() =>
             }}
             {{ $t('Restart those yourself when it suits.') }}
         </p>
-        <p v-if="restarts.later.length" class="text-(--ds-text-muted)">
+        <LongNames
+            v-if="restarts.later.length"
+            v-slot="{ names: list }"
+            :names="restarts.later.map(name)"
+            class="text-(--ds-text-muted)"
+        >
             {{
                 $t(
                     'These can’t be restarted safely and catch up the next time the machine restarts: :names. That alone is no reason to restart it.',
-                    { names: restarts.later.map(name).join(', ') },
+                    { names: list },
                 )
             }}
-        </p>
+        </LongNames>
         <p v-if="kernel" class="text-(--ds-amber)">
             {{
                 $t(
