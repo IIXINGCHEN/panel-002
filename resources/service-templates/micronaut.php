@@ -3,7 +3,7 @@
 return [
     'name' => 'Micronaut',
     'category' => 'Apps',
-    'description' => 'Java 21. Builds with the Gradle or Maven wrapper and runs the fat jar.',
+    'description' => 'Java. Builds with the Gradle or Maven wrapper and runs the fat jar.',
     'icon' => 'openjdk',
     'kind' => 'app',
     'port' => 8080,

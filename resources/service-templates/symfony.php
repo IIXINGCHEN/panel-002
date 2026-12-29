@@ -3,7 +3,7 @@
 return [
     'name' => 'Symfony',
     'category' => 'Apps',
-    'description' => 'PHP 8.4 with Nginx and PHP-FPM, Composer install and cache warm-up.',
+    'description' => 'PHP with Nginx and PHP-FPM, Composer install and cache warm-up.',
     'icon' => 'symfony',
     'kind' => 'app',
     'port' => 8080,
@@ -22,7 +22,7 @@ WORKDIR /app
 COPY . .
 RUN composer install --no-dev --prefer-dist --no-interaction --no-scripts --optimize-autoloader --ignore-platform-reqs
 
-FROM serversideup/php:8.4-fpm-nginx
+FROM serversideup/php:8.5-fpm-nginx
 ENV PHP_OPCACHE_ENABLE=1 NGINX_WEBROOT=/var/www/html/public
 WORKDIR /var/www/html
 COPY --chown=www-data:www-data . .

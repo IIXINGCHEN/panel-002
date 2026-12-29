@@ -3,7 +3,7 @@
 return [
     'name' => 'Streamlit',
     'category' => 'Apps',
-    'description' => 'Python 3.12 running your Streamlit app, app.py by default.',
+    'description' => 'Python running your Streamlit app, app.py by default.',
     'icon' => 'streamlit',
     'kind' => 'app',
     'port' => 8501,
@@ -16,7 +16,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM python:3.12-slim
+FROM python:3.13-slim
 ENV PYTHONUNBUFFERED=1 STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 WORKDIR /app
 COPY requirements*.txt ./

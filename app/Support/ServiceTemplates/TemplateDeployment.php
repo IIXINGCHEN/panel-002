@@ -143,10 +143,21 @@ final class TemplateDeployment
             port: $this->port,
             health: $health,
             network: BuildSettings::NETWORK,
+            versions: $method === BuildSettings::TEMPLATE ? Runtimes::in($this->files()) : [],
         ))->with(array_diff_key($build, ['port' => true]));
         $settings->port = $this->port;
 
-        return $this->settings = $settings->withFlags((array) ($this->input['env_flags'] ?? []), array_map('strval', array_keys($this->env)));
+        return $this->settings = $settings->withFlags([...$this->railpackFlags(), ...(array) ($this->input['env_flags'] ?? [])], array_map('strval', array_keys($this->env)));
+    }
+
+    /**
+     * A version picked for Railpack is a setting only the build reads.
+     *
+     * @return array<string, string>
+     */
+    private function railpackFlags(): array
+    {
+        return $this->template->railpack() ? array_fill_keys(array_keys(Runtimes::railpackEnv($this->versions())), 'build') : [];
     }
 
     /**
@@ -193,15 +204,29 @@ final class TemplateDeployment
     private function files(): array
     {
         $files = $this->template->files;
-        $php = $this->input['php'] ?? null;
-        if (is_string($php) && in_array($php, RepositoryDetector::PHP_VERSIONS, true)) {
-            $files = array_map(fn (string $file) => (string) preg_replace('#serversideup/php:\d+\.\d+-#', "serversideup/php:{$php}-", $file), $files);
+        if ($this->template->isApp()) {
+            $files = Runtimes::apply($files, $this->versions());
         }
         if (($tag = $this->tag()) !== null && isset($files['compose.yaml'])) {
             $files['compose.yaml'] = self::retag($this->template, $files['compose.yaml'], $tag);
         }
 
         return $this->withoutStalwartPublicUrl($files);
+    }
+
+    /**
+     * The versions picked by language, with `php` as it was asked for on its own.
+     *
+     * @return array<string, string>
+     */
+    private function versions(): array
+    {
+        $build = is_array($this->input['build'] ?? null) ? $this->input['build'] : [];
+
+        return array_filter(
+            ['php' => $this->input['php'] ?? null, ...array_filter((array) ($build['versions'] ?? []))],
+            fn ($version) => is_string($version) && $version !== '',
+        );
     }
 
     /** A tag as Docker takes one. */
@@ -277,7 +302,7 @@ final class TemplateDeployment
 
     public static function usesPhp(ServiceTemplate $template): bool
     {
-        return collect($template->files)->contains(fn (string $file) => str_contains($file, 'serversideup/php:'));
+        return $template->isApp() && isset(Runtimes::in($template->files)['php']);
     }
 
     private const PUBLIC_ENV = '/^(NEXT_PUBLIC_|VITE_|NUXT_PUBLIC_|PUBLIC_|REACT_APP_|EXPO_PUBLIC_)/';
@@ -405,6 +430,9 @@ final class TemplateDeployment
             $this->env[$key] = $value;
         }
 
+        if ($this->new && $this->template->railpack()) {
+            $this->env = [...$this->env, ...Runtimes::railpackEnv($this->versions())];
+        }
         foreach ($this->parseExtraEnv($errors) as $key => $value) {
             $this->env[$key] = $value;
         }

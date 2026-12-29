@@ -3,7 +3,7 @@
 return [
     'name' => 'Plotly Dash',
     'category' => 'Apps',
-    'description' => 'Python 3.12 serving your Dash app with Gunicorn.',
+    'description' => 'Python serving your Dash app with Gunicorn.',
     'icon' => 'plotly',
     'kind' => 'app',
     'port' => 8050,
@@ -17,7 +17,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM python:3.12-slim
+FROM python:3.13-slim
 ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements*.txt ./

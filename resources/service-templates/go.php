@@ -14,7 +14,7 @@ return [
     'env' => [],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM golang:1.23-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY . .
 RUN go mod download && CGO_ENABLED=0 go build -o /out/app .

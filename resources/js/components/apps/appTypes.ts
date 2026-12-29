@@ -1,3 +1,4 @@
+import type { Runtime } from '@/components/deploy/runtimes';
 import { trans } from 'laravel-vue-i18n';
 import type { DashStatus } from '@/components/dash/StatusBadge.vue';
 
@@ -143,6 +144,8 @@ export type BuildSettings = {
     submodules: boolean;
     lfs: boolean;
     network: string | null;
+    /** The languages its template builds on, by key. */
+    versions?: Record<string, string>;
     variables: AppVariableFlags[];
 };
 
@@ -161,6 +164,8 @@ export type AppDeploy = {
     /** Set on a copy of another machine's app, which that app's page scales. */
     copyOf: { app: string; machineId: number; machine: string } | null;
     update: string | null;
+    /** The versions to pick from, for an app a template builds. */
+    runtimes?: Runtime[];
     build: BuildSettings;
     deploying: DeployRow | null;
     lastFailure: LastFailure | null;

@@ -14,7 +14,7 @@ use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\BuildSettings;
 use App\Support\Deploys\DeployRequest;
 use App\Support\Deploys\EnvFile;
-use App\Support\ServiceTemplates\RepositoryDetector;
+use App\Support\ServiceTemplates\Runtimes;
 use App\Support\ServiceTemplates\ServiceTemplate;
 use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use App\Support\ServiceTemplates\TemplateDeployment;
@@ -60,7 +60,7 @@ final class DeployTemplate extends Tool
             'port' => Schema::integer('The port it listens on, for templates whose port can change (list_templates says portEditable). Defaults to the template’s.', 1, 65535),
             'health_path' => Schema::string('App templates only: the path that answers 200 once the app is up, like /health. Defaults to the template’s (/up for Laravel, which only Laravel 11 and newer have: detect_repository says which to use).', maxLength: 200),
             'compose_file' => Schema::string('compose-file only: the Compose file’s path in the repository, like docker/compose.prod.yaml. Defaults to compose.yaml; detect_repository returns the one it found.', maxLength: 200),
-            'php' => Schema::string('PHP templates only (laravel, php, symfony…): the PHP version to build on. Defaults to 8.4; an older app needs the version detect_repository suggests, or it can crash on start.', RepositoryDetector::PHP_VERSIONS),
+            'php' => Schema::string('PHP templates only (laravel, php, symfony…): the PHP version to build on. Defaults to '.Runtimes::default('php').'; an older app needs the version detect_repository suggests, or it can crash on start. Other languages are picked with build.versions.', Runtimes::versions('php')),
             'base_dir' => Schema::string('App templates that build code only: the app’s folder in its repository, for a monorepo, like apps/web. Detection (detect_repository with a /tree/<branch>/<folder> link) finds the setup for that folder.', maxLength: 200),
             'domain' => Schema::string('Web templates only: the domain to serve it at, like app.example.com. Leave out for none.', maxLength: 253),
             'wildcard' => Schema::boolean('Also serve every subdomain one level under the domain (*.domain), each getting its own certificate the first time it’s visited. Needs domain, and a wildcard DNS record (*.domain) pointing at the machine.'),
@@ -230,6 +230,11 @@ final class DeployTemplate extends Tool
     {
         if (filled($args['php'] ?? null) && ! TemplateDeployment::usesPhp($template)) {
             throw new ToolError("{$template->name} doesn’t run on PHP: leave out php.");
+        }
+        $picked = array_keys(array_filter((array) (is_array($args['build'] ?? null) ? $args['build']['versions'] ?? [] : [])));
+        $takes = array_column($template->toPageProps()['runtimes'], 'key');
+        if (($wrong = array_diff($picked, $takes)) !== []) {
+            throw new ToolError("{$template->name} has no ".implode(' or ', $wrong).' version to pick'.($takes === [] ? '.' : ': it takes '.implode(', ', $takes).'.'));
         }
         if (filled($args['compose_file'] ?? null) && ! $template->composeFromRepo()) {
             throw new ToolError("{$template->name} doesn’t run a Compose file from the repository: leave out compose_file, or use compose-file.");

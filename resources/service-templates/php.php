@@ -3,7 +3,7 @@
 return [
     'name' => 'PHP',
     'category' => 'Apps',
-    'description' => 'Plain PHP 8.4 site served by Nginx, document root at public/ if it exists.',
+    'description' => 'Plain PHP site served by Nginx, document root at public/ if it exists.',
     'icon' => 'php',
     'kind' => 'app',
     'port' => 8080,
@@ -14,7 +14,7 @@ return [
     'env' => [],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM serversideup/php:8.4-fpm-nginx
+FROM serversideup/php:8.5-fpm-nginx
 WORKDIR /var/www/html
 COPY --chown=www-data:www-data . .
 RUN if [ -d public ]; then echo "public/ found"; else mkdir -p public && cp -r *.php public/ 2>/dev/null || true; fi

@@ -3,7 +3,7 @@
 return [
     'name' => 'Python',
     'category' => 'Apps',
-    'description' => 'Any Python app on 3.12: installs requirements.txt, then runs your start command.',
+    'description' => 'Any Python app: installs requirements.txt, then runs your start command.',
     'icon' => 'python',
     'kind' => 'app',
     'port' => 8000,
@@ -17,7 +17,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM python:3.12-slim
+FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000
 WORKDIR /app
 COPY . .

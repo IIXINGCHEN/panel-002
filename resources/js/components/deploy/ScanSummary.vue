@@ -25,7 +25,8 @@ export type ScanDetection = {
     commit: string | null;
     baseDir?: string | null;
     reasons: string[];
-    php?: string | null;
+    /** The version of each language the repository asks for. */
+    versions?: Record<string, string>;
     composeFile?: string | null;
     composePort?: number | null;
     port?: number | null;
@@ -217,9 +218,6 @@ const inline =
             </span>
             <span :class="[text, 'font-medium text-fg-primary']">
                 {{ what }}
-                <span v-if="detection.php" class="font-normal text-fg-muted">{{
-                    ' · PHP ' + detection.php
-                }}</span>
             </span>
             <span
                 class="hidden max-w-[45%] truncate font-ui-mono text-[12px] text-fg-muted sm:block"

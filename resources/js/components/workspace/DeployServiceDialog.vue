@@ -48,6 +48,8 @@ import type {
     GitHubRepositories,
     GitLabRepositories,
 } from '@/components/deploy/RepoList.vue';
+import RuntimePickers from '@/components/deploy/RuntimePickers.vue';
+import type { Runtime } from '@/components/deploy/runtimes';
 import ScanSummary from '@/components/deploy/ScanSummary.vue';
 import type { ScanDetection } from '@/components/deploy/ScanSummary.vue';
 import {
@@ -129,6 +131,8 @@ export type ServiceTemplate = {
     compose?: string | null;
     notes: string | null;
     env: TemplateField[];
+    /** The languages it builds on, with the versions to pick from. */
+    runtimes?: Runtime[];
 };
 
 type DeployResult = {
@@ -1018,7 +1022,7 @@ const form = ref({
     branch: null as string | null,
     base_dir: '',
     compose_file: '',
-    php: '',
+    versions: {} as Record<string, string>,
     domain: '',
     wildcard: false,
     proxy: '',
@@ -1284,8 +1288,19 @@ function applyTemplate(template: ServiceTemplate): void {
         : '';
     // A Compose file is named by its path from the root instead.
     form.value.base_dir = template.compose ? '' : (found?.baseDir ?? '');
-    form.value.php =
-        found?.php && found.template === template.slug ? found.php : '';
+    form.value.versions = Object.fromEntries(
+        (template.runtimes ?? []).map((runtime) => {
+            const asked =
+                runtime.version === '' ? '' : found?.versions?.[runtime.key];
+
+            return [
+                runtime.key,
+                runtime.versions.some((v) => v.value === asked)
+                    ? asked!
+                    : runtime.version,
+            ];
+        }),
+    );
     // Looking at another branch or folder keeps what was typed in.
     if (!same) form.value.env = templateEnv(template);
     const path =
@@ -1305,6 +1320,34 @@ function applyTemplate(template: ServiceTemplate): void {
                 : 'free';
     }
     errors.value = {};
+}
+
+// Railpack is offered every language it takes: only the one it found applies.
+const runtimes = computed<Runtime[]>(() =>
+    (selected.value?.runtimes ?? []).filter(
+        (runtime) =>
+            !runtime.language ||
+            (fromScan.value &&
+                runtime.language === detection.value?.railpack?.language),
+    ),
+);
+
+/** The versions that aren't the template's own, sent along with the build. */
+function withVersions(
+    payload: Record<string, unknown> | null,
+): Record<string, unknown> | null {
+    const versions = Object.fromEntries(
+        runtimes.value
+            .map((r) => [r.key, form.value.versions[r.key] ?? ''] as const)
+            .filter(
+                ([key, version]) =>
+                    version !== '' &&
+                    version !==
+                        runtimes.value.find((r) => r.key === key)?.version,
+            ),
+    );
+
+    return Object.keys(versions).length ? { ...payload, versions } : payload;
 }
 
 function offersFreeFor(template: ServiceTemplate): boolean {
@@ -1355,7 +1398,7 @@ function choose(
         branch: from?.branch ?? null,
         base_dir: from?.baseDir ?? '',
         compose_file: '',
-        php: '',
+        versions: {},
         domain: '',
         wildcard: false,
         proxy: '',
@@ -1658,7 +1701,6 @@ async function deploy(): Promise<void> {
                     code && !template.compose
                         ? form.value.base_dir || null
                         : null,
-                php: code && form.value.php ? form.value.php : null,
                 domain,
                 wildcard: Boolean(
                     domain &&
@@ -1690,11 +1732,13 @@ async function deploy(): Promise<void> {
                     : {}),
                 ...(isAppLike.value
                     ? {
-                          build: buildPayload(
-                              build.value,
-                              method.value,
-                              healthDefaults.value,
-                              buildOptions.value,
+                          build: withVersions(
+                              buildPayload(
+                                  build.value,
+                                  method.value,
+                                  healthDefaults.value,
+                                  buildOptions.value,
+                              ),
                           ),
                       }
                     : {}),
@@ -2942,6 +2986,38 @@ watch(
                                     }}
                                 </p>
                             </div>
+                        </div>
+
+                        <div
+                            v-if="runtimes.length"
+                            class="flex flex-col gap-1.5"
+                        >
+                            <RuntimePickers
+                                v-model="form.versions"
+                                :runtimes="runtimes"
+                                :detected="
+                                    fromScan ? (detection?.versions ?? {}) : {}
+                                "
+                            />
+                            <template
+                                v-for="runtime in runtimes"
+                                :key="runtime.key"
+                            >
+                                <p
+                                    v-if="
+                                        errorFor(
+                                            `build.versions.${runtime.key}`,
+                                        )
+                                    "
+                                    :class="error"
+                                >
+                                    {{
+                                        errorFor(
+                                            `build.versions.${runtime.key}`,
+                                        )
+                                    }}
+                                </p>
+                            </template>
                         </div>
 
                         <AddressField

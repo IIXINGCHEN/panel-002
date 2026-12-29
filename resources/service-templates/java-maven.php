@@ -3,7 +3,7 @@
 return [
     'name' => 'Java (Maven)',
     'category' => 'Apps',
-    'description' => 'Java 21. Builds your project with Maven and runs the jar.',
+    'description' => 'Java. Builds your project with Maven and runs the jar.',
     'icon' => 'apachemaven',
     'kind' => 'app',
     'port' => 8080,

@@ -22,7 +22,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM node:22-bookworm-slim AS node
+FROM node:24-bookworm-slim AS node
 
 FROM golang:1-bookworm AS build
 COPY --from=node /usr/local/bin /usr/local/bin

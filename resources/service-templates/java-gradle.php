@@ -3,7 +3,7 @@
 return [
     'name' => 'Java (Gradle)',
     'category' => 'Apps',
-    'description' => 'Java 21. Builds your project with Gradle and runs the jar.',
+    'description' => 'Java. Builds your project with Gradle and runs the jar.',
     'icon' => 'gradle',
     'kind' => 'app',
     'port' => 8080,

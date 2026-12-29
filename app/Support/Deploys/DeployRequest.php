@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\DaemonJobQueue;
 use App\Support\Projects\Placement;
 use App\Support\ServiceTemplates\RepositoryDetector;
+use App\Support\ServiceTemplates\Runtimes;
 use App\Support\ServiceTemplates\ServiceTemplate;
 use App\Support\ServiceTemplates\TemplateDeployment;
 use Illuminate\Validation\Rule;
@@ -70,7 +71,7 @@ final class DeployRequest
             ...BuildSettings::flagRules(),
             'branch' => ['sometimes', 'nullable', 'string', 'max:200', 'regex:'.DeployOnPush::BRANCH_PATTERN],
             'free_address' => ['sometimes', 'boolean'],
-            'php' => ['nullable', 'string', Rule::in(RepositoryDetector::PHP_VERSIONS)],
+            'php' => ['nullable', 'string', Rule::in(Runtimes::versions('php'))],
             // Nullable either way: the dialog sends null for templates that don't
             // use it, and prohibited still turns down an actual path.
             'compose_file' => ['nullable', ...($template->composeFromRepo() ? [] : ['prohibited']), 'string', 'max:200', 'regex:'.self::COMPOSE_FILE_PATTERN],

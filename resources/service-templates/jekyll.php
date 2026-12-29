@@ -15,7 +15,7 @@ return [
     'env' => [],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM ruby:3.3 AS build
+FROM ruby:3.4 AS build
 WORKDIR /site
 COPY Gemfile* ./
 RUN bundle install

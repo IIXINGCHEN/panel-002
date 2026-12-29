@@ -23,7 +23,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM node:22-bookworm-slim AS node
+FROM node:24-bookworm-slim AS node
 
 FROM rust:1-slim-bookworm AS build
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*

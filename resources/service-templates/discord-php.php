@@ -3,7 +3,7 @@
 return [
     'name' => 'DiscordPHP',
     'category' => 'Apps',
-    'description' => 'A Discord bot written with DiscordPHP on PHP 8.4: installs your Composer packages, then runs your start command.',
+    'description' => 'A Discord bot written with DiscordPHP: installs your Composer packages, then runs your start command.',
     'icon' => 'discord',
     'kind' => 'app',
     'port' => 8080,
@@ -17,7 +17,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM php:8.4-cli-alpine
+FROM php:8.5-cli-alpine
 RUN apk add --no-cache git unzip
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /app

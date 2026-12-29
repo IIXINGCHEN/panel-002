@@ -26,7 +26,7 @@ class RepositoryDetector
     public const MANIFESTS = ['package.json', 'composer.json', 'requirements.txt', 'pyproject.toml', 'Gemfile', 'Cargo.toml', 'go.mod', 'mix.exs', ...self::COMPOSE_FILES];
 
     // Read too when they're there: they say which port, versions and start command.
-    public const HINTS = ['Dockerfile', 'Procfile', 'Pipfile', 'deno.json', 'deno.jsonc', '.nvmrc', '.node-version', '.python-version', 'runtime.txt', '.tool-versions', 'railpack.json', 'pom.xml', 'build.gradle', 'build.gradle.kts'];
+    public const HINTS = ['Dockerfile', 'Procfile', 'Pipfile', 'deno.json', 'deno.jsonc', '.nvmrc', '.node-version', '.python-version', '.ruby-version', 'runtime.txt', '.tool-versions', 'railpack.json', 'pom.xml', 'build.gradle', 'build.gradle.kts'];
 
     // Example settings a repository keeps, offered to fill in before the first deploy.
     public const ENV_EXAMPLES = ['.env.example', '.env.sample', '.env.template', '.env.dist'];
@@ -93,7 +93,7 @@ class RepositoryDetector
      *
      * @param  list<string>  $files
      * @param  array<string, string|null>  $contents
-     * @return array{detected: bool, template: string|null, framework: string|null, type: string|null, reasons: list<string>, php: string|null, healthPath: string|null, composeFile: string|null, composePort: int|null, port: int|null, railpack: array{language: string|null, framework: string|null, packageManager: string|null, version: string|null, startCommand: string|null}|null, envExample: array{file: string, variables: list<array{name: string, value: string}>}|null, needsUpdate: string|null}
+     * @return array{detected: bool, template: string|null, framework: string|null, type: string|null, reasons: list<string>, php: string|null, versions: array<string, string>, healthPath: string|null, composeFile: string|null, composePort: int|null, port: int|null, railpack: array{language: string|null, framework: string|null, packageManager: string|null, version: string|null, startCommand: string|null}|null, envExample: array{file: string, variables: list<array{name: string, value: string}>}|null, needsUpdate: string|null}
      */
     public function describe(array $files, array $contents, ?string $baseDir = null, bool $autoBuild = true): array
     {
@@ -136,6 +136,7 @@ class RepositoryDetector
             'type' => $match['type'] ?? null,
             'reasons' => $match['reasons'] ?? [],
             'php' => $match['php'] ?? null,
+            'versions' => self::versions($contents),
             'healthPath' => $match['healthPath'] ?? null,
             'composeFile' => $match['composeFile'] ?? null,
             'composePort' => $match['composePort'] ?? null,
@@ -547,7 +548,73 @@ class RepositoryDetector
         return null;
     }
 
-    public const PHP_VERSIONS = ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4'];
+    /**
+     * The version of each language a repository says it's for, from the files
+     * that pin one, as the nearest version its template can build on. A
+     * language nothing pins is left out: the template's own version is used.
+     *
+     * @param  array<string, string|null>  $contents
+     * @return array<string, string>
+     */
+    public static function versions(array $contents): array
+    {
+        $text = fn (string $file): string => (string) ($contents[$file] ?? '');
+        $json = fn (string $file): array => is_array($data = json_decode($text($file), true)) ? $data : [];
+        $line = fn (string $file): string => trim(strtok($text($file), "\n") ?: '');
+        $match = fn (string $pattern, string $subject): string => preg_match($pattern, $subject, $m) === 1 ? trim($m[1]) : '';
+        // asdf's and mise's file: "nodejs 22.4.0", one a line.
+        $tool = fn (string $name): string => $match('/^(?:'.$name.')\s+(\S+)/m', $text('.tool-versions'));
+        $engine = $json('package.json')['engines']['node'] ?? null;
+        $go = $match('/^go\s+([\d.]+)/m', $text('go.mod'));
+
+        $asked = [
+            'node' => [$line('.nvmrc'), $line('.node-version'), $tool('nodejs|node'), is_string($engine) ? $engine : ''],
+            'python' => [
+                $line('.python-version'), $match('/python-([\d.]+)/', $text('runtime.txt')), $tool('python'),
+                $match('/^\s*requires-python\s*=\s*["\']([^"\']+)/m', $text('pyproject.toml')),
+                $match('/^\s*python\s*=\s*["\']([^"\']+)/m', $text('pyproject.toml')),
+                $match('/^\s*python_version\s*=\s*["\']([^"\']+)/m', $text('Pipfile')),
+            ],
+            'ruby' => [$match('/([\d.]+)/', $line('.ruby-version')), $tool('ruby'), $match('/^\s*ruby\s+["\']([^"\']+)/m', $text('Gemfile'))],
+            // go.mod names the oldest Go that can build it.
+            'go' => [$go === '' ? '' : '>='.$go],
+            'java' => [
+                $match('/<(?:java\.version|maven\.compiler\.release|maven\.compiler\.target)>\s*(\d+)/', $text('pom.xml')),
+                $match('/(?:JavaLanguageVersion\.of\(|jvmToolchain\(|JavaVersion\.VERSION_|(?:source|target)Compatibility\s*=\s*["\']?)(\d+)/', $text('build.gradle')."\n".$text('build.gradle.kts')),
+            ],
+        ];
+        $composer = $json('composer.json');
+        $versions = $composer === [] ? [] : ['php' => self::phpFor($composer)[0]];
+        foreach ($asked as $key => $candidates) {
+            $constraint = collect($candidates)->first(fn (string $value) => $value !== '');
+            $version = $constraint === null ? null : self::nearest($key, $constraint);
+            if ($version !== null) {
+                $versions[$key] = $version;
+            }
+        }
+
+        return $versions;
+    }
+
+    /**
+     * The version to use for what a repository asks for: the default when it
+     * fits, or else the newest older one, then a newer one.
+     */
+    private static function nearest(string $key, string $constraint): ?string
+    {
+        // Languages told apart by their major alone: 22.4.1 is 22.
+        if (in_array($key, ['node', 'java'], true)) {
+            $constraint = (string) preg_replace('/^v?(\d+)(?:\.[\dx*]+)*$/', '$1', trim($constraint));
+        }
+        if (preg_match('/\d/', $constraint) !== 1) {
+            return null;
+        }
+        $fits = array_filter(Runtimes::versions($key), fn (string $version) => self::allows($constraint, $version));
+        $default = Runtimes::default($key);
+        $older = array_filter($fits, fn (string $version) => version_compare($version, $default, '<='));
+
+        return array_values($older)[0] ?? array_values(array_reverse($fits))[0] ?? null;
+    }
 
     /**
      * @param  array<string, mixed>  $composer
@@ -567,16 +634,22 @@ class RepositoryDetector
             return [$php, "Laravel {$laravel} runs on PHP {$php} at the newest."];
         }
 
-        $constraint = (string) ($composer['require']['php'] ?? '');
-        if ($constraint !== '') {
-            foreach (array_reverse(self::PHP_VERSIONS) as $version) {
-                if (self::allows($constraint, $version)) {
-                    return [$version, "composer.json asks for PHP {$constraint}."];
-                }
-            }
+        // The version its packages were locked for.
+        $platform = $composer['config']['platform']['php'] ?? null;
+        if (is_string($platform) && preg_match('/^(\d+\.\d+)/', $platform, $m) === 1 && in_array($m[1], Runtimes::versions('php'), true)) {
+            return [$m[1], "composer.json locks its packages for PHP {$m[1]}."];
         }
 
-        return ['8.4', 'No PHP version is pinned, so the newest.'];
+        $constraint = (string) ($composer['require']['php'] ?? '');
+        $php = $constraint === '' ? null : self::nearest('php', $constraint);
+        if ($laravel === 11 && ($php === null || version_compare($php, '8.4', '>'))) {
+            return ['8.4', 'Laravel 11 runs on PHP 8.4 at the newest.'];
+        }
+        if ($php !== null) {
+            return [$php, "composer.json asks for PHP {$constraint}."];
+        }
+
+        return [Runtimes::default('php'), 'No PHP version is pinned, so ServerOS’s default.'];
     }
 
     private static function major(mixed $constraint): ?int
@@ -586,7 +659,9 @@ class RepositoryDetector
 
     private static function allows(string $constraint, string $version): bool
     {
-        foreach (preg_split('/\s*\|\|?\s*/', trim($constraint)) ?: [] as $alternative) {
+        // Ruby writes ~> where Composer writes ~, and either may put a space after.
+        $constraint = (string) preg_replace(['/~>/', '/([<>=~^])\s+(?=v?\d)/'], ['~', '$1'], trim($constraint));
+        foreach (preg_split('/\s*\|\|?\s*/', $constraint) ?: [] as $alternative) {
             $alternative = trim($alternative);
             if ($alternative === '') {
                 continue;
@@ -595,7 +670,9 @@ class RepositoryDetector
                 $alternative = ">={$range[1]} <=".self::upTo($range[2]);
             }
             $bounds = preg_split('/[\s,]+/', $alternative) ?: [];
-            foreach (["{$version}.0", "{$version}.99"] as $candidate) {
+            // A version that is only a major (Node 22) stands for all its minors.
+            $candidates = str_contains($version, '.') ? ["{$version}.0", "{$version}.99"] : ["{$version}.0.0", "{$version}.99.99"];
+            foreach ($candidates as $candidate) {
                 if (collect($bounds)->every(fn (string $bound) => self::meets($candidate, $bound))) {
                     return true;
                 }

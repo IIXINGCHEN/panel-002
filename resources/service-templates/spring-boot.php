@@ -3,7 +3,7 @@
 return [
     'name' => 'Spring Boot',
     'category' => 'Apps',
-    'description' => 'Java 21. Builds with the Maven or Gradle wrapper and runs the jar.',
+    'description' => 'Java. Builds with the Maven or Gradle wrapper and runs the jar.',
     'icon' => 'spring',
     'kind' => 'app',
     'port' => 8080,

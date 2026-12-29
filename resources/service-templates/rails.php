@@ -3,7 +3,7 @@
 return [
     'name' => 'Ruby on Rails',
     'category' => 'Apps',
-    'description' => 'Ruby 3.3, bundles, precompiles assets and migrates on boot.',
+    'description' => 'Your Rails app: bundles, precompiles assets and migrates on boot.',
     'icon' => 'rails',
     'kind' => 'app',
     'port' => 3000,
@@ -17,7 +17,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM ruby:3.3-slim
+FROM ruby:3.4-slim
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential git libpq-dev libyaml-dev pkg-config && rm -rf /var/lib/apt/lists/*
 ENV RAILS_ENV=production BUNDLE_WITHOUT=development:test RAILS_SERVE_STATIC_FILES=1 RAILS_LOG_TO_STDOUT=1
 WORKDIR /app

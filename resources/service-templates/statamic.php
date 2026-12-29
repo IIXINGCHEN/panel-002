@@ -3,7 +3,7 @@
 return [
     'name' => 'Statamic',
     'category' => 'Apps',
-    'description' => 'Your Statamic site on PHP 8.4 with Nginx and PHP-FPM.',
+    'description' => 'Your Statamic site on PHP with Nginx and PHP-FPM.',
     'icon' => 'statamic',
     'kind' => 'app',
     'port' => 8080,
@@ -25,12 +25,12 @@ WORKDIR /app
 COPY . .
 RUN composer install --no-dev --prefer-dist --no-interaction --no-scripts --optimize-autoloader --ignore-platform-reqs
 
-FROM node:22-alpine AS assets
+FROM node:24-alpine AS assets
 WORKDIR /app
 COPY . .
 RUN if [ -f package.json ]; then (npm ci || npm install) && npm run build; fi; mkdir -p public/build
 
-FROM serversideup/php:8.4-fpm-nginx
+FROM serversideup/php:8.5-fpm-nginx
 USER root
 RUN install-php-extensions exif gd intl
 USER www-data

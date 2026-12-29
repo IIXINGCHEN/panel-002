@@ -3,7 +3,7 @@
 return [
     'name' => 'discord.py',
     'category' => 'Apps',
-    'description' => 'A Discord bot written with discord.py, or a fork like Pycord or nextcord, on Python 3.12: installs requirements.txt, then runs your start command.',
+    'description' => 'A Discord bot written with discord.py, or a fork like Pycord or nextcord, on Python: installs requirements.txt, then runs your start command.',
     'icon' => 'discord',
     'kind' => 'app',
     'port' => 8000,
@@ -17,7 +17,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM python:3.12-slim
+FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libopus0 \
     && rm -rf /var/lib/apt/lists/*

@@ -3,7 +3,7 @@
 return [
     'name' => 'Sinatra',
     'category' => 'Apps',
-    'description' => 'Ruby 3.3 running your Sinatra app with Puma, from config.ru or app.rb.',
+    'description' => 'Ruby running your Sinatra app with Puma, from config.ru or app.rb.',
     'icon' => 'ruby',
     'kind' => 'app',
     'port' => 4567,
@@ -15,7 +15,7 @@ return [
     'env' => [],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM ruby:3.3-slim
+FROM ruby:3.4-slim
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential libyaml-dev pkg-config && rm -rf /var/lib/apt/lists/*
 ENV APP_ENV=production RACK_ENV=production BUNDLE_WITHOUT=development:test
 WORKDIR /app

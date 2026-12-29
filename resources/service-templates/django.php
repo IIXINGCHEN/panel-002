@@ -3,7 +3,7 @@
 return [
     'name' => 'Django',
     'category' => 'Apps',
-    'description' => 'Python 3.12 with Gunicorn. Collects static files and migrates on boot.',
+    'description' => 'Python with Gunicorn. Collects static files and migrates on boot.',
     'icon' => 'django',
     'kind' => 'app',
     'port' => 8000,
@@ -18,7 +18,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM python:3.12-slim
+FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements*.txt ./

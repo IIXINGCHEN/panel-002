@@ -3,7 +3,7 @@
 return [
     'name' => 'CodeIgniter',
     'category' => 'Apps',
-    'description' => 'CodeIgniter 4 on PHP 8.4 with Nginx and PHP-FPM, serving public/.',
+    'description' => 'CodeIgniter 4 on PHP with Nginx and PHP-FPM, serving public/.',
     'icon' => 'codeigniter',
     'kind' => 'app',
     'port' => 8080,
@@ -23,7 +23,7 @@ WORKDIR /app
 COPY . .
 RUN composer install --no-dev --prefer-dist --no-interaction --no-scripts --optimize-autoloader --ignore-platform-reqs
 
-FROM serversideup/php:8.4-fpm-nginx
+FROM serversideup/php:8.5-fpm-nginx
 USER root
 RUN install-php-extensions intl
 USER www-data

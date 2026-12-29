@@ -15,7 +15,7 @@ return [
     'env' => [],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM python:3.12-slim AS build
+FROM python:3.13-slim AS build
 WORKDIR /docs
 COPY . .
 RUN if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt; else pip install --no-cache-dir mkdocs-material; fi

@@ -3,7 +3,7 @@
 return [
     'name' => 'Ruby',
     'category' => 'Apps',
-    'description' => 'Any Rack app on Ruby 3.3: bundles, then serves config.ru with Puma.',
+    'description' => 'Any Rack app on Ruby: bundles, then serves config.ru with Puma.',
     'icon' => 'ruby',
     'kind' => 'app',
     'port' => 9292,
@@ -15,7 +15,7 @@ return [
     'env' => [],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM ruby:3.3-slim
+FROM ruby:3.4-slim
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential libyaml-dev pkg-config && rm -rf /var/lib/apt/lists/*
 ENV RACK_ENV=production BUNDLE_WITHOUT=development:test
 WORKDIR /app

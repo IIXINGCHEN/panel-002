@@ -13,6 +13,7 @@ use App\Support\DaemonJobQueue;
 use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\BuildSettings;
 use App\Support\Deploys\DeployFailure;
+use App\Support\ServiceTemplates\Runtimes;
 use Closure;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
@@ -251,6 +252,10 @@ final class Deploys
             'post_deploy_command' => $text('Run in the new container once it’s live. A failure is only a warning.'),
             'submodules' => Schema::boolean('Fetch the repository’s submodules (default on).'),
             'lfs' => Schema::boolean('Fetch its Git LFS files (default on).'),
+            'versions' => [...Schema::object(array_combine(Runtimes::keys(), array_map(
+                fn (string $key) => Schema::string(Runtimes::label($key).'’s version.', Runtimes::versions($key)),
+                Runtimes::keys(),
+            ))), 'description' => 'The language versions to build on, like {"php": "8.4", "node": "22"}. For apps built from a framework template (and, as they’re first deployed, by Railpack); an app with its own Dockerfile sets them there.'],
         ]), 'description' => $description];
     }
 

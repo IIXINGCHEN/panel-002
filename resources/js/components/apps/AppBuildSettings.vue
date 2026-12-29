@@ -21,6 +21,7 @@ import DashUnitField from '@/components/dash/DashUnitField.vue';
 import DashTray from '@/components/dash/DashTray.vue';
 import FieldSelect from '@/components/machines/settings/FieldSelect.vue';
 import type { FieldOption } from '@/components/machines/settings/FieldSelect.vue';
+import { runtimeOptions } from '@/components/deploy/runtimes';
 import SettingsRow from '@/components/machines/settings/SettingsRow.vue';
 import { describe, errorMessage } from '@/lib/errors';
 import { toast } from '@/lib/toast';
@@ -64,6 +65,7 @@ type Draft = {
     postDeployCommand: string;
     submodules: boolean;
     lfs: boolean;
+    versions: Record<string, string>;
 };
 
 function draftOf(build: BuildSettings): Draft {
@@ -91,6 +93,7 @@ function draftOf(build: BuildSettings): Draft {
         postDeployCommand: build.postDeployCommand ?? '',
         submodules: build.submodules,
         lfs: build.lfs,
+        versions: { ...build.versions },
     };
 }
 
@@ -175,6 +178,14 @@ const changes = computed<Record<string, unknown>>(() => {
     }
     if (now.submodules !== was.submodules) out.submodules = now.submodules;
     if (now.lfs !== was.lfs) out.lfs = now.lfs;
+    const versions = Object.fromEntries(
+        Object.entries(now.versions).filter(
+            ([key, version]) => version !== was.versions[key],
+        ),
+    );
+    if (now.method === 'template' && Object.keys(versions).length) {
+        out.versions = versions;
+    }
 
     return out;
 });
@@ -476,6 +487,22 @@ const group =
                     />
                 </div>
             </SettingsRow>
+            <template v-if="method === 'template'">
+                <SettingsRow
+                    v-for="runtime in deploy.runtimes ?? []"
+                    :key="runtime.key"
+                    :label="$t(':name version', { name: runtime.label })"
+                    :error="errors[`versions.${runtime.key}`]"
+                    :stack="narrow"
+                >
+                    <FieldSelect
+                        v-model="draft.versions[runtime.key]"
+                        :options="runtimeOptions(runtime)"
+                        :label="$t(':name version', { name: runtime.label })"
+                        :disabled="!editable"
+                    />
+                </SettingsRow>
+            </template>
             <SettingsRow
                 v-if="show.image"
                 :label="$t('Image')"

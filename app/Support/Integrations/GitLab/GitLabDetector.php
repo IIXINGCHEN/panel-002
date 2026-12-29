@@ -108,6 +108,7 @@ final class GitLabDetector
             'baseDir' => $baseDir,
             'reasons' => $match['reasons'] ?? [],
             'php' => $match['php'] ?? null,
+            'versions' => RepositoryDetector::versions($contents),
             'healthPath' => $match['healthPath'] ?? null,
             'composeFile' => $match['composeFile'] ?? null,
             'composePort' => $match['composePort'] ?? null,

@@ -3,7 +3,7 @@
 return [
     'name' => 'Express',
     'category' => 'Apps',
-    'description' => 'Your Express app on Node 22: installs, builds if there is a build script, then npm start.',
+    'description' => 'Your Express app on Node: installs, builds if there is a build script, then npm start.',
     'icon' => 'express',
     'kind' => 'app',
     'port' => 3000,
@@ -15,7 +15,7 @@ return [
     'env' => [],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM node:22-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci || npm install

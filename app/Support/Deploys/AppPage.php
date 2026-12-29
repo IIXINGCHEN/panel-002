@@ -7,6 +7,7 @@ use App\Models\DeploySource;
 use App\Models\Machine;
 use App\Support\DaemonJobQueue;
 use App\Support\Projects\AppSettings;
+use App\Support\ServiceTemplates\Runtimes;
 
 /**
  * What the app's page shows about how it's deployed, from its latest
@@ -53,6 +54,7 @@ final class AppPage
             'copyOf' => AppNodes::copyOf($machine, $app),
             'update' => $new ? null : 'Update the ServerOS daemon on '.$machine->name.' to v'.config('daemon.deploy_build_since').' or later for Railpack, images, volumes, release commands and the rest of the build settings.',
             'build' => $settings->toArray(AppSettings::managedNames($machine, $app)),
+            'runtimes' => Runtimes::props($settings->versions),
             'deploying' => $busy === null ? null : AppDeploys::row($busy),
             'lastFailure' => AppDeploys::lastFailure($machine, $app),
             'proxyNote' => self::proxyNote($machine, $app),

@@ -3,7 +3,7 @@
 return [
     'name' => 'Litestar',
     'category' => 'Apps',
-    'description' => 'Python 3.12 with Uvicorn, serving app:app or your APP_MODULE.',
+    'description' => 'Python with Uvicorn, serving app:app or your APP_MODULE.',
     'icon' => 'code',
     'kind' => 'app',
     'port' => 8000,
@@ -16,7 +16,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM python:3.12-slim
+FROM python:3.13-slim
 ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements*.txt ./

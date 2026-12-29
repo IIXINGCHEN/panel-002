@@ -3,7 +3,7 @@
 return [
     'name' => 'Ktor',
     'category' => 'Apps',
-    'description' => 'Kotlin on Java 21. Builds a fat jar with the Gradle wrapper and runs it.',
+    'description' => 'Kotlin on Java. Builds a fat jar with the Gradle wrapper and runs it.',
     'icon' => 'ktor',
     'kind' => 'app',
     'port' => 8080,

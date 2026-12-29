@@ -3,7 +3,7 @@
 return [
     'name' => '.NET',
     'category' => 'Apps',
-    'description' => '.NET 8. Publishes your project and runs it with ASP.NET Core.',
+    'description' => '.NET. Publishes your project and runs it with ASP.NET Core.',
     'icon' => 'dotnet',
     'kind' => 'app',
     'port' => 8080,
@@ -14,12 +14,14 @@ return [
     'env' => [],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY . .
 RUN dotnet publish -c Release -o /out
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# An app made for an older .NET runs on this one.
+ENV DOTNET_ROLL_FORWARD=Major
 WORKDIR /app
 COPY --from=build /out .
 EXPOSE 8080

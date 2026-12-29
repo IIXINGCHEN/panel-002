@@ -3,7 +3,7 @@
 return [
     'name' => 'NestJS',
     'category' => 'Apps',
-    'description' => 'Builds your NestJS API and runs dist/main with Node 22.',
+    'description' => 'Builds your NestJS API and runs dist/main with Node.',
     'icon' => 'nestjs',
     'kind' => 'app',
     'port' => 3000,
@@ -14,7 +14,7 @@ return [
     'env' => [],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM node:22-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci || npm install

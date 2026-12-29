@@ -3,7 +3,7 @@
 return [
     'name' => 'Gradio',
     'category' => 'Apps',
-    'description' => 'Python 3.12 running your Gradio app, app.py by default.',
+    'description' => 'Python running your Gradio app, app.py by default.',
     'icon' => 'gradio',
     'kind' => 'app',
     'port' => 7860,
@@ -17,7 +17,7 @@ return [
     ],
     'files' => [
         '.serveros/Dockerfile' => <<<'DOCKERFILE'
-FROM python:3.12-slim
+FROM python:3.13-slim
 ENV PYTHONUNBUFFERED=1 GRADIO_SERVER_NAME=0.0.0.0 GRADIO_ANALYTICS_ENABLED=False
 WORKDIR /app
 COPY requirements*.txt ./
