@@ -28,6 +28,7 @@ declare module '@inertiajs/core' {
                 terms: string | null;
                 privacy: string | null;
                 source: string | null;
+                roadmap: string | null;
             };
             docsUrl: string;
             feedbackUrl: string | null;

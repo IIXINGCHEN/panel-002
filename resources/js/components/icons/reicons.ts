@@ -70,6 +70,7 @@ export const reiconNames = [
     'sidebar-left',
     'sidebar-open',
     'sidebar-right',
+    'signpost',
     'sms',
     'sparkle',
     'sparkles',

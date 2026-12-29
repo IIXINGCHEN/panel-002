@@ -134,6 +134,28 @@ const issues = computed(() =>
                 </SettingsItemRow>
 
                 <SettingsItemRow
+                    v-if="page.props.brand?.roadmap"
+                    :title="$t('Roadmap')"
+                    :description="
+                        $t('What we’re working on and what comes next.')
+                    "
+                >
+                    <template #icon>
+                        <FilledIcon
+                            name="list-checks"
+                            class="text-fg-tertiary"
+                        />
+                    </template>
+                    <template #actions>
+                        <DashButton
+                            :href="page.props.brand.roadmap"
+                            external
+                            :label="$t('Open roadmap')"
+                        />
+                    </template>
+                </SettingsItemRow>
+
+                <SettingsItemRow
                     v-if="issues"
                     :title="$t('Report a bug')"
                     :description="

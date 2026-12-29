@@ -44,7 +44,7 @@ const { inSidebar = false, version = null } = defineProps<{
 const page = usePage<{
     locale: string;
     locales: Record<string, string>;
-    brand?: { discord?: string | null };
+    brand?: { discord?: string | null; roadmap?: string | null };
 }>();
 const user = computed(() => page.props.auth.user);
 const { appearance, updateAppearance } = useAppearance();
@@ -287,6 +287,20 @@ const line = '-mx-1 my-1 h-px bg-edge';
                     </DropdownMenuSubContent>
                 </DropdownMenuPortal>
             </DropdownMenuSub>
+
+            <DropdownMenuItem v-if="page.props.brand?.roadmap" as-child>
+                <a
+                    :href="page.props.brand.roadmap"
+                    target="_blank"
+                    rel="noopener"
+                    :class="row"
+                >
+                    <ReIcon name="signpost" :size="16" :class="icon" />
+                    <span class="min-w-0 flex-1 truncate">{{
+                        $t('Roadmap')
+                    }}</span>
+                </a>
+            </DropdownMenuItem>
 
             <DropdownMenuSeparator :class="line" />
 

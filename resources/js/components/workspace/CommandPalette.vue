@@ -145,6 +145,12 @@ const pages = computed<Command[]>(() => {
         add('Pages', leaf.key, leaf.label, leaf.href, leaf.icon, leaf.external);
     }
 
+    const roadmap = page.props.brand?.roadmap;
+
+    if (roadmap) {
+        add('Pages', 'roadmap', trans('Roadmap'), roadmap, 'list-checks', true);
+    }
+
     if (upgrade.value) {
         add(
             'Pages',

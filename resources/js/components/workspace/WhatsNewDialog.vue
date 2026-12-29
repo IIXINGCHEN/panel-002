@@ -129,7 +129,7 @@ const focusRing =
             </p>
 
             <div
-                class="flex shrink-0 items-center justify-between gap-2 border-t border-(--ds-border) px-5 py-3"
+                class="flex shrink-0 items-center gap-4 border-t border-(--ds-border) px-5 py-3"
             >
                 <a
                     :href="page.props.changelogLinks.feed"
@@ -140,10 +140,19 @@ const focusRing =
                     >{{ $t('RSS feed') }}</a
                 >
                 <a
+                    v-if="page.props.brand?.roadmap"
+                    :href="page.props.brand.roadmap"
+                    target="_blank"
+                    rel="noopener"
+                    class="rounded text-[12.5px]/5 text-(--ds-text-muted) hover:text-(--ds-text)"
+                    :class="focusRing"
+                    >{{ $t('Roadmap') }}</a
+                >
+                <a
                     :href="page.props.changelogLinks.page"
                     target="_blank"
                     rel="noopener"
-                    class="flex items-center gap-1 rounded text-[12.5px]/5 font-medium text-(--ds-text) hover:underline hover:underline-offset-4"
+                    class="ml-auto flex items-center gap-1 rounded text-[12.5px]/5 font-medium text-(--ds-text) hover:underline hover:underline-offset-4"
                     :class="focusRing"
                 >
                     {{ ' ' + $t('Full changelog') }}

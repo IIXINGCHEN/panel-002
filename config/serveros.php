@@ -47,6 +47,7 @@ return [
         'privacy_url' => env('SERVEROS_PRIVACY_URL'),
         'source_url' => env('SERVEROS_SOURCE_URL', 'https://github.com/serveroshq/panel'),
         'discord_url' => env('SERVEROS_DISCORD_URL', 'https://discord.gg/serveros'),
+        'roadmap_url' => env('SERVEROS_ROADMAP_URL', 'https://serveros.com/roadmap'),
         'agent_email' => env('SERVEROS_AGENT_EMAIL'),
     ],
 

@@ -72,6 +72,7 @@ export type GroupedNav = {
 const REICONS: Record<string, ReiconName> = {
     home: 'home',
     settings: 'setting',
+    roadmap: 'signpost',
     projects: 'folder',
     machines: 'server',
     services: 'layers',

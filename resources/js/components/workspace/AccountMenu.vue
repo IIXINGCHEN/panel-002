@@ -61,7 +61,7 @@ const page = usePage<{
     locale: string;
     locales: Record<string, string>;
     panelVersion?: string | null;
-    brand?: { discord?: string | null };
+    brand?: { discord?: string | null; roadmap?: string | null };
     workspace?: Workspace;
     extensions?: { nav: { key: string; label: string; path: string }[] } | null;
 }>();
@@ -92,6 +92,7 @@ const support = computed(
 );
 const docs = computed(() => docsUrl(page.props.docsUrl));
 const discord = computed(() => page.props.brand?.discord ?? null);
+const roadmap = computed(() => page.props.brand?.roadmap ?? null);
 const feedback = computed(() =>
     page.props.feedbackUrl
         ? `${page.props.feedbackUrl.replace(/\/$/, '')}/`
@@ -536,6 +537,23 @@ const shortcut =
                                     >
                                         <span class="flex-1">{{
                                             $t('Join the Discord')
+                                        }}</span>
+                                        <FilledIcon
+                                            name="open-fill"
+                                            :size="14"
+                                            class="text-fg-faint"
+                                        />
+                                    </a>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem v-if="roadmap" as-child>
+                                    <a
+                                        :href="roadmap"
+                                        target="_blank"
+                                        rel="noopener"
+                                        :class="subRow"
+                                    >
+                                        <span class="flex-1">{{
+                                            $t('Roadmap')
                                         }}</span>
                                         <FilledIcon
                                             name="open-fill"
