@@ -278,7 +278,7 @@ const rankedApps = computed(() => {
 
     return needle.value === ''
         ? filteredApps.value
-        : filteredApps.value.toSorted((a, b) => rank(a) - rank(b));
+        : [...filteredApps.value].sort((a, b) => rank(a) - rank(b));
 });
 
 // Bold logos only, so they read at a glance.

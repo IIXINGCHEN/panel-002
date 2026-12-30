@@ -143,6 +143,9 @@ use App\Support\WorkspaceSlugs;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 
+// Jobs go by UUID. Anything else is a 404 here, not an error from the database.
+Route::pattern('job', '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}');
+
 if (app()->isLocal()) {
     Route::get('/__dev/login/{id}', function (int $id, Request $request) {
         auth()->loginUsingId($id, true);

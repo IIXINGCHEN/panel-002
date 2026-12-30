@@ -192,6 +192,18 @@ test('a name the account has already gets a number, and one another account has 
         ->and(collect($this->b2->calls)->where('path', 'b2_create_bucket')->pluck('body.bucketName')->all())->toBe(['serveros-acme-backups-2', $name]);
 });
 
+test('a bucket deleted at Backblaze keeps its record, so setting up again takes another name', function () {
+    $workspace = b2Workspace();
+    $integration = b2Account($workspace);
+    b2SetUp($workspace, $integration)->assertSessionHasNoErrors();
+    $this->b2->buckets = [];
+
+    b2SetUp($workspace, $integration)->assertSessionHasNoErrors();
+
+    expect(IntegrationBucket::query()->orderBy('id')->pluck('bucket')->all())
+        ->toBe(['serveros-acme-backups', 'serveros-acme-backups-2']);
+});
+
 test('how long backups stay is set as a lifecycle rule, at set up and later', function () {
     $workspace = b2Workspace();
     $integration = b2Account($workspace);

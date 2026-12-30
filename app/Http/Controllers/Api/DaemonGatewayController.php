@@ -55,6 +55,7 @@ use App\Support\Traffic\ExistingSites;
 use App\Support\Traffic\TrafficSwitch;
 use App\Support\Workflows\WorkflowEngine;
 use App\Support\Workflows\WorkflowEvents;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -191,8 +192,28 @@ class DaemonGatewayController extends Controller
         }
         $machine = Machine::query()->where('uid', $uid)->first();
         if ($machine === null) {
-            return response()->json(['error' => 'Machine not found.', 'code' => 'machine_unknown'], 404);
+            return self::machineUnknown();
         }
+
+        try {
+            return $this->take($request, $machine);
+        } catch (QueryException $e) {
+            // Removed while its report was being saved: there's nothing left to save it to.
+            if (Machine::query()->whereKey($machine->id)->doesntExist()) {
+                return self::machineUnknown();
+            }
+
+            throw $e;
+        }
+    }
+
+    private static function machineUnknown(): JsonResponse
+    {
+        return response()->json(['error' => 'Machine not found.', 'code' => 'machine_unknown'], 404);
+    }
+
+    private function take(Request $request, Machine $machine): JsonResponse
+    {
         $data = $request->validate([
             'envelopes' => ['required', 'array', 'max:200'],
             'envelopes.*.v' => ['required', 'integer', 'in:1'],

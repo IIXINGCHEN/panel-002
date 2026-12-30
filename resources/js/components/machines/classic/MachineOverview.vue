@@ -317,7 +317,7 @@ const volumes = computed(() => {
 
     return (props.machine.disks ?? [])
         .filter((disk) => disk.total > 0)
-        .toSorted((a, b) =>
+        .sort((a, b) =>
             a.mount === '/'
                 ? -1
                 : b.mount === '/'

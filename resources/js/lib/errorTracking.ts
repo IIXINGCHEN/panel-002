@@ -45,7 +45,12 @@ export function initErrorTracking(app: App): void {
                 stackFrameVariables: false,
             },
             tracesSampleRate: 0,
-            denyUrls: [/cdn\.seline\.com/, /\/vendor\/seline\.js/],
+            denyUrls: [
+                /cdn\.seline\.com/,
+                /\/vendor\/seline\.js/,
+                // Extensions in the visitor's browser, not ours to fix.
+                /^(?:chrome|moz|safari|safari-web)-extension:/,
+            ],
             beforeSend(event) {
                 if (
                     event.exception?.values?.some((exception) =>

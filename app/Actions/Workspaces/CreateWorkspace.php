@@ -10,7 +10,10 @@ use App\Support\Audit\AuditContext;
 use App\Support\Edition;
 use App\Support\Extensions\TrialCards;
 use App\Support\WorkspaceSlugs;
+use Closure;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CreateWorkspace
@@ -19,7 +22,8 @@ class CreateWorkspace
 
     public function create(User $owner, ?string $slug = null, ?string $name = null): Workspace
     {
-        $slug = filled($slug) ? $slug : $this->slugs->generate($name ?? $owner->name, $owner->email);
+        $chosen = filled($slug);
+        $slug = $chosen ? $slug : $this->slugs->generate($name ?? $owner->name, $owner->email);
         $trial = self::getsTrial($owner);
 
         $workspace = new Workspace([
@@ -39,7 +43,7 @@ class CreateWorkspace
             app(TrialCards::class)->assign($owner, $workspace);
         }
         $workspace->owner()->associate($owner);
-        $workspace->save();
+        $this->save($workspace, fn (): ?string => $chosen ? null : $this->slugs->generate($name ?? $owner->name, $owner->email));
 
         if ($trial) {
             $owner->forceFill(['trial_used_at' => now()])->saveQuietly();
@@ -55,6 +59,30 @@ class CreateWorkspace
         event(new WorkspaceCreated($workspace, $owner));
 
         return $workspace->refresh();
+    }
+
+    /**
+     * Someone else can take the address between picking it and saving. One we
+     * picked is picked again; one the person chose is theirs to change.
+     *
+     * @param  Closure(): (string|null)  $another
+     */
+    private function save(Workspace $workspace, Closure $another): void
+    {
+        for ($try = 1; ; $try++) {
+            try {
+                // Its own transaction, so a failed try doesn't end the caller's.
+                DB::transaction(fn () => $workspace->save());
+
+                return;
+            } catch (UniqueConstraintViolationException $e) {
+                $slug = $try < 4 ? $another() : null;
+                if ($slug === null) {
+                    throw $e;
+                }
+                $workspace->slug = $slug;
+            }
+        }
     }
 
     public static function getsTrial(User $owner): bool

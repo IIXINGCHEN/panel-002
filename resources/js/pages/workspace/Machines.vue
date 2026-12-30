@@ -514,7 +514,7 @@ const visibleMachines = computed(() => {
                     ...tagsOf(machine).map((tag) => tag.name),
                 ].some((value) => value.toLowerCase().includes(query)),
         )
-        .toSorted(
+        .sort(
             (a, b) => sortKey(a) - sortKey(b) || comparators[sort.value](a, b),
         );
 });

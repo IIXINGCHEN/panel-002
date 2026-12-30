@@ -64,7 +64,11 @@ final class BackupStorage
             jurisdiction: ($choices['jurisdiction'] ?? '') !== '' ? (string) $choices['jurisdiction'] : 'default',
             workspace: $integration->workspace->slug,
         );
-        $name = self::free($plan->name, $provider->bucketNames($integration, $plan));
+        // Ours too: a bucket deleted in the storage account still has its record here.
+        $name = self::free($plan->name, [
+            ...$provider->bucketNames($integration, $plan),
+            ...IntegrationBucket::query()->where('integration_id', $integration->id)->get()->map(fn (IntegrationBucket $made) => $made->bucket)->all(),
+        ]);
         $made = null;
 
         for ($try = 1; $made === null; $try++) {

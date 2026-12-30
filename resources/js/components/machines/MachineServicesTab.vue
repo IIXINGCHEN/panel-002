@@ -146,7 +146,7 @@ const visibleJobs = computed(() => {
             (job) =>
                 !needle || (job.service ?? '').toLowerCase().includes(needle),
         )
-        .toSorted((a, b) =>
+        .sort((a, b) =>
             jobSort.value === 'service'
                 ? (a.service ?? '').localeCompare(b.service ?? '')
                 : jobSort.value === 'oldest'

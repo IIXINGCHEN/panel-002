@@ -18,7 +18,7 @@ class DaemonReleaseController extends Controller
     public function latest(Request $request): JsonResponse
     {
         $channel = in_array($request->query('channel'), DaemonRelease::CHANNELS, true) ? $request->query('channel') : 'stable';
-        $arch = DaemonRelease::arch((string) $request->query('arch', ''));
+        $arch = DaemonRelease::arch(is_string($arch = $request->query('arch')) ? $arch : '');
         abort_if($arch === null, 404);
 
         $version = $request->query('version');
