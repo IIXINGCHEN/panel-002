@@ -106,7 +106,7 @@ test('what needs a look is listed worst first, each with a short line about it',
     $connected(['name' => 'healthy', 'disks' => [['mount' => '/', 'used' => 10 << 30, 'total' => 80 << 30]], 'disk_percent' => 12]);
     $connected(['name' => 'gone', 'last_seen_at' => now()->subMinutes(10)]);
     $connected(['name' => 'full', 'disks' => [['mount' => '/', 'used' => 76 << 30, 'total' => 80 << 30]], 'disk_percent' => 95]);
-    $connected(['name' => 'filling', 'disks' => [['mount' => '/var/lib/docker', 'used' => 70 << 30, 'total' => 80 << 30]], 'disk_percent' => 87, 'backup_schedule' => 'daily', 'last_backup_at' => now()->subDays(3)]);
+    $connected(['name' => 'filling', 'disks' => [['mount' => '/var/lib/docker', 'used' => 70 << 30, 'total' => 80 << 30]], 'disk_percent' => 87, 'backup_schedule' => 'daily', 'backup_scheduled_at' => now()->subMonth(), 'last_backup_at' => now()->subDays(3)]);
     $connected(['name' => 'tight', 'memory_used_mb' => 3994, 'facts' => ['memory_bytes' => 4 << 30]]);
     $workspace->monitors()->create(['name' => 'Shop', 'type' => 'http', 'url' => 'https://shop.example.com/', 'status' => 'down', 'last_error' => 'Returned 502.', 'interval_seconds' => 60, 'timeout_seconds' => 10, 'status_changed_at' => now()->subMinutes(4), 'ssl_expires_at' => now()->addDays(5)]);
     $monitor = $workspace->monitors()->value('id');
@@ -121,7 +121,7 @@ test('what needs a look is listed worst first, each with a short line about it',
                 'filling is 87% full',
                 'tight is using 97% of its memory',
                 'Shop’s certificate expires in 4 days',
-                'filling hasn’t been backed up since 3 days ago',
+                'filling hasn’t been backed up for 3 days',
             ])
             ->where('issues', fn ($issues) => collect($issues)->pluck('brief')->all() === [
                 'Returned 502. Down for 4 minutes.',

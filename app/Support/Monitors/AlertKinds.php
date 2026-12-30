@@ -12,7 +12,7 @@ final class AlertKinds
         'resources' => ['machine.disk', 'machine.memory', 'machine.memory_ok', 'machine.cpu', 'machine.cpu_ok'],
         'services' => ['service.down', 'service.up', 'service.crash_loop'],
         'deploys' => ['deploy.failed', 'deploy.recovered'],
-        'backups' => ['backup.failed', 'backup.recovered'],
+        'backups' => ['backup.failed', 'backup.recovered', 'backup.late', 'backup.caught_up', 'backup.off'],
         'monitors' => ['monitor.down', 'monitor.up', 'certificate.expiring'],
         'workflows' => ['workflow.failed'],
         'updates' => ['daemon.update_waiting'],

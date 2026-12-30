@@ -33,6 +33,7 @@ class MachineWatcher
     public function __construct(
         private readonly MonitorAlerts $alerts,
         private readonly ServiceWatcher $services,
+        private readonly BackupWatcher $backups,
     ) {}
 
     public function run(): int
@@ -126,6 +127,12 @@ class MachineWatcher
             } catch (Throwable $e) {
                 report($e);
             }
+        }
+
+        try {
+            $sent += $this->backups->check($machine, $state, $maintenance);
+        } catch (Throwable $e) {
+            report($e);
         }
 
         if ($state !== $before) {

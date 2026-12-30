@@ -7,6 +7,7 @@ use App\Models\DaemonEnrolment;
 use App\Models\DaemonJob;
 use App\Models\IntegrationServer;
 use App\Models\Machine;
+use App\Support\Health\BackupWatcher;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
@@ -49,7 +50,8 @@ final class MachineIdentity
      * rescan_wanted_at, proxy, tunnel, traffic, traffic_sites); its OS
      * packages, copied too (updates_*, security_updates_count,
      * held_packages, os_release, vulns_scanned_at). alert_state is split:
-     * its services' alerts stay, the hardware's (offline, disk, memory) go.
+     * its services' and backups' alerts stay, the hardware's (offline, disk,
+     * memory) go.
      *
      * @var list<string>
      */
@@ -61,8 +63,8 @@ final class MachineIdentity
         'last_seen_at', 'connected_at', 'disconnected_at', 'reboot_required', 'restarts',
     ];
 
-    /** The part of alert_state about the services: it stays with the row. */
-    private const string SERVICE_ALERTS = 'services';
+    /** The parts of alert_state about the services and their backups: they stay with the row. */
+    private const array ROLE_ALERTS = ['services', ...BackupWatcher::STATE];
 
     /**
      * Swaps the two rows' hardware, in the caller's transaction, with both
@@ -84,8 +86,8 @@ final class MachineIdentity
             [$hardwareA, $hardwareB] = [$raw($first), $raw($second)];
             [$alertsA, $alertsB] = [$first->alert_state ?? [], $second->alert_state ?? []];
             $alerts = fn (array $own, array $other) => ($merged = [
-                ...Arr::except($other, [self::SERVICE_ALERTS]),
-                ...Arr::only($own, [self::SERVICE_ALERTS]),
+                ...Arr::except($other, self::ROLE_ALERTS),
+                ...Arr::only($own, self::ROLE_ALERTS),
             ]) === [] ? null : json_encode($merged);
 
             // uid and certificate_serial are unique: one row lets go of them first.

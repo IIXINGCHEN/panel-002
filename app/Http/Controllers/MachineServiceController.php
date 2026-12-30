@@ -33,6 +33,7 @@ use App\Support\Deploys\ImageDeploy;
 use App\Support\Deploys\ServiceLabels;
 use App\Support\Deploys\SiteSwitches;
 use App\Support\Files\FileJobs;
+use App\Support\Health\BackupWatcher;
 use App\Support\Integrations\Cloudflare\CloudflareDns;
 use App\Support\Integrations\DockerHub\DockerHubApps;
 use App\Support\Integrations\OpenBao\SecretReferences;
@@ -127,6 +128,8 @@ class MachineServiceController extends Controller
                 'name' => ServiceClones::suggestedName($machine, (string) ($found['app'] ?? $found['name'] ?? 'service')),
                 'port' => ServiceClones::freePort($machine),
             ] : null,
+            'notBackedUp' => BackupWatcher::isOff($machine) && in_array($service, array_column($machine->backupableServices(), 'key'), true)
+                && ! array_key_exists("backup-{$machine->id}-off", $workspace->dismissed_issues ?? []),
             'database' => ($engine = DatabaseConsole::engine($found)) !== null && $found['managed'] ? ['engine' => $engine] : null,
             'inspect' => str_starts_with($service, 'docker:') && (DaemonJobQueue::canInspect($machine) || DaemonJobQueue::inspectReleased())
                 ? ['available' => DaemonJobQueue::canInspect($machine)]

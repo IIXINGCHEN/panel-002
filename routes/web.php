@@ -326,6 +326,7 @@ Route::domain(Dashboard::host())
         Route::post('backups/{backup}/restore', [BackupController::class, 'restore'])->withoutScopedBindings()->middleware('throttle:10,1')->name('workspace.backups.restore');
         Route::post('backup-destinations', [BackupDestinationController::class, 'store'])->name('workspace.backup-destinations.store');
         Route::put('backup-destinations/{destination}', [BackupDestinationController::class, 'update'])->withoutScopedBindings()->name('workspace.backup-destinations.update');
+        Route::post('backup-destinations/{destination}/machines', [BackupDestinationController::class, 'cover'])->withoutScopedBindings()->name('workspace.backup-destinations.cover');
         Route::post('backup-destinations/{destination}/retry', [BackupDestinationController::class, 'retry'])->withoutScopedBindings()->middleware('throttle:10,1')->name('workspace.backup-destinations.retry');
         Route::delete('backup-destinations/{destination}', [BackupDestinationController::class, 'destroy'])->withoutScopedBindings()->name('workspace.backup-destinations.destroy');
         Route::get('services', [ServiceController::class, 'index'])->name('workspace.services.index');

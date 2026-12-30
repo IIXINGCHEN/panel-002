@@ -54,7 +54,11 @@ const kinds = [
         hint: trans('Not when you stop it, or a deploy or Swarm replaces it.'),
     },
     { key: 'deploys', label: trans('A deploy fails'), hint: null },
-    { key: 'backups', label: trans('A backup fails'), hint: null },
+    {
+        key: 'backups',
+        label: trans('A backup fails or is late'),
+        hint: trans('And once, when a machine holds data and has no backups.'),
+    },
     {
         key: 'monitors',
         label: trans('A monitor goes down'),

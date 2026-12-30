@@ -2,6 +2,7 @@
 
 namespace App\Support\Backups;
 
+use App\Models\Activity;
 use App\Models\BackupDestination;
 use App\Models\Machine;
 use App\Models\User;
@@ -107,6 +108,32 @@ class BackupDestinations
         $this->receivers->setUp($destination, $by);
 
         return $destination;
+    }
+
+    /**
+     * Backs these machines up here every day. Only ones without a schedule:
+     * a machine that backs up somewhere already keeps its own settings, and
+     * one that takes the backups can't keep its own.
+     *
+     * @param  list<int>  $ids
+     * @return list<string> the machines it turned on, by name
+     */
+    public function cover(BackupDestination $destination, array $ids, User $by): array
+    {
+        $names = [];
+        foreach ($destination->workspace->machines()->whereKey($ids)->where('backup_schedule', 'off')->orderBy('name')->get() as $machine) {
+            if ($machine->id === $destination->machine_id) {
+                continue;
+            }
+            $machine->forceFill(['backup_destination_id' => $destination->id, 'backup_schedule' => 'daily'])->save();
+            Activity::record($destination->workspace, 'backups.schedule', $machine->name, $machine, $by, [
+                'schedule' => 'daily',
+                'destination' => $destination->name,
+            ]);
+            $names[] = $machine->name;
+        }
+
+        return $names;
     }
 
     /**

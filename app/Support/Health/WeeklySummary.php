@@ -50,7 +50,9 @@ class WeeklySummary
         ]));
         $sections[] = ['title' => 'This week', 'lines' => $work];
 
-        $issues = array_values(array_filter($this->health->issues($workspace, $machines), fn ($i) => $i['severity'] !== WorkspaceHealth::NOTICE));
+        $issues = array_values(array_filter($this->health->issues($workspace, $machines), fn ($i) => $i['severity'] !== WorkspaceHealth::NOTICE
+            // Easy to put off and only missed once it's too late, so it's said every week.
+            || preg_match('/^backup-\d+-off$/', $i['id']) === 1));
         $sections[] = [
             'title' => 'Needs attention',
             'lines' => $issues === [] ? ['Nothing right now.'] : array_map(fn ($i) => $i['title'], array_slice($issues, 0, 6)),

@@ -14,6 +14,7 @@ import {
 } from 'simple-icons';
 import type { SimpleIcon } from 'simple-icons';
 import { computed, ref, watch } from 'vue';
+import { machineNames } from '@/components/backups/backups';
 import InputError from '@/components/InputError.vue';
 import {
     Dialog,
@@ -50,6 +51,8 @@ export type BackupDestination = {
 
 const props = defineProps<{
     machines: { id: number; name: string; online: boolean }[];
+    /** The machines that hold data and have no schedule yet. */
+    off?: { id: number; name: string }[];
     editing?: BackupDestination | null;
     initialType?: 's3' | 'machine';
     storage?: StorageShortcut[];
@@ -142,6 +145,7 @@ const form = ref({
 });
 const errors = ref<Record<string, string>>({});
 const showEndpoint = ref(false);
+const coverOff = ref(true);
 const processing = ref(false);
 
 const preset = computed(
@@ -169,6 +173,7 @@ watch(open, (isOpen) => {
 
     errors.value = {};
     showEndpoint.value = false;
+    coverOff.value = true;
     const editing = props.editing;
     type.value = editing?.type ?? props.initialType ?? 's3';
 
@@ -240,6 +245,16 @@ const chosenMachine = computed(() =>
     props.machines.find((m) => m.id === form.value.machine_id),
 );
 
+// A machine can't keep its own backups.
+const coverable = computed(() =>
+    props.editing
+        ? []
+        : (props.off ?? []).filter(
+              (machine) =>
+                  type.value === 's3' || machine.id !== form.value.machine_id,
+          ),
+);
+
 const placeholderName = computed(() =>
     type.value === 's3'
         ? `${preset.value.value === 'other' ? 'Bucket' : preset.value.label}${form.value.bucket ? ` (${form.value.bucket})` : ''}`
@@ -254,6 +269,9 @@ function submit(): void {
         ...form.value,
         type: type.value,
         name: form.value.name.trim() || placeholderName.value,
+        ...(coverOff.value && coverable.value.length
+            ? { machines: coverable.value.map((machine) => machine.id) }
+            : {}),
     };
     const options = {
         preserveScroll: true,
@@ -687,6 +705,26 @@ const labelClass = 'text-[12.5px]/4 text-(--ds-text-muted)';
                         />
                         <InputError :message="errors.name" />
                     </div>
+
+                    <label
+                        v-if="coverable.length"
+                        class="flex cursor-pointer items-start gap-2 text-[13px]/5 text-(--ds-text-secondary)"
+                    >
+                        <input
+                            v-model="coverOff"
+                            type="checkbox"
+                            class="mt-[3px] size-3.5 shrink-0 accent-(--ds-text)"
+                        />
+                        <span>
+                            {{
+                                $t('Back up :names here every day', {
+                                    names: machineNames(
+                                        coverable.map((m) => m.name),
+                                    ),
+                                })
+                            }}
+                        </span>
+                    </label>
 
                     <p
                         v-if="errors.probe"

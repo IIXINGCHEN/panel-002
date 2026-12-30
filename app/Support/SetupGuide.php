@@ -76,7 +76,7 @@ final class SetupGuide
         $row = DB::selectOne(
             'select
                 (select count(*) from machines where workspace_id = ?) as machines,
-                (select count(last_backup_at) from machines where workspace_id = ?) as backed_up,
+                (select count(*) from machines where workspace_id = ? and backup_destination_id is not null and backup_schedule <> \'off\') as backed_up,
                 exists(select 1 from monitors where workspace_id = ?) as has_monitor,
                 (select count(*) from user_workspace where workspace_id = ?) as members,
                 exists(select 1 from workspace_invitations where workspace_id = ?) as has_invitation,
@@ -126,7 +126,7 @@ final class SetupGuide
                 'locked' => null,
                 'steps' => [
                     self::step('monitor', 'Add a monitor', 'Hear about it when a site or port stops answering.', $workspace->url('monitors'), $summary['has_monitor']),
-                    self::step('backups', 'Back up a machine', 'So a bad deploy is one click to undo.', $workspace->url('backups'), $summary['backed_up'] > 0),
+                    self::step('backups', 'Turn on backups', 'Every day, to an S3 bucket or another of your machines.', $workspace->url('backups'), $summary['backed_up'] > 0),
                 ],
             ],
             [

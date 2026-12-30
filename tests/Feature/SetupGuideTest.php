@@ -85,10 +85,18 @@ test('the sidebar keeps the guide while steps are left, even once it is hidden',
 test('the sidebar drops the guide once every step but the AI app is done', function () {
     $owner = User::factory()->withTwoFactor()->create();
     $workspace = Workspace::factory()->for($owner, 'owner')->create(['plan' => Plan::Pro]);
-    Machine::factory()->for($workspace)->create(['last_backup_at' => now(),
+    $machine = Machine::factory()->for($workspace)->create(['last_backup_at' => now(),
         'inventory' => ['services' => [['name' => 'nginx', 'details' => ['managed' => 'true']]]]]);
     $workspace->monitors()->create(['name' => 'Shop', 'type' => 'http', 'url' => 'https://example.com/', 'status' => 'up', 'interval_seconds' => 60, 'timeout_seconds' => 10]);
     $workspace->members()->attach(User::factory()->create(), ['role' => 'admin']);
+
+    // One backup by hand isn’t backups being on: they need a schedule and somewhere to go. (The other step left is the AI app.)
+    $this->actingAs($owner)
+        ->get(guideUrl($workspace))
+        ->assertInertia(fn (Assert $page) => $page->has('setupGuide')->whereNot('setupGuide', null)->where('setupStepsLeft', 2));
+
+    $destination = $workspace->backupDestinations()->create(['name' => 'R2', 'type' => 's3', 'config' => []]);
+    $machine->forceFill(['backup_destination_id' => $destination->id, 'backup_schedule' => 'daily'])->save();
 
     $this->actingAs($owner)
         ->get(guideUrl($workspace))

@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import BackupDestinationDialog from '@/components/workspace/BackupDestinationDialog.vue';
 import BackupMachinesTable from '@/components/backups/BackupMachinesTable.vue';
 import BackupsCards from '@/components/backups/BackupsCards.vue';
+import BackupsOff from '@/components/backups/BackupsOff.vue';
 import DestinationsTable from '@/components/backups/DestinationsTable.vue';
 import HistoryTable from '@/components/backups/HistoryTable.vue';
 import {
@@ -116,6 +117,11 @@ function clearFilters(): void {
 
 const isCovered = (m: BackupMachine) =>
     m.destinationId !== null && m.schedule !== 'off';
+
+// It holds something to back up and nothing copies it anywhere.
+const off = computed(() =>
+    props.machines.filter((m) => m.schedule === 'off' && m.services > 0),
+);
 
 const tests: Record<Filter, (m: BackupMachine) => boolean> = {
     all: () => true,
@@ -567,6 +573,12 @@ onBeforeUnmount(() => clearTimeout(timer));
         />
 
         <template v-if="tab === 'machines'">
+            <BackupsOff
+                v-if="off.length && canManage"
+                :machines="off"
+                :destinations="destinations"
+                @add-destination="addDestination()"
+            />
             <div
                 class="flex min-h-14 flex-wrap items-center gap-2 px-5 py-3 lg:flex-nowrap lg:py-0"
             >
@@ -729,6 +741,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     <BackupDestinationDialog
         v-model:open="dialogOpen"
         :machines="dialogMachines"
+        :off="off"
         :editing="editing"
         :initial-type="initialType"
         :storage="storage ?? []"

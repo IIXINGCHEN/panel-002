@@ -134,6 +134,21 @@ export type Restorable = {
     undo: boolean;
 };
 
+/** “db-1”, “db-1 and web-1”, or “db-1, web-1 and 3 more”. */
+export function machineNames(names: string[]): string {
+    if (names.length > 2) {
+        return trans(':first, :second and :count more', {
+            first: names[0],
+            second: names[1],
+            count: String(names.length - 2),
+        });
+    }
+
+    return names.length === 2
+        ? trans(':first and :second', { first: names[0], second: names[1] })
+        : (names[0] ?? '');
+}
+
 export function size(value: number | null | undefined): string {
     if (value === null || value === undefined) return '–';
     const units: [number, string][] = [

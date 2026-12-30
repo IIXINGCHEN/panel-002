@@ -51,6 +51,8 @@ use Illuminate\Support\Facades\Storage;
  * @property bool $policy_pending its policy couldn't reach the daemon yet: sent when it next says hello
  * @property int|null $backup_destination_id
  * @property string $backup_schedule off, daily or weekly
+ * @property CarbonImmutable|null $backup_scheduled_at when its backup schedule or destination last changed
+ * @property CarbonImmutable|null $backup_asked_at when its people were asked to turn backups on, once
  * @property int $backup_keep how many backups of each service it keeps to restore from
  * @property array<string, int>|null $backup_kept_from per service, the oldest backup id still on it when backup_keep last went up
  * @property array<string, mixed>|null $facts
@@ -119,6 +121,15 @@ class Machine extends Model
                 throw MachineLimitReached::for($machine->workspace);
             }
         });
+        // A backup is late counting from here, and nobody who set one up needs asking to.
+        static::updating(function (Machine $machine): void {
+            if ($machine->backup_schedule !== 'off' && $machine->isDirty(['backup_schedule', 'backup_destination_id'])) {
+                if (! $machine->isDirty('backup_scheduled_at')) {
+                    $machine->backup_scheduled_at = now();
+                }
+                $machine->backup_asked_at ??= now();
+            }
+        });
         // App copies on it, or of its apps on other machines, go with it — along with its load balancers and elastic workers.
         static::deleting(function (Machine $machine): void {
             PastBackup::keep($machine);
@@ -146,6 +157,8 @@ class Machine extends Model
         return [
             'environment' => MachineEnvironment::class,
             'last_backup_at' => 'datetime',
+            'backup_scheduled_at' => 'datetime',
+            'backup_asked_at' => 'datetime',
             'backup_keep' => 'integer',
             'backup_kept_from' => 'array',
             'last_seen_at' => 'datetime',

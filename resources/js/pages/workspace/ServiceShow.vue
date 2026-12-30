@@ -33,6 +33,7 @@ import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTab from '@/components/dash/DashTab.vue';
 import DashTabs from '@/components/dash/DashTabs.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
+import HomeNotice from '@/components/home/HomeNotice.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import InputError from '@/components/InputError.vue';
@@ -109,6 +110,7 @@ import { onWorkspace } from '@/lib/workspaceRoute';
 import appsRoutes from '@/routes/workspace/apps';
 import fixesRoutes from '@/routes/workspace/fixes';
 import logsRoutes from '@/routes/workspace/logs';
+import backupsRoutes from '@/routes/workspace/backups';
 import machinesRoutes from '@/routes/workspace/machines';
 import servicesRoutes from '@/routes/workspace/services';
 import type { Workspace, WorkspaceAccess } from '@/types';
@@ -142,6 +144,8 @@ const props = defineProps<{
     stats: ServiceStat | null;
     removable: boolean;
     inspect: { available: boolean } | null;
+    /** It holds data, and its machine has no backup schedule. */
+    notBackedUp: boolean;
     database: { engine: 'postgres' | 'mysql' } | null;
     clone: { unavailable: string | null; name: string; port: number } | null;
     links: string[];
@@ -228,6 +232,9 @@ const domainCloudflare = computed(() => {
 
 const machineUrl = computed(
     () => onWorkspace(machinesRoutes.show(machineArgs.value)).url,
+);
+const backupsUrl = computed(
+    () => onWorkspace(backupsRoutes.index(props.workspace.slug)).url,
 );
 const servicesUrl = computed(
     () => onWorkspace(servicesRoutes.index(props.workspace.slug)).url,
@@ -1745,6 +1752,18 @@ onBeforeUnmount(() => {
                     }}
                 </DashButton>
             </div>
+        </div>
+
+        <div v-if="notBackedUp && canManage" class="px-6 pt-4 max-sm:px-4">
+            <HomeNotice
+                :href="backupsUrl"
+                tone="amber"
+                :title="
+                    $t('Nothing backs :name up', { name: String(displayName) })
+                "
+                :detail="$t('If its disk fails, its data goes with it.')"
+                :action="$t('Turn on backups')"
+            />
         </div>
 
         <div

@@ -28,6 +28,7 @@ class BackupDestinationController extends Controller
         self::throttle($workspace, $request);
 
         $type = $request->validate(['type' => ['required', Rule::in(BackupDestination::TYPES)]])['type'];
+        $cover = self::machines($request, $workspace);
 
         if ($type === 's3') {
             $destination = $destinations->addS3($workspace, $request->all());
@@ -41,10 +42,12 @@ class BackupDestinationController extends Controller
         }
 
         Activity::record($workspace, 'backup_destination.add', $destination->name, meta: ['type' => $type]);
+        $covered = $destinations->cover($destination, $cover, $request->user());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $type === 's3'
+        Inertia::flash('toast', ['type' => 'success', 'message' => ($type === 's3'
             ? "Added {$destination->name}. A test upload went through."
-            : "Setting up {$destination->name} to receive backups."]);
+            : "Setting up {$destination->name} to receive backups.")
+            .($covered === [] ? '' : ' '.self::covered($covered, $destination))]);
 
         return back();
     }
@@ -103,6 +106,42 @@ class BackupDestinationController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => "Removed {$destination->name}. Backups already there are untouched."]);
 
         return back();
+    }
+
+    /** Backs machines without a schedule up to this destination every day. */
+    #[Audited]
+    public function cover(Request $request, Workspace $workspace, BackupDestination $destination, BackupDestinations $destinations): RedirectResponse
+    {
+        abort_unless($destination->workspace_id === $workspace->id, 404);
+        Gate::authorize('manageMachines', $workspace);
+
+        $covered = $destinations->cover($destination, self::machines($request, $workspace), $request->user());
+        if ($covered === []) {
+            AuditContext::nothingChanged();
+        } else {
+            Inertia::flash('toast', ['type' => 'success', 'message' => self::covered($covered, $destination)]);
+        }
+
+        return back();
+    }
+
+    /** @return list<int> the machines the person picked to back up there */
+    private static function machines(Request $request, Workspace $workspace): array
+    {
+        $ids = $request->validate([
+            'machines' => ['sometimes', 'array', 'max:500'],
+            'machines.*' => ['integer', Rule::exists('machines', 'id')->where('workspace_id', $workspace->id)],
+        ])['machines'] ?? [];
+
+        return array_values(array_map(intval(...), $ids));
+    }
+
+    /** @param  non-empty-list<string>  $names */
+    private static function covered(array $names, BackupDestination $destination): string
+    {
+        return count($names) === 1
+            ? "{$names[0]} now backs up to {$destination->name} every day."
+            : count($names)." machines now back up to {$destination->name} every day.";
     }
 
     /** The same limit as the API and MCP, counted together with them. */

@@ -94,7 +94,7 @@ final class Issues
         if (preg_match('/^monitor-(\d+)-(down|certificate)$/', $id, $m)) {
             return [...$out, 'kind' => 'monitor.'.$m[2], 'monitorId' => (int) $m[1]];
         }
-        if (preg_match('/^backup-(\d+)-(failed|overdue|off)$/', $id, $m)) {
+        if (preg_match('/^backup-(\d+)-(failed|overdue|off|unmanaged)$/', $id, $m)) {
             return [...$out, 'kind' => 'backup.'.$m[2], 'machineId' => (int) $m[1]];
         }
 
@@ -119,6 +119,7 @@ final class Issues
             'backup.failed' => 'Fix what made it fail (often the destination’s credentials, space or reachability), then run a backup again.',
             'backup.overdue' => 'Check '.($machine ? $machine->name : 'the machine').' is online and its backup destination is reachable, then run a backup.',
             'backup.off' => 'Choose a backup destination and a schedule for '.($machine ? $machine->name : 'it').' on the Backups page.',
+            'backup.unmanaged' => 'Ask the person, then adopt_service: backups only copy what ServerOS manages. Adopting changes nothing about how it runs.',
             default => null,
         };
     }

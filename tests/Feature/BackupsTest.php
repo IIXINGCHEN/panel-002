@@ -12,6 +12,7 @@ use App\Models\Workspace;
 use App\Support\Activity\ActivityLine;
 use App\Support\Backups\BackupRunner;
 use App\Support\Backups\S3Probe;
+use App\Support\Health\WorkspaceHealth;
 use App\Support\Monitors\HostResolver;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request as GatewayRequest;
@@ -1092,4 +1093,54 @@ test('copies taken before a deploy don’t count as backups that succeeded', fun
     $this->actingAs($workspace->owner)->get($base.'/backups')->assertInertia(fn (Assert $page) => $page
         ->where('summary.succeededRate', null)
         ->where('summary.lastRunAt', null));
+});
+
+test('a new destination, or one press, backs up the machines that weren’t', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $web = onlineMachine($workspace, 'web-1', [['key' => 'docker:db', 'name' => 'db', 'kind' => 'database', 'ports' => [], 'details' => ['managed' => 'true']]]);
+    $weekly = onlineMachine($workspace, 'weekly-1');
+    $weekly->forceFill(['backup_schedule' => 'weekly'])->save();
+    $theirs = onlineMachine(Workspace::factory()->create(), 'theirs');
+    $bucket = ['type' => 's3', 'name' => 'R2', 'endpoint' => 'acc.r2.cloudflarestorage.com', 'region' => 'auto', 'bucket' => 'worlds', 'access_key' => 'AKIA1', 'secret_key' => 'shh', 'path_style' => true];
+
+    $this->actingAs($workspace->owner)->post($base.'/backup-destinations', [...$bucket, 'machines' => [$theirs->id]])->assertSessionHasErrors('machines.0');
+    expect($workspace->backupDestinations()->count())->toBe(0);
+
+    $this->actingAs($workspace->owner)->post($base.'/backup-destinations', [...$bucket, 'machines' => [$machine->id, $weekly->id]])->assertSessionHasNoErrors();
+    $destination = $workspace->backupDestinations()->sole();
+    expect($machine->refresh()->only(['backup_schedule', 'backup_destination_id']))->toBe(['backup_schedule' => 'daily', 'backup_destination_id' => $destination->id])
+        ->and($weekly->refresh()->only(['backup_schedule', 'backup_destination_id']))->toBe(['backup_schedule' => 'weekly', 'backup_destination_id' => null])
+        ->and($web->refresh()->backup_schedule)->toBe('off');
+
+    $cover = "{$base}/backup-destinations/{$destination->id}/machines";
+    $viewer = User::factory()->create();
+    $workspace->members()->attach($viewer, ['role' => 'viewer']);
+    $this->actingAs($viewer)->post($cover, ['machines' => [$web->id]])->assertForbidden();
+    $this->actingAs($theirs->workspace->owner)->post($theirs->workspace->url()."/backup-destinations/{$destination->id}/machines", ['machines' => [$theirs->id]])->assertNotFound();
+    expect($web->refresh()->backup_schedule)->toBe('off');
+
+    $this->actingAs($workspace->owner)->post($cover, ['machines' => [$web->id, $weekly->id]])->assertRedirect();
+    expect($web->refresh()->backup_schedule)->toBe('daily')->and($weekly->refresh()->backup_schedule)->toBe('weekly')
+        ->and(Activity::query()->where('action', 'backups.schedule')->pluck('subject')->all())->toBe(['game-box', 'web-1']);
+
+    // A machine can't keep its own backups.
+    $vault = onlineMachine($workspace, 'vault');
+    $own = $workspace->backupDestinations()->create(['name' => 'Vault', 'type' => 'machine', 'machine_id' => $vault->id]);
+    $this->actingAs($workspace->owner)->post("{$base}/backup-destinations/{$own->id}/machines", ['machines' => [$vault->id]])->assertRedirect();
+    expect($vault->refresh()->backup_schedule)->toBe('off');
+});
+
+test('a service that holds data says nothing backs it up, until backups are on or the reminder is dismissed', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    $notBackedUp = fn (string $key) => $this->actingAs($workspace->owner)->get("{$base}/machines/{$machine->id}/services/".rawurlencode($key))
+        ->assertOk()->viewData('page')['props']['notBackedUp'];
+
+    expect($notBackedUp('docker:mc'))->toBeTrue()->and($notBackedUp('systemd:nginx.service'))->toBeFalse();
+
+    app(WorkspaceHealth::class)->dismiss($workspace, ["backup-{$machine->id}-off"]);
+    expect($notBackedUp('docker:mc'))->toBeFalse();
+
+    $workspace->refresh()->forceFill(['dismissed_issues' => null])->save();
+    $machine->forceFill(['backup_schedule' => 'daily'])->save();
+    expect($notBackedUp('docker:mc'))->toBeFalse();
 });

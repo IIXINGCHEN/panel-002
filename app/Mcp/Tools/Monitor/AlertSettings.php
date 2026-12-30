@@ -12,7 +12,7 @@ use App\Support\Monitors\TelegramAlerts;
 
 final class AlertSettings
 {
-    public const EVENTS = 'Sent when a monitor goes down or a machine stops reporting, when they’re back, when a disk is 90% full, when memory stays over 92% for 10 minutes, when a service stops or keeps crashing, when a deploy or a backup starts failing and when it works again, and two weeks before a certificate expires.';
+    public const EVENTS = 'Sent when a monitor goes down or a machine stops reporting, when they’re back, when a disk is 90% full, when memory stays over 92% for 10 minutes, when a service stops or keeps crashing, when a deploy or a backup starts failing and when it works again, when a scheduled backup is late, once when a machine holds data and has no backups, and two weeks before a certificate expires.';
 
     /** @return array<string, mixed> */
     public static function present(McpContext $context): array
