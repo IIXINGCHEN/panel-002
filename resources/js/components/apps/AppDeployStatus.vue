@@ -14,8 +14,10 @@ import {
     sendJson,
     shortSha,
 } from '@/components/apps/appTypes';
+import DeployProgress from '@/components/apps/DeployProgress.vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { describe, errorMessage } from '@/lib/errors';
 import { jobStatus } from '@/lib/jobStatus';
 import { timeAgo } from '@/lib/timeAgo';
@@ -31,6 +33,7 @@ const props = defineProps<{
     workspaceSlug: string;
     machineId: number;
     machineName: string;
+    appName: string;
     missing: boolean;
     canManage: boolean;
     online: boolean;
@@ -42,6 +45,8 @@ const emit = defineEmits<{
     deployed: [jobId: string, deploy: AppDeploy];
     finished: [job: DeployJob];
 }>();
+
+const { isNew } = useDashboardDesign();
 
 const args = computed(() => ({
     workspace: props.workspaceSlug,
@@ -65,6 +70,7 @@ async function poll(id: string): Promise<void> {
         if (answer.ok) {
             live.value = answer.body as unknown as DeployJob;
             if (isFinished(live.value.state)) {
+                if (live.value.state === 'succeeded') celebrate(live.value);
                 emit('finished', live.value);
 
                 return;
@@ -93,6 +99,16 @@ watch(
 );
 
 onBeforeUnmount(() => clearTimeout(timer));
+
+/* One that worked stays a moment with every step ticked. */
+const justDone = ref<DeployJob | null>(null);
+let doneTimer: ReturnType<typeof setTimeout> | undefined;
+function celebrate(job: DeployJob): void {
+    clearTimeout(doneTimer);
+    justDone.value = job;
+    doneTimer = setTimeout(() => (justDone.value = null), 4000);
+}
+onBeforeUnmount(() => clearTimeout(doneTimer));
 
 const running = computed<DeployRow | DeployJob | null>(() => {
     if (live.value && !isFinished(live.value.state)) return live.value;
@@ -146,6 +162,13 @@ const runningMeta = computed(() => {
         .filter(Boolean)
         .join(' · ');
 });
+
+const showing = computed(() => running.value ?? justDone.value);
+const lastLine = computed(
+    () =>
+        (live.value?.log ?? []).findLast((line) => line?.trim())?.trim() ??
+        null,
+);
 
 const tail = computed(() => (live.value?.log ?? []).slice(-8));
 
@@ -324,8 +347,32 @@ const machineUrl = computed(
 </script>
 
 <template>
+    <DeployProgress
+        v-if="isNew && showing"
+        :row="showing"
+        :name="appName"
+        :branch="deploy.branch"
+        :machine="machineName"
+        :line="lastLine"
+    >
+        <template #actions>
+            <DashButton
+                v-if="canManage && showing.state === 'stale'"
+                size="sm"
+                :label="$t('Stop waiting')"
+                :loading="stopping"
+                @click="stopWaiting"
+            />
+            <DashButton
+                size="sm"
+                :label="$t('Full log')"
+                @click="emit('log', showing.id)"
+            />
+        </template>
+    </DeployProgress>
+
     <section
-        v-if="running"
+        v-else-if="running"
         class="dash-card flex flex-col gap-3 px-[18px] py-3.5"
         aria-live="polite"
     >

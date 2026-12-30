@@ -1267,6 +1267,8 @@ watch(removeData, (on) => {
 const deployMenu =
     useTemplateRef<InstanceType<typeof AppDeployMenu>>('deployMenu');
 const startedJob = ref<string | null>(null);
+/** One just worked: its steps stay up a moment, all ticked. */
+const justDeployed = ref(false);
 const logJob = ref<{ id: string; title?: string } | null>(null);
 const logOpen = ref(false);
 const settingsFocus = ref<{ key: SettingsKey | null; at: number } | null>(null);
@@ -1295,6 +1297,8 @@ function deployed(jobId: string, next: AppDeploy | null): void {
 function deployFinished(job: DeployJob): void {
     const sha = shortSha(job.commit);
     if (job.state === 'succeeded') {
+        justDeployed.value = true;
+        setTimeout(() => (justDeployed.value = false), 4500);
         toast.success(
             job.kind === 'rollback'
                 ? trans(':app is rolled back.', {
@@ -1652,9 +1656,12 @@ onBeforeUnmount(() => {
         <div
             v-if="
                 deployState &&
-                (deployState.deploying || deployState.lastFailure || startedJob)
+                (deployState.deploying ||
+                    deployState.lastFailure ||
+                    startedJob ||
+                    justDeployed)
             "
-            class="flex flex-col gap-3 px-6 pt-4 empty:hidden"
+            class="flex flex-col gap-3 px-6 pt-4 empty:hidden max-sm:px-4"
         >
             <AppDeployStatus
                 :deploy="deployState"
@@ -1662,6 +1669,7 @@ onBeforeUnmount(() => {
                 :workspace-slug="workspace.slug"
                 :machine-id="machine.id!"
                 :machine-name="machine.name"
+                :app-name="String(displayName)"
                 :missing="missing"
                 :can-manage="canManage"
                 :online="online"
