@@ -327,6 +327,7 @@ Route::domain(Dashboard::host())
         Route::delete('backup-destinations/{destination}', [BackupDestinationController::class, 'destroy'])->withoutScopedBindings()->name('workspace.backup-destinations.destroy');
         Route::get('services', [ServiceController::class, 'index'])->name('workspace.services.index');
         Route::get('deployments', [DeploymentController::class, 'index'])->name('workspace.deployments.index');
+        Route::post('deployments/dismiss', [DeploymentController::class, 'dismiss'])->name('workspace.deployments.dismiss');
         Route::get('projects', [ProjectController::class, 'index'])->name('workspace.projects.index');
         Route::post('projects', [ProjectController::class, 'store'])->name('workspace.projects.store');
         Route::post('imports', [ImportController::class, 'store'])->middleware('throttle:10,1')->name('workspace.imports.store');

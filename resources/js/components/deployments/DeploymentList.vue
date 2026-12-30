@@ -2,7 +2,9 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+import { toast } from '@/lib/toast';
 import { shortSha, triggerLabel } from '@/components/apps/appTypes';
+import DashButton from '@/components/dash/DashButton.vue';
 import DashTable from '@/components/dash/DashTable.vue';
 import DashTh from '@/components/dash/DashTh.vue';
 import EmptyNote from '@/components/dash/EmptyNote.vue';
@@ -23,6 +25,8 @@ import type { Deployment } from '@/components/deployments/deployments';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import { usePagination } from '@/composables/usePagination';
 import { deployUrl } from '@/lib/deployment';
+import { onWorkspace } from '@/lib/workspaceRoute';
+import deploymentRoutes from '@/routes/workspace/deployments';
 import type { WorkspaceAccess } from '@/types';
 
 /** The new dashboard's deploys: day by day, what's live, what still needs fixing and why. */
@@ -106,6 +110,33 @@ function toggle(id: string): void {
     unfolded.value = next;
 }
 
+const dismissing = ref(false);
+/** Marks failed deploys as done, so they leave Needs fixing, or puts them back. */
+function dismiss(ids: string[], done = true): void {
+    dismissing.value = true;
+    router.post(
+        onWorkspace(deploymentRoutes.dismiss(props.workspaceSlug)).url,
+        { ids, done },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            only: ['deploys'],
+            onSuccess: () => {
+                if (!done) return;
+                // Out of the way of the toast's Undo.
+                panelOpen.value = false;
+                toast.success(trans('Marked as done'), {
+                    action: {
+                        label: trans('Undo'),
+                        onClick: () => dismiss(ids, false),
+                    },
+                });
+            },
+            onFinish: () => (dismissing.value = false),
+        },
+    );
+}
+
 function clearFilters(): void {
     filter.value = 'all';
     search.value = '';
@@ -176,6 +207,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             class="max-sm:w-full!"
         />
         <FilterPills v-model="filter" :options="pills" :label="$t('Show')" />
+        <DashButton
+            v-if="canManage && filter === 'failing' && failing.size > 1"
+            class="ml-auto max-sm:hidden!"
+            icon="check"
+            :label="$t('Mark all as done')"
+            :disabled="dismissing"
+            @click="dismiss([...failing])"
+        />
     </div>
 
     <DashTable>
@@ -258,7 +297,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             needle
                 ? $t('No deploys match these filters.')
                 : filter === 'failing'
-                  ? $t('Nothing needs fixing. Every app’s last deploy worked.')
+                  ? $t('Nothing needs fixing.')
                   : $t('Nothing is deploying right now.')
         "
         :clearable="needle !== ''"
@@ -272,6 +311,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         :newest="openRow !== null && newest.has(openRow.id)"
         :can-manage="canManage"
         :reachable="reachable"
+        :failing="openRow !== null && failing.has(openRow.id)"
+        :dismissing="dismissing"
+        @dismiss="(done) => openRow && dismiss([openRow.id], done)"
         @started="follow"
         @changed="router.reload({ only: ['deploys'] })"
     />

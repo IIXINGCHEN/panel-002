@@ -18,6 +18,8 @@ export type Deployment = DeployRow & {
     /** The deploy its machine is running now. */
     live: boolean;
     removed: boolean;
+    /** Someone marked it as done: it failed, but there's nothing left to fix. */
+    dismissed: boolean;
     repo: string | null;
     branch: string | null;
     commitUrl: string | null;
@@ -56,7 +58,7 @@ export function failingIds(rows: Deployment[]): Set<string> {
 
     return new Set(
         [...last.values()]
-            .filter((row) => hasFailed(row) && !row.removed)
+            .filter((row) => hasFailed(row) && !row.removed && !row.dismissed)
             .map((row) => row.id),
     );
 }

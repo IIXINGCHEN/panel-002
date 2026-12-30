@@ -39,10 +39,17 @@ const props = defineProps<{
     canManage: boolean;
     /** Its machine can be sent a deploy now. */
     reachable: boolean;
+    /** Its app still needs fixing, so it can be marked as done. */
+    failing: boolean;
+    dismissing: boolean;
 }>();
 
 const open = defineModel<boolean>('open', { required: true });
-const emit = defineEmits<{ started: [jobId: string]; changed: [] }>();
+const emit = defineEmits<{
+    started: [jobId: string];
+    changed: [];
+    dismiss: [done: boolean];
+}>();
 
 const log = ref<string[] | null>(null);
 const logError = ref<string | null>(null);
@@ -152,6 +159,12 @@ const canStop = computed(
         props.canManage &&
         !!props.row &&
         (isGoing(props.row) || props.row.state === 'stale'),
+);
+
+const canDismiss = computed(
+    () =>
+        props.canManage &&
+        (props.failing || (props.newest && !!props.row?.dismissed)),
 );
 
 async function send(what: 'again' | 'latest' | 'stop'): Promise<void> {
@@ -357,12 +370,18 @@ function copy(command: string): void {
                 </p>
 
                 <footer
-                    v-if="appUrl || canSend || canStop"
-                    class="flex flex-wrap items-center gap-2 border-t border-edge px-5 py-3.5"
+                    v-if="appUrl || canSend || canStop || canDismiss"
+                    class="flex flex-wrap items-center gap-2 border-t border-edge px-5 py-3.5 max-sm:*:grow"
                 >
                     <p
-                        class="min-w-0 flex-1 text-[13px]/5"
-                        :class="error ? 'text-status-down' : 'text-fg-muted'"
+                        class="min-w-0 flex-1 text-[13px]/5 max-sm:basis-full"
+                        :class="[
+                            error ? 'text-status-down' : 'text-fg-muted',
+                            {
+                                'max-sm:hidden':
+                                    !error && !(canSend && !reachable),
+                            },
+                        ]"
                         :role="error ? 'alert' : undefined"
                     >
                         <template v-if="error">{{ error }}</template>
@@ -370,6 +389,16 @@ function copy(command: string): void {
                             $t('Its machine is offline')
                         }}</template>
                     </p>
+                    <DashButton
+                        v-if="canDismiss"
+                        :label="
+                            failing
+                                ? $t('Mark as done')
+                                : $t('Put back in Needs fixing')
+                        "
+                        :disabled="dismissing"
+                        @click="emit('dismiss', failing)"
+                    />
                     <DashButton
                         v-if="appUrl"
                         :label="$t('Open app')"

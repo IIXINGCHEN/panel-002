@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Activity;
 use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Models\User;
@@ -240,4 +241,41 @@ test('home includes waiting and build progress for deploy badges', function () {
         ->where('recentDeploys.0.phase', 'waiting')
         ->where('recentDeploys.1.phase', 'build')
         ->where('recentDeploys.1.progress', 42));
+});
+
+test('a failed deploy can be marked as done and put back', function () {
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    $failed = deploymentJob($machine, 'deploy', 'shop', now()->subDay(), ['state' => 'failed', 'error' => ['message' => 'Build failed']]);
+    $worked = deploymentJob($machine, 'deploy', 'blog', now()->subDays(2));
+    $theirs = deploymentJob(Machine::factory()->create(), 'deploy', 'shop', now()->subDay(), ['state' => 'failed']);
+    $reported = $failed->fresh()->updated_at;
+
+    $this->actingAs($workspace->owner);
+    $this->post($workspace->url('/deployments/dismiss'), ['ids' => [$failed->id, $worked->id, $theirs->id], 'done' => true])->assertRedirect();
+
+    expect($failed->fresh()->dismissed_at)->not->toBeNull()
+        ->and($failed->fresh()->updated_at->equalTo($reported))->toBeTrue()
+        ->and($worked->fresh()->dismissed_at)->toBeNull()
+        ->and($theirs->fresh()->dismissed_at)->toBeNull()
+        ->and(Activity::query()->where('action', 'deploy.dismiss')->sole()->subject)->toBe('shop');
+
+    $this->get($workspace->url('/deployments'))->assertInertia(fn (Assert $page) => $page
+        ->has('deploys', 2)
+        ->where('deploys.0.state', 'failed')
+        ->where('deploys.0.dismissed', true)
+        ->where('deploys.1.dismissed', false));
+
+    $this->post($workspace->url('/deployments/dismiss'), ['ids' => [$failed->id], 'done' => false])->assertRedirect();
+    expect($failed->fresh()->dismissed_at)->toBeNull();
+});
+
+test('only people who manage machines can mark a failed deploy as done', function () {
+    $workspace = Workspace::factory()->create();
+    $failed = deploymentJob(Machine::factory()->for($workspace)->create(), 'deploy', 'shop', now(), ['state' => 'failed']);
+    $viewer = User::factory()->create();
+    $workspace->members()->attach($viewer, ['role' => 'viewer']);
+
+    $this->actingAs($viewer)->post($workspace->url('/deployments/dismiss'), ['ids' => [$failed->id], 'done' => true])->assertForbidden();
+    expect($failed->fresh()->dismissed_at)->toBeNull();
 });

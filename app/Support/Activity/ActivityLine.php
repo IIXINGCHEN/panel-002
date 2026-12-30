@@ -174,6 +174,8 @@ final class ActivityLine
             'monitor.pause' => $set('paused the monitor'),
             'status_page.fleet' => $set(($meta['enabled'] ?? false) ? 'updated the fleet status page' : 'turned off the fleet status page'),
             'issues.dismiss' => $set('marked as read', 'in Needs attention'),
+            'deploy.dismiss' => $set('marked as done', 'in Deployments'),
+            'deploy.undismiss' => $set('put back', 'in Needs fixing'),
             'monitor.resume' => $set('resumed the monitor'),
             'monitor.remove' => $set('deleted the monitor', null, 'bad'),
             'monitor.down' => $set('went down', null, 'bad'),

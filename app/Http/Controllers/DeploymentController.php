@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\MachineResource;
+use App\Models\Activity;
 use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Models\Workspace;
+use App\Support\Audit\AuditContext;
+use App\Support\Audit\Audited;
 use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\DeployFailure;
@@ -13,6 +16,9 @@ use App\Support\Deploys\ServiceLabels;
 use App\Support\Projects\Placement;
 use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -42,6 +48,49 @@ class DeploymentController extends Controller
             'templates' => fn () => $templates->toPageProps(),
             'deployEnabled' => (bool) config('daemon.commands_enabled') && filled(config('daemon.gateway_internal_url')),
         ]);
+    }
+
+    /** Marks failed deploys as done, so they leave Needs fixing, or puts them back there. They stay in the list as failed. */
+    #[Audited]
+    public function dismiss(Request $request, Workspace $workspace): RedirectResponse
+    {
+        Gate::authorize('manageMachines', $workspace);
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:'.self::LIMIT],
+            'ids.*' => ['uuid'],
+            'done' => ['required', 'boolean'],
+        ]);
+        $done = (bool) $data['done'];
+
+        $jobs = DaemonJob::query()
+            ->whereIn('id', $data['ids'])
+            ->whereIn('machine_id', $workspace->machines()->select('id'))
+            ->whereIn('kind', DaemonJob::LONG_KINDS)
+            ->whereNotNull('service')
+            ->whereNull('dismissed_at', not: ! $done)
+            ->with('machine')
+            ->get()
+            ->filter(fn (DaemonJob $job) => in_array($job->state, AppDeploys::FAILED, true) || $job->isStale());
+        $first = $jobs->first();
+        if ($first === null) {
+            AuditContext::nothingChanged();
+
+            return back();
+        }
+
+        // Not through the model: when the machine last reported on a deploy mustn't move.
+        DaemonJob::query()->toBase()->whereIn('id', $jobs->modelKeys())->update(['dismissed_at' => $done ? now() : null]);
+
+        $one = $jobs->count() === 1;
+        Activity::record(
+            $workspace,
+            $done ? 'deploy.dismiss' : 'deploy.undismiss',
+            $one ? $first->machine->service_labels['app:'.$first->service] ?? (string) $first->service : $jobs->count().' deploys',
+            $one ? $first->machine : null,
+        );
+
+        return back();
     }
 
     /**
@@ -84,6 +133,7 @@ class DeploymentController extends Controller
                 'fromGit' => $app['fromGit'],
                 'live' => $app['liveJob'] === $job->id,
                 'removed' => AppDeploys::removed($job->machine, $job),
+                'dismissed' => $job->dismissed_at !== null,
                 ...self::repository($job),
             ];
         })->all());

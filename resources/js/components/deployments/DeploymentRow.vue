@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trans } from 'laravel-vue-i18n';
 import { computed } from 'vue';
 import { seconds, shortSha, triggerLabel } from '@/components/apps/appTypes';
 import DashTd from '@/components/dash/DashTd.vue';
@@ -21,6 +22,11 @@ const emit = defineEmits<{ open: [event: MouseEvent | KeyboardEvent] }>();
 
 const why = computed(() => reason(row));
 const version = computed(() => shortSha(row.commit) ?? row.image);
+const badge = computed(() => ({
+    ...deployBadge(row),
+    ...(row.live ? { label: trans('Live') } : {}),
+    muted: hasFailed(row) ? !failing : row.state === 'succeeded' && !row.live,
+}));
 const height = computed(() => (nested ? 44 : 58));
 </script>
 
@@ -51,24 +57,28 @@ const height = computed(() => (nested ? 44 : 58));
                     <span
                         class="max-w-[230px] truncate text-[12.5px]/[18px] text-fg-muted"
                         :title="row.machine.name"
-                        >{{ row.machine.name }}</span
+                        >{{ row.machine.name
+                        }}<span class="sm:hidden">
+                            · {{ clock(row.createdAt) }}</span
+                        ></span
                     >
                 </span>
             </template>
-            <span v-else class="pl-11 text-fg-muted">{{
-                $t('Earlier try')
-            }}</span>
+            <span v-else class="pl-11 text-fg-muted"
+                >{{ $t('Earlier try')
+                }}<span class="sm:hidden">
+                    · {{ clock(row.createdAt) }}</span
+                ></span
+            >
+            <StatusBadge v-bind="badge" class="ml-auto sm:hidden!" />
         </DashTd>
-        <DashTd class="max-w-0" :height="height">
-            <StatusBadge
-                v-bind="deployBadge(row)"
-                :label="row.live ? $t('Live') : deployBadge(row).label"
-                :muted="
-                    hasFailed(row)
-                        ? !failing
-                        : row.state === 'succeeded' && !row.live
-                "
-            />
+        <!-- On a phone its state is beside its name, and only why it failed goes under them. -->
+        <DashTd
+            class="max-w-0 max-sm:basis-full max-sm:pl-11! max-sm:before:hidden!"
+            :class="{ 'max-sm:hidden!': !why || nested }"
+            :height="height"
+        >
+            <StatusBadge v-bind="badge" class="max-sm:hidden!" />
             <span
                 v-if="why"
                 class="min-w-0 truncate text-fg-muted max-sm:line-clamp-2 max-sm:whitespace-normal"
@@ -96,12 +106,12 @@ const height = computed(() => (nested ? 44 : 58));
                 >
             </span>
         </DashTd>
-        <DashTd :height="height">
+        <DashTd class="max-sm:hidden!" :height="height">
             <span class="text-fg-muted tabular-nums">{{
                 row.durationSecs === null ? '–' : seconds(row.durationSecs)
             }}</span>
         </DashTd>
-        <DashTd :height="height">
+        <DashTd class="max-sm:hidden!" :height="height">
             <span
                 class="tabular-nums"
                 :title="
