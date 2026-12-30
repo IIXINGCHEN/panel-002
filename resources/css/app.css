@@ -2448,13 +2448,17 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
     }
 }
 
-.assistant-bubble,
 .assistant-key {
     color: #151515;
     background-color: #ffffff;
     box-shadow:
         rgb(0 0 0 / 0.08) 0 1px 2px,
         rgb(0 0 0 / 0.06) 0 0 0 1px;
+}
+
+.assistant-bubble {
+    color: var(--ds-primary-text);
+    background: var(--ds-primary-bg);
 }
 
 .assistant-key {
@@ -2489,7 +2493,6 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
     }
 }
 
-.dark .assistant-bubble,
 .dark .assistant-key {
     color: #eeeeec;
     background: linear-gradient(180deg, #1c1c1c 50%, #31312e);
@@ -2518,6 +2521,85 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
             rgb(0 0 0 / 0.2) 0 2px 4px inset,
             rgb(255 255 255 / 0.1) 0 0 0 1px;
     }
+}
+
+/* The arrow, once there's something to send. */
+.assistant-send:not(:disabled),
+.dark .assistant-send:not(:disabled) {
+    color: var(--ds-primary-text);
+    background: var(--ds-primary-bg);
+    box-shadow: none;
+
+    &:hover {
+        color: var(--ds-primary-text);
+        background: var(--ds-primary-bg-hover);
+    }
+}
+
+/* An empty chat: Murphy in a blue light, over a sheet with something to ask. */
+.assistant-light {
+    background: radial-gradient(
+        130% 50% at 50% 66%,
+        #5f72f5 0,
+        #8fa2ff 28%,
+        #c3ceff 54%,
+        rgb(238 241 255 / 0.9) 78%,
+        transparent 100%
+    );
+    transition: opacity 400ms ease-out;
+}
+.dark .assistant-light {
+    background: radial-gradient(
+        130% 48% at 50% 66%,
+        #8fa2ff 0,
+        #4c5ee6 26%,
+        #2a36a8 54%,
+        rgb(42 54 168 / 0.36) 78%,
+        transparent 100%
+    );
+}
+.assistant-home {
+    container-type: size;
+}
+/* A short window: the words matter more than the robot. */
+@container (max-height: 520px) {
+    .assistant-slot {
+        display: none;
+    }
+}
+.assistant-row {
+    background-color: var(--ds-subtle);
+    transition:
+        background-color 150ms,
+        scale 150ms cubic-bezier(0.23, 1, 0.32, 1);
+
+    &:active {
+        scale: 0.99;
+    }
+}
+.dark .assistant-row {
+    background-color: var(--ds-active);
+}
+@media (hover: hover) {
+    .assistant-row:hover {
+        background-color: var(--ds-active);
+    }
+    .dark .assistant-row:hover {
+        background-color: var(--ds-border-strong);
+    }
+}
+.assistant-rise {
+    animation: assistant-rise 520ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+@keyframes assistant-rise {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+}
+/* The small picture, already here while the large one loads. */
+.assistant-robot {
+    background: url('/images/assistant/robot-200.webp') 0 0 / 100%;
 }
 
 .assistant-thinking {
@@ -2588,8 +2670,8 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
 }
 
 .assistant-pulse {
-    background: rgb(0 229 214);
-    box-shadow: 0 0 8px rgb(0 229 214 / 0.6);
+    background: #7e8cf2;
+    box-shadow: 0 0 8px rgb(126 140 242 / 0.6);
     animation: assistant-pulse 1.4s ease-in-out infinite;
 }
 
@@ -2606,6 +2688,7 @@ html:has(.marketing-page)::-webkit-scrollbar-thumb:active {
         color: var(--ds-text-muted);
     }
     .assistant-pulse,
+    .assistant-rise,
     .assistant-page-glow.is-on {
         animation: none;
     }
@@ -3985,17 +4068,14 @@ html.dark {
 }
 
 /* Ask AI's bubbles, suggestions and message box */
-.dash-new.dark :is(.assistant-bubble, .assistant-key) {
+.dash-new.dark .assistant-key:not(.assistant-send:enabled) {
     background: linear-gradient(180deg, #121320 50%, #1a1b28);
     box-shadow:
         #232432 0 0.8px 0 inset,
         rgb(255 255 255 / 0.08) 0 1px 2px -1px inset,
         rgb(0 0 0 / 0.5) 0 2px 4px -1px;
 }
-.dash-new.dark .assistant-bubble {
-    color: #f7f8fe;
-}
-.dash-new.dark .assistant-key {
+.dash-new.dark .assistant-key:not(.assistant-send:enabled) {
     color: #a5a9bd;
 
     &:hover:not(:disabled) {

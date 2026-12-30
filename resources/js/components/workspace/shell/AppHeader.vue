@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { ChevronLeft, Menu, Search } from '@lucide/vue';
 import { computed } from 'vue';
 import DashBreadcrumb from '@/components/dash/DashBreadcrumb.vue';
+import AssistantRobot from '@/components/assistant/AssistantRobot.vue';
 import ReIcon from '@/components/icons/ReIcon.vue';
 import IconTip from '@/components/workspace/IconTip.vue';
 import WorkspaceMenu from '@/components/workspace/WorkspaceMenu.vue';
@@ -128,7 +129,7 @@ const iconButton =
                 data-test="header-ask-ai"
                 @click="assistant.toggle()"
             >
-                <ReIcon name="sparkle" :size="16" />
+                <AssistantRobot small still class="-mt-px size-7 shrink-0" />
             </button>
         </IconTip>
         <button

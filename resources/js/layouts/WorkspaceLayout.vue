@@ -438,7 +438,7 @@ watch(
                                 '--assistant-page-glow':
                                     assistantActivity === 'waiting'
                                         ? '245 158 11'
-                                        : '0 229 214',
+                                        : '94 113 242',
                             }"
                             aria-hidden="true"
                         />

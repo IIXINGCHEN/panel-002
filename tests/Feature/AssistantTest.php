@@ -76,6 +76,7 @@ test('Ask AI answers from matching docs, with its tools, and streams what it doe
         $tools = array_column(array_column($request['tools'], 'function'), 'name');
 
         return $request['messages'][0]['role'] === 'system'
+            && str_contains($system, 'You are Murphy')
             && str_contains($system, 'Add an A record pointing the domain')
             && str_contains($system, '/guides/domains-and-https')
             && in_array('list_templates', $tools, true)
