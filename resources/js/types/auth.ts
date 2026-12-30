@@ -8,6 +8,8 @@ export type User = {
     mcp_terms_accepted_at?: string | null;
     nav_layout?: 'top' | 'sidebar' | null;
     dashboard_design?: 'new' | 'classic' | null;
+    /** Set when they were moved off the original dashboard, which they can still go back to. */
+    moved_to_new_dashboard_at?: string | null;
     blur_ips?: boolean;
     appearance?: 'light' | 'dark' | 'system' | null;
     appearance_version?: number;

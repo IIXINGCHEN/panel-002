@@ -233,6 +233,7 @@ class WorkspaceSettingsController extends Controller
             'workspace' => $workspace->toPageProps(),
             'avatarIcons' => AvatarIcons::NAMES,
             'avatarIcon' => AvatarIcons::picked($request->user()->avatar_path),
+            'hasOwnAvatar' => $request->user()->avatar_path !== null,
             'notifications' => [
                 'alertEmails' => $membership->alert_emails ?? 'all',
                 'weeklySummary' => (bool) ($membership->weekly_summary ?? true),

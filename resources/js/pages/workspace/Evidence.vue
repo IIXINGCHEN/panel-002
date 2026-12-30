@@ -4,7 +4,18 @@ import { trans } from 'laravel-vue-i18n';
 import { computed, reactive, ref } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
+import DashRobot from '@/components/dash/DashRobot.vue';
+import DashTray from '@/components/dash/DashTray.vue';
 import ActivityTabs from '@/components/workspace/ActivityTabs.vue';
+import EvidenceCards from '@/components/evidence/EvidenceCards.vue';
+import EvidenceControls from '@/components/evidence/EvidenceControls.vue';
+import EvidenceGaps from '@/components/evidence/EvidenceGaps.vue';
+import { day, evidenceGaps } from '@/components/evidence/evidence';
+import type {
+    EvidenceControl,
+    EvidenceSummary,
+} from '@/components/evidence/evidence';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import DashUnitField from '@/components/dash/DashUnitField.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
 import type { FilterPill } from '@/components/dash/FilterPills.vue';
@@ -27,53 +38,6 @@ import targetRoutes from '@/routes/workspace/evidence/targets';
 import type { Workspace } from '@/types';
 
 type Period = 'quarter' | 'half' | 'year' | 'custom';
-type Severity = {
-    severity: string;
-    target: number | null;
-    fixed: number;
-    median: number | null;
-    onTarget: number | null;
-    open: number;
-    overdue: number;
-};
-type Summary = {
-    patches: {
-        fixed: number;
-        open: number;
-        overdue: number;
-        updates: number;
-        severities: Severity[];
-    };
-    access: {
-        members: number;
-        twoFactor: number;
-        sso: number;
-        keys: number;
-        ssh: number;
-        changes: number;
-        reviews: number;
-        lastReview: {
-            at: string;
-            by: string;
-            kept: number;
-            removed: number;
-        } | null;
-    };
-    changes: {
-        total: number;
-        byPeople: number;
-        deploys: number;
-        deploysFailed: number;
-    };
-    backups: {
-        runs: number;
-        failed: number;
-        restores: number;
-        restoresFailed: number;
-        covered: number;
-        machines: number;
-    };
-};
 type AccessItem = {
     key: string;
     kind: 'member' | 'service' | 'key' | 'ssh';
@@ -92,7 +56,6 @@ type Review = {
     removed: number;
     note: string | null;
 };
-type Control = { id: string; name: string; shows: string; files: string[] };
 
 const props = defineProps<{
     workspace: Workspace;
@@ -106,14 +69,15 @@ const props = defineProps<{
     earliest: string;
     today: string;
     targets: Record<string, number>;
-    controls: Control[];
-    summary: Summary | null;
+    controls: EvidenceControl[];
+    summary: EvidenceSummary | null;
     access: AccessItem[];
     reviews: Review[];
 }>();
 
 const upgrade = useUpgradeLink();
 const selfHosted = useSelfHosted();
+const { isNew } = useDashboardDesign();
 
 const period = ref<Period>(props.period);
 const framework = ref(props.framework);
@@ -179,26 +143,38 @@ const activityUrl = computed(
     () => onWorkspace(activityRoutes.index(props.workspace.slug)).url,
 );
 
-function day(at: string): string {
-    return new Date(at).toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-    });
-}
-
-function utcDay(at: string): string {
-    return new Date(at).toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC',
-    });
-}
-
 const range = computed(() =>
-    trans(':from to :to', { from: utcDay(props.from), to: utcDay(props.to) }),
+    trans(':from to :to', {
+        from: day(props.from, 'UTC'),
+        to: day(props.to, 'UTC'),
+    }),
 );
+
+// Members who sign in with a password alone.
+const unprotected = computed(
+    () =>
+        props.access.filter(
+            (i) => i.kind === 'member' && !i.twoFactor && !i.sso,
+        ).length,
+);
+const gaps = computed(() =>
+    props.summary ? evidenceGaps(props.summary, unprotected.value) : [],
+);
+const frameworkName = computed(
+    () =>
+        props.frameworks.find((f) => f.value === props.framework)?.label ?? '',
+);
+const standing = computed(() => {
+    const count = gaps.value.length;
+
+    return count === 0
+        ? trans('Nothing is missing. It’s ready to send.')
+        : count === 1
+          ? trans('1 thing to sort out before you send it.')
+          : trans(':count things to sort out before you send it.', {
+                count: String(count),
+            });
+});
 
 const dateField =
     'h-[31px] cursor-text rounded-[8px] border-[0.5px] border-edge-control bg-surface-control px-2 font-ui text-[12.5px]/4 text-fg-secondary outline-none focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:[color-scheme:dark]';
@@ -326,10 +302,14 @@ function since(item: AccessItem): string {
     <Head :title="$t('Evidence')" />
 
     <DashHeader
-        :crumbs="[
-            { label: $t('Activity'), href: activityUrl },
-            { label: $t('Evidence') },
-        ]"
+        :crumbs="
+            isNew
+                ? [{ label: $t('Evidence') }]
+                : [
+                      { label: $t('Activity'), href: activityUrl },
+                      { label: $t('Evidence') },
+                  ]
+        "
     >
         <template v-if="available" #actions>
             <DashButton
@@ -342,62 +322,46 @@ function since(item: AccessItem): string {
         </template>
     </DashHeader>
 
-    <ActivityTabs active="evidence" />
+    <ActivityTabs v-if="!isNew" active="evidence" />
 
-    <div
-        class="mx-auto flex w-full max-w-[1040px] flex-col gap-7 px-6 py-7 max-sm:px-4"
-    >
-        <div class="flex flex-col gap-1.5">
-            <h1
-                class="text-[22px]/7 font-medium tracking-[-0.02em] text-fg-primary"
-            >
-                {{ $t('Evidence for your audit') }}
-            </h1>
-            <p
-                class="max-w-[620px] text-[13.5px]/[21px] text-pretty text-fg-tertiary"
-            >
-                {{
-                    $t(
-                        'A pack for SOC 2 or ISO 27001, made from what ServerOS already records: how fast security fixes went on, who has access and the reviews of it, every change and deploy, and your backups.',
-                    )
-                }}
-            </p>
-        </div>
-
+    <div class="@container flex min-w-0 flex-col gap-6 px-4 pt-6 pb-10 sm:px-5">
         <div
-            v-if="!available"
-            class="dash-box flex flex-col items-start gap-3 rounded-[14px] border-[0.5px] border-edge-card bg-surface-card px-6 py-6"
+            class="flex min-w-0 flex-wrap items-center justify-between gap-x-10 gap-y-4"
         >
-            <p class="text-[14px]/5 font-medium text-fg-primary">
-                {{
-                    selfHosted
-                        ? $t('Evidence packs need a ServerOS license')
-                        : $t('Evidence packs are part of paid workspaces')
-                }}
-            </p>
-            <p class="max-w-[560px] text-[13px]/5 text-fg-tertiary">
-                {{
-                    $t(
-                        'The record they’re made from is kept for every workspace, so a pack covers the whole year once you turn them on. Each machine’s History tab and the activity export work without them.',
-                    )
-                }}
-            </p>
-            <DashButton
-                v-if="selfHosted"
-                variant="primary"
-                :label="$t('Add a license')"
-                :href="licenseSettingsPath()"
-            />
-            <DashButton
-                v-else-if="upgrade"
-                variant="primary"
-                :label="upgrade.label"
-                :href="upgrade.href"
-            />
-        </div>
-
-        <template v-else-if="summary">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+            <div class="flex min-w-0 items-center gap-3.5">
+                <DashRobot :name="gaps.length ? 'helmet' : 'cap'" :size="52" />
+                <div class="flex min-w-0 flex-col gap-1">
+                    <h1
+                        class="text-[20px]/7 font-medium tracking-[-0.015em] text-fg-primary"
+                    >
+                        {{ $t('Evidence for your audit') }}
+                    </h1>
+                    <p
+                        class="text-[13px]/5 tracking-[-0.005em] text-pretty text-fg-tertiary"
+                    >
+                        {{
+                            summary
+                                ? $t('What ServerOS recorded, :range.', {
+                                      range,
+                                  })
+                                : $t(
+                                      'A pack for SOC 2 or ISO 27001, made from what ServerOS already records.',
+                                  )
+                        }}
+                        {{ summary ? standing : '' }}
+                    </p>
+                </div>
+            </div>
+            <div
+                v-if="summary"
+                class="flex max-w-full min-w-0 flex-wrap items-center gap-2"
+            >
+                <FilterPills
+                    v-model="framework"
+                    :options="frameworkPills"
+                    :label="$t('Framework')"
+                    @update:model-value="choose"
+                />
                 <div class="max-w-full [scrollbar-width:none] overflow-x-auto">
                     <FilterPills
                         v-model="period"
@@ -406,12 +370,6 @@ function since(item: AccessItem): string {
                         @update:model-value="choose"
                     />
                 </div>
-                <FilterPills
-                    v-model="framework"
-                    :options="frameworkPills"
-                    :label="$t('Framework')"
-                    @update:model-value="choose"
-                />
                 <div
                     v-if="period === 'custom'"
                     class="flex items-center gap-1.5"
@@ -444,128 +402,83 @@ function since(item: AccessItem): string {
                         @change="choose"
                     />
                 </div>
-                <span class="grow" />
-                <span class="text-[12.5px]/4 text-fg-muted tabular-nums">{{
-                    period === 'custom'
-                        ? $t('The record is kept for a year, back to :date', {
-                              date: utcDay(earliest),
-                          })
-                        : range
-                }}</span>
             </div>
+        </div>
 
-            <div
-                class="grid grid-cols-4 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1"
-            >
-                <div
-                    v-for="tile in [
-                        {
-                            label: $t('Vulnerabilities fixed'),
-                            value: summary.patches.fixed,
-                            line: $t(':open open, :overdue past target', {
-                                open: String(summary.patches.open),
-                                overdue: String(summary.patches.overdue),
-                            }),
-                            warn: summary.patches.overdue > 0,
-                        },
-                        {
-                            label: $t('Members'),
-                            value: summary.access.members,
-                            line: $t(
-                                ':twoFactor with two-factor, :sso with SSO',
-                                {
-                                    twoFactor: String(summary.access.twoFactor),
-                                    sso: String(summary.access.sso),
-                                },
-                            ),
-                            warn:
-                                summary.access.twoFactor <
-                                summary.access.members,
-                        },
-                        {
-                            label: $t('Deploys'),
-                            value: summary.changes.deploys,
-                            line: $t(':failed failed, :total changes in all', {
-                                failed: String(summary.changes.deploysFailed),
-                                total: summary.changes.total.toLocaleString(),
-                            }),
-                            warn: false,
-                        },
-                        {
-                            label: $t('Backups'),
-                            value: summary.backups.runs,
-                            line: $t(
-                                ':covered of :machines machines, :restores restores',
-                                {
-                                    covered: String(summary.backups.covered),
-                                    machines: String(summary.backups.machines),
-                                    restores: String(summary.backups.restores),
-                                },
-                            ),
-                            warn:
-                                summary.backups.covered <
-                                summary.backups.machines,
-                        },
-                    ]"
-                    :key="tile.label"
-                    class="dash-box flex flex-col gap-1 rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-4 py-3.5"
-                >
-                    <span class="text-[12.5px]/4 text-fg-muted">{{
-                        tile.label
-                    }}</span>
-                    <span
-                        class="text-[24px]/8 font-medium tracking-[-0.02em] text-fg-primary tabular-nums"
-                        >{{ tile.value.toLocaleString() }}</span
-                    >
-                    <span
-                        class="text-[12.5px]/4"
-                        :class="
-                            tile.warn
-                                ? 'text-status-pending'
-                                : 'text-fg-tertiary'
-                        "
-                        >{{ tile.line }}</span
-                    >
-                </div>
-            </div>
-
-            <section class="flex flex-col gap-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h2
-                        class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                    >
-                        {{ $t('How fast security fixes went on') }}
-                    </h2>
-                    <div class="flex items-center gap-3">
-                        <span class="text-[12.5px]/4 text-fg-muted">{{
-                            $t(':count update runs finished', {
-                                count: summary.patches.updates.toLocaleString(),
-                            })
-                        }}</span>
-                        <DashButton
-                            :label="$t('Change targets')"
-                            @click="editTargets"
-                        />
-                    </div>
-                </div>
-                <div
-                    v-if="summary.patches.severities.length === 0"
-                    class="dash-box rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-5 py-6 text-[13px]/5 text-fg-muted"
-                >
+        <DashTray
+            v-if="!available"
+            icon="lock-fill"
+            :title="$t('Evidence')"
+            panel-class="px-5 py-5"
+        >
+            <div class="flex flex-col items-start gap-3">
+                <p class="text-[14px]/5 font-medium text-fg-primary">
+                    {{
+                        selfHosted
+                            ? $t('Evidence packs need a ServerOS license')
+                            : $t('Evidence packs are part of paid workspaces')
+                    }}
+                </p>
+                <p class="max-w-[560px] text-[13px]/5 text-fg-tertiary">
                     {{
                         $t(
-                            'No known vulnerabilities were found or fixed in this period.',
+                            'The record they’re made from is kept for every workspace, so a pack covers the whole year once you turn them on. Each machine’s History tab and the activity export work without them.',
                         )
                     }}
-                </div>
-                <div
-                    v-else
-                    class="dash-box overflow-x-auto rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
-                >
-                    <table class="w-full min-w-[620px] text-[13px]/5">
+                </p>
+                <DashButton
+                    v-if="selfHosted"
+                    variant="primary"
+                    :label="$t('Add a license')"
+                    :href="licenseSettingsPath()"
+                />
+                <DashButton
+                    v-else-if="upgrade"
+                    variant="primary"
+                    :label="upgrade.label"
+                    :href="upgrade.href"
+                />
+            </div>
+        </DashTray>
+
+        <template v-else-if="summary">
+            <EvidenceCards :summary="summary" />
+
+            <EvidenceGaps
+                v-if="gaps.length"
+                :gaps="gaps"
+                :summary="summary"
+                :unprotected="unprotected"
+                :to-review="access.length"
+                @review="startReview"
+            />
+
+            <EvidenceControls
+                :controls="controls"
+                :summary="summary"
+                :gaps="gaps"
+                :unprotected="unprotected"
+                :framework="frameworkName"
+            />
+
+            <DashTray
+                v-if="summary.patches.severities.length"
+                icon="update-fill"
+                :title="$t('How fast security fixes went on')"
+                wrap
+            >
+                <template #actions>
+                    <DashButton
+                        size="sm"
+                        :label="$t('Change targets')"
+                        @click="editTargets"
+                    />
+                </template>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[600px] text-[13px]/5">
                         <thead>
-                            <tr class="text-[12px]/4 text-fg-muted">
-                                <th class="px-4 py-2.5 text-left font-medium">
+                            <tr class="h-9 text-[12px]/4 text-fg-muted">
+                                <th class="px-4 text-left font-normal">
                                     {{ $t('Severity') }}
                                 </th>
                                 <th
@@ -578,7 +491,7 @@ function since(item: AccessItem): string {
                                         $t('Past target'),
                                     ]"
                                     :key="head"
-                                    class="px-4 py-2.5 text-right font-medium"
+                                    class="px-4 text-right font-normal"
                                 >
                                     {{ head }}
                                 </th>
@@ -647,169 +560,80 @@ function since(item: AccessItem): string {
                         </tbody>
                     </table>
                 </div>
-            </section>
+            </DashTray>
 
-            <section class="flex flex-col gap-3">
-                <h2
-                    class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                >
-                    {{ $t('Access reviews') }}
-                </h2>
-                <div
-                    class="dash-box flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
-                >
-                    <div
-                        class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4"
+            <DashTray
+                v-if="reviews.length"
+                icon="user-fill"
+                :title="$t('Access reviews')"
+            >
+                <template #actions>
+                    <DashButton
+                        size="sm"
+                        :label="$t('Start a review')"
+                        @click="startReview"
+                    />
+                </template>
+                <ol>
+                    <li
+                        v-for="review in reviews"
+                        :key="review.id"
+                        class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-3 text-[13px]/5 not-last:border-b-[0.5px] not-last:border-edge-row"
                     >
-                        <div
-                            class="flex min-w-0 flex-1 basis-72 flex-col gap-0.5"
+                        <span
+                            class="w-28 shrink-0 text-fg-muted tabular-nums"
+                            >{{ day(review.at) }}</span
                         >
-                            <p class="text-[13.5px]/5 text-fg-primary">
-                                {{
-                                    summary.access.lastReview
-                                        ? $t('Last reviewed :date by :name', {
-                                              date: day(
-                                                  summary.access.lastReview.at,
-                                              ),
-                                              name: summary.access.lastReview
-                                                  .by,
-                                          })
-                                        : $t('No access review in this period')
-                                }}
-                            </p>
-                            <p class="text-[12.5px]/[18px] text-fg-tertiary">
-                                {{
-                                    $t(
-                                        'Go through everyone and everything with access, :count in all, and mark each one keep or remove. Auditors ask for one every quarter.',
-                                        {
-                                            count: String(
-                                                summary.access.members +
-                                                    summary.access.keys +
-                                                    summary.access.ssh,
-                                            ),
-                                        },
-                                    )
-                                }}
-                            </p>
-                        </div>
-                        <DashButton
-                            :label="$t('Start an access review')"
-                            @click="startReview"
-                        />
-                    </div>
-                    <ol
-                        v-if="reviews.length"
-                        class="border-t-[0.5px] border-edge-row"
-                    >
-                        <li
-                            v-for="review in reviews"
-                            :key="review.id"
-                            class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-5 py-2.5 text-[13px]/5 not-last:border-b-[0.5px] not-last:border-edge-row"
-                        >
-                            <span
-                                class="w-28 shrink-0 text-fg-muted tabular-nums"
-                                >{{ day(review.at) }}</span
-                            >
-                            <span class="text-fg-secondary">{{
-                                review.by
-                            }}</span>
-                            <span class="text-fg-muted">{{
-                                $t(':kept kept, :removed to remove', {
-                                    kept: String(review.kept),
-                                    removed: String(review.removed),
-                                })
-                            }}</span>
-                            <span
-                                v-if="review.note"
-                                class="basis-full text-[12.5px]/[18px] text-fg-tertiary"
-                                >{{ review.note }}</span
-                            >
-                        </li>
-                    </ol>
-                </div>
-            </section>
-
-            <section class="grid grid-cols-2 gap-6 max-lg:grid-cols-1">
-                <div class="flex flex-col gap-3">
-                    <h2
-                        class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                    >
-                        {{
-                            $t(':framework controls', {
-                                framework:
-                                    frameworks.find(
-                                        (f) => f.value === framework,
-                                    )?.label ?? '',
+                        <span class="text-fg-secondary">{{ review.by }}</span>
+                        <span class="text-fg-muted">{{
+                            $t(':kept kept, :removed to remove', {
+                                kept: String(review.kept),
+                                removed: String(review.removed),
                             })
-                        }}
-                    </h2>
-                    <ol
-                        class="dash-box flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
-                    >
-                        <li
-                            v-for="control in controls"
-                            :key="control.id"
-                            class="flex gap-3 px-4 py-3 not-last:border-b-[0.5px] not-last:border-edge-row"
+                        }}</span>
+                        <span
+                            v-if="review.note"
+                            class="basis-full text-[12.5px]/[18px] text-fg-tertiary"
+                            >{{ review.note }}</span
                         >
-                            <span
-                                class="w-14 shrink-0 font-ui-mono text-[12px]/5 text-fg-secondary"
-                                >{{ control.id }}</span
-                            >
-                            <div class="flex min-w-0 flex-col gap-1">
-                                <span class="text-[13px]/5 text-fg-primary">{{
-                                    $t(control.name)
-                                }}</span>
-                                <span class="flex flex-wrap gap-1">
-                                    <code
-                                        v-for="file in control.files"
-                                        :key="file"
-                                        class="rounded-[5px] bg-black/[0.05] px-1.5 font-ui-mono text-[11.5px]/[18px] text-fg-tertiary dark:bg-white/[0.07]"
-                                        >{{ file }}</code
-                                    >
-                                </span>
-                            </div>
-                        </li>
-                    </ol>
-                </div>
-                <div class="flex flex-col gap-3">
-                    <h2
-                        class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
+                    </li>
+                </ol>
+            </DashTray>
+
+            <DashTray
+                icon="zip-fill"
+                :title="$t('In the pack')"
+                :meta="
+                    $t(':count files', {
+                        count: String(Object.keys(FILES).length),
+                    })
+                "
+            >
+                <ol class="grid grid-cols-1 @3xl:grid-cols-2">
+                    <li
+                        v-for="(text, file) in FILES"
+                        :key="file"
+                        class="flex flex-col gap-0.5 border-edge-row px-4 py-3 not-last:border-b-[0.5px] @3xl:odd:border-r-[0.5px] @3xl:nth-last-2:border-b-0"
                     >
-                        {{ $t('In the pack') }}
-                    </h2>
-                    <ol
-                        class="dash-box flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
-                    >
-                        <li
-                            v-for="(text, file) in FILES"
-                            :key="file"
-                            class="flex flex-col gap-0.5 px-4 py-2.5 not-last:border-b-[0.5px] not-last:border-edge-row"
+                        <span
+                            class="font-ui-mono text-[12px]/[18px] text-fg-primary"
+                            >{{ file }}</span
                         >
-                            <code
-                                class="font-ui-mono text-[12px]/[18px] text-fg-primary"
-                                >{{ file }}</code
-                            >
-                            <span
-                                class="text-[12.5px]/[18px] text-fg-tertiary"
-                                >{{ $t(text) }}</span
-                            >
-                        </li>
-                    </ol>
-                    <p class="text-[12px]/[18px] text-fg-muted">
-                        {{
-                            $t(
-                                'Fix targets: critical :critical days, high :high, medium :medium, low :low. The pack is evidence for your auditor; it doesn’t certify anything on its own.',
-                                {
-                                    critical: String(targets.critical),
-                                    high: String(targets.high),
-                                    medium: String(targets.medium),
-                                    low: String(targets.low),
-                                },
-                            )
-                        }}
-                    </p>
-                </div>
-            </section>
+                        <span
+                            class="text-[12.5px]/[18px] text-pretty text-fg-tertiary"
+                            >{{ $t(text) }}</span
+                        >
+                    </li>
+                </ol>
+            </DashTray>
+
+            <p class="text-[12px]/[18px] text-fg-muted">
+                {{
+                    $t(
+                        'The pack is evidence for your auditor to read. It doesn’t certify anything on its own.',
+                    )
+                }}
+            </p>
         </template>
     </div>
 

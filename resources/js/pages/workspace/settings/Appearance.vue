@@ -12,18 +12,23 @@ import { useAppearance } from '@/composables/useAppearance';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { forcedAppearance } from '@/lib/workspaceTheme';
 import type { WorkspaceTheme } from '@/lib/workspaceTheme';
+import type { Auth } from '@/types';
 
 const { appearance, updateAppearance } = useAppearance();
 const { design, setDesign } = useDashboardDesign();
 const props = defineProps<{ classicAvailable: boolean }>();
-const page = usePage<{ workspaceTheme?: WorkspaceTheme | null }>();
-// The original is only offered to someone still on it: switching away from it is for good.
+const page = usePage<{
+    auth: Auth;
+    workspaceTheme?: WorkspaceTheme | null;
+}>();
+// The original is only offered to someone on it, or who we moved off it: switching away yourself is for good.
 const designs = computed(() => [
     { value: 'new' as const, label: 'New' },
     ...(props.classicAvailable
         ? [{ value: 'classic' as const, label: 'Classic' }]
         : []),
-    ...(design.value === 'original'
+    ...(design.value === 'original' ||
+    page.props.auth.user.moved_to_new_dashboard_at
         ? [{ value: 'original' as const, label: 'Original' }]
         : []),
 ]);

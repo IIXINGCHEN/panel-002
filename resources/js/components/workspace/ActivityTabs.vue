@@ -3,15 +3,18 @@ import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import DashTab from '@/components/dash/DashTab.vue';
 import DashTabs from '@/components/dash/DashTabs.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import activityRoutes from '@/routes/workspace/activity';
 import evidenceRoutes from '@/routes/workspace/evidence';
 import fixesRoutes from '@/routes/workspace/fixes';
 import type { Workspace, WorkspaceAccess } from '@/types';
 
-// Everything that happened, what the agent looked into, and the pack an auditor asks for.
+// Everything that happened, and what the agent looked into. Evidence has its own row in the new
+// dashboard's sidebar; the original has no such row, so it stays a tab there.
 const { active } = defineProps<{ active: 'activity' | 'fixes' | 'evidence' }>();
 
+const { isNew } = useDashboardDesign();
 const page = usePage<{
     workspace: Workspace;
     workspaceAccess: WorkspaceAccess | null;
@@ -19,8 +22,9 @@ const page = usePage<{
 const slug = computed(() => page.props.workspace.slug);
 const canSeeEvidence = computed(
     () =>
-        page.props.workspaceAccess?.permissions.includes('manage-settings') ??
-        false,
+        !isNew.value &&
+        (page.props.workspaceAccess?.permissions.includes('manage-settings') ??
+            false),
 );
 </script>
 

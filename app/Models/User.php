@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Auth\SessionCutoff;
+use App\Support\AvatarIcons;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -39,6 +40,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $locale
  * @property string|null $nav_layout
  * @property string|null $dashboard_design
+ * @property CarbonImmutable|null $moved_to_new_dashboard_at
  * @property string|null $appearance
  * @property int $appearance_version
  * @property bool $blur_ips
@@ -87,18 +89,25 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'blur_ips' => 'boolean',
             'marketing_emails_at' => 'datetime',
             'suspended_at' => 'datetime',
+            'moved_to_new_dashboard_at' => 'datetime',
             'signup_source' => 'array',
             'sessions_ended_at' => 'integer',
             'appearance_version' => 'integer',
         ];
     }
 
-    /** @return Attribute<string|null, never> */
+    /**
+     * Their own picture, or one of our robots until they have one.
+     *
+     * @return Attribute<string|null, never>
+     */
     protected function avatar(): Attribute
     {
-        return Attribute::get(fn () => $this->avatar_path === null
-            ? null
-            : Storage::disk('public')->url($this->avatar_path));
+        return Attribute::get(fn () => match (true) {
+            $this->avatar_path !== null => Storage::disk('public')->url($this->avatar_path),
+            $this->exists => asset('images/avatars/'.AvatarIcons::robotFor($this->id).'.png'),
+            default => null,
+        });
     }
 
     /** A member of one workspace that isn't a person: it never signs in, and acts only through its API keys. */

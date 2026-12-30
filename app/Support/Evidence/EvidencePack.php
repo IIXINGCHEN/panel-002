@@ -87,7 +87,7 @@ final class EvidencePack
     /**
      * The numbers the Evidence page shows, and the summary leads with.
      *
-     * @return array{patches: array{fixed: int, open: int, overdue: int, updates: int, severities: list<array{severity: string, target: int|null, fixed: int, median: float|null, onTarget: int|null, open: int, overdue: int}>}, access: array{members: int, twoFactor: int, sso: int, keys: int, ssh: int, changes: int, reviews: int, lastReview: array{at: string, by: string, kept: int, removed: int}|null}, changes: array{total: int, byPeople: int, deploys: int, deploysFailed: int}, backups: array{runs: int, failed: int, restores: int, restoresFailed: int, covered: int, machines: int}}
+     * @return array{patches: array{fixed: int, open: int, overdue: int, onTarget: int|null, updates: int, severities: list<array{severity: string, target: int|null, fixed: int, median: float|null, onTarget: int|null, open: int, overdue: int}>}, access: array{members: int, twoFactor: int, sso: int, keys: int, ssh: int, changes: int, reviews: int, lastReview: array{at: string, by: string, kept: int, removed: int}|null}, changes: array{total: int, byPeople: int, deploys: int, deploysFailed: int}, backups: array{runs: int, failed: int, restores: int, restoresFailed: int, covered: int, machines: int}}
      */
     public function summary(): array
     {
@@ -112,6 +112,7 @@ final class EvidencePack
             ];
         }
 
+        $timed = $fixed->filter(fn (array $r) => isset($this->targets[$r['severity']]));
         $access = $this->accessItems();
         $members = array_values(array_filter($access, fn (array $i) => $i['kind'] === 'member'));
         $review = $this->reviews()->first();
@@ -122,6 +123,7 @@ final class EvidencePack
                 'fixed' => $fixed->count(),
                 'open' => $open->count(),
                 'overdue' => $open->where('overdue', true)->count(),
+                'onTarget' => $timed->isEmpty() ? null : (int) floor(100 * $timed->filter(fn (array $r) => $r['days'] <= $this->targets[$r['severity']])->count() / $timed->count()),
                 'updates' => $this->activity()->where('action', 'machine.update_done')->count(),
                 'severities' => $severities,
             ],

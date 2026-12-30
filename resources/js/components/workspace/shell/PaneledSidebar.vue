@@ -6,6 +6,7 @@ import {
     useOpenRows,
 } from '@/components/workspace/shell/groupedNav';
 import PaneledNavRow from '@/components/workspace/shell/PaneledNavRow.vue';
+import SidebarNewDashboard from '@/components/workspace/shell/SidebarNewDashboard.vue';
 import { warmPages } from '@/lib/warmPages';
 
 const { collapsed = false } = defineProps<{ collapsed?: boolean }>();
@@ -91,6 +92,8 @@ watch(() => page.component, showCurrent);
                 </template>
             </div>
         </div>
+
+        <SidebarNewDashboard v-if="!collapsed" />
 
         <div class="flex shrink-0 flex-col gap-0.5 px-3 pt-2 pb-1">
             <PaneledNavRow

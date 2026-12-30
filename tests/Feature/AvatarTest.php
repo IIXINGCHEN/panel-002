@@ -43,7 +43,7 @@ test('users can remove their profile picture', function () {
     $this->actingAs($user)->delete(route('profile.avatar.destroy'));
 
     Storage::disk('public')->assertMissing($path);
-    expect($user->refresh()->avatar)->toBeNull();
+    expect($user->refresh()->avatar)->toContain('/images/avatars/');
 });
 
 test('profile pictures must be small images', function () {
@@ -114,4 +114,41 @@ test('a workspace can pick an icon as its logo, and an upload replaces it', func
 
     $this->post($workspace->url('settings/logo'), ['icon' => '../../../.env'])->assertSessionHasErrors('icon');
     $this->post($workspace->url('settings/logo'), [])->assertSessionHasErrors('logo');
+});
+
+test('someone without a picture gets one of our robots, and keeps the same one', function () {
+    Storage::fake('public');
+    $user = User::factory()->create();
+    $robot = $user->avatar;
+
+    expect($robot)->toBe(asset('images/avatars/'.AvatarIcons::robotFor($user->id).'.png'))
+        ->and($user->fresh()->avatar)->toBe($robot)
+        ->and($user->avatar_path)->toBeNull();
+
+    $this->actingAs($user)->post(route('profile.avatar.update'), ['avatar' => UploadedFile::fake()->image('me.png')]);
+    expect($user->refresh()->avatar)->toEndWith($user->avatar_path);
+
+    $this->actingAs($user)->delete(route('profile.avatar.destroy'));
+    expect($user->refresh()->avatar)->toBe($robot);
+});
+
+test('every robot is handed out, and each has a picture', function () {
+    $given = collect(range(1, 300))->map(fn (int $id) => AvatarIcons::robotFor($id))->countBy();
+
+    expect($given->keys()->sort()->values()->all())->toBe(collect(AvatarIcons::ROBOTS)->sort()->values()->all())
+        ->and($given->min())->toBe(30)
+        ->and(collect(range(1, 10))->map(fn (int $id) => AvatarIcons::robotFor($id))->unique())->toHaveCount(10);
+    foreach (AvatarIcons::ROBOTS as $robot) {
+        expect(public_path("images/avatars/{$robot}.png"))->toBeFile();
+    }
+});
+
+test('the profile page knows a robot from a picture of their own', function () {
+    $workspace = Workspace::factory()->create();
+
+    $this->actingAs($workspace->owner)->get($workspace->url('settings/profile'))
+        ->assertInertia(fn ($page) => $page->where('hasOwnAvatar', false));
+    $workspace->owner->forceFill(['avatar_path' => 'avatars/me.png'])->save();
+    $this->get($workspace->url('settings/profile'))
+        ->assertInertia(fn ($page) => $page->where('hasOwnAvatar', true));
 });

@@ -16,7 +16,7 @@ import logs from '@/routes/workspace/logs';
 // The new dashboard's sidebar: one short list with the most used pages first. The phone layout and the command palette read the
 // same pages in groups. Under them Workflows, Integrations and one Settings row (members,
 // domains, billing, keys and config as code have their own menu on the settings pages). Fixes
-// and Evidence are tabs on Activity. So the sidebar stays short. It's the one sidebar on every page, so Settings
+// is a tab on Activity. So the sidebar stays short. It's the one sidebar on every page, so Settings
 // doesn't swap it for another. It builds on the classic sidebar's list (workspaceNav.ts) and the
 // settings list (settingsNav.ts), so extensions, the setup guide's count and the page that's on
 // its way light up the same way everywhere.
@@ -195,7 +195,6 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
                 component,
                 'workspace/Activity',
                 'workspace/Fixes',
-                'workspace/Evidence',
             );
         }
         // Evidence for an audit: for the people who can change the workspace's settings.
@@ -331,7 +330,7 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
             {
                 key: 'monitoring',
                 label: trans('Monitoring'),
-                items: present([monitors, logsLeaf, activity]),
+                items: present([monitors, logsLeaf, activity, evidenceLeaf]),
                 current: false,
             },
         ];
@@ -385,7 +384,7 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
         const pages = groups.flatMap((group) => group.items);
         const pick = (...keys: string[]): NavLeaf[] =>
             present(keys.map((key) => pages.find((leaf) => leaf.key === key)));
-        const watching = pick('monitors', 'logs', 'activity');
+        const watching = pick('monitors', 'logs', 'activity', 'evidence');
         const rows: NavRow[][] = [
             top.map((leaf) => row(leaf)),
             [
@@ -426,7 +425,7 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
             top,
             groups: groups.filter((group) => group.items.length > 0),
             more,
-            tabs: present([fixesLeaf, evidenceLeaf]).map(lined),
+            tabs: present([fixesLeaf]).map(lined),
             setup:
                 setup && byKey.get('setup')?.section !== 'hidden'
                     ? lined(setup)

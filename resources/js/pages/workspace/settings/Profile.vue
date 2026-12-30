@@ -49,6 +49,7 @@ const props = defineProps<{
     /** The ready-made pictures, and the one in use if there is one. */
     avatarIcons: string[];
     avatarIcon: string | null;
+    hasOwnAvatar: boolean;
     mustVerifyEmail: boolean;
     status?: string;
     notifications: {
@@ -165,6 +166,7 @@ function saveMarketingEmails(on: boolean): void {
                     hide-label
                     shape="round"
                     :image-url="user.avatar ?? null"
+                    :stand-in="!hasOwnAvatar"
                     :fallback="getInitials(user.name)"
                     :upload-url="avatar.update().url"
                     :remove-url="avatar.destroy().url"

@@ -149,3 +149,22 @@ test('Classic is only offered where its build is installed', function (bool $ins
     $this->actingAs($user)->get($workspace->url().'/settings/appearance')
         ->assertInertia(fn ($page) => $page->where('classicAvailable', $installed));
 })->with([true, false]);
+
+test('moving everyone to the new dashboard leaves other choices alone, tells them and lets them go back', function () {
+    $older = User::factory()->create();
+    $classic = User::factory()->create(['dashboard_design' => 'classic']);
+
+    $this->artisan('dashboard:move-to-new', ['--dry-run' => true])->expectsOutput('1 would move.')->assertSuccessful();
+    expect($older->refresh()->dashboard_design)->toBeNull();
+
+    $this->artisan('dashboard:move-to-new')->expectsOutput('Moved 1.')->assertSuccessful();
+    expect($older->refresh()->dashboard_design)->toBe('new')
+        ->and($older->moved_to_new_dashboard_at)->not->toBeNull()
+        ->and($classic->refresh()->dashboard_design)->toBe('classic')
+        ->and($classic->moved_to_new_dashboard_at)->toBeNull();
+
+    // Someone who goes back stays there if it runs again.
+    $this->actingAs($older)->put('/settings/appearance/dashboard', ['design' => 'original']);
+    $this->artisan('dashboard:move-to-new')->expectsOutput('Moved 0.')->assertSuccessful();
+    expect($older->refresh()->dashboard_design)->toBeNull();
+});

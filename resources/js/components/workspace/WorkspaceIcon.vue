@@ -3,7 +3,7 @@ import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { workspaceIcons } from '@/lib/workspaceTile';
 
-// A workspace's picture: its own logo, or one of our brand icons until it has one. Fills the tile around it.
+// A workspace's picture: its own logo, or one of our robots until it has one. Fills the tile around it.
 const { workspace } = defineProps<{
     workspace: { id: number; logoUrl: string | null };
 }>();

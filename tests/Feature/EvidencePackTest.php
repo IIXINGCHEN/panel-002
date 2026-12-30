@@ -51,6 +51,7 @@ test('the Evidence page sums up the period for owners and admins', function () {
             ->where('summary.patches.overdue', 1)
             ->where('summary.patches.severities.0.severity', 'critical')
             ->where('summary.patches.severities.0.onTarget', 50)
+            ->where('summary.patches.onTarget', 50)
             ->where('summary.changes.deploys', 1)
             ->where('summary.changes.deploysFailed', 1)
             ->where('summary.access.members', 1)
