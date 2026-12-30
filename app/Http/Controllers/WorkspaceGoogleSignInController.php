@@ -9,6 +9,7 @@ use App\Models\Workspace;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\Auth\GoogleTeamAccess;
+use App\Support\Mobile\NativeApp;
 use App\Support\Workspaces\RoleChoice;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -154,6 +155,9 @@ class WorkspaceGoogleSignInController extends Controller
         $request->session()->put('url.intended', $workspace->url());
         $request->session()->put(SocialLoginController::GOOGLE_DOMAIN_HINT, count($verified) === 1 ? $verified[0] : '*');
 
-        return Inertia::location(rtrim((string) config('app.url'), '/').route('oauth.redirect', 'google', absolute: false));
+        // Google won't sign anyone in inside an app: its sign-in page has the button that opens the browser.
+        return Inertia::location(NativeApp::is($request)
+            ? url('/login')
+            : rtrim((string) config('app.url'), '/').route('oauth.redirect', 'google', absolute: false));
     }
 }

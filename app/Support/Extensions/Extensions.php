@@ -10,11 +10,14 @@ use App\Support\Deploys\LoadBalancing\LoadBalancerDriver;
 use App\Support\InstallPing;
 use App\Support\Mcp\OAuthAudience;
 use App\Support\Mcp\WorkspaceAudience;
+use App\Support\Mobile\NativeApp;
 use App\Support\Servers\SetupProfile;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -56,6 +59,9 @@ final class Extensions
 
     /** @var array<string, string> */
     private array $offLimitsWhileViewingAs = [];
+
+    /** @var array<string, string> */
+    private array $browserOnly = [];
 
     /** @var array<string, list<class-string>> */
     private array $middleware = [];
@@ -384,12 +390,20 @@ final class Extensions
     /** @return array{href: string, label: string}|null */
     public function upgradeFor(Workspace $workspace): ?array
     {
-        return $this->upgrade?->toArray($workspace);
+        return $this->upgradeHere()?->toArray($workspace);
     }
 
     public function upgradeUrl(Workspace $workspace): ?string
     {
-        return $this->upgrade?->url($workspace);
+        return $this->upgradeHere()?->url($workspace);
+    }
+
+    /** No link to it in the ServerOS app if the page is for a browser only. */
+    private function upgradeHere(): ?UpgradeLink
+    {
+        return $this->upgrade !== null && NativeApp::is(request()) && $this->browserOnlyMessage($this->upgrade->route) !== null
+            ? null
+            : $this->upgrade;
     }
 
     /** @param  list<string>  $routes */
@@ -403,6 +417,24 @@ final class Extensions
     public function offLimitsMessage(?string $route): ?string
     {
         return $route === null ? null : ($this->offLimitsWhileViewingAs[$route] ?? null);
+    }
+
+    /**
+     * Routes the ServerOS app on a phone doesn't open, such as anything that takes a payment, which
+     * Apple only allows through its own shop. A browser opens them as usual.
+     *
+     * @param  list<string>  $routes  Names, with * for any part.
+     */
+    public function browserOnly(array $routes, string $message): void
+    {
+        foreach ($routes as $route) {
+            $this->browserOnly[$route] = $message;
+        }
+    }
+
+    public function browserOnlyMessage(?string $route): ?string
+    {
+        return $route === null ? null : Arr::first($this->browserOnly, fn (string $message, string $pattern) => Str::is($pattern, $route));
     }
 
     /**

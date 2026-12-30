@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useUpgradeLink } from '@/composables/useUpgradeLink';
 import { SolarLock as Lock } from '@/lib/solarIcons';
+import { usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import AppButton from '@/components/workspace/AppButton.vue';
 import UpgradeDialog from '@/components/workspace/UpgradeDialog.vue';
@@ -20,6 +21,9 @@ const {
     plan?: LockedPlan;
     description?: string;
 }>();
+
+// Plans aren't sold in the app.
+const inApp = usePage().props.nativeApp === true;
 
 const upgrading = ref(false);
 </script>
@@ -58,7 +62,7 @@ const upgrading = ref(false);
                         {{ description }}
                     </p>
                 </div>
-                <div class="flex justify-end gap-2">
+                <div v-if="!inApp" class="flex justify-end gap-2">
                     <AppButton
                         v-if="upgrade"
                         variant="quiet"

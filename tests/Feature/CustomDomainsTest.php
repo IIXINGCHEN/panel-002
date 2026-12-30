@@ -207,6 +207,16 @@ test('the dashboard host hands people over to the domain, signed in', function (
     $this->assertGuest();
 });
 
+test('the ServerOS app stays on the address it’s signed in to, whatever domain the workspace has', function () {
+    [$workspace] = domainWorkspace();
+    liveDomain($workspace);
+
+    $this->actingAs($workspace->owner)->withHeader('User-Agent', 'Mozilla/5.0 (iPhone) ServerOSApp/1.0.0')
+        ->get(Dashboard::url($workspace->slug, '/machines'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('workspace/Machines')->where('workspace.url', Dashboard::url($workspace->slug)));
+});
+
 test('a hand-off works only for the browser it was made for', function () {
     [$workspace] = domainWorkspace();
     liveDomain($workspace);

@@ -7,10 +7,24 @@ final class PanelWebState: ObservableObject {
     let panel: URL
     @Published var loaded = false
     @Published var failure: String?
+    @Published var edges = PageEdges()
     weak var webView: WKWebView?
+    /// The page that signs the app in, once the browser has handed the sign-in over.
+    private(set) var signingIn: URL?
 
     init(panel: URL) {
         self.panel = panel
+    }
+
+    /// Google, GitHub, a passkey or SSO: signs in with the phone's browser, then carries on here.
+    func signIn(from start: URL) {
+        Task {
+            guard let page = await AppModel.shared.browserSignIn(start, on: panel) else {
+                return
+            }
+            signingIn = page
+            open(page)
+        }
     }
 
     func open(_ page: URL) {
@@ -30,8 +44,9 @@ final class PanelWebState: ObservableObject {
     }
 }
 
-/// The panel in a WKWebView, edge to edge: the panel's phone layout pads itself for the notch
-/// and the home indicator. Swipe from the edge to go back, as in Safari.
+/// The panel in a WKWebView. The panel's phone layout runs edge to edge and pads itself for the
+/// notch and the home indicator; other pages sit between them (PageEdges). Swipe from the edge to
+/// go back, as in Safari.
 struct PanelWebView: UIViewRepresentable {
     @ObservedObject var state: PanelWebState
     var onPage: (URL) -> Void
@@ -47,10 +62,17 @@ struct PanelWebView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.userContentController.add(context.coordinator, contentWorld: .page, name: Bridge.name)
+        config.userContentController.add(context.coordinator, contentWorld: .defaultClient, name: PageEdges.name)
+        config.userContentController.addUserScript(WKUserScript(
+            source: PageEdges.script,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true,
+            in: .defaultClient
+        ))
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.isOpaque = false
-        web.backgroundColor = Brand.uiNavy
+        web.backgroundColor = Brand.uiInk
         web.scrollView.backgroundColor = .clear
         web.scrollView.contentInsetAdjustmentBehavior = .never
         // The panel's pages scroll inside themselves; the page as a whole shouldn't rubber-band.
@@ -61,6 +83,7 @@ struct PanelWebView: UIViewRepresentable {
         // Safari > Develop on the Mac can inspect it.
         web.isInspectable = true
         #endif
+        web.scrollView.delegate = context.coordinator
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
         context.coordinator.watch(web)
@@ -75,11 +98,12 @@ struct PanelWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ web: WKWebView, coordinator: PanelWebCoordinator) {
         web.configuration.userContentController.removeScriptMessageHandler(forName: Bridge.name, contentWorld: .page)
+        web.configuration.userContentController.removeScriptMessageHandler(forName: PageEdges.name, contentWorld: .defaultClient)
     }
 }
 
 @MainActor
-final class PanelWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
+final class PanelWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate, UIScrollViewDelegate {
     private let state: PanelWebState
     private let onPage: (URL) -> Void
     private var urlWatch: NSKeyValueObservation?
@@ -101,9 +125,25 @@ final class PanelWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, W
         }
     }
 
+    // MARK: Staying still
+
+    /// The phone layout is exactly as tall as the screen and scrolls inside itself. iOS still pushes
+    /// the whole page up for a moment when the keyboard comes, so it's put straight back.
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        if state.edges.full && scrollView.contentOffset != .zero {
+            scrollView.contentOffset = .zero
+        }
+    }
+
     // MARK: The bridge
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == PageEdges.name {
+            if let edges = (message.body as? String).flatMap(PageEdges.init(message:)) {
+                state.edges = edges
+            }
+            return
+        }
         guard Bridge.accepts(message, from: state.panel) else {
             return
         }
@@ -129,12 +169,26 @@ final class PanelWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, W
         }
 
         if PanelAddress.sameOrigin(url, state.panel) {
+            if BrowserSignIn.starts(url) {
+                state.signIn(from: url)
+                return .cancel
+            }
+            // Only the sign-in this app just did: a link here would sign someone in as whoever made it.
+            if BrowserSignIn.finishes(url) && url != state.signingIn {
+                return .cancel
+            }
             if action.targetFrame == nil {
                 // A link meant for a new tab, on the panel itself: open it here.
                 webView.load(action.request)
                 return .cancel
             }
             return .allow
+        }
+
+        // The logo, or the website's sign-in page: back to the panel rather than out to the website.
+        if PanelAddress.isCloudDoor(url, from: state.panel) {
+            state.open(state.panel)
+            return .cancel
         }
 
         // Anywhere else opens outside the panel, without the bridge.

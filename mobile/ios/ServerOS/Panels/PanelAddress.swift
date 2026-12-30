@@ -75,6 +75,15 @@ enum PanelAddress {
         }
     }
 
+    /// serveros.com's front page, where the dashboard's logo leads on ServerOS Cloud, and its sign-in
+    /// page. In the app both mean the panel itself. Only those, and only on Cloud: anything else is a
+    /// site someone meant to open.
+    static func isCloudDoor(_ url: URL, from panel: URL) -> Bool {
+        sameOrigin(panel, cloud)
+            && ["serveros.com", "www.serveros.com"].contains(url.host?.lowercased())
+            && ["", "/", "/login"].contains(url.path)
+    }
+
     static func port(_ url: URL) -> Int {
         url.port ?? (url.scheme?.lowercased() == "http" ? 80 : 443)
     }

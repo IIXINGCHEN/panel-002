@@ -7,8 +7,10 @@
     <head>
         <meta charset="utf-8">
         {{-- The phone layout draws under the notch and the home indicator and pads itself with the
-             safe-area insets, which iOS only reports with viewport-fit=cover. --}}
-        <meta name="viewport" content="width=device-width, initial-scale=1{{ $mobileLayout ? ', viewport-fit=cover' : '' }}">
+             safe-area insets, which iOS only reports with viewport-fit=cover. maximum-scale stops an
+             iPhone zooming in, and staying there, when you tap a field with small text. Safari still
+             lets people pinch to zoom with it; Android browsers don't, so they never get it. --}}
+        <meta name="viewport" content="width=device-width, initial-scale=1{{ $mobileLayout ? ', viewport-fit=cover' : '' }}{{ $mobileLayout && str_contains((string) request()->userAgent(), 'iPhone') ? ', maximum-scale=1' : '' }}">
         @if ($mobileLayout)
             {{-- Added to the Home Screen, it opens full screen like an app, under the system status bar. --}}
             <meta name="mobile-web-app-capable" content="yes">

@@ -10,6 +10,7 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
+    DialogEsc,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { SelectMenu } from '@/components/ui/select';
@@ -243,10 +244,7 @@ function submit(): void {
                             }}
                         </DialogDescription>
                     </div>
-                    <kbd
-                        class="flex h-5 items-center rounded-[5px] border-[0.5px] border-edge-strong px-1.5 font-ui text-[11px]/[14px] text-fg-muted"
-                        >Esc</kbd
-                    >
+                    <DialogEsc />
                 </div>
 
                 <div class="flex flex-col gap-3.5 px-5 pb-[18px]">

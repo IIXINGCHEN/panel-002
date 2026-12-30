@@ -4980,48 +4980,119 @@ html:has(.au) body {
     color: var(--au-soft);
 }
 
-/* The phone layout (html.mobile-ui, SERVEROS_MOBILE). Under 768px every dialog is a bottom sheet:
+/* The phone layout (html.mobile-ui, SERVEROS_MOBILE). Under 768px every dialog and every panel that
+   floats at the side is a bottom sheet, clear of the clock:
    full width, rising from the bottom edge, sitting on the keyboard when one is open
    (--keyboard-inset, set by useKeyboardInset), with a handle to drag it closed (DialogContent.vue).
    The handle stays at the top while a long sheet scrolls under it. */
-[data-slot='dialog-grab'] {
+[data-slot='dialog-grab'],
+[data-slot='sheet-grab'] {
     display: none;
+}
+
+/* Ask AI fills what the keyboard leaves, without the parts nobody needs while typing, and the tab
+   bar doesn't ride up on top of the keys. */
+@media (max-width: 767px) {
+    html.mobile-ui[data-keyboard] [data-test='mobile-tabbar'] {
+        display: none;
+    }
+    html.mobile-ui[data-keyboard] [data-assistant-sheet] {
+        top: var(--visual-top, 0px);
+        bottom: auto;
+        height: var(--visual-height, 100%);
+    }
+    html.mobile-ui[data-keyboard] [data-assistant-sheet] form {
+        padding-bottom: 0.75rem;
+    }
+    html.mobile-ui[data-keyboard] [data-assistant-sheet] [data-assistant-idle] {
+        display: none;
+    }
+    /* With the suggestions gone, Murphy fits in less. */
+    @container (min-height: 290px) {
+        html.mobile-ui[data-keyboard] [data-assistant-sheet] .assistant-slot {
+            display: block;
+        }
+    }
+}
+
+/* These are in the base layer because an !important there beats one in a utility class, so a window
+   that sets its own shape (!rounded-[12px]) still becomes a sheet. */
+@layer base {
+    @media (max-width: 767px) {
+        html.mobile-ui [data-slot='dialog-content'],
+        html.mobile-ui .workspace-panel[data-slot='sheet-content'] {
+            top: auto !important;
+            bottom: var(--keyboard-inset, 0px) !important;
+            left: 0 !important;
+            right: 0 !important;
+            translate: none !important;
+            width: 100% !important;
+            max-width: none !important;
+            max-height: calc(
+                var(--visual-height, 100dvh) - env(safe-area-inset-top, 0px) -
+                    12px
+            ) !important;
+            border-width: 0.5px 0 0 !important;
+            border-radius: 18px 18px 0 0 !important;
+            box-shadow: 0 -12px 40px rgb(0 0 0 / 0.18) !important;
+            --tw-enter-scale: 1 !important;
+            --tw-exit-scale: 1 !important;
+            --tw-enter-opacity: 1 !important;
+            --tw-exit-opacity: 1 !important;
+            --tw-enter-translate-x: 0 !important;
+            --tw-exit-translate-x: 0 !important;
+            --tw-enter-translate-y: 100% !important;
+            --tw-exit-translate-y: 100% !important;
+            animation-duration: 340ms !important;
+            animation-timing-function: cubic-bezier(
+                0.32,
+                0.72,
+                0,
+                1
+            ) !important;
+        }
+
+        html.mobile-ui [data-slot='dialog-content'][data-state='closed'],
+        html.mobile-ui
+            .workspace-panel[data-slot='sheet-content'][data-state='closed'] {
+            animation-duration: 220ms !important;
+            animation-timing-function: cubic-bezier(0.4, 0, 1, 1) !important;
+        }
+    }
 }
 
 @media (max-width: 767px) {
     html.mobile-ui [data-slot='dialog-content'] {
-        top: auto !important;
-        bottom: var(--keyboard-inset, 0px) !important;
-        left: 0 !important;
-        right: 0 !important;
-        translate: none !important;
-        width: 100% !important;
-        max-width: none !important;
-        max-height: calc(
-            var(--visual-height, 100dvh) - env(safe-area-inset-top, 0px) - 12px
-        ) !important;
         overflow-y: auto !important;
         overscroll-behavior: contain;
-        border-width: 0.5px 0 0 !important;
-        border-radius: 18px 18px 0 0 !important;
-        box-shadow: 0 -12px 40px rgb(0 0 0 / 0.18) !important;
-        --tw-enter-scale: 1 !important;
-        --tw-exit-scale: 1 !important;
-        --tw-enter-opacity: 1 !important;
-        --tw-exit-opacity: 1 !important;
-        --tw-enter-translate-y: 100% !important;
-        --tw-exit-translate-y: 100% !important;
-        animation-duration: 340ms !important;
-        animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1) !important;
     }
 
-    html.mobile-ui [data-slot='dialog-content'][data-state='closed'] {
-        animation-duration: 220ms !important;
-        animation-timing-function: cubic-bezier(0.4, 0, 1, 1) !important;
+    /* Deploying a service keeps one height through its steps, so it isn't sized to what's in it. */
+    html.mobile-ui [data-slot='deploy-window'] {
+        top: auto;
+        bottom: var(--keyboard-inset, 0px);
+        left: 0;
+        translate: none;
+        width: 100%;
+        height: calc(
+            var(--visual-height, 100dvh) - env(safe-area-inset-top, 0px) - 12px
+        );
+        border-width: 0.5px 0 0;
+        border-radius: 18px 18px 0 0;
+    }
+
+    html.mobile-ui [data-slot='deploy-window'] > footer {
+        --home: max(
+            0px,
+            env(safe-area-inset-bottom, 0px) - var(--keyboard-inset, 0px)
+        );
+        height: calc(60px + var(--home));
+        padding-bottom: var(--home);
     }
 
     /* Clear of the home indicator, unless the keyboard is already covering it. */
-    html.mobile-ui [data-slot='dialog-content']::after {
+    html.mobile-ui [data-slot='dialog-content']::after,
+    html.mobile-ui .workspace-panel[data-slot='sheet-content']::after {
         content: '';
         display: block;
         flex-shrink: 0;
@@ -5031,7 +5102,15 @@ html:has(.au) body {
         );
     }
 
-    html.mobile-ui [data-slot='dialog-grab'] {
+    /* A panel scrolls inside itself, under its own header, so it never shrinks to a sliver while
+       it loads, and its handle sits over the header. */
+    html.mobile-ui .workspace-panel[data-slot='sheet-content'] {
+        min-height: 50dvh;
+        overflow: hidden !important;
+    }
+
+    html.mobile-ui [data-slot='dialog-grab'],
+    html.mobile-ui .workspace-panel > [data-slot='sheet-grab'] {
         position: sticky;
         top: 0;
         z-index: 2;
@@ -5044,7 +5123,57 @@ html:has(.au) body {
         cursor: grab;
     }
 
-    html.mobile-ui [data-slot='dialog-grab'] > span {
+    html.mobile-ui .workspace-panel > [data-slot='sheet-grab'] {
+        position: absolute;
+        inset: 0 0 auto;
+        height: 24px;
+    }
+
+    /* In a window that pads itself (DialogContent's own p-6), the handle still goes to the very top. */
+    html.mobile-ui
+        [data-slot='dialog-content'].p-6
+        > [data-slot='dialog-grab'] {
+        top: -24px;
+        margin: -24px -24px 4px;
+    }
+
+    /* A footer's tint would stop short of the bottom of the screen, so it goes without. */
+    html.mobile-ui
+        [data-slot='dialog-content']
+        :is(.bg-surface-card-footer, .dash-card-footer) {
+        background: transparent;
+    }
+
+    /* 44px to a finger, the same size to look at. */
+    html.mobile-ui [data-slot='dialog-content'] {
+        & .dash-button::after,
+        & > [data-slot='dialog-close']::after {
+            content: '';
+            position: absolute;
+            inset: -6px -4px;
+        }
+
+        & > [data-slot='dialog-close']::after {
+            inset: -14px;
+        }
+    }
+
+    /* The consoles are sheets of their own (MachineConsole, ServiceConsole). */
+    html.mobile-ui .console-panel {
+        margin: 0 0 var(--keyboard-inset, 0px);
+        height: calc(
+            var(--visual-height, 100dvh) - env(safe-area-inset-top, 0px) - 12px
+        );
+        padding-bottom: max(
+            0px,
+            env(safe-area-inset-bottom, 0px) - var(--keyboard-inset, 0px)
+        );
+        border-width: 0.5px 0 0;
+        border-radius: 18px 18px 0 0;
+    }
+
+    html.mobile-ui [data-slot='dialog-grab'] > span,
+    html.mobile-ui .workspace-panel > [data-slot='sheet-grab'] > span {
         width: 36px;
         height: 5px;
         border-radius: 999px;

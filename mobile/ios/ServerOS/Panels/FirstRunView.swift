@@ -1,172 +1,202 @@
 import SwiftUI
 import UIKit
 
-/// First run: where your workspace lives. ServerOS Cloud, or the address of your own panel.
-/// Signing in itself happens on the panel's own page.
+/// First run: Murphy, and where your workspace lives. ServerOS Cloud is one tap; your own panel
+/// needs its address. Signing in itself happens on the panel's own page.
 struct FirstRunView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var choice: Choice
+    @Environment(\.verticalSizeClass) private var height
+    /// The heading and the buttons, which grow with the phone's text size.
+    @ScaledMetric(relativeTo: .body) private var columnHeight: CGFloat = 232
+    @State private var step: Step
     @State private var address: String
     @State private var problem: String?
+    @State private var leaving = false
     @FocusState private var typing: Bool
 
-    private enum Choice {
-        case cloud, own
+    private enum Step {
+        case welcome, address
     }
 
     init() {
         let preset = Preferences.defaultPanel
         let isCloud = preset.contains("cloud.serveros.com")
-        _choice = State(initialValue: isCloud ? .cloud : .own)
+        _step = State(initialValue: isCloud ? .welcome : .address)
         _address = State(initialValue: isCloud ? "" : preset)
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Brand.navy.ignoresSafeArea()
+        ZStack {
+            Brand.ink.ignoresSafeArea()
 
-            // Down to the very bottom edge, behind the home indicator and the keyboard.
             VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                PixelBand(fade: 5)
-                    .frame(height: 170)
-            }
-            .ignoresSafeArea()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    BrandMark()
-                        .padding(.top, 12)
-
-                    Text("Sign in")
-                        .font(.system(size: 30, weight: .semibold))
-                        .tracking(-0.9)
-                        .padding(.top, 56)
-                    Text("Choose where your workspace lives.")
-                        .font(.system(size: 16))
-                        .foregroundStyle(Brand.muted)
-                        .padding(.top, 6)
-
-                    option(.cloud, icon: "cloud", title: "ServerOS Cloud", detail: "cloud.serveros.com")
-                        .padding(.top, 28)
-
-                    option(.own, icon: "globe", title: "Self-hosted panel", detail: "Your own address")
-                        .padding(.top, 12)
-
-                    if choice == .own {
-                        addressField
-                            .padding(.top, 10)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                header
+                GeometryReader { space in
+                    if height == .compact {
+                        HStack(spacing: 40) {
+                            murphy(width: min(space.size.width * 0.32, space.size.height))
+                            column
+                        }
+                        .frame(width: space.size.width, height: space.size.height)
+                    } else {
+                        VStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            murphy(width: murphyWidth(in: space.size))
+                            Spacer(minLength: 0)
+                            column
+                        }
+                        .frame(width: space.size.width, height: space.size.height)
                     }
-
-                    if let problem {
-                        Text(problem)
-                            .font(.system(size: 14))
-                            .foregroundStyle(Brand.danger)
-                            .padding(.top, 10)
-                    }
-
-                    Button("Continue", action: go)
-                        .buttonStyle(RoyalButtonStyle())
-                        .padding(.top, 24)
-
-                    Text("You sign in on your panel’s own page, with your usual method: password, passkey, Google, GitHub or SSO.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Brand.muted)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 16)
                 }
-                .padding(.horizontal, 22)
-                .padding(.bottom, 170)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 12)
         }
-        .foregroundStyle(Brand.ink)
+        .foregroundStyle(.white)
         .preferredColorScheme(.dark)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private var header: some View {
+        ZStack {
+            Wordmark()
+            if step == .address {
+                Button {
+                    go(to: .welcome)
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .offset(x: -12)
+                .transition(.opacity)
+            }
+        }
+        .frame(height: 44)
+        .padding(.top, 4)
+    }
+
+    /// As big as the room over the buttons lets him be, which is less with the keyboard up.
+    private func murphyWidth(in space: CGSize) -> CGFloat {
+        let room = (space.height - columnHeight - 48) / 0.91
+
+        return max(0, min(room, space.width * (step == .welcome ? 0.92 : 0.72), 360))
+    }
+
+    private func murphy(width: CGFloat) -> some View {
+        MurphyStage(
+            mood: leaving ? .happy : .calm,
+            // At you, or down at what you're typing.
+            look: step == .welcome ? CGPoint(x: 4, y: 2) : CGPoint(x: 2, y: 9),
+            width: width
+        )
+    }
+
+    @ViewBuilder private var column: some View {
+        switch step {
+        case .welcome: welcome.transition(.blurReplace)
+        case .address: ownPanel.transition(.blurReplace)
+        }
+    }
+
+    private var welcome: some View {
+        VStack(spacing: 12) {
+            Text("Run your servers\nfrom your phone")
+                .heading(42)
+                .minimumScaleFactor(0.7)
+                .padding(.bottom, 24)
+
+            Button("Sign in to ServerOS") {
+                open(PanelAddress.cloud)
+            }
+            .buttonStyle(PrimaryButtonStyle())
+
+            Button("Use my self-hosted panel") {
+                go(to: .address)
+            }
+            .buttonStyle(SecondaryButtonStyle())
+        }
+        .frame(maxWidth: 440)
+    }
+
+    private var ownPanel: some View {
+        VStack(spacing: 12) {
+            Text("Open your own panel")
+                .heading(30)
+                .minimumScaleFactor(0.7)
+            Text(problem ?? "Type the address you use in your browser.")
+                .font(.text(16))
+                .foregroundStyle(problem == nil ? Brand.periwinkle : Brand.danger)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 8)
+
+            addressField
+
+            Button("Open panel", action: submit)
+                .buttonStyle(PrimaryButtonStyle())
+        }
+        .frame(maxWidth: 440)
     }
 
     private var addressField: some View {
-        TextField("", text: $address, prompt: Text("panel.example.com").foregroundStyle(Color(hex: 0x5D5F6B)))
-            .font(.system(size: 15, design: .monospaced))
+        TextField("", text: $address, prompt: Text("panel.example.com").foregroundStyle(Color(hex: 0x7F83A8)))
+            .font(.text(17))
             .keyboardType(.URL)
             .textContentType(.URL)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .submitLabel(.go)
-            .onSubmit(go)
+            .onSubmit(submit)
+            .onChange(of: address) { _, _ in problem = nil }
             .focused($typing)
-            .foregroundStyle(Brand.ink)
             .tint(Brand.periwinkle)
-            .padding(.horizontal, 12)
-            .frame(height: 46)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Brand.sunk))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color(hex: 0x2A2938)))
-    }
-
-    private func option(_ value: Choice, icon: String, title: String, detail: String) -> some View {
-        let on = choice == value
-
-        return Button {
-            UISelectionFeedbackGenerator().selectionChanged()
-            withAnimation(.snappy(duration: 0.25)) {
-                choice = value
-                problem = nil
-            }
-            typing = value == .own
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 18))
-                    .foregroundStyle(Brand.periwinkle)
-                    .frame(width: 22)
-                    .padding(.top, 1)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Brand.ink)
-                    Text(detail)
-                        .font(.system(size: 14))
-                        .foregroundStyle(Brand.muted)
-                }
-                Spacer(minLength: 8)
-                ZStack {
-                    Circle().fill(on ? Brand.royal : Color.clear)
-                    Circle().strokeBorder(on ? Brand.royal : Color(hex: 0x4A4960), lineWidth: 1.5)
-                    if on {
-                        Circle().fill(Color.white).frame(width: 8, height: 8)
-                    }
-                }
-                .frame(width: 20, height: 20)
-            }
             .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Brand.card))
+            .frame(minHeight: 54)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: 0x04040C)))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(on ? Brand.royal : Brand.edge, lineWidth: on ? 1.5 : 1)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(problem == nil ? (typing ? Brand.blue : Color(hex: 0x34365A)) : Brand.danger, lineWidth: typing || problem != nil ? 1.5 : 0.5)
             )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+            .accessibilityLabel("Your panel’s address")
     }
 
-    private func go() {
-        let result: Result<URL, PanelAddress.Problem> = choice == .cloud
-            ? .success(PanelAddress.cloud)
-            : PanelAddress.parse(address)
-
-        switch result {
-        case let .success(url):
+    private func go(to next: Step) {
+        UISelectionFeedbackGenerator().selectionChanged()
+        typing = next == .address
+        withAnimation(.smooth(duration: 0.4)) {
+            step = next
             problem = nil
-            typing = false
-            model.choose(panel: url)
+        }
+    }
+
+    private func submit() {
+        switch PanelAddress.parse(address) {
+        case let .success(url):
+            open(url)
         case let .failure(reason):
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             withAnimation(.snappy(duration: 0.2)) {
                 problem = reason.message
             }
+        }
+    }
+
+    /// Murphy smiles, then the panel's sign-in page opens.
+    private func open(_ panel: URL) {
+        guard !leaving else {
+            return
+        }
+        typing = false
+        leaving = true
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            model.choose(panel: panel)
         }
     }
 }

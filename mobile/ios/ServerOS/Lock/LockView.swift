@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The lock screen: on the sign-in navy, it asks for Face ID by itself as soon as the app is in
-/// front, with the button there if you cancel. On success the glyph turns into a tick, the phone
-/// taps, and the lock lifts away into the panel.
+/// The lock screen: Murphy asleep. It asks for Face ID by itself as soon as the app is in front,
+/// with the button there if you cancel. He wakes up for the check, smiles when it's you, and the
+/// lock lifts away into the panel.
 struct LockView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var height
     @State private var phase: Phase = .waiting
     @State private var asked = false
 
@@ -13,67 +14,59 @@ struct LockView: View {
         case waiting, checking, done
     }
 
+    private var mood: Murphy.Mood {
+        switch phase {
+        case .waiting: return .asleep
+        case .checking: return .calm
+        case .done: return .happy
+        }
+    }
+
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Brand.navy.ignoresSafeArea()
+        ZStack {
+            Brand.ink.ignoresSafeArea()
 
             VStack(spacing: 0) {
+                Wordmark()
+                    .frame(height: 44)
+                    .padding(.top, 4)
+
                 Spacer(minLength: 0)
-                PixelBand(fade: 4)
-                    .frame(height: 140)
-            }
-            .ignoresSafeArea()
+                MurphyStage(mood: mood, width: height == .compact ? 90 : 230, glow: phase == .waiting ? 0.55 : 1)
+                    .animation(.easeOut(duration: 0.5), value: phase)
+                Spacer(minLength: 0)
 
-            VStack(spacing: 0) {
-                BrandMark()
-                    .padding(.top, 28)
-
-                Spacer(minLength: 32)
-
-                Text("Welcome back")
-                    .font(.system(size: 26, weight: .semibold))
-                    .tracking(-0.6)
+                Text("ServerOS is locked")
+                    .heading(30)
                 Text(model.panel.map(PanelAddress.label) ?? "")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Brand.muted)
-                    .padding(.top, 6)
-
-                Image(systemName: phase == .done ? "checkmark.circle" : Biometrics.symbol)
-                    .font(.system(size: 56, weight: .light))
+                    .font(.text(16))
                     .foregroundStyle(Brand.periwinkle)
-                    .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.pulse, options: .repeating, isActive: phase == .waiting)
-                    .frame(height: 72)
-                    .padding(.top, 40)
-                    .accessibilityHidden(true)
-
-                Spacer(minLength: 32)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(.top, 8)
+                    .padding(.bottom, 28)
 
                 Button {
                     Task { await unlock() }
                 } label: {
                     Label("Unlock with \(Biometrics.name)", systemImage: Biometrics.symbol)
                 }
-                .buttonStyle(RoyalButtonStyle())
+                .buttonStyle(PrimaryButtonStyle())
                 .disabled(phase != .waiting)
 
                 Button("Choose another panel") {
                     model.forgetPanel()
                 }
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Brand.periwinkle)
-                .padding(.top, 18)
-
-                Text(Preferences.lockFooter)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Brand.muted)
-                    .padding(.top, 12)
+                .buttonStyle(SecondaryButtonStyle())
+                .padding(.top, 12)
             }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 136)
+            .frame(maxWidth: 440)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 12)
         }
-        .foregroundStyle(Brand.ink)
+        .foregroundStyle(.white)
         .statusBarHidden()
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .task(id: scenePhase) {
             // The real system prompt, straight away, once the app is in front.
             guard scenePhase == .active, !asked else {
@@ -96,7 +89,7 @@ struct LockView: View {
             withAnimation(.snappy) {
                 phase = .done
             }
-            try? await Task.sleep(for: .milliseconds(380))
+            try? await Task.sleep(for: .milliseconds(520))
             model.unlock()
         } else {
             phase = .waiting
@@ -104,22 +97,12 @@ struct LockView: View {
     }
 }
 
-/// What the app switcher sees while ServerOS is in the background: the mark on navy, never the panel.
+/// What the app switcher sees while ServerOS is in the background: our name, never the panel.
 struct PrivacyCover: View {
     var body: some View {
         ZStack {
-            Brand.navy.ignoresSafeArea()
-            VStack(spacing: 14) {
-                Image("Logo")
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 46, height: 52)
-                Text("ServerOS")
-                    .font(.system(size: 19, weight: .semibold))
-                    .tracking(-0.57)
-            }
-            .foregroundStyle(Brand.ink)
+            Brand.ink.ignoresSafeArea()
+            Wordmark(height: 30)
         }
         .statusBarHidden()
         .accessibilityHidden(true)
@@ -132,43 +115,42 @@ struct OfferLockSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Image(systemName: Biometrics.symbol)
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(Brand.periwinkle)
-                .padding(.top, 36)
-                .accessibilityHidden(true)
+            Murphy(mood: .asleep)
+                .frame(width: 130)
+                .padding(.top, 34)
 
             Text("Lock ServerOS with \(Biometrics.name)?")
-                .font(.system(size: 22, weight: .semibold))
-                .multilineTextAlignment(.center)
+                .heading(26)
                 .padding(.top, 18)
 
             Text("ServerOS will ask for \(Biometrics.name) when you open it. \(Preferences.lockFooter). You can turn it off in Settings.")
-                .font(.system(size: 15))
-                .foregroundStyle(Brand.soft)
+                .font(.text(16))
+                .foregroundStyle(Brand.periwinkle)
                 .multilineTextAlignment(.center)
-                .padding(.top, 8)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
 
             Spacer(minLength: 20)
 
             Button("Use \(Biometrics.name)") {
                 Task { await model.enableLock() }
             }
-            .buttonStyle(RoyalButtonStyle())
+            .buttonStyle(PrimaryButtonStyle())
 
             Button("Not now") {
                 model.offerLock = false
             }
-            .font(.system(size: 16, weight: .medium))
-            .foregroundStyle(Brand.periwinkle)
-            .padding(.top, 16)
+            .buttonStyle(SecondaryButtonStyle())
+            .padding(.top, 12)
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 12)
-        .foregroundStyle(Brand.ink)
-        .presentationDetents([.height(400)])
+        .foregroundStyle(.white)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .presentationDetents([.height(450)])
         .presentationDragIndicator(.visible)
-        .presentationBackground(Brand.navy)
-        .presentationCornerRadius(24)
+        .presentationBackground(Brand.ink)
+        .preferredColorScheme(.dark)
+        .presentationCornerRadius(28)
     }
 }

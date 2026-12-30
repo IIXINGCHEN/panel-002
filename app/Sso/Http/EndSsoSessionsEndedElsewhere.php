@@ -4,6 +4,7 @@ namespace App\Sso\Http;
 
 use App\Sso\SsoSession;
 use App\Sso\SsoSessionTracker;
+use App\Support\Mobile\NativeApp;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,7 @@ class EndSsoSessionsEndedElsewhere
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        $login = rtrim((string) config('app.url'), '/').'/login';
+        $login = NativeApp::signedOutUrl($request);
         if ($request->expectsJson() && ! $request->header('X-Inertia')) {
             return response()->json(['message' => 'You were signed out by your identity provider.'], 401);
         }

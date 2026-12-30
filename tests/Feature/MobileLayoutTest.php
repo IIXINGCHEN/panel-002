@@ -33,6 +33,18 @@ test('turned on, the new dashboard gets the phone layout, a viewport that reache
         ->assertSee('<meta name="apple-mobile-web-app-capable" content="yes">', false);
 });
 
+test('an iPhone is told not to zoom in on fields, and other phones can still zoom', function () {
+    config(['serveros.mobile' => true]);
+    $workspace = newDashboardWorkspace();
+    $page = fn (string $phone) => $this->actingAs($workspace->owner)
+        ->withHeader('User-Agent', $phone)->get($workspace->url().'/')->assertOk();
+
+    $page('Mozilla/5.0 (iPhone; CPU iPhone OS 26_6 like Mac OS X) AppleWebKit/605.1.15')
+        ->assertSee('viewport-fit=cover, maximum-scale=1"', false);
+    $page('Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36')
+        ->assertDontSee('maximum-scale', false);
+});
+
 test('a chosen appearance gives one theme colour to match it', function () {
     config(['serveros.mobile' => true]);
     $workspace = newDashboardWorkspace();
@@ -69,3 +81,12 @@ test('signed out, the sign-in page never gets it', function () {
         ->assertInertia(fn (Assert $page) => $page->where('mobileLayout', false))
         ->assertDontSee('viewport-fit=cover', false);
 });
+
+test('the ServerOS app always gets it, whatever SERVEROS_MOBILE says about browsers', function (mixed $setting) {
+    config(['serveros.mobile' => $setting]);
+    $workspace = newDashboardWorkspace();
+
+    $this->actingAs($workspace->owner)->withHeader('User-Agent', 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 ServerOSApp/1.0.0')
+        ->get($workspace->url().'/')
+        ->assertInertia(fn (Assert $page) => $page->where('mobileLayout', true)->where('nativeApp', true));
+})->with([false, 'staff']);

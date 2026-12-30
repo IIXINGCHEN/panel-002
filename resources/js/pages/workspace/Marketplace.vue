@@ -1079,7 +1079,7 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
                     role="radio"
                     :aria-checked="chosen === machine.id"
                     :disabled="!usable(machine)"
-                    class="flex h-10 w-full items-center gap-3 rounded-[9px] px-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-(--ds-ring) enabled:cursor-pointer enabled:hover:bg-surface-hover disabled:opacity-50"
+                    class="flex h-10 w-full shrink-0 items-center gap-3 rounded-[9px] px-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-(--ds-ring) enabled:cursor-pointer enabled:hover:bg-surface-hover disabled:opacity-50"
                     :class="{
                         'bg-surface-hover ring-[0.5px] ring-edge-strong':
                             chosen === machine.id,

@@ -57,7 +57,9 @@ const emit = defineEmits<{
 }>();
 
 const page = usePage<{ workspace: { slug: string } }>();
-const billingHref = computed(() => workspacePath('/billing'));
+const billingHref = computed(() =>
+    page.props.nativeApp ? null : workspacePath('/billing'),
+);
 
 // With ServerOS offered, the picker is wide: its card on the left, the
 // workspace's own machines on the right.
@@ -484,6 +486,7 @@ watch(
                     >
                         {{ $t('Agents on your own machines come with Pro.') }}
                         <a
+                            v-if="billingHref"
                             :href="billingHref"
                             class="font-medium text-(--ds-blue) hover:underline hover:underline-offset-4"
                             >{{ $t('Choose a plan') }}</a
@@ -492,7 +495,7 @@ watch(
 
                     <label
                         v-if="boxes.length > 4"
-                        class="mx-5 mb-3 flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-(--ds-border-strong) bg-(--ds-field) px-3 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-(--ds-ring)"
+                        class="mx-5 mt-1 mb-3 flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-(--ds-border-strong) bg-(--ds-field) px-3 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-(--ds-ring)"
                     >
                         <Search
                             class="size-3.5 shrink-0 text-(--ds-text-muted)"

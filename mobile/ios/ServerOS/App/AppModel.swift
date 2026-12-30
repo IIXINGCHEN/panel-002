@@ -60,6 +60,14 @@ final class AppModel: ObservableObject {
         return await Biometrics.unlock(reason: reason)
     }
 
+    /// Signing in with the phone's browser. Its sheet makes the app inactive, which is no reason to cover it.
+    func browserSignIn(_ start: URL, on panel: URL) async -> URL? {
+        authenticating = true
+        defer { authenticating = false }
+
+        return await BrowserSignIn.shared.run(start, on: panel)
+    }
+
     /// A tapped alert's page. Only a path on the panel this app is signed in to opens; it waits for
     /// the lock if there is one.
     func open(path: String?) {
@@ -91,6 +99,8 @@ final class AppModel: ObservableObject {
             }
             if let since = backgroundedAt, shouldLock(after: Date().timeIntervalSince(since)) {
                 locked = true
+                // The page behind the lock shouldn't keep the keyboard, or what's typed on it.
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             }
             backgroundedAt = nil
             covered = false
@@ -135,7 +145,7 @@ final class AppModel: ObservableObject {
 
     private static let signInPaths = [
         "/login", "/register", "/forgot-password", "/reset-password", "/two-factor-challenge",
-        "/user/confirm-password", "/email/verify", "/install", "/sso", "/auth", "/invitations", "/__dev",
+        "/user/confirm-password", "/email/verify", "/install", "/sso", "/auth", "/app", "/invitations", "/__dev",
     ]
 
     static func isSignInPage(_ url: URL) -> Bool {

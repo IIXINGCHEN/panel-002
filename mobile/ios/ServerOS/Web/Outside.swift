@@ -24,7 +24,7 @@ enum Outside {
         }
 
         let safari = SFSafariViewController(url: url)
-        safari.preferredControlTintColor = UIColor(Brand.royal)
+        safari.preferredControlTintColor = UIColor(Brand.blue)
         top()?.present(safari, animated: true)
     }
 

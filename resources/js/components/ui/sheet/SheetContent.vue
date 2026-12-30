@@ -9,6 +9,7 @@ import {
   DialogPortal,
   useForwardPropsEmits,
 } from "reka-ui"
+import { useDragToClose } from "@/composables/useDragToClose"
 import { cn } from "@/lib/utils"
 import SheetOverlay from "./SheetOverlay.vue"
 
@@ -29,6 +30,10 @@ const emits = defineEmits<DialogContentEmits>()
 const delegatedProps = reactiveOmit(props, "class", "side")
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
+
+// A floating panel (workspace-panel) is a bottom sheet in the phone layout (app.css), with a handle
+// to drag it closed. Elsewhere the handle isn't drawn.
+const { grab, drag, release } = useDragToClose()
 </script>
 
 <template>
@@ -49,6 +54,17 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
         props.class)"
       v-bind="{ ...$attrs, ...forwarded }"
     >
+      <div
+        data-slot="sheet-grab"
+        aria-hidden="true"
+        @touchstart.passive="grab"
+        @touchmove.passive="drag"
+        @touchend="release"
+        @touchcancel="release"
+      >
+        <span />
+      </div>
+
       <slot />
 
       <DialogClose

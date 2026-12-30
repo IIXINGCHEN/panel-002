@@ -54,7 +54,7 @@ const {
     verify: verifyPasskey,
     isLoading: passkeyBusy,
     error: passkeyError,
-    isSupported: passkeySupported,
+    isSupported: passkeysWork,
 } = usePasskeyVerify({
     routes: {
         options: passkeyLoginOptions().url,
@@ -68,8 +68,13 @@ const page = usePage<{
     ssoSteer?: { workspace: string; url: string } | null;
     ssoSignIn?: boolean;
 }>();
+
+// The app can't ask for a passkey or SSO itself: OAuthButtons has the way to the browser for both.
+const inApp = page.props.nativeApp === true;
+const passkeySupported = computed(() => passkeysWork.value && !inApp);
 const hasOtherWays = computed(
     () =>
+        inApp ||
         props.oauthProviders.length > 0 ||
         (page.props.ssoSignIn !== false && !page.props.ssoSteer) ||
         (passkeySupported.value && props.lastUsed === 'passkey'),
@@ -265,6 +270,7 @@ function clear(field: 'email' | 'password'): void {
             :providers="oauthProviders"
             :google-client-id="googleClientId"
             :last-used="lastUsed"
+            more-ways
         />
         <button
             v-if="passkeySupported && lastUsed === 'passkey'"
@@ -278,7 +284,7 @@ function clear(field: 'email' | 'password'): void {
             {{ $t('Sign in with a passkey') }}
             <span class="au-pill">{{ $t('Last used') }}</span>
         </button>
-        <ContinueWithSso :last-used="lastUsed" />
+        <ContinueWithSso v-if="!inApp" :last-used="lastUsed" />
         <ExtensionSlot
             :parts="slotParts"
             name="auth/Login/sign-in-options"

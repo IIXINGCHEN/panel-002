@@ -1,21 +1,16 @@
 import SwiftUI
 import UIKit
 
-/// The sign-in pages' colours (.au in the panel's app.css): navy, royal blue and their inks.
+/// The brand's colours and type, the same as the dashboard and serveros.com.
 enum Brand {
-    static let navy = Color(hex: 0x14131E)
-    static let sunk = Color(hex: 0x0F0E18)
-    static let card = Color(hex: 0x171622)
-    static let royal = Color(hex: 0x4455D9)
-    static let royalPressed = Color(hex: 0x3646C9)
-    static let periwinkle = Color(hex: 0x8C98FF)
-    static let ink = Color(hex: 0xEDEEF0)
-    static let soft = Color(hex: 0xB4B6C0)
-    static let muted = Color(hex: 0x8B8E98)
-    static let edge = Color(hex: 0x2C2B3D)
-    static let danger = Color(hex: 0xFF9592)
+    static let blue = Color(hex: 0x4C5EE6)
+    /// The dashboard's dark page, so opening the app doesn't change colour on the way in.
+    static let ink = Color(hex: 0x090915)
+    static let ice = Color(hex: 0xF7F8FE)
+    static let periwinkle = Color(hex: 0xA3B0E5)
+    static let danger = Color(hex: 0xFFB1A8)
 
-    static let uiNavy = UIColor(red: 0x14 / 255, green: 0x13 / 255, blue: 0x1E / 255, alpha: 1)
+    static let uiInk = UIColor(red: 0x09 / 255, green: 0x09 / 255, blue: 0x15 / 255, alpha: 1)
 }
 
 extension Color {
@@ -24,43 +19,86 @@ extension Color {
             .sRGB,
             red: Double((hex >> 16) & 0xFF) / 255,
             green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255,
-            opacity: 1
+            blue: Double(hex & 0xFF) / 255
         )
     }
 }
 
-/// The aperture mark and the name, as the sign-in pages' header has them.
-struct BrandMark: View {
-    var body: some View {
-        HStack(spacing: 9) {
-            Image("Logo")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 20, height: 22)
-            Text("ServerOS")
-                .font(.system(size: 19, weight: .semibold))
-                .tracking(-0.57)
-        }
-        .foregroundStyle(Brand.ink)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("ServerOS")
+/// Mona Sans for headings and Spline Sans for everything else, cut to the weights we use
+/// (Resources/Fonts). They grow with the phone's text size.
+extension Font {
+    static func heading(_ size: CGFloat) -> Font {
+        .custom("ServerOS-Heading", size: size, relativeTo: .largeTitle)
+    }
+
+    static func text(_ size: CGFloat) -> Font {
+        .custom("ServerOS-Text", size: size, relativeTo: .body)
+    }
+
+    static func strong(_ size: CGFloat) -> Font {
+        .custom("ServerOS-Strong", size: size, relativeTo: .body)
     }
 }
 
-/// The royal button the sign-in pages use, with a little press.
-struct RoyalButtonStyle: ButtonStyle {
+extension View {
+    func heading(_ size: CGFloat) -> some View {
+        font(.heading(size))
+            .tracking(-size * 0.035)
+            .multilineTextAlignment(.center)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The ServerOS symbol and name.
+struct Wordmark: View {
+    var height: CGFloat = 22
+
+    var body: some View {
+        Image("Wordmark")
+            .resizable()
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityLabel("ServerOS")
+    }
+}
+
+/// The one thing to do on a screen: white, with ink text.
+struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .font(.strong(17))
+            .foregroundStyle(Brand.ink)
+            .frame(maxWidth: .infinity, minHeight: 54)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(configuration.isPressed ? Brand.royalPressed : Brand.royal)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(LinearGradient(colors: [.white, Color(hex: 0xE7EAFB)], startPoint: .top, endPoint: .bottom))
             )
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .opacity(isEnabled ? 1 : 0.6)
+            .pressed(configuration.isPressed)
+    }
+}
+
+/// Everything else you can do on a screen.
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.strong(17))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: 0x1C1D33)))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color(hex: 0x34365A), lineWidth: 0.5)
+            )
+            .pressed(configuration.isPressed)
+    }
+}
+
+private extension View {
+    func pressed(_ down: Bool) -> some View {
+        scaleEffect(down ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.15), value: down)
     }
 }

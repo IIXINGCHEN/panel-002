@@ -5,6 +5,7 @@ use App\Http\Middleware\AccountGuard;
 use App\Http\Middleware\AdminOnMainDomain;
 use App\Http\Middleware\AllowWorkspacePasskeys;
 use App\Http\Middleware\BindCustomDomainSession;
+use App\Http\Middleware\BrowserOnly;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RedirectLegacyWorkspaceHost;
@@ -23,6 +24,7 @@ use App\Support\Edition;
 use App\Support\ErrorPage;
 use App\Support\Extensions\Extensions;
 use App\Support\Mail\MailHealth;
+use App\Support\Mobile\NativeApp;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -69,7 +71,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->redirectGuestsTo(fn (Request $request) => $request->attributes->has('custom_domain')
             ? url('/login')
-            : rtrim((string) config('app.url'), '/').'/login');
+            : NativeApp::signedOutUrl($request));
 
         $middleware->web(prepend: [SecurityHeaders::class, RestoreCustomDomain::class, AdminOnMainDomain::class]);
 
@@ -80,6 +82,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             AccountGuard::class,
+            BrowserOnly::class,
             RunPackageWebMiddleware::class,
             TrackViewAs::class,
             AllowWorkspacePasskeys::class,

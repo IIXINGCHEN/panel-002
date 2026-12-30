@@ -58,7 +58,9 @@ declare module '@inertiajs/core' {
             workspaceAccess: WorkspaceAccess | null;
             workspaceBase?: string | null;
             sidebarOpen: boolean;
-            /** The new dashboard's phone layout (SERVEROS_MOBILE). */
+            /** Open in the ServerOS app on a phone, not in a browser. */
+            nativeApp?: boolean;
+            /** The new dashboard's phone layout: in the app, and where SERVEROS_MOBILE is on. */
             mobileLayout?: boolean;
             [key: string]: unknown;
         };

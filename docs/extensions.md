@@ -188,6 +188,14 @@ An admin viewing as someone can look but not act as them in some places. A packa
 $extensions->offLimitsWhileViewingAs(['workspace.billing.checkout'], 'You’re viewing as this person, so billing is off limits.');
 ```
 
+## Pages that aren't for the app
+
+The ServerOS app on a phone shows the panel itself. Apple only lets an app take payments for software through its own shop, so a package names the routes a browser has to open, with what the app says instead. Links to them are the package's to leave out (`App\Support\Mobile\NativeApp::is($request)`); the upgrade link leaves itself out.
+
+```php
+$extensions->browserOnly(['workspace.billing.*'], 'You can’t manage billing in the app.');
+```
+
 ## A card before the trial
 
 Whether a new signup's trial has to add a card before its dashboard opens is asked of `App\Support\Extensions\TrialCards`, by workspace creation and the welcome flow's plan step. The panel binds `NoTrialCards` (never); a package with a checkout can bind its own:

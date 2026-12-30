@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Laravel\Fortify\Fortify;
+use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Contracts\User as ProviderUser;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider;
@@ -43,7 +44,7 @@ class SocialLoginController extends Controller
             return $this->failed('That sign-in option isn’t available yet.');
         }
 
-        $driver = Socialite::driver($provider);
+        $driver = $this->driver($request, $provider);
 
         $hint = $request->session()->pull(self::GOOGLE_DOMAIN_HINT);
         if ($provider === 'google' && is_string($hint) && $hint !== '' && $driver instanceof AbstractProvider) {
@@ -64,7 +65,25 @@ class SocialLoginController extends Controller
             'return' => $this->settingsUrl($request),
         ]);
 
-        return Socialite::driver($provider)->redirect();
+        return $this->driver($request, $provider)->redirect();
+    }
+
+    /**
+     * Google and GitHub only send people back to an address they know, which is the main domain's. A
+     * sign-in that starts somewhere else the session covers, like the dashboard's own domain, ends there.
+     */
+    private function driver(Request $request, string $provider): Provider
+    {
+        $driver = Socialite::driver($provider);
+        $main = rtrim((string) config('app.url'), '/');
+        $shared = '.'.ltrim(strtolower((string) config('session.domain')), '.');
+        $covered = fn (string $host): bool => $shared !== '.' && str_ends_with('.'.strtolower($host), $shared);
+
+        if ($driver instanceof AbstractProvider && $covered($request->getHost()) && $covered((string) parse_url($main, PHP_URL_HOST))) {
+            $driver->redirectUrl($main.route('oauth.callback', ['provider' => $provider], absolute: false));
+        }
+
+        return $driver;
     }
 
     #[Audited]

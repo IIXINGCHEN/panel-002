@@ -7,6 +7,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceDomain;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
+use App\Support\Mobile\NativeApp;
 use App\Support\Workspaces\Dashboard;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Cache;
@@ -69,8 +70,13 @@ final class CustomDomains
         Cache::memo()->forget(self::CACHE_KEY);
     }
 
+    /** The domain a workspace's dashboard is on. None in the ServerOS app, which stays on the one address it's signed in to. */
     public static function dashboardHostFor(string $slug): ?string
     {
+        if (NativeApp::is(request())) {
+            return null;
+        }
+
         try {
             return self::map()['slugs'][$slug] ?? null;
         } catch (Throwable) {

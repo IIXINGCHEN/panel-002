@@ -9,6 +9,7 @@ use App\Models\AccountEvent;
 use App\Notifications\EmailChanged;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
+use App\Support\Mobile\NativeApp;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -75,6 +76,6 @@ class ProfileController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Your account is deleted.']);
 
-        return Inertia::location(rtrim((string) config('app.url'), '/').'/');
+        return Inertia::location(NativeApp::signedOutUrl($request, '/'));
     }
 }

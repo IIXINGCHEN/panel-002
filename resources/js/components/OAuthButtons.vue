@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
+import { KeyRound } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import LastUsedPill from '@/components/LastUsedPill.vue';
 import ProviderLogo from '@/components/ProviderLogo.vue';
@@ -9,7 +11,15 @@ const props = defineProps<{
     providers: string[];
     lastUsed?: string | null;
     googleClientId?: string | null;
+    /** In the app: also a way to the browser for a passkey or SSO. */
+    moreWays?: boolean;
 }>();
+
+// Google, passkeys and SSO don't work inside an app, so there these open the phone's browser, which
+// hands the sign-in back (App\Http\Controllers\Auth\AppSignInController).
+const inApp = usePage().props.nativeApp === true;
+const signInUrl = (provider: string) =>
+    inApp ? `/app/sign-in/${provider}` : `/auth/${provider}/redirect`;
 
 const googleSlot = ref<HTMLDivElement | null>(null);
 const googleReady = ref(false);
@@ -41,7 +51,7 @@ function sendCredential(credential: string): void {
 
 onMounted(() => {
     const slot = googleSlot.value;
-    const clientId = props.googleClientId;
+    const clientId = inApp ? null : props.googleClientId;
     if (!slot || !clientId) {
         return;
     }
@@ -90,14 +100,14 @@ onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
-    <div v-if="providers.length" class="grid gap-2">
+    <div v-if="providers.length || inApp" class="grid gap-2">
         <div
             v-if="providers.includes('google')"
             class="relative grid min-h-10 items-center"
         >
             <a
                 v-show="!googleReady"
-                href="/auth/google/redirect"
+                :href="signInUrl('google')"
                 :class="appButtonClasses('secondary', 'md', 'w-full')"
             >
                 <ProviderLogo provider="google" class="size-4" />
@@ -105,7 +115,7 @@ onBeforeUnmount(() => observer?.disconnect());
                 <LastUsedPill v-if="lastUsed === 'google'" />
             </a>
             <div
-                v-if="googleClientId"
+                v-if="googleClientId && !inApp"
                 ref="googleSlot"
                 class="flex h-10 w-full justify-center [color-scheme:light]"
                 :class="
@@ -118,12 +128,21 @@ onBeforeUnmount(() => observer?.disconnect());
         </div>
         <a
             v-if="providers.includes('github')"
-            href="/auth/github/redirect"
+            :href="signInUrl('github')"
             :class="appButtonClasses('secondary', 'md', 'w-full')"
         >
             <ProviderLogo provider="github" class="size-4" />
             {{ $t('Continue with GitHub') + ' ' }}
             <LastUsedPill v-if="lastUsed === 'github'" />
+        </a>
+        <a
+            v-if="inApp && moreWays"
+            href="/app/sign-in/browser"
+            :class="appButtonClasses('secondary', 'md', 'w-full')"
+        >
+            <KeyRound class="size-4" :stroke-width="1.75" />
+            {{ $t('Passkey or SSO') + ' ' }}
+            <LastUsedPill v-if="lastUsed === 'passkey' || lastUsed === 'sso'" />
         </a>
     </div>
 </template>

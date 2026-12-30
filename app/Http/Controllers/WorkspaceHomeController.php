@@ -27,6 +27,7 @@ use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use App\Support\Health\WorkspaceHealth;
 use App\Support\Licensing\SupportAsk;
+use App\Support\Mobile\NativeApp;
 use App\Support\Projects\Placement;
 use App\Support\Projects\ProjectFacts;
 use App\Support\Projects\ProjectIcons;
@@ -70,7 +71,8 @@ class WorkspaceHomeController extends Controller
 
     public function __invoke(Request $request, Workspace $workspace, WorkspaceHealth $health): Response|RedirectResponse
     {
-        if ($workspace->onboarded_at === null && $workspace->owner_id === $request->user()->id) {
+        // The welcome steps are for a browser. In the app they wait, and Home's setup guide says what's next.
+        if ($workspace->onboarded_at === null && $workspace->owner_id === $request->user()->id && ! NativeApp::is($request)) {
             return to_route('workspace.welcome.show', ['workspace' => $workspace->slug]);
         }
 

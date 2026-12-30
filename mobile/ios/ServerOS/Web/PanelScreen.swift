@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The panel, with the navy loading screen until its first page is in, and the offline screen
+/// The panel, with the loading screen until its first page is in, and the offline screen
 /// when it can't be reached.
 struct PanelScreen: View {
     @EnvironmentObject private var model: AppModel
@@ -12,10 +12,19 @@ struct PanelScreen: View {
 
     var body: some View {
         ZStack {
+            VStack(spacing: 0) {
+                web.edges.top
+                web.edges.bottom
+            }
+            .ignoresSafeArea()
+            .opacity(web.loaded ? 1 : 0)
+
+            // The phone layout gets shorter for the keyboard, so nothing is pushed off the top. Other
+            // pages scroll themselves out of its way.
             PanelWebView(state: web) { url in
                 model.pageChanged(url)
             }
-            .ignoresSafeArea()
+            .ignoresSafeArea(web.edges.full ? .container : .keyboard)
             .opacity(web.loaded ? 1 : 0)
 
             if !web.loaded && web.failure == nil {
@@ -47,17 +56,18 @@ struct PanelScreen: View {
     }
 }
 
-/// The mark where the launch screen had it, so opening the app is one still picture until the panel arrives.
+/// The symbol where the launch screen had it, so opening the app is one still picture until the
+/// panel arrives.
 struct LoadingView: View {
     var body: some View {
         ZStack {
-            Brand.navy.ignoresSafeArea()
+            Brand.ink.ignoresSafeArea()
             Image("Logo")
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 36, height: 41)
-                .foregroundStyle(Brand.ink)
+                .foregroundStyle(.white)
             ProgressView()
                 .tint(Brand.periwinkle)
                 .offset(y: 64)
@@ -75,32 +85,31 @@ struct OfflineView: View {
 
     var body: some View {
         ZStack {
-            Brand.navy.ignoresSafeArea()
+            Brand.ink.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                Image(systemName: "wifi.slash")
-                    .font(.system(size: 40, weight: .light))
-                    .foregroundStyle(Brand.periwinkle)
-                    .accessibilityHidden(true)
+                Murphy(mood: .searching)
+                    .frame(maxWidth: 170)
                 Text("Can’t reach your panel")
-                    .font(.system(size: 22, weight: .semibold))
-                    .padding(.top, 18)
+                    .heading(28)
+                    .padding(.top, 20)
                 Text("\(PanelAddress.label(panel)) didn’t answer. \(detail)")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Brand.muted)
+                    .font(.text(16))
+                    .foregroundStyle(Brand.periwinkle)
                     .multilineTextAlignment(.center)
-                    .padding(.top, 8)
+                    .padding(.top, 10)
                 Button("Try again", action: retry)
-                    .buttonStyle(RoyalButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle())
                     .padding(.top, 28)
                 Button("Choose another panel", action: choose)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Brand.periwinkle)
-                    .padding(.top, 18)
+                    .buttonStyle(SecondaryButtonStyle())
+                    .padding(.top, 12)
             }
-            .padding(.horizontal, 28)
-            .foregroundStyle(Brand.ink)
+            .frame(maxWidth: 440)
+            .padding(.horizontal, 24)
+            .foregroundStyle(.white)
         }
         .statusBarHidden()
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }

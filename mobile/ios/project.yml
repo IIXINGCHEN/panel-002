@@ -10,8 +10,8 @@ configFiles:
   Release: Config/Release.xcconfig
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "6"
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
 targets:
@@ -30,7 +30,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: $(SERVEROS_ENTITLEMENTS)
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: Royal
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: Blue
         ENABLE_PREVIEWS: YES
     info:
       path: ServerOS/Resources/Info.plist
@@ -40,22 +40,26 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
+        UIAppFonts: [ServerOS-Heading.ttf, ServerOS-Text.ttf, ServerOS-Strong.ttf]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UILaunchScreen:
-          UIColorName: Navy
+          UIColorName: Ink
           UIImageName: LaunchLogo
           UIImageRespectsSafeAreaInsets: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSFaceIDUsageDescription: ServerOS uses Face ID to unlock the app and to confirm things like deleting a machine.
+        NSFaceIDUsageDescription: ServerOS uses Face ID to unlock the app.
         NSLocalNetworkUsageDescription: ServerOS connects to your panel when it runs on your own network.
-        # Preview builds can open a panel over plain http on your own network. Store builds will
-        # only allow https; release work takes these two out.
+        # Plain http only for a panel on your own network (PanelAddress.isLocal): .local names, and since
+        # iOS 17 private addresses have to be named. Everywhere else has to be https.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-          NSAllowsArbitraryLoadsInWebContent: true
+          NSExceptionDomains:
+            10.0.0.0/8: { NSExceptionAllowsInsecureHTTPLoads: true }
+            172.16.0.0/12: { NSExceptionAllowsInsecureHTTPLoads: true }
+            192.168.0.0/16: { NSExceptionAllowsInsecureHTTPLoads: true }
         # The panel the first-run screen suggests, from Config/Local.xcconfig.
         ServerOSDefaultPanel: $(SERVEROS_DEFAULT_PANEL)

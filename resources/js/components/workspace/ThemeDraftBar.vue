@@ -59,7 +59,7 @@ function turnBackOn(): void {
     <div
         v-if="shown && theme"
         role="status"
-        class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-[14px] border border-(--ds-border) bg-(--ds-frame) py-2 pr-2 pl-4 font-ui text-[13px]/5 text-(--ds-text) shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)]"
+        class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-[14px] border border-(--ds-border) bg-(--ds-frame) py-2 pr-2 pl-4 font-ui text-[13px]/5 text-(--ds-text) shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)] max-md:bottom-[calc(max(1rem,env(safe-area-inset-bottom))+var(--mobile-tabbar,0px))]"
     >
         <template v-if="theme.off">
             <span>{{ $t('Custom theme is off in this browser.') }}</span>

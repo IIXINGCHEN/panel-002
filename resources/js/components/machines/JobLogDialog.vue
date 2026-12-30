@@ -20,6 +20,7 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
+    DialogEsc,
     DialogTitle,
 } from '@/components/ui/dialog';
 import AppButton from '@/components/workspace/AppButton.vue';
@@ -480,13 +481,7 @@ async function stopWaiting(): Promise<void> {
                 >
                     {{ started }}
                 </span>
-                <kbd
-                    class="rounded-[5px] border border-(--ds-border-hover) px-1.25 py-px text-[11px]/3.5 text-(--ds-text-muted)"
-                    :class="{ 'ml-auto sm:ml-0': true }"
-                    aria-hidden="true"
-                >
-                    Esc
-                </kbd>
+                <DialogEsc class="ml-auto sm:ml-0" />
             </div>
             <DialogDescription class="sr-only">
                 {{

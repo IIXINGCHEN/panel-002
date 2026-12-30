@@ -369,7 +369,7 @@ const focusRing =
 <template>
     <section
         ref="panel"
-        class="relative isolate flex h-full min-h-0 flex-col overflow-hidden font-ui text-(--ds-text)"
+        class="relative isolate flex h-full min-h-0 flex-col overflow-hidden font-ui text-(--ds-text) max-lg:pt-[env(safe-area-inset-top)]"
         :aria-label="$t('Ask AI')"
     >
         <div
@@ -484,6 +484,7 @@ const focusRing =
                 </div>
                 <div class="rounded-t-[20px] bg-surface-main pt-3">
                     <ul
+                        data-assistant-idle
                         class="mx-auto flex w-full max-w-[744px] flex-col gap-1.5 px-3 pb-3"
                     >
                         <li
@@ -793,7 +794,7 @@ const focusRing =
         </div>
 
         <form
-            class="w-full shrink-0 px-3 pt-1 pb-3"
+            class="w-full shrink-0 px-3 pt-1 pb-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
             :class="{ 'bg-surface-main': empty }"
             @submit.prevent="ask()"
         >
@@ -863,7 +864,7 @@ const focusRing =
                                   )
                                 : $t('Ask, or tell me what to do…')
                         "
-                        class="block max-h-37 min-h-7 w-full resize-none bg-transparent py-1 text-[13px]/5 text-(--ds-text) outline-none placeholder:text-(--ds-text-muted)"
+                        class="block max-h-37 min-h-7 w-full resize-none bg-transparent py-1 text-[13px]/5 text-(--ds-text) outline-none placeholder:text-(--ds-text-muted) max-lg:text-[16px]/6"
                         @input="resize"
                         @keydown="onKeydown"
                         @paste="onPaste"
@@ -922,6 +923,7 @@ const focusRing =
                     </div>
                 </div>
                 <div
+                    data-assistant-idle
                     class="mt-2 space-y-0.5 text-center text-[12px]/4 text-(--ds-text-muted)"
                 >
                     <p>

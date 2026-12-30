@@ -451,3 +451,33 @@ test('two packages sharing a prop: the later one’s value, unless it lazily com
     $extensions->addSharedProps(fn (Request $request) => ['notice' => fn () => 'third']);
     expect($extensions->sharedPropsFor(Request::create('/'))['notice']())->toBe('third');
 });
+
+test('a page a package keeps for browsers doesn’t open in the app, and neither does the upgrade link to it', function () {
+    $workspace = Workspace::factory()->create(['onboarded_at' => now()]);
+    $extensions = app(Extensions::class);
+    $extensions->setUpgradeLink(new UpgradeLink(label: 'Billing', route: 'workspace.activity.index'));
+    $extensions->browserOnly(['workspace.activity.*', 'workspace.settings.update'], 'You can’t do that in the app.');
+    $page = route('workspace.activity.index', ['workspace' => $workspace->slug]);
+    $home = $workspace->url();
+
+    $this->actingAs($workspace->owner)->get($page)->assertInertia(fn (Assert $p) => $p->component('workspace/Activity'));
+    $this->get($home)->assertInertia(fn (Assert $p) => $p->where('upgrade.label', 'Billing'));
+
+    $this->withHeader('User-Agent', 'Mozilla/5.0 (iPhone) ServerOSApp/1.0.0');
+    $this->get($page)->assertInertia(fn (Assert $p) => $p->component('auth/BrowserOnly')->where('message', 'You can’t do that in the app.'));
+    $this->get($home)->assertInertia(fn (Assert $p) => $p->where('upgrade', null));
+    $this->patch(route('workspace.settings.update', ['workspace' => $workspace->slug]), ['name' => 'Changed'])->assertStatus(303);
+    $this->getJson($page)->assertStatus(403)->assertJson(['message' => 'You can’t do that in the app.']);
+    expect($workspace->fresh()->name)->not->toBe('Changed');
+});
+
+test('connecting another service from the app stays on the page and says where to do it', function () {
+    $workspace = Workspace::factory()->create(['onboarded_at' => now()]);
+    $from = route('workspace.machines.index', ['workspace' => $workspace->slug]);
+
+    $this->actingAs($workspace->owner)->withHeader('User-Agent', 'Mozilla/5.0 (iPhone) ServerOSApp/1.0.0');
+    foreach ([route('social.connect', ['provider' => 'google']), route('workspace.github.connect', ['workspace' => $workspace->slug])] as $connect) {
+        $this->from($from)->get($connect)->assertRedirect($from);
+        $this->get($from)->assertInertia(fn (Assert $page) => $page->hasFlash('toast.message', 'You can’t connect this in the app yet. Use a browser on your computer.'));
+    }
+});

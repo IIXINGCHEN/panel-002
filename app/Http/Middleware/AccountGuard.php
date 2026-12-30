@@ -6,6 +6,7 @@ use App\Support\Admin\Impersonation;
 use App\Support\Audit\AuditContext;
 use App\Support\Auth\SessionCutoff;
 use App\Support\Extensions\Extensions;
+use App\Support\Mobile\NativeApp;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -36,6 +37,10 @@ class AccountGuard
         'social.connect',
         'social.disconnect',
         'oauth.callback',
+        'app-sign-in.start',
+        'app-sign-in.show',
+        'app-sign-in.store',
+        'app-sign-in.other',
         'sessions.destroy',
         'sessions.destroy-others',
         'workspace.domains.go',
@@ -112,6 +117,6 @@ class AccountGuard
 
         return $request->expectsJson()
             ? response()->json(['message' => $message], $status)
-            : redirect()->to(rtrim((string) config('app.url'), '/').'/login')->with('status', $message);
+            : redirect()->to(NativeApp::signedOutUrl($request))->with('status', $message);
     }
 }

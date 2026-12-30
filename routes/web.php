@@ -9,6 +9,7 @@ use App\Http\Controllers\AppSentryController;
 use App\Http\Controllers\AppSiteController;
 use App\Http\Controllers\AppVersionController;
 use App\Http\Controllers\AssistantController;
+use App\Http\Controllers\Auth\AppSignInController;
 use App\Http\Controllers\Auth\SocialLoginController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BackupDestinationController;
@@ -161,6 +162,15 @@ Route::middleware(['guest', 'throttle:20,1'])->group(function () {
     Route::post('auth/{provider}/credential', [SocialLoginController::class, 'credential'])->whereIn('provider', ['google'])->name('oauth.credential');
 });
 Route::get('auth/{provider}/callback', [SocialLoginController::class, 'callback'])->middleware('throttle:20,1')->whereIn('provider', SocialAccount::PROVIDERS)->name('oauth.callback');
+
+// Signing in to the ServerOS app on a phone with something only a real browser can do.
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('app/sign-in/{way}', [AppSignInController::class, 'start'])->whereIn('way', [...SocialAccount::PROVIDERS, AppSignInController::BROWSER])->name('app-sign-in.start');
+    Route::get('app/signed-in', [AppSignInController::class, 'show'])->name('app-sign-in.show');
+    Route::post('app/signed-in', [AppSignInController::class, 'store'])->name('app-sign-in.store');
+    Route::post('app/signed-in/other', [AppSignInController::class, 'other'])->name('app-sign-in.other');
+    Route::get('app/open', [AppSignInController::class, 'open'])->name('app-sign-in.open');
+});
 
 app(Extensions::class)->loadRoutes(Extensions::SIGN_IN);
 

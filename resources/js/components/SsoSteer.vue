@@ -23,7 +23,7 @@ const ssoSteer = computed(() => page.props.ssoSteer ?? null);
             }}
         </p>
         <a
-            :href="ssoSteer.url"
+            :href="page.props.nativeApp ? '/app/sign-in/browser' : ssoSteer.url"
             :class="appButtonClasses('primary', 'md', 'w-full')"
         >
             <KeyRound class="size-4" :stroke-width="1.75" />

@@ -2,6 +2,7 @@
 
 namespace App\Http\Responses;
 
+use App\Support\Mobile\NativeApp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -28,6 +29,6 @@ class LogoutResponse implements LogoutResponseContract
             return $request->header('X-Inertia') ? Inertia::location($idp) : redirect()->away($idp);
         }
 
-        return Inertia::location(rtrim((string) config('app.url'), '/'));
+        return Inertia::location(NativeApp::signedOutUrl($request, ''));
     }
 }

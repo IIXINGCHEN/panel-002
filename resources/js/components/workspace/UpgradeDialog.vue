@@ -29,7 +29,11 @@ const current = computed<PlanKey | null>(() => {
         ? value
         : null;
 });
-const price = computed(() => monthlyPrice(page.props.pricing, plan));
+// Plans aren't sold in the app, so there it only says what the feature comes with.
+const inApp = page.props.nativeApp === true;
+const price = computed(() =>
+    inApp ? null : monthlyPrice(page.props.pricing, plan),
+);
 </script>
 
 <template>
@@ -40,8 +44,11 @@ const price = computed(() => monthlyPrice(page.props.pricing, plan));
             <div class="flex flex-col gap-1 px-5 pt-5 pb-4">
                 <DialogTitle class="text-base/6 font-semibold">
                     {{
-                        ' ' +
-                        $t('Upgrade to :value', { value: planNames[plan] })
+                        inApp
+                            ? planNames[plan]
+                            : $t('Upgrade to :value', {
+                                  value: planNames[plan],
+                              })
                     }}
                 </DialogTitle>
                 <DialogDescription class="text-[13px]/5 text-(--ds-text-muted)">
@@ -63,7 +70,10 @@ const price = computed(() => monthlyPrice(page.props.pricing, plan));
                 </DialogDescription>
             </div>
 
-            <table class="w-full border-y border-(--ds-divider) text-[13px]/5">
+            <table
+                v-if="!inApp"
+                class="w-full border-y border-(--ds-divider) text-[13px]/5"
+            >
                 <thead>
                     <tr class="text-xs/4 text-(--ds-text-muted)">
                         <th class="px-5 py-2 text-left font-normal"></th>
@@ -115,14 +125,14 @@ const price = computed(() => monthlyPrice(page.props.pricing, plan));
             </table>
 
             <div class="flex items-center justify-between gap-3 px-5 py-4">
-                <span class="text-xs/4 text-(--ds-text-muted)">
+                <span v-if="!inApp" class="text-xs/4 text-(--ds-text-muted)">
                     {{
                         ' ' +
                         $t('Already paying? You’re charged the difference.') +
                         ' '
                     }}
                 </span>
-                <div class="flex gap-2">
+                <div class="ml-auto flex gap-2">
                     <AppButton variant="quiet" @click="open = false">
                         {{ ' ' + $t('Not now') + ' ' }}
                     </AppButton>

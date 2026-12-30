@@ -353,3 +353,23 @@ test('a Google credential still gets the two-factor prompt', function () {
 test('GitHub has no credential sign-in', function () {
     $this->post('/auth/github/credential', ['credential' => 'x'])->assertNotFound();
 });
+
+test('started on the dashboard’s own domain, Google still sends people back to the main one, which is the one it knows', function () {
+    config()->set('session.domain', '.serveros.test');
+    $returnsTo = function (string $url): string {
+        parse_str((string) parse_url((string) $this->get($url)->headers->get('Location'), PHP_URL_QUERY), $query);
+
+        return (string) $query['redirect_uri'];
+    };
+
+    expect($returnsTo('https://cloud.serveros.test/auth/google/redirect'))->toBe('https://serveros.test/auth/google/callback')
+        ->and($returnsTo('https://cloud.serveros.test/auth/github/redirect'))->toBe('https://serveros.test/auth/github/callback')
+        ->and($returnsTo('https://serveros.test/auth/google/redirect'))->toBe('https://serveros.test/auth/google/callback');
+});
+
+test('with no session shared between them, a sign-in ends on the domain it started on', function () {
+    config()->set('session.domain', null);
+
+    expect((string) $this->get('https://panel.example.com/auth/google/redirect')->headers->get('Location'))
+        ->toContain(urlencode('https://panel.example.com/auth/google/callback'));
+});

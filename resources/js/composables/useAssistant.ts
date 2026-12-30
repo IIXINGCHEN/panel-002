@@ -112,7 +112,17 @@ const saved = read<{ id: string | null; items: AssistantItem[] }>(
     { id: null, items: [] },
 );
 
-const open = ref<boolean>(read(() => localStorage, OPEN_KEY, false));
+// Below the sidebar's width the panel covers the whole page, so a page never loads with it open.
+function besideThePage(): boolean {
+    return (
+        typeof window !== 'undefined' &&
+        window.matchMedia('(min-width: 64rem)').matches
+    );
+}
+
+const open = ref<boolean>(
+    besideThePage() && read(() => localStorage, OPEN_KEY, false),
+);
 const expanded = ref<boolean>(read(() => localStorage, EXPANDED_KEY, false));
 const follow = ref<boolean>(read(() => localStorage, FOLLOW_KEY, true));
 const chatId = ref<string | null>(saved.id);

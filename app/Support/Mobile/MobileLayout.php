@@ -11,11 +11,18 @@ use App\Models\User;
  */
 final class MobileLayout
 {
-    /** Whether this person gets it (SERVEROS_MOBILE): on, off, or "staff" for the panel's admins only. */
+    /**
+     * Whether this person gets it. Always in the ServerOS app; in a phone's browser it's up to
+     * SERVEROS_MOBILE: on, off, or "staff" for the panel's admins only.
+     */
     public static function enabled(?User $user): bool
     {
         if ($user === null || $user->dashboard_design === null) {
             return false;
+        }
+
+        if (NativeApp::is(request())) {
+            return true;
         }
 
         $setting = config('serveros.mobile');

@@ -135,7 +135,8 @@ export function useSubscriptionNotice(): ComputedRef<SubscriptionNotice | null> 
             };
         }
 
-        if (page.component === 'workspace/Billing') {
+        // Nothing about paying in the app, which doesn't sell anything.
+        if (page.component === 'workspace/Billing' || page.props.nativeApp) {
             return null;
         }
 

@@ -23,13 +23,14 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Brand.navy.ignoresSafeArea()
+            Brand.ink.ignoresSafeArea()
 
             if let panel = model.panel {
                 // The panel keeps loading under the lock, so it's ready the moment you're in.
+                // Not scaled under the lock: a scaled page loses the screen's edges, and would lay itself
+                // out again as you unlock.
                 PanelScreen(panel: panel)
                     .id(panel)
-                    .scaleEffect(model.locked ? 0.97 : 1)
                     .opacity(model.locked ? 0 : 1)
                     .allowsHitTesting(!model.locked)
             } else {
@@ -39,6 +40,7 @@ struct RootView: View {
 
             if model.panel != nil && model.locked {
                 LockView()
+                    .ignoresSafeArea(.keyboard)
                     .transition(.asymmetric(
                         insertion: .identity,
                         removal: .opacity.combined(with: .scale(scale: 1.05))

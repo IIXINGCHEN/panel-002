@@ -259,7 +259,9 @@ watch(
                 ? {
                       paddingLeft: 'env(safe-area-inset-left)',
                       paddingRight: 'env(safe-area-inset-right)',
-                      '--mobile-tabbar': '56px',
+                      // The tab bar with Murphy standing over it.
+                      '--mobile-tabbar':
+                          'calc(84px - min(22px, env(safe-area-inset-bottom, 0px)))',
                   }
                 : undefined
         "
@@ -446,6 +448,8 @@ watch(
                             ref="scroller"
                             class="min-h-0 grow overflow-y-auto overscroll-contain"
                             :class="{
+                                'max-md:pb-[calc(var(--mobile-tabbar)+env(safe-area-inset-bottom,0px))]':
+                                    phone,
                                 'transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none':
                                     !pullDragging,
                             }"
@@ -554,7 +558,7 @@ watch(
                 <SheetContent
                     side="right"
                     data-assistant-sheet
-                    class="w-full gap-0 border-edge bg-surface-main p-0 sm:max-w-[420px] [&>button]:hidden"
+                    class="w-full gap-0 border-edge bg-surface-main p-0 max-sm:border-l-0 sm:max-w-[420px] [&>button]:hidden"
                 >
                     <SheetTitle class="sr-only">{{ $t('Ask AI') }}</SheetTitle>
                     <SheetDescription class="sr-only">

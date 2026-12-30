@@ -15,6 +15,7 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
+    DialogEsc,
     DialogTitle,
 } from '@/components/ui/dialog';
 import AiBrandIcon from '@/components/workspace/AiBrandIcon.vue';
@@ -147,12 +148,7 @@ const risks = [
                 >
                     {{ ' ' + $t('Experimental') + ' ' }}
                 </span>
-                <kbd
-                    class="ml-auto rounded-[5px] border border-(--ds-border-hover) px-1.25 py-px text-[11px]/3.5 text-(--ds-text-muted)"
-                    aria-hidden="true"
-                >
-                    Esc
-                </kbd>
+                <DialogEsc class="ml-auto" />
             </div>
 
             <div class="ds-step-frame" :style="{ height: frameHeight }">

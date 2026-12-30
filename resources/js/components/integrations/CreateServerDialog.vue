@@ -24,6 +24,7 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
+    DialogEsc,
     DialogTitle,
 } from '@/components/ui/dialog';
 import { SelectMenu } from '@/components/ui/select';
@@ -333,10 +334,7 @@ const labelClass = 'text-[12.5px]/4 text-fg-tertiary';
                         }}
                     </DialogDescription>
                 </div>
-                <kbd
-                    class="flex h-5 items-center rounded-[5px] border-[0.5px] border-edge-strong px-1.5 font-ui text-[11px]/[14px] text-fg-muted"
-                    >Esc</kbd
-                >
+                <DialogEsc />
             </div>
 
             <div v-if="operation" class="flex flex-col gap-4 px-5 pb-5">
