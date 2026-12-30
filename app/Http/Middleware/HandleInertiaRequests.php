@@ -22,6 +22,7 @@ use App\Support\Workspaces\Dashboard;
 use App\Support\Workspaces\DashboardRail;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route as Router;
 use Inertia\Middleware;
 
@@ -75,6 +76,24 @@ class HandleInertiaRequests extends Middleware
             return $setup ??= SetupGuide::sidebar($workspace, $request->user());
         };
 
+        $mine = null;
+        $workspaces = function () use ($request, &$mine): array {
+            return $mine ??= $request->user()?->workspaces()
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Workspace $workspace) => [
+                    'id' => $workspace->id,
+                    'name' => $workspace->name,
+                    'slug' => $workspace->slug,
+                    'host' => $workspace->host(),
+                    'url' => $workspace->url(),
+                    'switchUrl' => route('workspace.switch', ['workspace' => $workspace->slug]),
+                    'logoUrl' => $workspace->logoUrl(),
+                    'pinnedAt' => $workspace->pivot->pinned_at === null ? null : (string) $workspace->pivot->pinned_at,
+                ])
+                ->all() ?? [];
+        };
+
         $shared = [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -95,20 +114,18 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
-            'workspaces' => fn () => $request->user()?->workspaces()
-                ->orderBy('name')
-                ->get()
-                ->map(fn (Workspace $workspace) => [
-                    'id' => $workspace->id,
-                    'name' => $workspace->name,
-                    'slug' => $workspace->slug,
-                    'host' => $workspace->host(),
-                    'url' => $workspace->url(),
-                    'switchUrl' => route('workspace.switch', ['workspace' => $workspace->slug]),
-                    'logoUrl' => $workspace->logoUrl(),
-                    'pinnedAt' => $workspace->pivot->pinned_at === null ? null : (string) $workspace->pivot->pinned_at,
-                ])
-                ->all() ?? [],
+            'workspaces' => $workspaces,
+            // Outside a workspace. A page's own `workspace` and `workspaces` replace the shared ones and can be
+            // someone else's, so the account menu can't work this out from them.
+            'accountSettingsUrl' => function () use ($request, $workspaces): ?string {
+                if ($request->user() === null || self::workspacePage($request) !== null) {
+                    return null;
+                }
+
+                $home = Arr::first($workspaces(), fn (array $workspace) => $workspace['pinnedAt'] !== null) ?? Arr::first($workspaces());
+
+                return $home === null ? route('profile.edit') : $home['url'].'/settings/profile';
+            },
             'extensions' => function () use ($request): ?array {
                 $workspace = self::workspacePage($request);
 

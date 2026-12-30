@@ -49,6 +49,8 @@ declare module '@inertiajs/core' {
             upgrade?: { href: string; label: string } | null;
             auth: Auth;
             workspaces: WorkspaceSummary[];
+            /** Your own account settings, on pages outside a workspace. */
+            accountSettingsUrl?: string | null;
             workspaceAccess: WorkspaceAccess | null;
             workspaceBase?: string | null;
             sidebarOpen: boolean;

@@ -68,20 +68,16 @@ const page = usePage<{
 const user = computed(() => page.props.auth.user);
 
 const accountSettings = computed<{ href: string; external: boolean }>(() => {
-    if (page.props.workspace) {
-        return {
-            href: onWorkspace(workspaceProfile(page.props.workspace.slug)).url,
-            external: false,
-        };
+    // Only sent outside a workspace, where the page's `workspace` can be someone else's.
+    if (page.props.accountSettingsUrl) {
+        return { href: page.props.accountSettingsUrl, external: true };
     }
 
-    const all = page.props.workspaces ?? [];
-    const home = all.find((w) => w.pinnedAt !== null) ?? all[0];
-
-    return home
+    return page.props.workspace
         ? {
-              href: `${home.url.replace(/\/$/, '')}/settings/profile`,
-              external: true,
+              href: onWorkspace(workspaceProfile(page.props.workspace.slug))
+                  .url,
+              external: false,
           }
         : { href: edit().url, external: false };
 });
