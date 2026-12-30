@@ -10,8 +10,15 @@ import {
     useTemplateRef,
     watch,
 } from 'vue';
+import type { JobState } from '@/components/apps/appTypes';
+import DeploySteps from '@/components/apps/DeploySteps.vue';
 import DashButton from '@/components/dash/DashButton.vue';
+import StatusBadge from '@/components/dash/StatusBadge.vue';
+import DeployLog from '@/components/deployments/DeployLog.vue';
 import JobStatusBadge from '@/components/machines/JobStatusBadge.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
+import { useDeploySteps } from '@/composables/useDeploySteps';
+import { deployBadge } from '@/lib/deployment';
 import { describe, errorMessage } from '@/lib/errors';
 import { SolarCopy as Copy } from '@/lib/solarIcons';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -40,6 +47,7 @@ export type FollowedJob = {
     state: string;
     phase: string | null;
     progress: number | null;
+    source?: 'template' | 'compose' | 'image' | 'code';
     commit: string | null;
     image: string | null;
     message: string | null;
@@ -80,6 +88,19 @@ const loadError = ref<string | null>(null);
 const following = ref(jobId);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let alive = true;
+
+const { isNew } = useDashboardDesign();
+const stepped = useDeploySteps(() => (isNew.value ? job.value : null));
+
+const badge = computed(() =>
+    isNew.value && job.value
+        ? deployBadge({
+              ...job.value,
+              kind: 'deploy',
+              state: job.value.state as JobState,
+          })
+        : null,
+);
 
 const finished = computed(() =>
     job.value ? FINISHED.includes(job.value.state) : false,
@@ -228,8 +249,9 @@ defineExpose({ finished, failed });
 <template>
     <div class="flex flex-col gap-3 text-[13px]/5">
         <div class="flex flex-wrap items-center gap-2.5">
+            <StatusBadge v-if="badge" v-bind="badge" />
             <JobStatusBadge
-                v-if="job"
+                v-else-if="job"
                 :state="job.state"
                 :phase="job.phase"
                 :progress="job.progress"
@@ -257,8 +279,9 @@ defineExpose({ finished, failed });
             >
         </div>
 
+        <DeploySteps v-if="stepped && job" :key="job.id" :row="job" />
         <div
-            v-if="job && !finished && job.progress !== null"
+            v-else-if="job && !finished && job.progress !== null"
             class="h-1 overflow-hidden rounded-full bg-black/6 dark:bg-white/8"
             role="progressbar"
             :aria-valuenow="job.progress"
@@ -395,7 +418,13 @@ defineExpose({ finished, failed });
             {{ loadError }}
         </p>
 
+        <DeployLog
+            v-if="isNew && job?.log.length"
+            :lines="job.log"
+            class="max-h-[300px] flex-none! overflow-hidden rounded-[10px] border-[0.5px] border-edge"
+        />
         <div
+            v-else-if="!stepped"
             ref="logBox"
             class="max-h-[300px] min-h-28 overflow-y-auto rounded-[10px] border-[0.5px] border-(color:--light-e2) bg-(color:--light-fa) py-2.5 font-ui-mono text-[11.5px]/5 dark:border-(color:--dark-2a) dark:bg-(color:--dark-10)"
             role="log"

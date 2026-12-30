@@ -42,3 +42,13 @@ test('the panel shows the found name unless someone named it', function () {
     ServiceLabels::set($machine, $bot, 'Discord bot');
     expect(ServiceLabels::display($machine->fresh(), $bot))->toBe('Discord bot');
 });
+
+test('a container of something ServerOS deployed goes by the name it was given', function (string $name, string $project, ?string $expected) {
+    expect(ContainerNames::found(['key' => 'docker:abc', 'name' => $name, 'kind' => 'container', 'details' => ['compose_project' => $project]]))->toBe($expected);
+})->with([
+    'named after its service' => ['serveros-uptime-kuma-uptime-kuma-1', 'serveros-uptime-kuma', 'uptime-kuma'],
+    'given another name' => ['serveros-status-uptime-kuma-1', 'serveros-status', 'status · uptime-kuma'],
+    'a second copy' => ['serveros-status-web-2', 'serveros-status', 'status · web 2'],
+    'someone else’s stack' => ['shop-web-1', 'shop', null],
+    'a name of its own' => ['my-container', 'serveros-status', null],
+]);

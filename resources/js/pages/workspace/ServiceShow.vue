@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import BoxSection from '@/components/dash/BoxSection.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Ellipsis, Plus, X } from '@lucide/vue';
+import { ArrowUpRight, Ellipsis, Plus, X } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import {
     computed,
@@ -72,6 +72,7 @@ import type {
     LinkedDatabase,
     LogSummary,
     ServiceApp,
+    ServiceAddress,
     ServiceDomainInfo,
     ServiceStack,
     ServiceUsage as Usage,
@@ -158,6 +159,8 @@ const props = defineProps<{
     };
     app: ServiceApp | null;
     composeDomain: ServiceDomainInfo | null;
+    /** Where something ServerOS deployed answers, or how to give it an address. */
+    address: ServiceAddress | null;
     deploy?: AppDeploy | null;
     deployHistory?: DeployRow[];
     siteTraffic: ExistingSitesTrafficProps | null;
@@ -994,28 +997,37 @@ function bareDomain(value: string): string {
         .replace(/:\d+$/, '');
 }
 
+// What can be given a domain: an app, or a ready-made service with a page to open.
+const movable = computed(() => props.app ?? props.address);
+const mentions = computed(() => props.app?.mentions ?? []);
+const usesFree = computed(
+    () =>
+        !!props.address?.free &&
+        bareDomain(newDomain.value) === props.address.free,
+);
+
 const servesWildcard = computed(() => {
-    const domains = props.app?.domains ?? [];
+    const domains = movable.value?.domains ?? [];
 
     return domains.length > 0 && domains.includes(`*.${domains[0]}`);
 });
 
 const movingAway = computed(
     () =>
-        !!props.app?.domains.length &&
-        bareDomain(newDomain.value) !== props.app.domains[0],
+        !!movable.value?.domains.length &&
+        bareDomain(newDomain.value) !== movable.value.domains[0],
 );
 
 // Every domain the app answers on, beside the main one and its wildcard.
 const otherDomains = computed(() =>
-    (props.app?.domains ?? []).slice(1).filter((d) => !d.startsWith('*.')),
+    (movable.value?.domains ?? []).slice(1).filter((d) => !d.startsWith('*.')),
 );
 
 const domainsChanged = computed(() => {
     const others = moveOthers.value.join(' ');
 
     return (
-        bareDomain(newDomain.value) !== (props.app?.domains[0] ?? '') ||
+        bareDomain(newDomain.value) !== (movable.value?.domains[0] ?? '') ||
         moveWildcard.value !== servesWildcard.value ||
         others !== otherDomains.value.join(' ')
     );
@@ -1043,7 +1055,7 @@ function removeOther(domain: string): void {
 }
 
 function openMove(): void {
-    newDomain.value = props.app?.domains[0] ?? '';
+    newDomain.value = movable.value?.domains[0] ?? props.address?.free ?? '';
     moveOthers.value = [...otherDomains.value];
     newOther.value = '';
     otherError.value = null;
@@ -1075,7 +1087,7 @@ watch([newDomain, moveWildcard], ([value]) => {
 });
 
 async function moveDomain(): Promise<void> {
-    if (!props.app || moveBusy.value) return;
+    if (!movable.value || moveBusy.value) return;
     // A domain typed but not added yet is meant to be in the list.
     if (newOther.value.trim()) {
         addOther();
@@ -1086,7 +1098,12 @@ async function moveDomain(): Promise<void> {
 
     try {
         const json = await zip.post(
-            onWorkspace(appsRoutes.domain(appArgs.value)).url,
+            onWorkspace(
+                appsRoutes.domain({
+                    ...machineArgs.value,
+                    service: movable.value.service,
+                }),
+            ).url,
             JSON.stringify({
                 domain: newDomain.value,
                 wildcard: moveWildcard.value,
@@ -1101,7 +1118,9 @@ async function moveDomain(): Promise<void> {
                 ? trans('Moving to :bareDomain…', {
                       bareDomain: String(bareDomain(newDomain.value)),
                   })
-                : trans('Updating domains…'),
+                : movable.value.domains.length
+                  ? trans('Updating domains…')
+                  : trans('Setting up its address…'),
         );
         router.visit(jobUrl(json.jobId));
     } catch (cause) {
@@ -1368,6 +1387,14 @@ onBeforeUnmount(() => {
     >
         <template v-if="isNew" #meta>
             <StatusBadge :status="status.status" :label="status.label" />
+            <Link
+                :href="machineUrl"
+                class="flex min-w-0 items-center gap-1.5 text-[13px]/5 text-fg-tertiary hover:text-fg-primary max-sm:hidden"
+                :title="$t('The machine it runs on')"
+            >
+                <BrandLogo :name="machine.provider" :size="14" />
+                <span class="truncate">{{ machine.name }}</span>
+            </Link>
         </template>
         <template #actions>
             <DropdownMenu>
@@ -1534,6 +1561,16 @@ onBeforeUnmount(() => {
                         @click="lifecycle('start')"
                     />
                 </template>
+            </template>
+            <DashButton
+                v-if="address?.url && running"
+                :variant="deployState ? 'secondary' : 'primary'"
+                :icon="ArrowUpRight"
+                external
+                :href="address.url"
+                :label="$t('Open')"
+            />
+            <template v-if="canManage">
                 <AppDeployMenu
                     v-if="deployState && managed"
                     ref="deployMenu"
@@ -1796,6 +1833,8 @@ onBeforeUnmount(() => {
                 />
                 <ServiceDomain
                     :app="app ?? composeDomain"
+                    :address="address"
+                    :machine-name="machine.name"
                     :sites="siteTraffic?.sites"
                     :serves="siteTraffic?.role === 'server'"
                     :ports="service.ports"
@@ -1810,6 +1849,8 @@ onBeforeUnmount(() => {
                 />
                 <ServiceDeploys
                     :app="app"
+                    :history="address?.stack ? deployHistory : undefined"
+                    :stack="address?.stack ?? false"
                     :workspace-slug="workspace.slug"
                     :machine-id="machine.id!"
                     :can-manage="canManage"
@@ -2111,19 +2152,23 @@ onBeforeUnmount(() => {
         @ran="router.reload({ only: ['jobs'], onFinish: poll })"
     />
 
-    <Dialog v-if="app" v-model:open="moving">
+    <Dialog v-if="movable" v-model:open="moving">
         <DialogContent
             class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
         >
             <DialogHeader>
                 <DialogTitle>{{
-                    app.domains.length ? $t('Domains') : $t('Add a domain')
+                    movable.domains.length
+                        ? $t('Domains')
+                        : $t('Give it an address')
                 }}</DialogTitle>
                 <DialogDescription>
                     {{
-                        $t(
-                            'The new version starts beside the current one, and traffic moves once it’s healthy.',
-                        )
+                        address?.stack
+                            ? $t('It’s deployed again to use it.')
+                            : $t(
+                                  'The new version starts beside the current one, and traffic moves once it’s healthy.',
+                              )
                     }}
                     {{
                         $t(
@@ -2132,7 +2177,7 @@ onBeforeUnmount(() => {
                     }}
                     <template v-if="movingAway">{{
                         $t(':domains stops working after that.', {
-                            domains: app.domains[0],
+                            domains: movable.domains[0],
                         })
                     }}</template>
                 </DialogDescription>
@@ -2150,13 +2195,25 @@ onBeforeUnmount(() => {
                         spellcheck="false"
                         class="font-ui-mono"
                     />
+                    <p v-if="usesFree" class="text-xs text-fg-muted">
+                        {{
+                            $t(
+                                'A free address that already points at this machine. Swap in your own domain any time.',
+                            )
+                        }}
+                        <template v-if="address?.stack">{{
+                            $t(
+                                'Anyone with the address can open it, so set up its login as soon as it’s live.',
+                            )
+                        }}</template>
+                    </p>
                     <CloudflareDnsNote
-                        v-if="moveDns?.cloudflare"
+                        v-else-if="moveDns?.cloudflare"
                         :cloudflare="moveDns.cloudflare"
                         :wildcard-cloudflare="moveDns.wildcard?.cloudflare"
                         :workspace-slug="workspace.slug"
                         :machine-id="machine.id!"
-                        :service="app.service"
+                        :service="movable.service"
                         :domain="bareDomain(newDomain)"
                         :wildcard="moveWildcard"
                         @pointed="(check) => (moveDns = check as DomainCheck)"
@@ -2279,14 +2336,14 @@ onBeforeUnmount(() => {
                     </p>
                 </div>
                 <label
-                    v-if="app.mentions.length && movingAway"
+                    v-if="mentions.length && movingAway"
                     class="flex cursor-pointer items-start gap-2.5 text-[13px]/5 text-fg-secondary select-none"
                 >
                     <TickBox v-model="moveSettings" class="mt-0.5" />
                     <span
                         >{{ $t('Also update') }}
                         <span class="font-ui-mono text-fg-primary">{{
-                            app.mentions.join(', ')
+                            mentions.join(', ')
                         }}</span>
                         {{ $t('to the new domain.') }}</span
                     >
@@ -2298,8 +2355,8 @@ onBeforeUnmount(() => {
                     </AppButton>
                     <SubmitButton
                         :label="
-                            !app.domains.length
-                                ? $t('Add domain')
+                            !movable.domains.length
+                                ? $t('Give it this address')
                                 : movingAway
                                   ? $t('Change domain')
                                   : $t('Save')

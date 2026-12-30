@@ -17,6 +17,9 @@ final class ContainerNames
     public static function found(array $service): ?string
     {
         $name = ltrim((string) ($service['name'] ?? ''), '/');
+        if (($ours = self::ofStack($name, (string) ($service['details']['compose_project'] ?? ''))) !== null) {
+            return $ours;
+        }
         if (! str_starts_with((string) ($service['key'] ?? ''), 'docker:') || ! self::unnamed($name, $service)) {
             return null;
         }
@@ -29,6 +32,25 @@ final class ContainerNames
             $what !== null => $what,
             default => null,
         };
+    }
+
+    /**
+     * A container of something ServerOS deployed with Compose, by the name it
+     * was given: serveros-status-uptime-kuma-1 is "status · uptime-kuma", and
+     * serveros-uptime-kuma-uptime-kuma-1 is just "uptime-kuma".
+     */
+    private static function ofStack(string $name, string $project): ?string
+    {
+        if (! str_starts_with($project, 'serveros-') || ! str_starts_with($name, $project.'-')) {
+            return null;
+        }
+        $app = substr($project, strlen('serveros-'));
+        if ($app === '' || preg_match('/^(.+?)-(\d+)$/', substr($name, strlen($project) + 1), $part) !== 1) {
+            return null;
+        }
+        $label = $part[1] === $app ? $app : "{$app} · {$part[1]}";
+
+        return $part[2] === '1' ? $label : "{$label} {$part[2]}";
     }
 
     /** @param  array<string, mixed>  $service */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Check, LoaderCircle } from '@lucide/vue';
+import { ArrowUpRight, ArrowLeft, Check, LoaderCircle } from '@lucide/vue';
 import { usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import {
@@ -88,7 +88,6 @@ import { describe, errorMessage } from '@/lib/errors';
 import {
     SolarCircleAlert as CircleAlert,
     SolarCopy as Copy,
-    SolarLockKeyhole as LockKeyhole,
 } from '@/lib/solarIcons';
 import { toast } from '@/lib/toast';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
@@ -205,9 +204,7 @@ function request(url: string, body?: unknown): Promise<Response> {
 const sleep = (ms: number) =>
     new Promise((resolve) => window.setTimeout(resolve, ms));
 
-const step = ref<'pick' | 'destination' | 'configure' | 'follow' | 'done'>(
-    'pick',
-);
+const step = ref<'pick' | 'destination' | 'configure' | 'follow'>('pick');
 
 // The machine it deploys to, and what its daemon can do.
 const target = ref(props.machineId);
@@ -243,6 +240,8 @@ const canUseExternalProxy = ref(false);
 const canChooseHttps = ref(false);
 // Like 203-0-113-5.sslip.io: names under it resolve to the machine's public address.
 const freeAddress = ref<string | null>(null);
+// Whether the machine has a proxy to serve one, with ports 80 and 443 to itself.
+const canServeDomain = ref(true);
 
 // The catalogue.
 const query = ref('');
@@ -1071,11 +1070,7 @@ const showFlags = computed(
         ['railpack', 'dockerfile', 'template'].includes(method.value),
 );
 const offersFree = computed(
-    () =>
-        Boolean(selected.value?.web) &&
-        isAppLike.value &&
-        canDeployBuild.value &&
-        freeAddress.value !== null,
+    () => selected.value !== null && offersFreeFor(selected.value),
 );
 const buildOptions = computed(() => ({
     canDeployBuild: canDeployBuild.value,
@@ -1148,10 +1143,12 @@ async function loadTaken(): Promise<void> {
             docker?: { installed: boolean | null; canInstall: boolean };
             domains?: { domain: string; app: string }[];
             freeAddress?: string | null;
+            canServeDomain?: boolean;
             machines?: DeployMachine[];
         };
         taken.value = { services: body.services, ports: body.ports };
         freeAddress.value = body.freeAddress ?? null;
+        canServeDomain.value = body.canServeDomain ?? true;
         machineProxy.value = body.proxy ?? null;
         canChooseProxy.value = Boolean(body.canChooseProxy);
         canChooseHttps.value = Boolean(body.canChooseHttps);
@@ -1315,7 +1312,8 @@ function applyTemplate(template: ServiceTemplate): void {
     };
     if (offersFreeFor(template)) {
         addressMode.value =
-            methodOf(template) === 'compose' && form.value.port === ''
+            (methodOf(template) === 'compose' && form.value.port === '') ||
+            keepsPrivate(template)
                 ? 'none'
                 : 'free';
     }
@@ -1350,11 +1348,20 @@ function withVersions(
     return Object.keys(versions).length ? { ...payload, versions } : payload;
 }
 
+/** A ready-made service that would only be turned down for asking: nothing here can serve an address. */
+function keepsPrivate(template: ServiceTemplate): boolean {
+    return (
+        template.kind !== 'app' &&
+        template.kind !== 'image' &&
+        !canServeDomain.value
+    );
+}
+
 function offersFreeFor(template: ServiceTemplate): boolean {
     return (
         template.web &&
-        (template.kind === 'app' || template.kind === 'image') &&
-        canDeployBuild.value &&
+        (canDeployBuild.value ||
+            (template.kind !== 'app' && template.kind !== 'image')) &&
         freeAddress.value !== null
     );
 }
@@ -1781,9 +1788,9 @@ async function deploy(): Promise<void> {
         }
 
         result.value = { ...(body as DeployResult), machineId };
-        followJob.value = result.value.appUrl ? result.value.jobId : null;
+        followJob.value = result.value.jobId;
         followed.value = null;
-        step.value = followJob.value ? 'follow' : 'done';
+        step.value = 'follow';
         emit('deployed', result.value);
     } catch (cause) {
         errors.value = { form: errorMessage(cause) };
@@ -1796,6 +1803,17 @@ const result = ref<DeployResult | null>(null);
 const followJob = ref<string | null>(null);
 const followed = ref<FollowedJob | null>(null);
 const copied = ref<string | null>(null);
+
+const placeUrl = computed(() => {
+    const url = onWorkspace(
+        machinesRoutes.show({
+            workspace: page.props.workspace.slug,
+            machine: result.value?.machineId ?? target.value,
+        }),
+    ).url;
+
+    return `${url}/services`;
+});
 
 const followState = computed(() => {
     const state = followed.value?.state;
@@ -1835,6 +1853,14 @@ watch(canDeployBuild, (now) => {
         build.value.health = { ...healthDefaults.value, path: health.path };
     }
     if (form.value.port === '' && !now) form.value.port = template.port;
+});
+
+watch([canServeDomain, target], () => {
+    const template = selected.value;
+    if (step.value !== 'configure' || !template) return;
+    if (addressMode.value === 'free' && keepsPrivate(template)) {
+        addressMode.value = 'none';
+    }
 });
 
 function onDragEnter(): void {
@@ -1943,8 +1969,7 @@ watch(
                     <span
                         class="flex size-[38px] shrink-0 items-center justify-center rounded-[7px] shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_0.5px_rgb(0_0_0/0.08)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_3px_6px_-2px_rgb(0_0_0/0.35),0_1px_1.5px_rgb(0_0_0/0.55)]"
                         :class="
-                            step === 'done' ||
-                            (step === 'follow' && followState === 'live')
+                            step === 'follow' && followState === 'live'
                                 ? 'bg-[#3ec46d]/15 text-[#3ec46d]'
                                 : step === 'follow' && followState === 'failed'
                                   ? 'bg-status-down/12 text-status-down'
@@ -1953,10 +1978,7 @@ watch(
                         aria-hidden="true"
                     >
                         <svg
-                            v-if="
-                                step === 'done' ||
-                                (step === 'follow' && followState === 'live')
-                            "
+                            v-if="step === 'follow' && followState === 'live'"
                             viewBox="0 0 24 24"
                             class="size-[18px]"
                             fill="none"
@@ -2040,18 +2062,6 @@ watch(
                                             })
                                 }}
                             </template>
-                            <template v-else-if="step === 'done' && result">
-                                {{
-                                    result.commit
-                                        ? $t('Deploying :service at :commit', {
-                                              service: form.service,
-                                              commit: result.commit.slice(0, 7),
-                                          })
-                                        : $t('Deploying :service', {
-                                              service: form.service,
-                                          })
-                                }}
-                            </template>
                             <template v-else-if="isOwnCode">{{
                                 $t('Deploy your code')
                             }}</template>
@@ -2086,13 +2096,6 @@ watch(
                                         : $t('On :machine.', {
                                               machine: machineName,
                                           })
-                                }}
-                            </template>
-                            <template v-else-if="step === 'done'">
-                                {{
-                                    $t(
-                                        'Follow it in the Deployments tab. The first deploy pulls images, so give it a minute.',
-                                    )
                                 }}
                             </template>
                             <template v-else-if="isOwnCode">
@@ -3031,6 +3034,7 @@ watch(
                             :service="form.service"
                             :free-address="freeAddress"
                             :offers-free="offersFree"
+                            :ready-made="!isAppLike"
                             :machine-proxy="machineProxy"
                             :can-choose-proxy="canChooseProxy"
                             :can-choose-https="canChooseHttps"
@@ -3306,77 +3310,6 @@ watch(
                             @update="(job) => (followed = job)"
                             @retried="(id) => (followJob = id)"
                         />
-                    </div>
-                </div>
-
-                <!-- Done: a ready-made service -->
-                <div
-                    v-else-if="step === 'done' && result"
-                    class="min-h-0 flex-1 overflow-y-auto"
-                >
-                    <div
-                        class="mx-auto flex w-full max-w-[640px] flex-col gap-4 px-5 py-5 text-[13px]/5"
-                    >
-                        <p v-if="result.kept?.length" class="text-fg-secondary">
-                            {{
-                                $t(
-                                    'Kept :keys from the last deploy, so what’s already stored and connected keeps working.',
-                                    { keys: result.kept.join(', ') },
-                                )
-                            }}
-                        </p>
-                        <div
-                            v-if="result.generated.length"
-                            class="flex flex-col gap-2"
-                        >
-                            <p class="text-fg-secondary">
-                                {{
-                                    $t(
-                                        'Save these now. ServerOS doesn’t keep them, so this is the only time you’ll see them.',
-                                    )
-                                }}
-                            </p>
-                            <ul class="dash-card">
-                                <li
-                                    v-for="secret in result.generated"
-                                    :key="secret.key"
-                                    class="flex items-center gap-3 border-t-[0.5px] border-edge-row px-3.5 py-2.5 first:border-t-0"
-                                >
-                                    <span class="flex min-w-0 flex-1 flex-col">
-                                        <span
-                                            class="text-[12px]/4 text-fg-muted"
-                                            >{{ secret.label }}</span
-                                        >
-                                        <span
-                                            class="truncate font-ui-mono text-[13px]/5 text-fg-primary select-all"
-                                            >{{ secret.value }}</span
-                                        >
-                                    </span>
-                                    <button
-                                        type="button"
-                                        :class="iconButton"
-                                        :aria-label="
-                                            $t('Copy :label', {
-                                                label: String(secret.label),
-                                            })
-                                        "
-                                        @click="copy(secret.key, secret.value)"
-                                    >
-                                        <Check
-                                            v-if="copied === secret.key"
-                                            class="mi-pop size-3.5 text-status-live"
-                                            :stroke-width="2.25"
-                                        />
-                                        <Copy
-                                            v-else
-                                            class="mi-copy size-3.5"
-                                            :stroke-width="1.75"
-                                        />
-                                    </button>
-                                </li>
-                            </ul>
-                        </div>
-
                         <p
                             v-if="
                                 (form.proxy || machineProxy) === 'none' &&
@@ -3399,30 +3332,6 @@ watch(
                                       )
                             }}
                         </p>
-                        <p v-else-if="result.url" class="text-fg-muted">
-                            {{ $t('It will answer at') + ' ' }}
-                            <span class="font-ui-mono text-fg-primary">{{
-                                result.url
-                            }}</span>
-                        </p>
-                        <p
-                            v-if="
-                                (form.proxy || machineProxy) !== 'none' &&
-                                result.url?.startsWith('https://')
-                            "
-                            class="flex items-start gap-1.5 text-fg-muted"
-                        >
-                            <LockKeyhole
-                                class="mt-0.5 size-3.5 shrink-0"
-                                :stroke-width="1.75"
-                                aria-hidden="true"
-                            />
-                            {{
-                                $t(
-                                    'The proxy on the machine gets the certificate and redirects HTTP to HTTPS, as soon as the domain points here.',
-                                )
-                            }}
-                        </p>
                         <div
                             v-if="!result.url && result.localUrl"
                             class="flex flex-col gap-2 text-fg-muted"
@@ -3430,7 +3339,7 @@ watch(
                             <p>
                                 {{
                                     $t(
-                                        'With no domain it only listens on the machine itself, at',
+                                        'Without an address only the machine itself can open it, at',
                                     ) + ' '
                                 }}
                                 <span class="font-ui-mono text-fg-primary">{{
@@ -3438,7 +3347,7 @@ watch(
                                 }}</span
                                 >{{
                                     $t(
-                                        '. Add a domain to open it from anywhere, or reach it from your computer through an SSH tunnel, then open that address:',
+                                        '. Give it an address on its page, or run this on your computer and open that address there:',
                                     )
                                 }}
                             </p>
@@ -3686,38 +3595,35 @@ watch(
                             @click="open = false"
                         />
                         <DashButton
-                            v-if="result.appUrl"
+                            v-if="followState === 'live' && !result.appUrl"
+                            :href="placeUrl"
+                            :label="
+                                $t('See it on :machine', {
+                                    machine: machineName,
+                                })
+                            "
+                            @click="open = false"
+                        />
+                        <DashButton
+                            v-else-if="result.appUrl"
                             :variant="
-                                followState === 'running'
+                                followState === 'running' || result.url
                                     ? 'secondary'
                                     : 'primary'
                             "
                             :href="result.appUrl"
+                            :label="$t('Go to its page')"
+                            @click="open = false"
+                        />
+                        <DashButton
+                            v-if="followState === 'live' && result.url"
+                            variant="primary"
+                            :icon="ArrowUpRight"
+                            external
+                            :href="result.url"
                             :label="
                                 $t('Open :service', { service: form.service })
                             "
-                            @click="open = false"
-                        />
-                    </template>
-
-                    <template v-else-if="step === 'done'">
-                        <span
-                            v-if="machineName"
-                            class="min-w-0 flex-1 truncate text-[13px]/5 tracking-[-0.005em] text-fg-tertiary"
-                            >{{
-                                $t('On :machine', { machine: machineName })
-                            }}</span
-                        >
-                        <span v-else class="flex-1" />
-                        <DashButton
-                            v-if="!backCloses"
-                            :label="$t('Deploy another')"
-                            @click="back"
-                        />
-                        <DashButton
-                            variant="primary"
-                            :label="$t('Done')"
-                            @click="open = false"
                         />
                     </template>
                 </footer>

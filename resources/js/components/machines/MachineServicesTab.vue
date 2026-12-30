@@ -29,6 +29,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { jobReason } from '@/lib/errors';
 import { jobStatus } from '@/lib/jobStatus';
 import type { Tone } from '@/lib/jobStatus';
@@ -155,6 +156,8 @@ const visibleJobs = computed(() => {
 });
 
 // A deploy that worked is the usual case, so it stays plain; colour is for the ones to look at.
+const { isNew } = useDashboardDesign();
+
 const jobTone: Record<Tone, string> = {
     green: 'text-fg-tertiary',
     red: 'text-status-down',
@@ -162,6 +165,13 @@ const jobTone: Record<Tone, string> = {
     blue: 'text-status-deploying',
     neutral: 'text-fg-faint',
 };
+
+/** The new design keeps amber for warnings, so work in progress is blue. */
+function toneOf(state: string): string {
+    const { tone } = jobStatus(state);
+
+    return jobTone[isNew.value && tone === 'amber' ? 'blue' : tone];
+}
 
 function jobIcon(job: DaemonJob): Component {
     const { tone, busy } = jobStatus(job.state);
@@ -328,7 +338,7 @@ function serviceUrl(key: string): string {
                             :is="jobIcon(job)"
                             class="size-4 shrink-0"
                             :class="[
-                                jobTone[jobStatus(job.state).tone],
+                                toneOf(job.state),
                                 { 'animate-spin': jobStatus(job.state).busy },
                             ]"
                             :stroke-width="2"
@@ -347,7 +357,7 @@ function serviceUrl(key: string): string {
                         >
                             <span
                                 class="hidden sm:inline"
-                                :class="jobTone[jobStatus(job.state).tone]"
+                                :class="toneOf(job.state)"
                                 >{{
                                     jobStatus(
                                         job.state,

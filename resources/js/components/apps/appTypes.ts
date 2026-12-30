@@ -41,6 +41,8 @@ export type DeployRow = {
     by: string | null;
     commit: string | null;
     image: string | null;
+    /** What it's made from: a template's files, a Compose file in a repository, an image, or code. */
+    source?: 'template' | 'compose' | 'image' | 'code';
     noCache: boolean;
     message: string | null;
     explanation: Explanation | null;

@@ -2,11 +2,13 @@
 
 namespace App\Support\Deploys;
 
+use App\Models\AppInstall;
 use App\Models\AppScalingEvent;
 use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Support\DaemonJobQueue;
 use App\Support\Projects\Placement;
+use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -51,6 +53,44 @@ final class AppDeploys
     {
         return self::currentCandidates($machine, $app)->get()
             ->first(fn (DaemonJob $job) => self::isApp($job->command['job'] ?? null));
+    }
+
+    /** A ready-made service: a Compose file of ours, with no repository of its own. */
+    public static function isStack(mixed $spec): bool
+    {
+        return is_array($spec) && filled($spec['compose_file'] ?? null) && ! self::isApp($spec);
+    }
+
+    /** The deploy a ready-made service runs from now, or null for anything else. */
+    public static function stackDeploy(Machine $machine, string $app): ?DaemonJob
+    {
+        $live = self::currentCandidates($machine, $app)->where('state', 'succeeded')->first();
+
+        return $live !== null && self::isStack($live->command['job'] ?? null) ? $live : null;
+    }
+
+    /** Whether a deploy is something to open in a browser, not a database or a queue. */
+    public static function isWeb(DaemonJob $job): bool
+    {
+        $spec = (array) ($job->command['job'] ?? []);
+        if (! is_int($spec['port'] ?? null)) {
+            return false;
+        }
+        if (! self::isStack($spec) || ! empty($spec['domains']) || ! empty($spec['health'])) {
+            return true;
+        }
+        $slug = AppInstall::query()->where('daemon_job_id', $job->id)->value('template');
+
+        return is_string($slug) && (app(ServiceTemplateCatalog::class)->find($slug)->web ?? false);
+    }
+
+    /** Where a deploy answers in a browser, when it has a domain. */
+    public static function url(DaemonJob $job): ?string
+    {
+        $spec = (array) ($job->command['job'] ?? []);
+        $domain = DeployRequest::plainDomains((array) ($spec['domains'] ?? []))[0] ?? null;
+
+        return $domain === null ? null : (($spec['https'] ?? true) === false ? 'http://' : 'https://').$domain;
     }
 
     /** @return Builder<DaemonJob> */
@@ -240,6 +280,18 @@ final class AppDeploys
         return is_string($via) && in_array($via, ['api', 'mcp', 'workflow', 'assistant'], true) ? $via : 'dashboard';
     }
 
+    /** What a deploy is made from, which decides the steps it goes through: template, compose, image or code. */
+    public static function source(DaemonJob $job): string
+    {
+        $spec = (array) ($job->command['job'] ?? []);
+
+        return match (true) {
+            filled($spec['compose_file'] ?? null) => filled($spec['repo'] ?? null) ? 'compose' : 'template',
+            is_array($spec['build'] ?? null) && filled($spec['build']['image'] ?? null) => 'image',
+            default => 'code',
+        };
+    }
+
     /** @return array<string, mixed> */
     public static function row(DaemonJob $job): array
     {
@@ -259,6 +311,7 @@ final class AppDeploys
                 ? (is_string($job->result['commit'] ?? null) ? $job->result['commit'] : ($spec['release'] ?? null))
                 : (filled($spec['repo'] ?? null) ? ($spec['commit'] ?? null) : null),
             'image' => is_array($spec['build'] ?? null) ? ($spec['build']['image'] ?? null) : null,
+            'source' => self::source($job),
             'noCache' => (bool) ($spec['build']['no_cache'] ?? false),
             'message' => is_array($job->error) && is_string($job->error['message'] ?? null) ? $job->error['message'] : null,
             'explanation' => in_array($job->state, self::FAILED, true) ? DeployFailure::explain($job) : null,

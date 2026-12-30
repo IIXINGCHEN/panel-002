@@ -28,6 +28,7 @@ use App\Support\Deploys\AppVersions;
 use App\Support\Deploys\CommitMessages;
 use App\Support\Deploys\ContainerNames;
 use App\Support\Deploys\DeployOnPush;
+use App\Support\Deploys\DeployRequest;
 use App\Support\Deploys\ImageDeploy;
 use App\Support\Deploys\ServiceLabels;
 use App\Support\Deploys\SiteSwitches;
@@ -95,7 +96,8 @@ class MachineServiceController extends Controller
             ? (string) $request->query('range')
             : '1h';
         $seesConsole = Gate::allows('manageMachines', $workspace);
-        $domainDeploy = $deploy ?? $web['deploy'] ?? null;
+        $live = $deploy ?? $web['deploy'] ?? null;
+        $domainDeploy = $deploy ?? (empty($live?->command['job']['domains']) ? null : $live);
         $spec = $domainDeploy?->command['job'] ?? [];
         $domain = $domainDeploy === null ? null : [
             'service' => (string) $domainDeploy->service,
@@ -158,6 +160,7 @@ class MachineServiceController extends Controller
                     ];
                 }),
             'composeDomain' => $deploy === null ? $domain : null,
+            'address' => $live === null ? null : self::address($machine, $live, $deploy === null, $workspace->id),
             'app' => $deploy === null ? null : [
                 ...$domain,
                 'commit' => $deploy->command['job']['commit'] ?? null,
@@ -209,6 +212,34 @@ class MachineServiceController extends Controller
     }
 
     /**
+     * Where something ServerOS deployed answers, or how to give it an
+     * address. Null for what isn't opened in a browser, like a database.
+     *
+     * @return array{service: string, url: string|null, domains: list<string>, canMove: bool, free: string|null, port: int, tunnel: string|null, stack: bool}|null
+     */
+    private static function address(Machine $machine, DaemonJob $deploy, bool $stack, int $workspaceId): ?array
+    {
+        if (! AppDeploys::isWeb($deploy)) {
+            return null;
+        }
+        $spec = (array) $deploy->command['job'];
+        $service = (string) $deploy->service;
+        $base = DeployRequest::freeAddressBase($machine);
+        $url = AppDeploys::url($deploy) ?? $machine->localAddress((int) $spec['port']);
+
+        return [
+            'service' => $service,
+            'url' => $url,
+            'domains' => array_values(array_filter((array) ($spec['domains'] ?? []), 'is_string')),
+            'canMove' => AppDomainChange::possible($spec, $workspaceId),
+            'free' => $base === null || ! DeployRequest::canServeDomain($machine) ? null : "{$service}.{$base}",
+            'port' => (int) $spec['port'],
+            'tunnel' => $url === null ? DeployRequest::tunnel($machine, (int) $spec['port']) : null,
+            'stack' => $stack,
+        ];
+    }
+
+    /**
      * The proxy sends requests to the host port that one Compose container publishes.
      * A worker can come first in the inventory.
      *
@@ -219,7 +250,7 @@ class MachineServiceController extends Controller
         $deploy = AppDeploys::currentCandidates($machine, $name)->where('state', 'succeeded')->first();
         $spec = $deploy?->command['job'] ?? [];
         $port = $spec['port'] ?? null;
-        if ($deploy === null || blank($spec['compose_file'] ?? null) || empty($spec['domains']) || ! is_int($port) || $port < 1) {
+        if ($deploy === null || blank($spec['compose_file'] ?? null) || ! is_int($port) || $port < 1) {
             return null;
         }
 

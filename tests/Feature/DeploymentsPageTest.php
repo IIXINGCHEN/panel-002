@@ -279,3 +279,21 @@ test('only people who manage machines can mark a failed deploy as done', functio
     $this->actingAs($viewer)->post($workspace->url('/deployments/dismiss'), ['ids' => [$failed->id], 'done' => true])->assertForbidden();
     expect($failed->fresh()->dismissed_at)->toBeNull();
 });
+
+test('a deploy says what it’s made from, so its steps can be the right ones', function () {
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    $made = fn (string $service, array $spec, $at) => deploymentJob($machine, 'deploy', $service, $at, ['command' => ['job' => ['service' => $service, ...$spec]]]);
+    $made('kuma', ['repo' => '', 'compose_file' => 'compose.yaml'], now());
+    $made('stack', ['repo' => 'https://github.com/acme/stack', 'compose_file' => 'compose.yaml'], now()->subMinute());
+    $made('nginx', ['build' => ['image' => 'nginx:1.29']], now()->subMinutes(2));
+    $made('shop', ['repo' => 'https://github.com/acme/shop'], now()->subMinutes(3));
+
+    $this->actingAs($workspace->owner)->get($workspace->url('/deployments'))->assertInertia(fn (Assert $page) => $page
+        ->where('deploys.0.source', 'template')
+        ->where('deploys.1.source', 'compose')
+        ->where('deploys.2.source', 'image')
+        ->where('deploys.3.source', 'code'));
+    $this->get($workspace->url("/machines/{$machine->id}"))->assertInertia(fn (Assert $page) => $page
+        ->where('jobs.0.source', 'template'));
+});

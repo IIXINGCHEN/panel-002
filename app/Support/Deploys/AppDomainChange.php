@@ -82,6 +82,17 @@ final class AppDomainChange
             }
         }
 
+        // A ready-made service's first domain: its settings had the machine's own address in them.
+        if ($oldMain === null && AppDeploys::isStack($job) && is_int($job['port'] ?? null)) {
+            $before = ($machine->ip_address ?: 'localhost').':'.$job['port'];
+            $scheme = ($job['https'] ?? true) === false ? 'http://' : 'https://';
+            $pattern = '/(?:(https?:\/\/)|(?<![A-Za-z0-9.:-]))'.preg_quote($before, '/').'(?![0-9])/';
+            $job['env'] = array_map(
+                fn ($value) => is_string($value) ? (string) preg_replace_callback($pattern, fn (array $m) => (($m[1] ?? '') === '' ? '' : $scheme).$domain, $value) : $value,
+                $job['env'] ?? [],
+            );
+        }
+
         $job['domains'] = $domains;
         if ($source !== null) {
             $job['commit'] = $this->packer->recommit($source, $oldMain === $domain ? 'Changed domains' : 'Moved to '.$domain);
@@ -109,7 +120,15 @@ final class AppDomainChange
 
         $isLive = fn (DaemonJob $job) => filled($live) && str_starts_with(strtolower((string) ($job->command['job']['commit'] ?? '')), strtolower($live));
 
-        return $deploys->first($isLive) ?? $deploys->first();
+        return $deploys->first($isLive) ?? $deploys->first() ?? self::stackDeploy($machine, $service);
+    }
+
+    /** A ready-made service takes a domain too, when it has a page to open. */
+    private static function stackDeploy(Machine $machine, string $service): ?DaemonJob
+    {
+        $deploy = AppDeploys::stackDeploy($machine, $service);
+
+        return $deploy !== null && AppDeploys::isWeb($deploy) ? $deploy : null;
     }
 
     /**
@@ -141,7 +160,7 @@ final class AppDomainChange
     /** @param  array<string, mixed>  $job */
     private static function needsSource(array $job): bool
     {
-        if (AppDeploys::isImage($job)) {
+        if (AppDeploys::isImage($job) || AppDeploys::isStack($job)) {
             return false;
         }
         $repo = $job['repo'] ?? null;

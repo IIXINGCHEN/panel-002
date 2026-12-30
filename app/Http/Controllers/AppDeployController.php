@@ -160,7 +160,9 @@ class AppDeployController extends Controller
     #[NotAudited('Shows one of an app’s deploys or scheduled runs; nothing changes')]
     public function job(Workspace $workspace, Machine $machine, string $service, string $job): JsonResponse
     {
-        $this->spec($workspace, $machine, $service);
+        // Any deploy can be followed, a ready-made service's too: the checks below keep it to this one's own jobs.
+        abort_unless($machine->workspace_id === $workspace->id, 404);
+        Gate::authorize('manageMachines', $workspace);
         $record = DaemonJob::query()->where('machine_id', $machine->id)->whereKey($job)->first();
         $schedules = array_map(fn (array $s) => AppSchedules::TRIGGER.$s['id'], AppSchedules::of($machine, $service));
         $ours = $record !== null && (

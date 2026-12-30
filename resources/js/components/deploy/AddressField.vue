@@ -40,6 +40,7 @@ const {
     service,
     freeAddress = null,
     offersFree = false,
+    readyMade = false,
     machineProxy = null,
     canChooseProxy = false,
     canChooseHttps = false,
@@ -53,6 +54,8 @@ const {
     freeAddress?: string | null;
     /** The deploy gives the app a free address unless told not to. */
     offersFree?: boolean;
+    /** A service from the library, which often lets its first visitor make the admin account. */
+    readyMade?: boolean;
     machineProxy?: string | null;
     canChooseProxy?: boolean;
     canChooseHttps?: boolean;
@@ -271,6 +274,11 @@ function chooseMode(next: AddressMode): void {
                               'Works as soon as it’s deployed, with HTTPS. Swap in your own domain any time.',
                           )
                 }}
+                <template v-if="readyMade && chosenProxy !== 'none'">{{
+                    $t(
+                        'Anyone with the address can open it, so set up its login as soon as it’s live.',
+                    )
+                }}</template>
             </p>
         </template>
 

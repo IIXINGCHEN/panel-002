@@ -26,6 +26,20 @@ export type ServiceDomainInfo = {
     domains: string[];
 };
 
+export type ServiceAddress = {
+    service: string;
+    url: string | null;
+    domains: string[];
+    canMove: boolean;
+    /** A free address it could have, when the machine can serve one. */
+    free: string | null;
+    port: number;
+    /** Opens it on your own computer while it has no address. */
+    tunnel: string | null;
+    /** A ready-made service, not an app built from code or an image. */
+    stack: boolean;
+};
+
 export type ServiceApp = ServiceDomainInfo & {
     commit: string | null;
     fromUpload: boolean;

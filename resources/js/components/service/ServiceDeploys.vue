@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { ref, watch } from 'vue';
+import type { DeployRow } from '@/components/apps/appTypes';
+import StatusBadge from '@/components/dash/StatusBadge.vue';
+import { deployBadge } from '@/lib/deployment';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashSwitch from '@/components/dash/DashSwitch.vue';
 import DashTray from '@/components/dash/DashTray.vue';
@@ -13,9 +16,13 @@ import { timeAgo } from '@/lib/timeAgo';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import appsRoutes from '@/routes/workspace/apps';
+import machinesRoutes from '@/routes/workspace/machines';
 
 const props = defineProps<{
     app: ServiceApp | null;
+    /** A ready-made service's deploys: they have no version to go back to. */
+    stack?: boolean;
+    history?: DeployRow[];
     workspaceSlug: string;
     machineId: number;
     canManage: boolean;
@@ -78,6 +85,15 @@ async function savePush(on: boolean): Promise<void> {
         return;
     }
     router.reload({ only: ['app'] });
+}
+
+function logUrl(job: string): string {
+    return onWorkspace(
+        machinesRoutes.show(
+            { workspace: props.workspaceSlug, machine: props.machineId },
+            { query: { job } },
+        ),
+    ).url;
 }
 
 function source(version: AppVersion): string {
@@ -212,12 +228,39 @@ function drop(event: DragEvent): void {
                     </span>
                 </li>
             </template>
+            <template v-else-if="stack">
+                <li v-for="row in (history ?? []).slice(0, 5)" :key="row.id">
+                    <Link
+                        :href="logUrl(row.id)"
+                        class="flex h-11 items-center gap-3 rounded-[8px] pr-2 pl-2.5 hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+                        :title="$t('View the log for this deploy')"
+                    >
+                        <StatusBadge v-bind="deployBadge(row)" />
+                        <span
+                            class="min-w-0 flex-1 truncate text-right text-[12px]/4 tracking-[-0.005em] text-fg-muted"
+                            >{{
+                                [
+                                    row.by,
+                                    row.createdAt && timeAgo(row.createdAt),
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')
+                            }}</span
+                        >
+                        <FilledIcon
+                            name="chevron-right"
+                            :size="14"
+                            class="shrink-0 text-fg-faint"
+                        />
+                    </Link>
+                </li>
+            </template>
             <li
-                v-if="!app || !app.versions.length"
+                v-if="stack ? history?.length === 0 : !app?.versions.length"
                 class="flex h-11 items-center pr-2 pl-2.5 text-[13px]/5 tracking-[-0.005em] text-fg-muted"
             >
                 {{
-                    app
+                    app || stack
                         ? $t('No deploys kept on the machine yet.')
                         : $t(
                               'ServerOS didn’t deploy this service, so it has no deploys to show.',

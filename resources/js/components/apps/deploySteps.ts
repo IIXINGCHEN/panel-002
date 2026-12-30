@@ -1,5 +1,4 @@
 import { trans } from 'laravel-vue-i18n';
-import type { DeployRow } from '@/components/apps/appTypes';
 
 /** What the robot between the app and its steps is busy with. */
 export type DeployScene =
@@ -12,9 +11,19 @@ export type DeployScene =
 
 export type DeployStep = { label: string; now: string; scene: DeployScene };
 
+/** As much of a deploy as its steps need. */
+export type SteppedDeploy = {
+    kind?: string;
+    state: string;
+    phase: string | null;
+    progress: number | null;
+    /** What it's made from: a template's files, a Compose file in a repository, an image, or code. */
+    source?: 'template' | 'compose' | 'image' | 'code';
+};
+
 /** What a deploy goes through, in the words of someone waiting for it. The machine reports finer phases than these. */
 export function deploySteps(
-    row: Pick<DeployRow, 'kind' | 'image'>,
+    row: Pick<SteppedDeploy, 'kind' | 'source'>,
 ): DeployStep[] {
     if (row.kind === 'rollback') {
         return [
@@ -36,8 +45,37 @@ export function deploySteps(
         ];
     }
 
+    // Compose fetches or builds everything and starts it in one go.
+    if (row.source === 'template' || row.source === 'compose') {
+        const template = row.source === 'template';
+
+        return [
+            {
+                label: template
+                    ? trans('Get the files')
+                    : trans('Get the code'),
+                now: template ? trans('Preparing') : trans('Getting the code'),
+                scene: 'fetching',
+            },
+            {
+                label: template
+                    ? trans('Pull the images and start it')
+                    : trans('Build it and start it'),
+                now: template
+                    ? trans('Pulling and starting')
+                    : trans('Building'),
+                scene: 'building',
+            },
+            {
+                label: trans('Finish up'),
+                now: trans('Finishing up'),
+                scene: 'checking',
+            },
+        ];
+    }
+
     return [
-        row.image
+        row.source === 'image'
             ? {
                   label: trans('Get it ready'),
                   now: trans('Preparing'),
@@ -48,7 +86,7 @@ export function deploySteps(
                   now: trans('Getting the code'),
                   scene: 'fetching',
               },
-        row.image
+        row.source === 'image'
             ? {
                   label: trans('Pull the image'),
                   now: trans('Pulling'),
@@ -94,15 +132,20 @@ const ROLLBACK: Record<string, number> = {
     drain: 2,
 };
 
-/** Which step it's on, from 0. A phase this doesn't know goes by how far along the machine says it is. */
-export function currentStep(
-    row: Pick<DeployRow, 'kind' | 'phase' | 'progress'>,
-): number {
+/** Which step it's on, from 0: -1 before it starts, and past the last once it's live. */
+export function currentStep(row: SteppedDeploy): number {
+    if (row.state === 'succeeded') return deploySteps(row).length;
+    if (row.state === 'queued') return -1;
     const rollback = row.kind === 'rollback';
+    const last = deploySteps(row).length - 1;
     const known = (rollback ? ROLLBACK : DEPLOY)[row.phase ?? ''];
-    if (known !== undefined) return known;
+    if (known !== undefined) return Math.min(known, last);
+    // A phase this doesn't know goes by how far along the machine says it is.
     const progress = row.progress ?? 0;
     if (rollback) return progress < 60 ? 0 : progress < 80 ? 1 : 2;
 
-    return progress < 40 ? 0 : progress < 60 ? 1 : progress < 80 ? 2 : 3;
+    return Math.min(
+        progress < 40 ? 0 : progress < 60 ? 1 : progress < 80 ? 2 : 3,
+        last,
+    );
 }

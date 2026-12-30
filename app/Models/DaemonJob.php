@@ -163,6 +163,9 @@ class DaemonJob extends Model
             'state' => $this->state,
             'phase' => $this->phase,
             'progress' => $this->progress,
+            'source' => in_array($this->kind, self::LONG_KINDS, true) ? AppDeploys::source($this) : null,
+            // Where a deploy answers once it's live.
+            'url' => $this->kind === 'deploy' ? AppDeploys::url($this) : null,
             'log' => $hidden ? [] : ($withLog ? ($this->log ?? []) : null),
             'result' => $hidden ? null : $this->result,
             'error' => $hidden && is_array($this->error) ? Arr::except($this->error, ['output_tail']) : $this->error,

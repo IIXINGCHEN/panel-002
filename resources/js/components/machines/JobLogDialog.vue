@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowUpRight } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import {
     computed,
@@ -8,6 +9,11 @@ import {
     useTemplateRef,
     watch,
 } from 'vue';
+import type { JobState } from '@/components/apps/appTypes';
+import DeploySteps from '@/components/apps/DeploySteps.vue';
+import DashButton from '@/components/dash/DashButton.vue';
+import StatusBadge from '@/components/dash/StatusBadge.vue';
+import DeployLog from '@/components/deployments/DeployLog.vue';
 import InputError from '@/components/InputError.vue';
 import JobStatusBadge from '@/components/machines/JobStatusBadge.vue';
 import {
@@ -20,6 +26,9 @@ import AppButton from '@/components/workspace/AppButton.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { appButtonClasses } from '@/lib/appButton';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
+import { useDeploySteps } from '@/composables/useDeploySteps';
+import { deployBadge } from '@/lib/deployment';
 import { describe, errorMessage, jobReason } from '@/lib/errors';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import agentsRoutes from '@/routes/workspace/agents';
@@ -33,6 +42,10 @@ export type DaemonJob = {
     state: string;
     phase: string | null;
     progress: number | null;
+    /** What a deploy is made from, or null for any other job. */
+    source?: 'template' | 'compose' | 'image' | 'code' | null;
+    /** Where a deploy answers in a browser, when it has a domain. */
+    url?: string | null;
     /** Null until the log dialog asks for it. A console command includes its output. */
     log: string[] | null;
     result: Record<string, unknown> | null;
@@ -110,6 +123,37 @@ const emit = defineEmits<{
 
 const open = defineModel<boolean>('open', { default: false });
 
+const { isNew } = useDashboardDesign();
+/** Where it's got to, from the log's own checks: sooner than the page hears of it. */
+const fresh = ref<Pick<
+    DaemonJob,
+    'id' | 'state' | 'phase' | 'progress'
+> | null>(null);
+const now = computed(() => {
+    const job = props.job;
+    if (!job) return null;
+    const going = ['queued', 'running'].includes(job.state);
+
+    return {
+        ...job,
+        ...(going && fresh.value?.id === job.id ? fresh.value : {}),
+        source: job.source ?? undefined,
+    };
+});
+const stepped = useDeploySteps(() =>
+    isNew.value && open.value && !props.job?.stale ? now.value : null,
+);
+const badge = computed(() =>
+    now.value && isNew.value && ['deploy', 'rollback'].includes(now.value.kind)
+        ? deployBadge({
+              ...now.value,
+              kind: now.value.kind as 'deploy' | 'rollback',
+              state: (now.value.stale ? 'stale' : now.value.state) as JobState,
+          })
+        : null,
+);
+
+const succeeded = computed(() => now.value?.state === 'succeeded');
 const active = computed(
     () => props.job?.state === 'queued' || props.job?.state === 'running',
 );
@@ -179,7 +223,19 @@ async function loadLog(): Promise<void> {
             },
         );
         if (!response.ok || props.job?.id !== id) return;
-        const body = (await response.json()) as { log?: unknown };
+        const body = (await response.json()) as { log?: unknown } & Pick<
+            DaemonJob,
+            'state' | 'phase' | 'progress'
+        >;
+        fresh.value = {
+            id,
+            state: body.state,
+            phase: body.phase,
+            progress: body.progress,
+        };
+        if (active.value && !['queued', 'running'].includes(body.state)) {
+            emit('changed');
+        }
         fetchedLog.value = {
             id,
             lines: Array.isArray(body.log)
@@ -411,7 +467,9 @@ async function stopWaiting(): Promise<void> {
                 <DialogTitle class="truncate text-sm font-medium">
                     {{ job.service ?? $t('Deploy') }}
                 </DialogTitle>
+                <StatusBadge v-if="badge" v-bind="badge" />
                 <JobStatusBadge
+                    v-else
                     :state="job.state"
                     :phase="job.phase"
                     :progress="job.progress"
@@ -441,8 +499,14 @@ async function stopWaiting(): Promise<void> {
             </DialogDescription>
 
             <div class="flex max-h-[70vh] flex-col gap-4 overflow-y-auto p-4">
+                <DeploySteps
+                    v-if="stepped && now"
+                    :key="job.id"
+                    class="-mt-4"
+                    :row="now"
+                />
                 <div
-                    v-if="active && job.progress !== null"
+                    v-else-if="active && job.progress !== null"
                     class="h-1 overflow-hidden rounded-full bg-(--ds-hover)"
                     role="progressbar"
                     :aria-valuenow="job.progress"
@@ -475,7 +539,14 @@ async function stopWaiting(): Promise<void> {
                     }}</template>
                 </p>
 
+                <DeployLog
+                    v-if="badge && lines.length"
+                    :key="`log-${job.id}`"
+                    :lines="lines"
+                    class="max-h-[34vh] flex-none! overflow-hidden rounded-[10px] border border-(--ds-border)"
+                />
                 <div
+                    v-else-if="!stepped"
                     ref="logBox"
                     class="max-h-[45vh] min-h-32 overflow-y-auto rounded-[10px] border border-(--ds-border) bg-(--ds-code) py-2.5 font-ui-mono text-xs/5"
                     role="log"
@@ -591,6 +662,32 @@ async function stopWaiting(): Promise<void> {
                         v-if="job.error.output_tail?.length"
                         class="max-h-48 overflow-auto rounded-lg bg-(--ds-code) px-3 py-2 font-ui-mono text-[11px]/4.5 whitespace-pre-wrap text-(--ds-text-muted)"
                         >{{ job.error.output_tail.join('\n') }}</pre>
+                </div>
+
+                <div
+                    v-if="job.kind === 'deploy' && succeeded && job.url"
+                    class="flex items-center gap-3 rounded-[10px] border border-status-live/30 bg-status-live/8 py-2.5 pr-2.5 pl-3.5 text-[13px]/5"
+                >
+                    <span class="flex min-w-0 flex-1 flex-col">
+                        <span class="text-(--ds-text-muted)">{{
+                            $t('It answers at')
+                        }}</span>
+                        <a
+                            :href="job.url"
+                            target="_blank"
+                            rel="noopener"
+                            class="truncate font-ui-mono text-(--ds-text) hover:underline hover:underline-offset-4"
+                            >{{ job.url.replace(/^https?:\/\//, '') }}</a
+                        >
+                    </span>
+                    <DashButton
+                        size="sm"
+                        variant="primary"
+                        :icon="ArrowUpRight"
+                        external
+                        :href="job.url"
+                        :label="$t('Open')"
+                    />
                 </div>
 
                 <p

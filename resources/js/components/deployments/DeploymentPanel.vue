@@ -8,7 +8,7 @@ import {
     shortSha,
     triggerLabel,
 } from '@/components/apps/appTypes';
-import DeployProgress from '@/components/apps/DeployProgress.vue';
+import DeploySteps from '@/components/apps/DeploySteps.vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
 import DeployLog from '@/components/deployments/DeployLog.vue';
@@ -25,6 +25,7 @@ import {
     SheetDescription,
     SheetTitle,
 } from '@/components/ui/sheet';
+import { useDeploySteps } from '@/composables/useDeploySteps';
 import { deployBadge, deployUrl } from '@/lib/deployment';
 import { describe, errorMessage } from '@/lib/errors';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -75,33 +76,7 @@ const now = computed(() =>
         ? { ...props.row, ...fresh.value }
         : props.row,
 );
-// One that worked while someone watched stays a moment with every step ticked.
-const justDone = ref<string | null>(null);
-let doneTimer: ReturnType<typeof setTimeout> | undefined;
-watch(
-    () => [now.value?.id, now.value?.state] as const,
-    ([id, state], [idBefore, before]) => {
-        if (
-            open.value &&
-            id &&
-            id === idBefore &&
-            state === 'succeeded' &&
-            ['queued', 'running'].includes(before ?? '')
-        ) {
-            clearTimeout(doneTimer);
-            justDone.value = id;
-            doneTimer = setTimeout(() => (justDone.value = null), 4000);
-        }
-    },
-);
-onBeforeUnmount(() => clearTimeout(doneTimer));
-/** An app's deploy has steps to show; a serverless build only a bar. */
-const stepped = computed(
-    () =>
-        !!now.value &&
-        ['deploy', 'rollback'].includes(now.value.kind) &&
-        (isGoing(now.value) || justDone.value === now.value.id),
-);
+const stepped = useDeploySteps(() => (open.value ? now.value : null));
 
 async function load(): Promise<void> {
     clearTimeout(timer);
@@ -355,16 +330,11 @@ function copy(command: string): void {
                             }}</span>
                         </button>
                     </div>
-                    <DeployProgress
+                    <DeploySteps
                         v-else-if="stepped && now"
                         :key="row.id"
-                        bare
                         class="-mt-5"
                         :row="now"
-                        :name="row.name"
-                        :branch="row.branch"
-                        :machine="row.machine.name"
-                        :line="null"
                     />
                     <div
                         v-else-if="isGoing(row)"

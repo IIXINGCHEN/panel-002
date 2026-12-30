@@ -18,6 +18,7 @@ import {
 } from '@/components/integrations/cloudflare';
 import type { ExistingSiteRow } from '@/components/machines/ExistingSitesTraffic.vue';
 import type {
+    ServiceAddress,
     ServiceApp,
     ServiceDomainInfo,
 } from '@/components/service/serviceTypes';
@@ -29,6 +30,8 @@ import machinesRoutes from '@/routes/workspace/machines';
 
 const props = defineProps<{
     app: ServiceApp | ServiceDomainInfo | null;
+    address?: ServiceAddress | null;
+    machineName?: string;
     sites?: ExistingSiteRow[];
     serves?: boolean;
     ports: number[];
@@ -170,6 +173,30 @@ const notes = computed(() => {
 
     return parts.join(' ');
 });
+
+/** Whether its domains can be changed here, or null when they aren't ours to change. */
+const canMove = computed<boolean | null>(() =>
+    props.app && 'canMove' in props.app
+        ? props.app.canMove
+        : (props.address?.canMove ?? null),
+);
+/** Deployed by ServerOS with nowhere to open it yet. */
+const unaddressed = computed(
+    () =>
+        !!props.address &&
+        props.address.domains.length === 0 &&
+        reachedAt.value.length === 0,
+);
+const copiedTunnel = ref(false);
+
+function copyTunnel(): void {
+    const command = props.address?.tunnel;
+    if (!command) return;
+    void navigator.clipboard.writeText(command).then(() => {
+        copiedTunnel.value = true;
+        window.setTimeout(() => (copiedTunnel.value = false), 1500);
+    });
+}
 
 const found = computed(() =>
     props.app || props.serves ? [] : (props.sites ?? []),
@@ -355,7 +382,7 @@ const lastPurgeLine = computed(() => {
 
 <template>
     <DashTray icon="globe-fill" :title="$t('Domain')" class="shrink-0">
-        <template v-if="app && canManage" #actions>
+        <template v-if="(app || address) && canManage" #actions>
             <DashButton
                 v-if="cloudflare?.canPurge"
                 size="sm"
@@ -364,12 +391,13 @@ const lastPurgeLine = computed(() => {
                 @click="purge"
             />
             <DashButton
-                v-if="'canMove' in app"
+                v-if="canMove !== null"
                 size="sm"
-                :label="domain ? $t('Edit domains') : $t('Add domain')"
-                :disabled="!app.canMove || !online"
+                :variant="unaddressed ? 'primary' : 'secondary'"
+                :label="domain ? $t('Edit domains') : $t('Give it an address')"
+                :disabled="!canMove || !online"
                 :title="
-                    app.canMove
+                    canMove
                         ? undefined
                         : $t(
                               'Upload the code again as a new version to change this.',
@@ -574,8 +602,68 @@ const lastPurgeLine = computed(() => {
                 >
             </div>
 
+            <template v-if="address && unaddressed && found.length === 0">
+                <div class="flex items-center gap-2.5">
+                    <FilledIcon
+                        name="globe-fill"
+                        class="shrink-0 text-fg-faint"
+                    />
+                    <div class="flex min-w-0 flex-1 flex-col">
+                        <a
+                            v-if="address.url"
+                            :href="address.url"
+                            target="_blank"
+                            rel="noopener"
+                            class="truncate text-[13px]/5 tracking-[-0.005em] text-fg-primary hover:underline hover:underline-offset-4"
+                            >{{ address.url.replace(/^https?:\/\//, '') }}</a
+                        >
+                        <span
+                            v-else
+                            class="text-[13px]/5 tracking-[-0.005em] text-fg-primary"
+                            >{{ $t('It has no web address yet') }}</span
+                        >
+                        <span
+                            class="text-[12px]/4 tracking-[-0.005em] text-fg-muted"
+                            >{{
+                                $t(
+                                    'It’s running on :machine, and only :machine can open it. Give it an address to open it from anywhere.',
+                                    { machine: machineName ?? '' },
+                                )
+                            }}</span
+                        >
+                    </div>
+                    <span
+                        class="shrink-0 font-ui-mono text-[12px]/4 text-fg-muted"
+                        >{{ port }}</span
+                    >
+                </div>
+                <div
+                    v-if="address.tunnel && canManage"
+                    class="flex flex-col gap-1.5 border-t-[0.5px] border-edge-tray-panel pt-3"
+                >
+                    <p class="text-[12px]/4 text-fg-muted">
+                        {{
+                            $t(
+                                'Or run this on your computer, then open :address there:',
+                                { address: `localhost:${address.port}` },
+                            )
+                        }}
+                    </p>
+                    <div class="dash-field h-auto! py-1 pr-1">
+                        <code
+                            class="min-w-0 flex-1 truncate font-ui-mono text-[12px]/5 text-fg-primary select-all"
+                            >{{ address.tunnel }}</code
+                        >
+                        <DashButton
+                            size="sm"
+                            :label="copiedTunnel ? $t('Copied') : $t('Copy')"
+                            @click="copyTunnel"
+                        />
+                    </div>
+                </div>
+            </template>
             <div
-                v-if="!domain && found.length === 0"
+                v-else-if="!domain && found.length === 0"
                 class="flex items-center gap-2.5"
             >
                 <FilledIcon name="globe-fill" class="shrink-0 text-fg-faint" />

@@ -104,14 +104,22 @@ final class DeployRequest
 
     /**
      * A web app with no domain gets a free address on a newer daemon, when
-     * the machine has a public IPv4 address: <name>.<ip>.sslip.io.
+     * the machine has a public IPv4 address: <name>.<ip>.sslip.io. A
+     * ready-made service only gets one when it's asked for: many let the
+     * first visitor make the admin account, so it's never put on the
+     * internet without someone choosing to.
      *
      * @param  array<string, mixed>  $data
      */
     public static function freeDomain(Machine $machine, ServiceTemplate $template, array $data): ?string
     {
-        if (filled($data['domain'] ?? null) || ($data['free_address'] ?? true) === false || ! $template->web
-            || ! ($template->isApp() || $template->isImage()) || ! DaemonJobQueue::canDeployBuild($machine)) {
+        if (filled($data['domain'] ?? null) || ! $template->web) {
+            return null;
+        }
+        $wanted = $template->isApp() || $template->isImage()
+            ? filter_var($data['free_address'] ?? true, FILTER_VALIDATE_BOOLEAN) && DaemonJobQueue::canDeployBuild($machine)
+            : filter_var($data['free_address'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if (! $wanted) {
             return null;
         }
         $base = self::freeAddressBase($machine);
@@ -304,6 +312,14 @@ final class DeployRequest
         }
 
         return $proxy;
+    }
+
+    /** Whether the machine's proxy can serve a new domain: it has one, and nothing else holds ports 80 and 443. */
+    public static function canServeDomain(Machine $machine): bool
+    {
+        $proxy = $machine->proxy ?? 'caddy';
+
+        return $proxy !== 'none' && self::portsHeld($machine, $proxy, $proxy) === [];
     }
 
     /**
@@ -524,6 +540,14 @@ final class DeployRequest
         return $job;
     }
 
+    /** The command that opens a port only the machine itself can reach on your own computer. */
+    public static function tunnel(Machine $machine, int $port): ?string
+    {
+        return filled($machine->ip_address) && $machine->localAddress($port) === null
+            ? "ssh -N -L {$port}:127.0.0.1:{$port} root@{$machine->ip_address}"
+            : null;
+    }
+
     /**
      * @param  array<string, mixed>  $data
      * @return array{template: string, generated: list<array{key: string, label: string, value: string}>, kept: list<string>, url: string|null, localUrl: string|null, tunnel: string|null, port: int|null, notes: string|null, domain: string|null}
@@ -540,9 +564,7 @@ final class DeployRequest
             'kept' => $deployment->kept,
             'url' => $template->web && (filled($data['domain'] ?? null) || ($port !== null && $machine->localAddress($port) !== null)) ? $deployment->url : null,
             'localUrl' => $template->web && ! $template->isApp() && $port !== null ? "http://127.0.0.1:{$port}" : null,
-            'tunnel' => $template->web && ! $template->isApp() && $port !== null && filled($machine->ip_address) && $machine->localAddress($port) === null
-                ? "ssh -N -L {$port}:127.0.0.1:{$port} root@{$machine->ip_address}"
-                : null,
+            'tunnel' => $template->web && ! $template->isApp() && $port !== null ? self::tunnel($machine, $port) : null,
             'port' => $port,
             'notes' => $template->notesFor($machine),
             'domain' => $template->web && filled($data['domain'] ?? null) ? (string) $data['domain'] : null,
