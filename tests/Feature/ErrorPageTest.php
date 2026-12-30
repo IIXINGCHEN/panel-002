@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Extensions\Extensions;
 use Illuminate\Http\Request;
@@ -60,3 +61,11 @@ test('an address no page has still knows who is signed in', function () {
     $this->get($path)->assertNotFound();
     $this->getJson($path)->assertNotFound();
 });
+
+test('an address no page has is a 404 whatever the request, not a wrong method', function (string $method) {
+    $workspace = Workspace::factory()->create();
+    $user = User::factory()->create();
+    $workspace->members()->attach($user, ['role' => 'owner']);
+
+    $this->actingAs($user)->json($method, $workspace->url().'/no/such/page')->assertNotFound();
+})->with(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
