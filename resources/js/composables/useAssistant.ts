@@ -1,6 +1,7 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, effectScope, nextTick, ref, watch } from 'vue';
+import { chatKey, forgetChats } from '@/lib/assistantChats';
 import { errorMessage, reasonIn, statusMessage } from '@/lib/errors';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import { assistant } from '@/routes/workspace';
@@ -88,7 +89,6 @@ type AgentEvent =
 const OPEN_KEY = 'assistant-open';
 const EXPANDED_KEY = 'assistant-expanded';
 const FOLLOW_KEY = 'assistant-follow';
-const CHAT_KEY = 'assistant-agent-chat';
 const MODEL_KEY = 'assistant-model';
 
 function read<T>(storage: () => Storage, key: string, fallback: T): T {
@@ -106,12 +106,6 @@ function write(storage: () => Storage, key: string, value: unknown): void {
     } catch {}
 }
 
-const saved = read<{ id: string | null; items: AssistantItem[] }>(
-    () => sessionStorage,
-    CHAT_KEY,
-    { id: null, items: [] },
-);
-
 // Below the sidebar's width the panel covers the whole page, so a page never loads with it open.
 function besideThePage(): boolean {
     return (
@@ -125,15 +119,11 @@ const open = ref<boolean>(
 );
 const expanded = ref<boolean>(read(() => localStorage, EXPANDED_KEY, false));
 const follow = ref<boolean>(read(() => localStorage, FOLLOW_KEY, true));
-const chatId = ref<string | null>(saved.id);
-for (const item of saved.items) {
-    if (item.kind === 'step' && item.state === 'running') {
-        item.state = 'skipped';
-        item.summary =
-            'Interrupted: the page reloaded. Its page shows how it ended.';
-    }
-}
-const items = ref<AssistantItem[]>(saved.items);
+const chatId = ref<string | null>(null);
+const items = ref<AssistantItem[]>([]);
+/** Whose chat is loaded, and where: null until the first page is known. */
+let user: number | null = null;
+let workspace: number | null = null;
 const streaming = ref(false);
 const allowance = ref<AssistantAllowance | null>(null);
 const modelOptions = ref<ModelOption[] | null>(null);
@@ -148,13 +138,79 @@ watch(model, (value) => write(() => localStorage, MODEL_KEY, value));
 watch(follow, (value) => write(() => localStorage, FOLLOW_KEY, value));
 watch(
     [chatId, items],
-    () =>
-        write(() => sessionStorage, CHAT_KEY, {
+    () => {
+        if (user === null || workspace === null) return;
+        write(() => sessionStorage, chatKey(user, workspace), {
             id: chatId.value,
             items: items.value,
-        }),
-    { deep: true },
+        });
+    },
+    // At once, so a chat is never saved under whoever signs in next.
+    { deep: true, flush: 'sync' },
 );
+
+/**
+ * Shows the chat of whoever is signed in, in the workspace they're looking
+ * at. The tab outlives a sign-out, so another person's chat is put away and
+ * deleted as soon as the page is somebody else's, or nobody's.
+ */
+function follows(nextUser: number | null, nextWorkspace: number | null): void {
+    const samePerson = nextUser === user;
+    // Pages outside a workspace, like their profile, keep the one they had.
+    if (samePerson && (nextWorkspace === null || nextWorkspace === workspace))
+        return;
+    stop();
+    user = null;
+    workspace = null;
+    chatId.value = null;
+    items.value = [];
+    activeModel.value = null;
+    allowance.value = null;
+    modelOptions.value = null;
+    modelsLoading = null;
+    if (!samePerson) {
+        composer.value = '';
+        forgetChats(nextUser);
+    }
+    if (nextUser !== null && nextWorkspace !== null) {
+        const saved = read<{ id: string | null; items: AssistantItem[] }>(
+            () => sessionStorage,
+            chatKey(nextUser, nextWorkspace),
+            { id: null, items: [] },
+        );
+        for (const item of saved.items) {
+            if (item.kind === 'step' && item.state === 'running') {
+                item.state = 'skipped';
+                item.summary =
+                    'Interrupted: the page reloaded. Its page shows how it ended.';
+            }
+        }
+        chatId.value = saved.id;
+        items.value = saved.items;
+    }
+    user = nextUser;
+    workspace = nextWorkspace;
+}
+
+let following = false;
+
+function followPage(): void {
+    if (following) return;
+    following = true;
+    const page = usePage<{ workspace?: { id?: number } }>();
+    // Its own scope, so it goes on after the component that asked first is gone.
+    effectScope(true).run(() =>
+        watch(
+            () =>
+                [
+                    page.props.auth?.user?.id ?? null,
+                    page.props.workspace?.id ?? null,
+                ] as const,
+            ([nextUser, nextWorkspace]) => follows(nextUser, nextWorkspace),
+            { immediate: true, flush: 'sync' },
+        ),
+    );
+}
 
 const activity = computed<'working' | 'waiting' | 'failed' | null>(() => {
     if (
@@ -507,6 +563,8 @@ function clear(): void {
 }
 
 export function useAssistant() {
+    followPage();
+
     return {
         open,
         expanded,

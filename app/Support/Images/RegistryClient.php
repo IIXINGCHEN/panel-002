@@ -143,6 +143,7 @@ class RegistryClient
             ->withHeaders(['Accept' => implode(', ', self::ACCEPT), 'User-Agent' => 'ServerOS image check'])
             ->withOptions([
                 'allow_redirects' => false,
+                ...HostResolver::NO_PROXY,
                 'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]],
             ]);
     }

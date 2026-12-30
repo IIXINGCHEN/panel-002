@@ -38,7 +38,7 @@ class AgentTaskController extends Controller
 
         return Inertia::render('workspace/Agents', [
             'workspace' => $workspace->toPageProps(),
-            'tasks' => $tasks->rows($list),
+            'tasks' => $tasks->rows($list, full: Gate::allows('manageMachines', $workspace)),
             'boxes' => fn () => AgentTasks::machines($workspace),
             // The sidebar's AI keys dialog, as on Settings › AI and MCP.
             'aiKeys' => fn () => WorkspaceAiController::props($workspace, Gate::allows('manageSettings', $workspace)),
@@ -70,7 +70,7 @@ class AgentTaskController extends Controller
             'workspace' => $workspace->toPageProps(),
             'task' => $tasks->detail($task, full: Gate::allows('manageMachines', $workspace)),
             // The rail of other tasks, like a chat app's history.
-            'tasks' => fn () => $tasks->rows(AgentTask::query()->where('workspace_id', $workspace->id)->with(['machine:id,name', 'user:id,name'])->latest('updated_at')->limit(60)->get()),
+            'tasks' => fn () => $tasks->rows(AgentTask::query()->where('workspace_id', $workspace->id)->with(['machine:id,name', 'user:id,name'])->latest('updated_at')->limit(60)->get(), full: Gate::allows('manageMachines', $workspace)),
             'canManage' => Gate::allows('manageMachines', $workspace),
             'twoFactor' => $request->user()->hasEnabledTwoFactorAuthentication(),
             'maxAgents' => AgentTask::MAX_AGENTS,

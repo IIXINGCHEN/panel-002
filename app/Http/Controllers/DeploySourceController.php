@@ -7,6 +7,7 @@ use App\Models\Machine;
 use App\Models\Workspace;
 use App\Support\Audit\NotAudited;
 use App\Support\DeploySources\DeploySourcePacker;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -41,19 +42,36 @@ class DeploySourceController extends Controller
     public function chunk(Request $request, Workspace $workspace, Machine $machine, string $token): JsonResponse
     {
         $this->authorize($workspace, $machine);
-        $source = $this->uploading($workspace, $token);
-
         $offset = (int) $request->query('offset', '-1');
         $body = $request->getContent();
 
-        if ($offset !== $source->received) {
+        // One at a time for each upload, reading how far it is once it's this one's turn: two that both
+        // read it first would both be let in.
+        try {
+            return Cache::lock('deploy-sources:upload:'.hash('sha256', $token), 60)->block(10, fn () => $this->append($this->uploading($workspace, $token), $offset, $body));
+        } catch (LockTimeoutException) {
+            return response()->json(['message' => 'The last piece is still being saved. Try again.'], 409);
+        }
+    }
+
+    private function append(DeploySource $source, int $offset, string $body): JsonResponse
+    {
+        if ($offset < 0 || $offset !== $source->received) {
             return response()->json(['message' => 'Out of order.', 'received' => $source->received], 409);
         }
         if ($body === '' || strlen($body) > DeploySource::CHUNK_BYTES || $source->received + strlen($body) > $source->size) {
             throw ValidationException::withMessages(['file' => 'That upload got mixed up. Try again.']);
         }
 
-        file_put_contents($source->zipPath(), $body, FILE_APPEND | LOCK_EX);
+        // Written where it belongs rather than at the end, so what a request that died left behind is written over.
+        $file = fopen($source->zipPath(), 'c');
+        abort_if($file === false, 500);
+        try {
+            $written = ftruncate($file, $offset) && fseek($file, $offset) === 0 ? fwrite($file, $body) : false;
+        } finally {
+            fclose($file);
+        }
+        abort_if($written !== strlen($body), 500);
         $source->forceFill(['received' => $source->received + strlen($body)])->save();
 
         return response()->json(['received' => $source->received]);

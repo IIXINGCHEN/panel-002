@@ -3,6 +3,7 @@
 use App\Enums\Plan;
 use App\Enums\WorkspacePermission;
 use App\Jobs\MoveImport;
+use App\Jobs\ReadImport;
 use App\Models\Activity;
 use App\Models\DaemonJob;
 use App\Models\GitHubInstallation;
@@ -1091,3 +1092,79 @@ test('a database on an image that isn’t its engine’s official one waits, nam
     'another engine' => ['mysql', 'mariadb:11', 'MySQL'],
     'Bitnami' => ['redis', 'bitnami/redis:7.2', 'Redis'],
 ]);
+
+/** @return array{0: Workspace, 1: Machine, 2: Import, 3: User} someone who may change settings but not machines, and the rest */
+function settingsOnlyImport(): array
+{
+    [, $machine] = moveMachine();
+    $workspace = $machine->workspace;
+    $workspace->forceFill(['plan' => Plan::Business, 'trial_ends_at' => null])->save();
+    $import = movableImport($workspace, $machine);
+    $role = WorkspaceCustomRole::query()->forceCreate(['workspace_id' => $workspace->id, 'name' => 'Settings only', 'permissions' => [WorkspacePermission::ManageSettings->value]]);
+    $sam = User::factory()->create();
+    $workspace->members()->attach($sam, ['role' => 'member', 'custom_role_id' => $role->id]);
+
+    return [$workspace, $machine, $import, $sam];
+}
+
+test('an import isn’t read again, or sent to another machine, while it moves', function () {
+    [$workspace, , $import, $sam] = settingsOnlyImport();
+    $other = Machine::factory()->for($workspace)->create();
+    Queue::fake();
+    $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move")->assertSessionHasNoErrors();
+
+    $this->actingAs($sam)->post($workspace->url()."/imports/{$import->id}/read", ['api_key' => 'theirs'])
+        ->assertSessionHasErrors(['import' => 'It’s still moving. Wait for it to finish, then read it again.']);
+    $this->actingAs($sam)->patch($workspace->url()."/imports/{$import->id}", ['machine' => $other->id])
+        ->assertSessionHasErrors(['machine' => 'It’s still moving. Wait for it to finish, then change it.']);
+    expect(mcpCall($workspace, mcpKey($workspace), 'import_from_dokploy', ['import' => $import->id, 'api_key' => 'theirs']))
+        ->toMatchArray(['error' => true, 'data' => ['error' => 'That import is still moving. Follow it with get_import, then read it again once that’s done.']])
+        ->and($import->fresh()->status)->toBe(Import::READY)
+        ->and($import->fresh()->machine_id)->toBe($import->machine_id);
+    Queue::assertNotPushed(ReadImport::class);
+});
+
+test('a move stops when what it read or its machine changed after it was started', function (Closure $change) {
+    [$workspace, , $import] = settingsOnlyImport();
+    Queue::fake();
+    $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move")->assertSessionHasNoErrors();
+    // Its lock ran out in a long queue, so the change got past the page.
+    Cache::flush();
+    $change($import, $workspace);
+
+    Queue::pushed(MoveImport::class)->sole()->handle(app(DokployMove::class));
+
+    expect(movedDeploys())->toBe([])
+        ->and($import->fresh()->error)->toBe('What it read or its machine changed after the move started. Check what would move, then move it again.')
+        ->and($import->fresh()->error_field)->toBe(Import::MOVE_FAILED);
+    Queue::assertPushed(MoveImport::class, 1);
+
+    // Started again by someone who may, it moves what's there now.
+    $this->actingAs($workspace->owner)->post($workspace->url()."/imports/{$import->id}/move")->assertSessionHasNoErrors();
+    Queue::pushed(MoveImport::class)->last()->handle(app(DokployMove::class));
+    expect(movedDeploys())->not->toBe([]);
+})->with([
+    'read again' => [fn (Import $import) => $import->fresh()->forceFill(['snapshot' => [...$import->snapshot, 'version' => 'v9'], 'read_at' => now()])->save()],
+    'another machine' => [function (Import $import, Workspace $workspace) {
+        $other = Machine::factory()->for($workspace)->create(['name' => 'other-box', 'ip_address' => '203.0.113.8']);
+        $other->forceFill(['uid' => (string) Str::uuid(), 'last_seen_at' => now(), 'daemon_version' => '0.1.1-pre.53', 'facts' => $import->machine->facts])->save();
+        $import->fresh()->forceFill(['machine_id' => $other->id])->save();
+    }],
+]);
+
+test('a run of a move that stopped partway leaves the import as it was started, so the next run goes on', function () {
+    [$workspace, , $import] = settingsOnlyImport();
+    Queue::fake();
+    MoveImport::start($import, $workspace->owner, compose: true);
+    $started = Queue::pushed(MoveImport::class)->sole()->revision;
+    Cache::flush();
+
+    $import = $import->fresh();
+    expect(app(DokployMove::class)->run($import, $workspace->owner, microtime(true) - 1)['more'])->toBeTrue();
+    MoveImport::start($import, $workspace->owner, compose: true);
+
+    $next = Queue::pushed(MoveImport::class)->last();
+    expect($next->revision)->toBe($started)->not->toBeNull();
+    $next->handle(app(DokployMove::class));
+    expect(collect(movedDeploys())->pluck('service')->all())->toBe(['shop-db', 'storefront', 'edge', 'web']);
+});

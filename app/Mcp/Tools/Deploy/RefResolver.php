@@ -180,6 +180,7 @@ final class RefResolver
                 ->withHeaders(['User-Agent' => 'git/2.0 (ServerOS)', 'Accept' => 'application/x-git-upload-pack-advertisement'])
                 ->withOptions([
                     'allow_redirects' => false,
+                    ...HostResolver::NO_PROXY,
                     'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]],
                     // Guzzle turns down CURLOPT_MAXFILESIZE, so the cap is kept as it downloads.
                     'progress' => function (int $total, int $downloaded) use (&$tooBig): void {

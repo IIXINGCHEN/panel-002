@@ -348,7 +348,7 @@ test('answers bigger than 1 MB are refused, and no proxy from the environment is
     });
 
     expect(fn () => SsoHttp::get('https://idp.example.com/metadata'))->toThrow(SsoException::class, 'more than ServerOS reads')
-        ->and($options['proxy'])->toBe(['no' => ['*']])
+        ->and($options['proxy'])->toBe('')
         ->and($options['progress'])->toBeCallable();
     expect(fn () => $options['progress'](SsoHttp::MAX_BYTES + 1, 0))->toThrow(SsoException::class);
 });

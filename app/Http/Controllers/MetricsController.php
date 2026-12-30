@@ -32,6 +32,9 @@ class MetricsController extends Controller
         if ($workspace->roleOf($token->user) === null || $token->user->suspended_at !== null) {
             return $this->text(403, "# The token's owner is no longer a member of {$workspace->name}.\n");
         }
+        if (! $workspace->satisfiesTwoFactor($token->user)) {
+            return $this->text(403, "# {$workspace->name} requires two-factor sign-in, and the token's owner hasn't set it up.\n");
+        }
         if (($why = $workspace->signInRefusal($token->user)) !== null) {
             return $this->text(403, "# {$why}\n");
         }

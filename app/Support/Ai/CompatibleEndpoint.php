@@ -65,6 +65,7 @@ class CompatibleEndpoint
 
         $options = [
             'allow_redirects' => false,
+            ...HostResolver::NO_PROXY,
             'progress' => function (int $total, int $downloaded) use ($bare): void {
                 if ($total > self::MAX_BYTES || $downloaded > self::MAX_BYTES) {
                     throw self::tooLarge($bare);

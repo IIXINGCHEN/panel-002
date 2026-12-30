@@ -289,12 +289,13 @@ final class ProxmoxClient extends ProviderClient
         if ($this->fingerprint !== null) {
             return $request->setHandler(new StreamHandler)->withOptions([
                 'allow_redirects' => false,
+                ...HostResolver::NO_PROXY,
                 'verify' => false,
                 'stream_context' => ['ssl' => ['peer_fingerprint' => ['sha256' => $this->fingerprint]]],
             ]);
         }
 
-        $options = ['allow_redirects' => false];
+        $options = ['allow_redirects' => false, ...HostResolver::NO_PROXY];
         if (filter_var($host, FILTER_VALIDATE_IP) === false) {
             $ip = str_contains($this->ip, ':') ? "[{$this->ip}]" : $this->ip;
             $options['curl'] = [CURLOPT_RESOLVE => ["{$host}:".self::port($this->address).":{$ip}"]];

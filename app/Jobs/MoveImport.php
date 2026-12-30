@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Log;
  * Whether it may deploy Compose apps is decided by who asked, and kept for
  * every run after: a Compose file can control the machine, so an MCP key
  * that can't run commands doesn't move one, even one that's only ready later.
+ * What it moves, and where to, is kept the same way: reading the import again
+ * or changing its machine takes less than moving it does, so once either has
+ * changed, the move stops and someone who may move it starts it again.
  */
 class MoveImport implements ShouldQueue
 {
@@ -42,8 +45,9 @@ class MoveImport implements ShouldQueue
 
     /**
      * @param  string|null  $owner  the lock this run was queued with, which it takes over
+     * @param  string|null  $revision  what the import was when the move was started (revision())
      */
-    public function __construct(public int $importId, public int $userId, public bool $compose = false, public ?string $owner = null) {}
+    public function __construct(public int $importId, public int $userId, public bool $compose = false, public ?string $owner = null, public ?string $revision = null) {}
 
     /**
      * Queues a move of the import, holding its lock: false, and nothing
@@ -59,9 +63,15 @@ class MoveImport implements ShouldQueue
         if ($import->error_field === Import::MOVE_FAILED) {
             $import->forceFill(['error' => null, 'error_field' => null])->save();
         }
-        self::dispatch($import->id, $user->id, $compose, $lock->owner());
+        self::dispatch($import->id, $user->id, $compose, $lock->owner(), self::revision($import));
 
         return true;
+    }
+
+    /** What a move of the import would move, and where to. What's stored is encrypted anew by every read, so no two are alike. */
+    private static function revision(Import $import): string
+    {
+        return hash('sha256', $import->machine_id.'|'.$import->getRawOriginal('snapshot'));
     }
 
     /** Whether a move of the import is queued or running, before or between its services' deploys. */
@@ -91,6 +101,11 @@ class MoveImport implements ShouldQueue
         }
         $more = false;
         try {
+            // Missing on one queued by the version before this one.
+            $started = $this->revision ?? null;
+            if ($started !== null && ! hash_equals($started, self::revision($import))) {
+                throw new \RuntimeException(self::changed());
+            }
             $more = $move->run($import, $user, microtime(true) + self::SECONDS, $this->compose)['more'];
         } catch (\RuntimeException $e) {
             Log::warning('Moving an import failed', ['import' => $import->id, 'error' => $e->getMessage()]);
@@ -103,6 +118,13 @@ class MoveImport implements ShouldQueue
         if ($more) {
             self::start($import, $user, $this->compose);
         }
+    }
+
+    private static function changed(): string
+    {
+        $line = __('What it read or its machine changed after the move started. Check what would move, then move it again.');
+
+        return is_string($line) ? $line : 'What it read or its machine changed after the move started. Check what would move, then move it again.';
     }
 
     private static function lock(int $import, int $seconds, ?string $owner = null): Lock

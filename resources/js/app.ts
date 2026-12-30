@@ -11,6 +11,7 @@ import {
 } from '@/composables/useAppearance';
 import ViewingAsFrame from '@/layouts/ViewingAsFrame.vue';
 import WorkspaceLayout from '@/layouts/WorkspaceLayout.vue';
+import { forgetChats } from '@/lib/assistantChats';
 import { initializeBlurIps } from '@/lib/blurIps';
 
 const AccountLayout = defineAsyncComponent(
@@ -150,6 +151,7 @@ router.on('navigate', (event) => {
         event.detail.page.props.auth as { user?: { id?: number } } | undefined
     )?.user;
     if (user?.id) identify(user.id);
+    else forgetChats(null);
     // In the ServerOS app: keep this phone's alerts on, for whoever turned them on here.
     if (inNativeApp()) {
         void import('@/native/push').then(({ keepPhoneAlertsOn }) =>

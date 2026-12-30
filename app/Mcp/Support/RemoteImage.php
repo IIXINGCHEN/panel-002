@@ -35,6 +35,7 @@ final class RemoteImage
                 ->withHeaders(['User-Agent' => 'ServerOS-MCP/1.0', 'Accept' => 'image/png,image/jpeg,image/webp,image/gif'])
                 ->withOptions([
                     'allow_redirects' => false,
+                    ...HostResolver::NO_PROXY,
                     'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]],
                     'progress' => function (int $total, int $downloaded) use ($maxBytes): void {
                         if ($total > $maxBytes || $downloaded > $maxBytes) {

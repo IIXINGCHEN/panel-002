@@ -3,6 +3,7 @@
 namespace App\Mcp\Install;
 
 use App\Http\Middleware\TrustCloudflare;
+use App\Support\Monitors\HostResolver;
 use Closure;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -346,7 +347,7 @@ class InstallChecks
         try {
             $response = Http::timeout(8)
                 ->withoutRedirecting()
-                ->withOptions(['curl' => [CURLOPT_RESOLVE => ["{$domain}:443:".(str_contains($address, ':') ? "[{$address}]" : $address)]]])
+                ->withOptions([...HostResolver::NO_PROXY, 'curl' => [CURLOPT_RESOLVE => ["{$domain}:443:".(str_contains($address, ':') ? "[{$address}]" : $address)]]])
                 ->get("https://{$domain}/up");
 
             return ['status' => $response->status(), 'error' => null];

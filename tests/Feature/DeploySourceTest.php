@@ -7,6 +7,7 @@ use App\Models\Workspace;
 use App\Support\DeploySources\DeploySourcePacker;
 use App\Support\ServiceTemplates\RepositoryDetector;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Sleep;
 
 function nextZip(array $extra = []): string
 {
@@ -189,4 +190,36 @@ test('uploads that stop are cleared within the hour', function () {
 
     expect($stalled->fresh()->status)->toBe('failed')
         ->and(is_dir($stalled->directory()))->toBeFalse();
+});
+
+test('a piece sent twice at once is let in once, and never makes the zip longer than it said', function () {
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    $base = $workspace->url()."/machines/{$machine->id}/sources";
+    $this->actingAs($workspace->owner);
+    $token = $this->postJson($base, ['filename' => 'my-app.zip', 'size' => 8])->assertCreated()->json('id');
+    $send = fn (int $offset, string $body) => $this->call('POST', "{$base}/{$token}/chunk?offset={$offset}", [], [], [], ['CONTENT_TYPE' => 'application/octet-stream', 'HTTP_ACCEPT' => 'application/json'], $body);
+    $source = DeploySource::query()->sole();
+
+    // The other request gets there between this one reading how far the upload is and saving its piece.
+    $first = true;
+    DeploySource::retrieved(function () use (&$first, $send) {
+        if ($first) {
+            $first = false;
+            $send(0, 'BBBB')->assertStatus(409);
+        }
+    });
+    Sleep::fake(syncWithCarbon: true);
+    $send(0, 'AAAA')->assertOk()->assertJson(['received' => 4]);
+
+    $send(0, 'BBBB')->assertStatus(409)->assertJson(['received' => 4]);
+    expect(file_get_contents($source->zipPath()))->toBe('AAAA');
+
+    // What a request that died before saving how far it got left behind is written over.
+    file_put_contents($source->zipPath(), 'left behind', FILE_APPEND);
+    $send(4, 'CCCC')->assertOk()->assertJson(['received' => 8]);
+    expect(file_get_contents($source->zipPath()))->toBe('AAAACCCC');
+    $send(8, 'D')->assertStatus(422);
+
+    File::deleteDirectory($source->directory());
 });

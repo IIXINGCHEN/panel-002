@@ -33,7 +33,7 @@ class S3Probe
             $response = Http::withHeaders($headers)
                 ->withBody($body, 'text/plain')
                 ->timeout(15)
-                ->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => ["{$name}:{$port}:{$ip}"]]])
+                ->withOptions(['allow_redirects' => false, ...HostResolver::NO_PROXY, 'curl' => [CURLOPT_RESOLVE => ["{$name}:{$port}:{$ip}"]]])
                 ->put("https://{$host}{$path}");
         } catch (ConnectionException) {
             return "Couldn't reach {$s['endpoint']}. Check the endpoint.";

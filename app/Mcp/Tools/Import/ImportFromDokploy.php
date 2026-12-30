@@ -105,6 +105,9 @@ final class ImportFromDokploy extends Tool
         if ($import->status === Import::READING || Imports::reading($context->workspace)) {
             throw new ToolError('An import is still being read. Wait for it to finish (get_import), then read it again.');
         }
+        if (Imports::inUse($import)) {
+            throw new ToolError('That import is still moving. Follow it with get_import, then read it again once that’s done.');
+        }
         $url = DokployApi::normalise($import->label) ?? throw new ToolError('ServerOS can’t read that address again. Import it again with import_from_dokploy and its address.');
         $import = Imports::readAgain($import, ['url' => $url, 'key' => $key]);
         $context->record('import.read', $import->label, null, ['source' => 'api']);

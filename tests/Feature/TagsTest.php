@@ -16,6 +16,7 @@ use App\Models\WorkspaceStatusPage;
 use App\Support\Activity\ActivityLine;
 use App\Support\Machines\MachinePolicies;
 use App\Support\Tags\Tags;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -618,8 +619,9 @@ test('the tags migration turns groups and labels into tags', function () {
     expect(DB::getSchemaBuilder()->hasTable('machine_groups'))->toBeTrue()
         ->and(DB::getSchemaBuilder()->hasTable('tags'))->toBeFalse();
 
-    $workspace = Workspace::factory()->create();
-    $other = Workspace::factory()->create();
+    // Models know the newest tables only, so nothing that listens to them runs on these.
+    $workspace = Model::withoutEvents(fn () => Workspace::factory()->create());
+    $other = Model::withoutEvents(fn () => Workspace::factory()->create());
     $now = now();
     $policy = fn (Workspace $w, string $name, ?array $rules = null, bool $default = false) => DB::table('machine_policies')->insertGetId([
         'workspace_id' => $w->id, 'name' => $name, 'is_default' => $default, 'applies_to' => $rules === null ? null : json_encode($rules), 'created_at' => $now, 'updated_at' => $now,

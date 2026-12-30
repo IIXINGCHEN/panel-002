@@ -153,7 +153,7 @@ final class GitLabClient extends ProviderClient
             throw new IntegrationFailed($this->t('ServerOS can’t reach :host, or it points into a private network.', ['host' => $host]), IntegrationFailed::INVALID);
         }
 
-        $options = ['allow_redirects' => false];
+        $options = ['allow_redirects' => false, ...HostResolver::NO_PROXY];
         if (filter_var($host, FILTER_VALIDATE_IP) === false) {
             $port = parse_url($this->instance, PHP_URL_PORT) ?? 443;
             $ip = str_contains($addresses[0], ':') ? "[{$addresses[0]}]" : $addresses[0];

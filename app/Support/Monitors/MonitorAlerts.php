@@ -203,7 +203,7 @@ class MonitorAlerts
 
         try {
             $response = Http::timeout(8)
-                ->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]]])
+                ->withOptions(['allow_redirects' => false, ...HostResolver::NO_PROXY, 'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]]])
                 ->withHeaders(['User-Agent' => MonitorProbe::USER_AGENT])
                 ->post($url, $body);
         } catch (Throwable $e) {

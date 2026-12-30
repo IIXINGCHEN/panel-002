@@ -19,6 +19,13 @@ class HostResolver
         'ff00::/8',
     ];
 
+    /**
+     * Goes on every request pinned to an address checked here. The pin only
+     * holds for a direct connection: a proxy the server is set to use
+     * (HTTPS_PROXY) looks the name up itself, and could go somewhere private.
+     */
+    public const array NO_PROXY = ['proxy' => ''];
+
     /** @return list<string> */
     public function resolve(string $host): array
     {

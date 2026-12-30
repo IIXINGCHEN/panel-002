@@ -1,13 +1,15 @@
 <?php
 
 use App\Models\Workspace;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 test('the tags migration preserves distinct full legacy labels and their references', function () {
     $since = DB::table('migrations')->where('migration', '>=', '2027_01_01_000000_create_tags')->count();
     $this->artisan('migrate:rollback', ['--step' => $since])->assertSuccessful();
 
-    $workspace = Workspace::factory()->create();
+    // Models know the newest tables only, so nothing that listens to them runs on these.
+    $workspace = Model::withoutEvents(fn () => Workspace::factory()->create());
     $key = str_repeat('k', 40);
     $values = [str_repeat('v', 99).'a', str_repeat('v', 99).'b'];
     $machines = $policies = $enrolments = [];

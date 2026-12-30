@@ -12,6 +12,7 @@ use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\DaemonJobQueue;
+use App\Support\Imports\Dokploy\DokployData;
 use App\Support\Imports\Dokploy\DokployPreview;
 use App\Support\Projects\Placement;
 use App\Support\Projects\ProjectNetwork;
@@ -71,6 +72,15 @@ final class Imports
         ReadImport::dispatch($import->id);
 
         return $import->refresh();
+    }
+
+    /**
+     * Whether it's moving, or copying data, from what it read: that isn't
+     * replaced, and its machine isn't changed, until it's done.
+     */
+    public static function inUse(Import $import): bool
+    {
+        return MoveImport::underway($import) || $import->items()->whereIn('data_state', DokployData::BUSY)->exists();
     }
 
     /**

@@ -84,7 +84,7 @@ final class PinnedAddress
                 .(Edition::selfHosted() && ! (bool) config('monitors.allow_private') ? ' '.self::t('To use a private address, set MONITORS_ALLOW_PRIVATE=true.') : ''), IntegrationFailed::INVALID, null, $field);
         }
 
-        $options = ['allow_redirects' => false];
+        $options = ['allow_redirects' => false, ...HostResolver::NO_PROXY];
         if (filter_var($host, FILTER_VALIDATE_IP) === false) {
             $port = (int) ($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
             $ip = str_contains($addresses[0], ':') ? "[{$addresses[0]}]" : $addresses[0];

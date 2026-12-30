@@ -4,6 +4,7 @@ namespace App\Support\Updates;
 
 use App\Models\BackupDestination;
 use App\Models\User;
+use App\Support\Edition;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -146,13 +147,13 @@ final class PanelBackups
 
     /**
      * The users who can be the install's admin, as in Edition::installAdmin:
-     * an admin, or whoever signed up first.
+     * an admin, or whoever installed it.
      *
      * @return Builder<User>
      */
     private static function admins(): Builder
     {
-        return User::query()->select('id')->where(fn (Builder $user) => $user->where('is_admin', true)->orWhere('id', User::query()->min('id')));
+        return User::query()->select('id')->where(fn (Builder $user) => $user->where('is_admin', true)->orWhere('id', Edition::installer()));
     }
 
     private static function row(): void

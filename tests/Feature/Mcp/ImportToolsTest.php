@@ -219,10 +219,14 @@ test('a Compose app that turns ready after a write-only agent moved the import i
         return $pushed->compose === false;
     });
 
-    // Fixed in Dokploy and read again before the run: it's ready now, and still isn't the key's to deploy.
+    // Fixed in Dokploy and read again before the run: that isn't what the key asked to move, so the run stops.
     $import->forceFill(['snapshot' => $snapshot("services:\n  web:\n    image: alpine\n    pid: host\n")])->save();
     $job->handle(app(DokployMove::class));
+    expect(Imports::moves($import))->toBe([])
+        ->and($import->fresh()->error)->toStartWith('What it read or its machine changed after the move started.');
 
+    // It's ready now, and still isn't the key's to deploy, on any run.
+    app(DokployMove::class)->run($import->fresh(), $workspace->owner, compose: false);
     $moves = Imports::moves($import);
     expect($moves['redis:r1']['state'])->toBe(ImportItem::DEPLOYING)
         ->and($moves['compose:c1'])->toMatchArray(['state' => ImportItem::FAILED, 'service' => 'edge',

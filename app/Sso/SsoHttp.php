@@ -2,6 +2,7 @@
 
 namespace App\Sso;
 
+use App\Support\Monitors\HostResolver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -98,8 +99,7 @@ final class SsoHttp
         $target = self::target($url);
         $request = Http::timeout(10)->connectTimeout(5)->withoutRedirecting()->withUserAgent('ServerOS SSO')
             ->withOptions([
-                // No proxy: it would skip the pinned, checked address.
-                'proxy' => ['no' => ['*']],
+                ...HostResolver::NO_PROXY,
                 'progress' => function (int|float $expected, int|float $received): void {
                     if ($expected > self::MAX_BYTES || $received > self::MAX_BYTES) {
                         throw new SsoException('The identity provider sent back more than ServerOS reads.', 'More than '.self::MAX_BYTES.' bytes.');

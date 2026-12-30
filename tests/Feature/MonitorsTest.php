@@ -13,6 +13,7 @@ use App\Support\Monitors\HostResolver;
 use App\Support\Monitors\MonitorProbe;
 use App\Support\Monitors\MonitorRunner;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -178,6 +179,8 @@ test('the pool staggers HTTPS checks and skips invalid targets', function () {
         ->and($options[$last->url]['delay'])->toBe(50)
         ->and($options[$last->url]['timeout'])->toEqual(2)
         ->and($options[$last->url]['curl'][CURLOPT_RESOLVE])->toBe(['last.example.com:443:93.184.215.14'])
+        // The pin only holds for a direct connection, whatever HTTPS_PROXY says.
+        ->and($options[$last->url]['proxy'])->toBe('')
         ->and($results[$blocked->id]->ok)->toBeFalse()
         ->and($results[$last->id]->ok)->toBeTrue();
     Http::assertSentCount(4);
@@ -397,4 +400,12 @@ test('recovery closes the open incident even when a newer one is resolved', func
     expect($monitor->fresh()->status)->toBe('up')
         ->and($open->fresh()->resolved_at)->not->toBeNull()
         ->and($monitor->fresh()->openIncident)->toBeNull();
+});
+
+test('every request pinned to a checked address skips the server’s proxy, which would look the name up itself', function () {
+    $pinned = collect(File::allFiles(app_path()))->filter(fn (SplFileInfo $file) => str_contains((string) file_get_contents($file->getPathname()), 'CURLOPT_RESOLVE =>'));
+    $without = $pinned->reject(fn (SplFileInfo $file) => str_contains((string) file_get_contents($file->getPathname()), 'HostResolver::NO_PROXY'));
+
+    expect($pinned)->not->toBeEmpty()
+        ->and($without->map(fn (SplFileInfo $file) => $file->getFilename())->values()->all())->toBe([]);
 });

@@ -989,7 +989,7 @@ class WorkflowEngine
         try {
             $request = Http::timeout(15)
                 ->withHeaders(['User-Agent' => 'ServerOS-Workflows/1.0'])
-                ->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]]]);
+                ->withOptions(['allow_redirects' => false, ...HostResolver::NO_PROXY, 'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]]]);
             if (is_string($payload)) {
                 $request = $request->withBody($payload, json_validate($payload) ? 'application/json' : 'text/plain');
             }

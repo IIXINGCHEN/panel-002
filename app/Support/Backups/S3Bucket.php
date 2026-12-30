@@ -207,7 +207,7 @@ final class S3Bucket
                 $request = $request->withBody($body, 'application/octet-stream');
             }
             $response = $request
-                ->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => ["{$name}:{$port}:{$this->address}"]]])
+                ->withOptions(['allow_redirects' => false, ...HostResolver::NO_PROXY, 'curl' => [CURLOPT_RESOLVE => ["{$name}:{$port}:{$this->address}"]]])
                 ->send($method, $url);
         } catch (ConnectionException) {
             throw new RuntimeException("Couldn't reach {$s['endpoint']}.");

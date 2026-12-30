@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\Auth\SessionCutoff;
 use App\Support\AvatarIcons;
+use App\Support\Edition;
 use App\Support\Push\PushDevices;
 use App\Support\Widgets\WidgetDevices;
 use Carbon\CarbonImmutable;
@@ -72,6 +73,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      * and null the original from before ServerOS 4, which older accounts keep until they switch.
      */
     public const NEW_ACCOUNT_DASHBOARD = 'new';
+
+    protected static function booted(): void
+    {
+        static::created(fn (User $user) => Edition::signedUp($user));
+    }
 
     /**
      * @return array<string, string>

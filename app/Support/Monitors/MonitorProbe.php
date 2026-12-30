@@ -56,6 +56,7 @@ class MonitorProbe
                         'delay' => $item[2],
                         'timeout' => $item[0]->timeout_seconds,
                         'connect_timeout' => min(10, $item[0]->timeout_seconds),
+                        ...HostResolver::NO_PROXY,
                         'curl' => [CURLOPT_RESOLVE => [$item[1]]],
                     ])
                     ->get((string) $item[0]->url),

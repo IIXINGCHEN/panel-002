@@ -5,6 +5,7 @@ namespace App\Support\Health;
 use App\Models\Activity;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Edition;
 use App\Support\Heartbeat;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
@@ -98,7 +99,7 @@ final class PanelHealth
     {
         $key = "panel-health:{$action}-warned";
         Cache::lock($key.':writing', 60)->get(function () use ($key, $action, $subject, $meta) {
-            $admins = User::query()->where('is_admin', true)->pluck('id')->push(User::query()->min('id'))->filter()->unique();
+            $admins = User::query()->where('is_admin', true)->pluck('id')->push(Edition::installer())->filter()->unique();
             foreach (Workspace::query()->whereIn('owner_id', $admins)->get() as $workspace) {
                 $delivery = $key.':'.$workspace->id;
                 if (! Cache::has($delivery) && Activity::system($workspace, $action, $subject, meta: $meta) !== null) {

@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools\Agent;
 
+use App\Enums\WorkspacePermission;
 use App\Mcp\McpContext;
 use App\Mcp\Schema;
 use App\Mcp\Tool;
@@ -51,7 +52,7 @@ final class ListAgentTasks extends Tool
             ->latest('updated_at')
             ->limit(isset($data['status']) ? 200 : (int) ($data['limit'] ?? 20))
             ->get();
-        $rows = $this->tasks->rows($list);
+        $rows = $this->tasks->rows($list, full: $context->can(WorkspacePermission::ManageMachines));
         if (isset($data['status'])) {
             $rows = array_values(array_filter($rows, fn (array $r) => $r['status'] === $data['status']));
         }

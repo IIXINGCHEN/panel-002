@@ -856,9 +856,10 @@ final class AgentTasks
      * What the Agents table shows for each task.
      *
      * @param  Collection<int, AgentTask>  $tasks
+     * @param  bool  $full  whether they manage machines, so they may see why an agent failed, as in detail()
      * @return list<array<string, mixed>>
      */
-    public function rows(Collection $tasks): array
+    public function rows(Collection $tasks, bool $full): array
     {
         $runs = WorkflowRun::query()
             ->whereIn('workflow_id', $tasks->pluck('workflow_id'))
@@ -867,9 +868,9 @@ final class AgentTasks
             ->groupBy('workflow_id');
         $queued = AgentQueued::query()->whereIn('agent_task_id', $tasks->pluck('id'))->get()->groupBy('agent_task_id');
 
-        return array_values($tasks->map(function (AgentTask $task) use ($runs, $queued) {
+        return array_values($tasks->map(function (AgentTask $task) use ($runs, $queued, $full) {
             $mine = $runs[$task->workflow_id] ?? collect();
-            $agents = array_values($mine->map(fn (WorkflowRun $run) => self::brief($run, self::prFor($task, $run)))->all());
+            $agents = array_values($mine->map(fn (WorkflowRun $run) => self::brief($run, self::prFor($task, $run), $full))->all());
             $waiting = count($queued[$task->id] ?? []);
 
             return [
@@ -917,9 +918,7 @@ final class AgentTasks
             $feed = $job === null || ! $full ? ['steps' => [], 'plan' => null] : $this->feed($run, $job);
 
             return [
-                ...self::brief($run, $pr),
-                // Failures can quote the machine's errors.
-                'message' => $full || $run->state !== 'failed' ? self::brief($run, $pr)['message'] : null,
+                ...self::brief($run, $pr, $full),
                 // The agent's answer can quote what it read on the machine.
                 'summary' => $full ? (string) ($run->steps[self::NODE]['summary'] ?? $outcome['summary'] ?? '') : '',
                 'model' => $run->steps[self::NODE]['model'] ?? $outcome['model'] ?? null,
@@ -1027,7 +1026,7 @@ final class AgentTasks
     }
 
     /** @return array{run: int, state: string, phase: string|null, message: string|null, pr: string|null, prState: string|null, startedAt: string, seconds: int} */
-    private static function brief(WorkflowRun $run, ?string $pr): array
+    private static function brief(WorkflowRun $run, ?string $pr, bool $full): array
     {
         $step = $run->steps[self::NODE] ?? [];
 
@@ -1035,7 +1034,8 @@ final class AgentTasks
             'run' => $run->id,
             'state' => $run->state,
             'phase' => is_string($step['phase'] ?? null) ? $step['phase'] : null,
-            'message' => is_string($step['message'] ?? null) ? $step['message'] : null,
+            // Failures can quote the machine's errors.
+            'message' => is_string($step['message'] ?? null) && ($full || $run->state !== 'failed') ? $step['message'] : null,
             'pr' => $pr,
             'prState' => $pr === null ? null : self::prState($run),
             'startedAt' => $run->started_at->toIso8601String(),

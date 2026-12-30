@@ -11,6 +11,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceAiKey;
 use App\Models\WorkspaceCustomRole;
 use App\Support\Integrations\Grafana\GrafanaPush;
+use App\Support\Metrics\MetricsTokens;
 use App\Support\Monitors\HostResolver;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -216,4 +217,26 @@ test('people who manage machines still see images, volumes and what a repository
     [, $key] = McpToken::issueKey($workspace, $workspace->owner, 'read', ['read'], McpToken::API);
     $this->withToken($key)->getJson("/api/v1/jobs/{$docker->id}")->assertOk()->assertSee('shop:latest');
     $this->withToken($key)->getJson("/api/v1/jobs/{$repo->id}")->assertOk()->assertSee('Laravel')->assertSee('abc123')->assertDontSee('artisan');
+});
+
+test('a metrics token stops working once its workspace requires two-factor and its owner hasn’t set it up', function () {
+    $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
+    $member = User::factory()->create();
+    $workspace->members()->attach($member, ['role' => 'admin']);
+    [, $secret] = MetricsTokens::issue($workspace, $member, 'Grafana');
+    $scrape = fn () => $this->withHeader('Authorization', "Bearer {$secret}")->get('/api/metrics');
+    $scrape()->assertOk();
+
+    $workspace->forceFill(['require_two_factor' => true])->save();
+    $scrape()->assertStatus(403)->assertSee('requires two-factor sign-in', false);
+
+    $member->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
+    $scrape()->assertOk();
+
+    // A service account has nobody to scan a code: it goes by the rule for those.
+    $robot = User::factory()->create();
+    $robot->forceFill(['service_for_workspace_id' => $workspace->id])->save();
+    $workspace->members()->attach($robot, ['role' => 'viewer']);
+    [, $secret] = MetricsTokens::issue($workspace, $robot, 'Robot');
+    $scrape()->assertOk();
 });

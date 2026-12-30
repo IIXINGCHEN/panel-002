@@ -4,6 +4,7 @@ namespace App\Http\Requests\Settings;
 
 use App\Concerns\PasswordValidationRules;
 use App\Models\User;
+use App\Support\Edition;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -49,7 +50,21 @@ class ProfileDeleteRequest extends FormRequest
             if ($shared !== []) {
                 $validator->errors()->add('account', 'You own '.implode(', ', $shared).', which other people are in. Delete it, or ask us to hand it over, before you delete your account.');
             }
+            if (self::onlyAdmin($user)) {
+                $validator->errors()->add('account', 'You’re the only admin of this install, and nobody could update it or change its backups after you. Make someone else an admin first: run “serveros-panel artisan admin:grant their@email.com” on the server.');
+            }
         }];
+    }
+
+    /** Whether a self-hosted install other people use would be left with nobody to run it. */
+    private static function onlyAdmin(User $user): bool
+    {
+        $others = fn () => User::query()->whereKeyNot($user->id)->whereNull('service_for_workspace_id');
+
+        return Edition::selfHosted()
+            && ($user->is_admin || $user->id === Edition::installer())
+            && $others()->exists()
+            && $others()->where(fn ($q) => $q->where('is_admin', true)->orWhere('id', Edition::installer()))->doesntExist();
     }
 
     /** @return list<string> */

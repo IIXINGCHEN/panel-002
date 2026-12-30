@@ -4,6 +4,7 @@ use App\Models\Activity;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Activity\ActivityLine;
+use App\Support\Edition;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Entitlements\SelfHostedEntitlements;
 use App\Support\Updates\PanelBackups;
@@ -106,3 +107,35 @@ test('a schedule the server can’t run is refused', function (array $input, str
     'weekly with no day' => [['frequency' => 'weekly'], 'weekday'],
     'a day past Saturday' => [['frequency' => 'weekly', 'weekday' => 7], 'weekday'],
 ]);
+
+test('deleting the first account doesn’t make whoever signed up next the install’s admin', function () {
+    backupsPanel();
+    $first = Workspace::factory()->create()->owner;
+    $next = Workspace::factory()->create();
+    expect(Edition::installer())->toBe($first->id);
+
+    // Nobody would be left to run it, so someone else is made an admin first.
+    $this->actingAs($first)->delete(route('profile.destroy'), ['password' => 'password'])->assertSessionHasErrors('account');
+    $boss = User::factory()->create(['email' => 'boss@example.com']);
+    $this->artisan('admin:grant', ['email' => 'boss@example.com'])->assertSuccessful();
+    $this->actingAs($first)->delete(route('profile.destroy'), ['password' => 'password'])->assertSessionHasNoErrors();
+    expect(User::query()->find($first->id))->toBeNull()
+        ->and(User::query()->min('id'))->toBe($next->owner_id);
+
+    $this->actingAs($next->owner)->get(backupsUrl($next, 'general'))
+        ->assertInertia(fn (Assert $page) => $page->where('panelBackups', null)->where('panelUpdate', null)->where('waitingAccounts', null));
+    $this->actingAs($next->owner)->put(backupsUrl($next), ['frequency' => 'daily', 'time' => '01:00', 'keep' => 3])->assertNotFound();
+    expect(PanelBackups::settings()['time'])->toBe('03:17')
+        ->and(Edition::installAdmin($next->owner, $next))->toBeFalse()
+        ->and(Edition::installAdmin($boss->fresh(), Workspace::factory()->for($boss, 'owner')->create()))->toBeTrue();
+});
+
+test('the only account on an install can be deleted, and the next one made is its installer', function () {
+    backupsPanel();
+    $only = Workspace::factory()->create()->owner;
+    $this->actingAs($only)->delete(route('profile.destroy'), ['password' => 'password'])->assertSessionHasNoErrors();
+    expect(User::query()->count())->toBe(0);
+
+    $workspace = Workspace::factory()->create();
+    expect(Edition::installAdmin($workspace->owner, $workspace))->toBeTrue();
+});

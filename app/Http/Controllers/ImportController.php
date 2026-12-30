@@ -114,6 +114,9 @@ class ImportController extends Controller
         if ($import->status === Import::READING) {
             throw ValidationException::withMessages(['machine' => __('Wait until it’s read, then change it.')]);
         }
+        if (($data['machine'] ?? null) !== $import->machine_id && Imports::inUse($import)) {
+            throw ValidationException::withMessages(['machine' => __('It’s still moving. Wait for it to finish, then change it.')]);
+        }
         // What's moved is on that machine: the rest has to go there too.
         if ($import->items()->whereNotNull('service')->exists() && ($data['machine'] ?? null) !== $import->machine_id) {
             throw ValidationException::withMessages(['machine' => __('Services have moved to this machine already, so the rest move there too.')]);
@@ -146,6 +149,10 @@ class ImportController extends Controller
         ]);
         if ($import->status === Import::READING || Imports::reading($workspace)) {
             throw ValidationException::withMessages(['import' => __('An import is still being read. Wait for it to finish, then start another.')]);
+        }
+
+        if (Imports::inUse($import)) {
+            throw ValidationException::withMessages(['import' => __('It’s still moving. Wait for it to finish, then read it again.')]);
         }
 
         if ($import->source === 'api') {
