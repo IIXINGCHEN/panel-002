@@ -254,13 +254,13 @@ final class PanelUpdates
     public function finish(PanelUpdate $update): int
     {
         $running = self::current();
-        if ($running !== $update->version) {
+        if (! self::reached($update)) {
             self::failed($update, __('The panel came back on :running, not :version. The image for :version may not be out yet, so try again in a few minutes.', ['running' => $running, 'version' => $update->version]));
 
             return 0;
         }
 
-        $update->update(['status' => PanelUpdate::DONE, 'error' => null, 'finished_at' => now()]);
+        $update->update(['version' => $running, 'status' => PanelUpdate::DONE, 'error' => null, 'finished_at' => now()]);
         $workspace = $update->workspace;
         if ($workspace === null) {
             return 0;
@@ -284,6 +284,23 @@ final class PanelUpdates
         Activity::system($workspace, 'panel.updated', 'ServerOS', meta: ['from' => $update->from_version, 'to' => $running, 'machines' => $sent]);
 
         return $sent;
+    }
+
+    /**
+     * Whether the panel runs what the update asked for. Updaters from before
+     * the version picker pull the latest image, so an update can land on a
+     * release that came out after it was asked for. That is no failure, but
+     * a rollback has to land on its exact version.
+     */
+    private static function reached(PanelUpdate $update): bool
+    {
+        $running = self::current();
+
+        return $running === $update->version || (
+            $running !== 'dev'
+            && DaemonUpdates::newer($update->version, $update->from_version)
+            && DaemonUpdates::newer($running, $update->version)
+        );
     }
 
     public static function failed(PanelUpdate $update, string $error): void
@@ -334,6 +351,10 @@ final class PanelUpdates
         self::expireStale();
         $check = self::lastCheck();
         $last = PanelUpdate::query()->with('requester')->latest('id')->first();
+        // A failure says nothing once the panel runs that version anyway.
+        if ($last?->status === PanelUpdate::FAILED && self::reached($last)) {
+            $last = null;
+        }
 
         return [
             ...self::choices($check['versions'] ?? []),

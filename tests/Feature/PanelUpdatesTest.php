@@ -310,6 +310,44 @@ test('an update that fails, comes back on the old version or never finishes says
     expect($stuck->fresh()->error)->toContain('/var/log/serveros-panel-update.log');
 });
 
+test('an update that lands on a release newer than the one asked for is done', function () {
+    selfHostedPanel();
+    $workspace = Workspace::factory()->create();
+    PanelUpdates::check();
+    updaterRuns();
+    $this->actingAs($workspace->owner)->post(panelSettingsUrl($workspace, 'panel-update'))->assertSessionHasNoErrors();
+    $update = PanelUpdate::query()->sole();
+    $this->artisan('panel:update-claim')->assertSuccessful();
+
+    file_put_contents($this->versionFile, "1.4.0.1\n");
+    $this->artisan('panel:update-finished', ['update' => $update->id])->assertSuccessful();
+
+    expect($update->fresh())->status->toBe('done')->version->toBe('1.4.0.1')->error->toBeNull()
+        ->and(Activity::query()->where('action', 'panel.update_failed')->exists())->toBeFalse()
+        ->and(ActivityLine::sentence(Activity::query()->where('action', 'panel.updated')->sole()))->toBe('ServerOS is on 1.4.0.1, updated from 1.3.2');
+});
+
+test('a rollback that leaves the newer version running still failed', function () {
+    selfHostedPanel();
+    $update = PanelUpdate::query()->create(['version' => '1.3.1', 'from_version' => '1.3.2', 'status' => PanelUpdate::RUNNING, 'started_at' => now()]);
+
+    $this->artisan('panel:update-finished', ['update' => $update->id])->assertSuccessful();
+
+    expect($update->fresh())->status->toBe('failed')->error->toContain('came back on 1.3.2')
+        ->and(PanelUpdates::props()['update']['status'])->toBe('failed');
+});
+
+test('an old failure is not shown once the panel runs that version or a newer one', function () {
+    selfHostedPanel();
+    PanelUpdate::query()->create(['version' => '1.4.0', 'from_version' => '1.3.2', 'status' => PanelUpdate::FAILED, 'error' => 'The panel came back on 1.4.0.1, not 1.4.0.', 'finished_at' => now()]);
+    expect(PanelUpdates::props()['update']['status'])->toBe('failed');
+
+    foreach (['1.4.0', '1.4.0.1'] as $version) {
+        file_put_contents($this->versionFile, "{$version}\n");
+        expect(PanelUpdates::props()['update'])->toBeNull();
+    }
+});
+
 test('the install’s first account sees an update on the home dashboard until one is on its way', function () {
     selfHostedPanel();
     $workspace = Workspace::factory()->create();
@@ -361,9 +399,9 @@ test('only recent stable releases can be selected and the host claims the exact 
     $this->post($url, ['version' => '2026.12.15'])->assertSessionHasNoErrors();
     $update = PanelUpdate::sole();
     $this->artisan('panel:update-claim')->expectsOutput("{$update->id} 2026.12.15")->assertSuccessful();
-    file_put_contents($this->versionFile, '2026.12.15.1');
+    file_put_contents($this->versionFile, '2026.12.15');
     $this->artisan('panel:update-finished', ['update' => $update->id])->assertSuccessful();
-    expect($update->fresh()->status)->toBe('failed');
+    expect($update->fresh())->status->toBe('done')->version->toBe('2026.12.15');
 });
 
 test('on the latest version only the previous release can be rolled back to, with confirmation', function (bool $later) {
