@@ -4543,6 +4543,7 @@
     "Machines in this workspace: :count": "此工作区的机器：:count",
     "Machines join it when something on them is added to the project.": "当机器上的资源添加到项目时，该机器就会加入此网络。",
     "Machines online": "在线机器",
+    "Machines tagged :name": "带有 :name 标签的机器",
     "Machines that are offline when it runs are skipped and noted in the run.": "运行时离线的机器会被跳过，并在运行记录中注明。",
     "Machines that back up here": "Machines that back up here",
     "Machines that have it": "受影响的机器",

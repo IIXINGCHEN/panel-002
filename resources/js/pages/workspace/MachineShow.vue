@@ -63,6 +63,7 @@ import UpdatesDialog from '@/components/machines/UpdatesDialog.vue';
 import { buildingServices as findBuilding } from '@/components/machines/buildingServices';
 import type { BuildingService } from '@/components/machines/buildingServices';
 import type { Machine } from '@/components/machines/machines';
+import MachineTags from '@/components/machines/MachineTags.vue';
 import MaintenanceBanner from '@/components/maintenance/MaintenanceBanner.vue';
 import MachineServerActions from '@/components/machines/server/MachineServerActions.vue';
 import type { ServerAction } from '@/components/machines/server/MachineServerActions.vue';
@@ -611,6 +612,7 @@ onBeforeUnmount(() => {
     >
         <template v-if="isNew" #meta>
             <StatusBadge :status="status.status" :label="status.label" />
+            <MachineTags :tags="machine.tags ?? []" />
         </template>
         <template #actions>
             <DropdownMenu v-if="machine.id">
@@ -769,11 +771,12 @@ onBeforeUnmount(() => {
              dashboard keeps its own row for them. -->
         <template v-if="isNew">
             <h1 class="sr-only">{{ machine.name }}</h1>
-            <StatusBadge
-                class="self-start px-4 pt-4 pb-3 sm:px-6 md:hidden"
-                :status="status.status"
-                :label="status.label"
-            />
+            <div
+                class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-3 sm:px-6 md:hidden"
+            >
+                <StatusBadge :status="status.status" :label="status.label" />
+                <MachineTags :tags="machine.tags ?? []" />
+            </div>
         </template>
         <div v-else class="flex flex-wrap items-center gap-3 px-6 pt-5 pb-4">
             <img

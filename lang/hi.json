@@ -4543,6 +4543,7 @@
     "Machines in this workspace: :count": "इस वर्कस्पेस में मशीनें: :count",
     "Machines join it when something on them is added to the project.": "जब किसी मशीन की कोई चीज़ प्रोजेक्ट में जोड़ी जाती है, तो वह मशीन इससे जुड़ जाती है।",
     "Machines online": "ऑनलाइन मशीनें",
+    "Machines tagged :name": ":name टैग वाली मशीनें",
     "Machines that are offline when it runs are skipped and noted in the run.": "चलने के समय जो मशीनें ऑफ़लाइन हैं, उन्हें छोड़ दिया जाता है और रन में दर्ज किया जाता है।",
     "Machines that back up here": "Machines that back up here",
     "Machines that have it": "प्रभावित मशीनें",

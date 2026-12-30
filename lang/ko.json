@@ -4543,6 +4543,7 @@
     "Machines in this workspace: :count": "이 워크스페이스의 머신: :count대",
     "Machines join it when something on them is added to the project.": "머신의 무언가가 프로젝트에 추가되면 그 머신이 참여해요.",
     "Machines online": "온라인 머신",
+    "Machines tagged :name": ":name 태그가 있는 머신",
     "Machines that are offline when it runs are skipped and noted in the run.": "실행 시 오프라인인 머신은 건너뛰고 실행 기록에 남겨요.",
     "Machines that back up here": "이곳에 백업하는 머신",
     "Machines that have it": "영향을 받는 머신",

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { ArrowRight, Check, Plus } from '@lucide/vue';
+import { Check, Plus } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import BackupDestinationDialog from '@/components/workspace/BackupDestinationDialog.vue';
 import BackupMachinesTable from '@/components/backups/BackupMachinesTable.vue';
@@ -503,42 +503,6 @@ function poll(): void {
 
 onMounted(poll);
 onBeforeUnmount(() => clearTimeout(timer));
-
-const storageStarters = computed(() =>
-    (props.storage ?? []).map((shortcut) => ({
-        key: shortcut.key,
-        logo: shortcut.logo,
-        title: trans(':provider, set up for you', { provider: shortcut.name }),
-        description: shortcut.accounts.length
-            ? trans(
-                  'ServerOS makes a private bucket and a key for it in :account',
-                  { account: shortcut.accounts[0].label },
-              )
-            : trans(
-                  'Connect an account and ServerOS makes the bucket and its key',
-              ),
-        href: shortcut.accounts[0]?.href ?? shortcut.connect,
-    })),
-);
-
-const starterKinds = computed(() => [
-    {
-        kind: 's3' as const,
-        icon: 'database-fill' as const,
-        title: trans('S3 bucket'),
-        description: trans(
-            'Cloudflare R2, Backblaze B2, AWS, Hetzner or any S3-compatible storage',
-        ),
-        logos: ['cloudflare', 'backblaze', 'hetzner', 'digitalocean', 'minio'],
-    },
-    {
-        kind: 'machine' as const,
-        icon: 'machines-fill' as const,
-        title: trans('Another machine'),
-        description: trans('A machine you’ve connected, over SFTP'),
-        logos: [],
-    },
-]);
 </script>
 
 <template>
@@ -596,8 +560,9 @@ const starterKinds = computed(() => [
         <BackupsCards
             :summary="summary"
             :destinations="destinations"
+            :storage="storage ?? []"
             :can-manage="canManage"
-            @add-destination="addDestination()"
+            @add-destination="addDestination"
             @open-destinations="tab = 'destinations'"
         />
 
@@ -683,117 +648,27 @@ const starterKinds = computed(() => [
                 >
             </div>
 
-            <section
-                v-if="!destinations.length"
-                class="flex flex-col border-t-[0.5px] border-edge"
-                aria-labelledby="destination-heading"
-            >
-                <div class="flex flex-col gap-0.5 px-5 py-4">
-                    <h2
-                        id="destination-heading"
-                        class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                    >
-                        {{ $t('Where should backups go?') }}
-                    </h2>
-                    <p class="text-[13px]/5 text-pretty text-fg-tertiary">
-                        {{
-                            $t(
-                                'Somewhere off the machine, so a dead disk or a bad deploy doesn’t take them with it. Then pick a schedule for each machine.',
-                            )
-                        }}
-                    </p>
-                </div>
-                <button
-                    v-for="option in starterKinds"
-                    :key="option.kind"
-                    type="button"
-                    class="group flex h-14 w-full items-center gap-3 border-t-[0.5px] border-edge px-5 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-surface-hover disabled:opacity-60"
-                    :disabled="!canManage"
-                    @click="addDestination(option.kind)"
-                >
-                    <FilledIcon :name="option.icon" class="text-fg-muted" />
-                    <span class="flex min-w-0 grow flex-col">
-                        <span
-                            class="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                            >{{ option.title }}</span
-                        >
-                        <span class="truncate text-[12px]/4 text-fg-tertiary">{{
-                            option.description
-                        }}</span>
-                    </span>
-                    <span
-                        v-if="option.logos.length"
-                        class="hidden items-center gap-2.5 sm:flex"
-                        aria-hidden="true"
-                    >
-                        <BrandLogo
-                            v-for="logo in option.logos"
-                            :key="logo"
-                            :name="logo"
-                            :size="14"
-                        />
-                    </span>
-                    <ArrowRight
-                        v-if="canManage"
-                        class="size-3.5 shrink-0 text-fg-faint transition-colors group-hover:text-fg-secondary"
-                        :stroke-width="2"
-                        aria-hidden="true"
-                    />
-                </button>
-                <button
-                    v-for="option in storageStarters"
-                    :key="option.key"
-                    type="button"
-                    class="group flex h-14 w-full cursor-pointer items-center gap-3 border-t-[0.5px] border-edge px-5 text-left transition-colors hover:bg-surface-hover"
-                    @click="router.visit(workspacePath(option.href))"
-                >
-                    <BrandLogo :name="option.logo" :size="16" />
-                    <span class="flex min-w-0 grow flex-col">
-                        <span
-                            class="text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                            >{{ option.title }}</span
-                        >
-                        <span class="truncate text-[12px]/4 text-fg-tertiary">{{
-                            option.description
-                        }}</span>
-                    </span>
-                    <ArrowRight
-                        class="size-3.5 shrink-0 text-fg-faint transition-colors group-hover:text-fg-secondary"
-                        :stroke-width="2"
-                        aria-hidden="true"
-                    />
-                </button>
-                <p
-                    v-if="!canManage"
-                    class="border-t-[0.5px] border-edge px-5 py-3 text-[13px]/5 text-fg-tertiary"
-                >
-                    {{ $t('Ask someone who manages machines to add one.') }}
-                </p>
-            </section>
-
-            <template v-else>
-                <BackupMachinesTable
-                    v-if="visibleMachines.length"
-                    v-model:selected="selected"
-                    class="border-t-[0.5px] border-edge"
-                    :machines="visibleMachines"
-                    :destinations="destinations"
-                    :can-manage="canManage"
-                    :saving="saving"
-                    :running="running"
-                    :keep-released="keepReleased"
-                    @save="saveMachine"
-                    @run="backUp"
-                    @restore="restoreService"
-                    @add-destination="addDestination()"
-                />
-                <EmptyNote
-                    v-else
-                    :title="$t('No machines match.')"
-                    clearable
-                    @clear="clearFilters"
-                />
-            </template>
+            <BackupMachinesTable
+                v-if="visibleMachines.length"
+                v-model:selected="selected"
+                class="border-t-[0.5px] border-edge"
+                :machines="visibleMachines"
+                :destinations="destinations"
+                :can-manage="canManage"
+                :saving="saving"
+                :running="running"
+                :keep-released="keepReleased"
+                @save="saveMachine"
+                @run="backUp"
+                @restore="restoreService"
+                @add-destination="addDestination()"
+            />
+            <EmptyNote
+                v-else
+                :title="$t('No machines match.')"
+                clearable
+                @clear="clearFilters"
+            />
         </template>
 
         <template v-else-if="tab === 'destinations'">

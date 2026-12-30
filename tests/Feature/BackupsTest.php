@@ -1084,3 +1084,12 @@ test('the Backups page sums up coverage, the last day and what each destination 
 
     expect($idle->fresh()->backup_destination_id)->toBeNull();
 });
+
+test('copies taken before a deploy don’t count as backups that succeeded', function () {
+    [$workspace, $machine, $base] = backupWorkspace();
+    finishedBackup($machine, 'snap-1', ['trigger' => 'pre-deploy']);
+
+    $this->actingAs($workspace->owner)->get($base.'/backups')->assertInertia(fn (Assert $page) => $page
+        ->where('summary.succeededRate', null)
+        ->where('summary.lastRunAt', null));
+});

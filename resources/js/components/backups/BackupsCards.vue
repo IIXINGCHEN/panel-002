@@ -9,16 +9,22 @@ import CardLine from '@/components/summary/CardLine.vue';
 import type { CardLineState } from '@/components/summary/CardLine.vue';
 import StatGrid from '@/components/summary/StatGrid.vue';
 import type { Stat } from '@/components/summary/StatGrid.vue';
+import type { StorageShortcut } from '@/components/integrations/storage';
+import BackupStarters from './BackupStarters.vue';
 import { destinationKind, size, sizeParts, when } from './backups';
 import type { BackupsSummary, Destination } from './backups';
 
-const { summary, destinations, canManage } = defineProps<{
+const { summary, destinations, storage, canManage } = defineProps<{
     summary: BackupsSummary;
     destinations: Destination[];
+    storage: StorageShortcut[];
     canManage: boolean;
 }>();
 
-defineEmits<{ addDestination: []; openDestinations: [] }>();
+defineEmits<{
+    addDestination: [kind: 's3' | 'machine'];
+    openDestinations: [];
+}>();
 
 const stored = computed(() => sizeParts(summary.stored));
 
@@ -69,14 +75,12 @@ const destinationRows = computed(() => {
 });
 
 const destinationNote = computed(() =>
-    destinations.length === 0
-        ? trans('none yet')
-        : summary.stored
-          ? trans(':count, :size stored', {
-                count: String(destinations.length),
-                size: size(summary.stored),
-            })
-          : String(destinations.length),
+    summary.stored
+        ? trans(':count, :size stored', {
+              count: String(destinations.length),
+              size: size(summary.stored),
+          })
+        : String(destinations.length),
 );
 
 type Line = {
@@ -154,7 +158,7 @@ const dayNote = computed(() => {
             icon="upload-fill"
             :title="$t('Backups')"
             class="shrink-0 md:col-span-2 xl:w-[480px]"
-            panel-class="px-[18px] py-3"
+            panel-class="justify-center px-[18px] py-3"
         >
             <template #meta>
                 <span class="text-fg-tertiary">{{
@@ -195,7 +199,15 @@ const dayNote = computed(() => {
             </div>
         </DashTray>
 
+        <BackupStarters
+            v-if="!destinations.length"
+            :storage="storage"
+            :can-manage="canManage"
+            class="min-w-0 flex-1 md:col-span-2"
+            @add="(kind) => $emit('addDestination', kind)"
+        />
         <DashTray
+            v-if="destinations.length"
             icon="database-fill"
             :title="$t('Destinations')"
             class="min-w-0 flex-1"
@@ -204,83 +216,63 @@ const dayNote = computed(() => {
             <template #meta>
                 <span class="text-fg-tertiary">{{ destinationNote }}</span>
             </template>
-            <template v-if="destinations.length">
-                <div
-                    v-for="row in destinationRows"
-                    :key="row.id"
-                    class="flex items-start gap-3"
-                >
-                    <span class="flex w-4 shrink-0 justify-center pt-px">
-                        <BrandLogo
-                            v-if="row.logo"
-                            :name="row.logo"
-                            :fallback="false"
-                        />
-                        <FilledIcon
-                            v-else
-                            name="database-fill"
-                            class="text-fg-muted"
-                        />
-                    </span>
-                    <span class="flex min-w-0 flex-col">
+            <div
+                v-for="row in destinationRows"
+                :key="row.id"
+                class="flex items-start gap-3"
+            >
+                <span class="flex w-4 shrink-0 justify-center pt-px">
+                    <BrandLogo
+                        v-if="row.logo"
+                        :name="row.logo"
+                        :fallback="false"
+                    />
+                    <FilledIcon
+                        v-else
+                        name="database-fill"
+                        class="text-fg-muted"
+                    />
+                </span>
+                <span class="flex min-w-0 flex-col">
+                    <span
+                        class="truncate text-[13px]/[18px] font-medium tracking-[-0.01em] text-fg-primary"
+                        >{{ row.name }}</span
+                    >
+                    <span
+                        class="flex min-w-0 gap-1 text-[13px]/5 tracking-[-0.005em] whitespace-nowrap"
+                    >
+                        <span class="text-fg-secondary">{{ row.label }}</span>
                         <span
-                            class="truncate text-[13px]/[18px] font-medium tracking-[-0.01em] text-fg-primary"
-                            >{{ row.name }}</span
+                            class="truncate"
+                            :class="
+                                row.failed
+                                    ? 'text-status-down'
+                                    : 'text-fg-faint'
+                            "
+                            >{{
+                                row.failed ? $t('setup failed') : row.detail
+                            }}</span
                         >
-                        <span
-                            class="flex min-w-0 gap-1 text-[13px]/5 tracking-[-0.005em] whitespace-nowrap"
-                        >
-                            <span class="text-fg-secondary">{{
-                                row.label
-                            }}</span>
-                            <span
-                                class="truncate"
-                                :class="
-                                    row.failed
-                                        ? 'text-status-down'
-                                        : 'text-fg-faint'
-                                "
-                                >{{
-                                    row.failed ? $t('setup failed') : row.detail
-                                }}</span
-                            >
-                        </span>
                     </span>
-                </div>
-                <button
-                    v-if="destinations.length > 3"
-                    type="button"
-                    class="flex h-5 cursor-pointer items-center gap-2.5 text-left text-[13px]/5 text-fg-secondary hover:text-fg-primary"
-                    @click="$emit('openDestinations')"
-                >
-                    <FilledIcon name="database-fill" class="text-fg-tertiary" />
-                    {{
-                        $t(':count more', {
-                            count: String(destinations.length - 2),
-                        })
-                    }}
-                </button>
-            </template>
-            <template v-else>
-                <p class="text-[13px]/5 text-pretty text-fg-tertiary">
-                    {{
-                        $t(
-                            'Backups go somewhere off the machine: an S3 bucket, or another of your machines over SFTP.',
-                        )
-                    }}
-                </p>
-                <button
-                    v-if="canManage"
-                    type="button"
-                    class="self-start text-[13px]/5 font-medium text-fg-secondary underline-offset-4 hover:text-fg-primary hover:underline"
-                    @click="$emit('addDestination')"
-                >
-                    {{ $t('Add a destination') }}
-                </button>
-            </template>
+                </span>
+            </div>
+            <button
+                v-if="destinations.length > 3"
+                type="button"
+                class="flex h-5 cursor-pointer items-center gap-2.5 text-left text-[13px]/5 text-fg-secondary hover:text-fg-primary"
+                @click="$emit('openDestinations')"
+            >
+                <FilledIcon name="database-fill" class="text-fg-tertiary" />
+                {{
+                    $t(':count more', {
+                        count: String(destinations.length - 2),
+                    })
+                }}
+            </button>
         </DashTray>
 
         <DashTray
+            v-if="destinations.length"
             icon="layers-fill"
             :title="$t('Last 24 hours')"
             class="min-w-0 flex-1"

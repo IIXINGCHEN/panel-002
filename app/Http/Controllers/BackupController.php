@@ -199,7 +199,9 @@ class BackupController extends Controller
     private static function summary(Collection $machines, Collection $recent, int $stored, array $labels): array
     {
         $day = $recent->filter(fn (Backup $b) => $b->created_at !== null && $b->created_at->gte(now()->subDay()));
-        $finished = $recent->whereIn('state', ['succeeded', 'failed']);
+        // The copies ServerOS takes before a restore or a deploy aren't backups anyone set up.
+        $backups = $recent->whereNotIn('trigger', ['pre-restore', 'pre-deploy']);
+        $finished = $backups->whereIn('state', ['succeeded', 'failed']);
         $shown = $day->whereIn('state', ['queued', 'running'])
             ->concat($day->where('state', 'failed'))
             ->concat($day->where('state', 'succeeded'))
@@ -218,7 +220,7 @@ class BackupController extends Controller
             'covered' => $machines->filter(fn (Machine $m) => $m->backup_destination_id !== null && $m->backup_schedule !== 'off')->count(),
             'services' => $machines->sum(fn (Machine $m) => count($m->backupableServices())),
             'stored' => $stored,
-            'lastRunAt' => $recent->whereNotIn('trigger', ['pre-restore', 'pre-deploy'])->first()?->created_at?->toIso8601String(),
+            'lastRunAt' => $backups->first()?->created_at?->toIso8601String(),
             'succeededRate' => $finished->isEmpty() ? null : round(100 * $finished->where('state', 'succeeded')->count() / $finished->count(), 1),
             'restores' => $recent->whereNotNull('restore_state')->count(),
             'day' => [

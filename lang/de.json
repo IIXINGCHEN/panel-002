@@ -4543,6 +4543,7 @@
     "Machines in this workspace: :count": "Maschinen in diesem Workspace: :count",
     "Machines join it when something on them is added to the project.": "Maschinen treten bei, sobald etwas auf ihnen zum Projekt hinzugefügt wird.",
     "Machines online": "Maschinen online",
+    "Machines tagged :name": "Maschinen mit dem Tag :name",
     "Machines that are offline when it runs are skipped and noted in the run.": "Maschinen, die bei der Ausführung offline sind, werden übersprungen und im Lauf vermerkt.",
     "Machines that back up here": "Machines that back up here",
     "Machines that have it": "Betroffene Maschinen",
