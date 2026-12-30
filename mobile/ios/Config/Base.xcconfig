@@ -4,4 +4,5 @@
 
 SERVEROS_BUNDLE_ID = com.serveros.app
 SERVEROS_TEAM =
+SERVEROS_ENTITLEMENTS =
 SERVEROS_DEFAULT_PANEL = https:/$()/cloud.serveros.com

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property string|null $onboarding_dismissed_at
  * @property string|null $pinned_at
  * @property string|null $alert_emails
+ * @property string|null $alert_phone
  * @property int|null $weekly_summary
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at

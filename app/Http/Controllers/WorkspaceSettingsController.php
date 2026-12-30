@@ -27,6 +27,8 @@ use App\Support\Mail\MarketingEmails;
 use App\Support\Mobile\MobileLayout;
 use App\Support\Monitors\AlertKinds;
 use App\Support\Projects\ProjectIcons;
+use App\Support\Push\Apns;
+use App\Support\Push\PushDevices;
 use App\Support\Push\TestPushes;
 use App\Support\Updates\PanelBackups;
 use App\Support\Updates\PanelUpdates;
@@ -227,7 +229,8 @@ class WorkspaceSettingsController extends Controller
 
     public function profile(Request $request, Workspace $workspace): Response
     {
-        $membership = $workspace->members()->withPivot(['role', 'alert_emails', 'weekly_summary'])->whereKey($request->user()->id)->first()?->pivot;
+        $membership = $workspace->members()->withPivot(['role', 'alert_emails', 'alert_phone', 'weekly_summary'])->whereKey($request->user()->id)->first()?->pivot;
+        $phone = MobileLayout::enabled($request->user());
 
         return Inertia::render('workspace/settings/Profile', [
             'workspace' => $workspace->toPageProps(),
@@ -240,8 +243,13 @@ class WorkspaceSettingsController extends Controller
                 'getsAlerts' => in_array($membership->role ?? null, ['owner', 'admin'], true),
             ],
             'chatAccounts' => ChatAccountController::props($workspace, $request->user()),
-            // Sample alerts to try on a phone, in the ServerOS app with the phone layout on.
-            'pushTests' => MobileLayout::enabled($request->user()) ? TestPushes::for($workspace) : null,
+            // Alerts on the phone, in the ServerOS app with the phone layout on: real ones once the
+            // panel can send them, sample ones to try until then.
+            'phoneAlerts' => $phone && Apns::ready() ? [
+                'on' => PushDevices::current($request) !== null,
+                'choice' => $membership->alert_phone ?? 'all',
+            ] : null,
+            'pushTests' => $phone && ! Apns::ready() ? TestPushes::for($workspace) : null,
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
             'marketingEmails' => MarketingEmails::offered() ? $request->user()->marketing_emails_at !== null : null,
@@ -264,11 +272,13 @@ class WorkspaceSettingsController extends Controller
         $data = $request->validate([
             'alert_emails' => ['required', Rule::in(['all', 'problems', 'none'])],
             'weekly_summary' => ['required', 'boolean'],
+            'alert_phone' => ['sometimes', 'required', Rule::in(['all', 'problems', 'none'])],
         ]);
 
         $workspace->members()->updateExistingPivot($request->user()->id, [
             'alert_emails' => $data['alert_emails'],
             'weekly_summary' => $data['weekly_summary'],
+            ...(isset($data['alert_phone']) ? ['alert_phone' => $data['alert_phone']] : []),
         ]);
 
         return back();

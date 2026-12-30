@@ -36,6 +36,7 @@ import { initializeFlashToast } from '@/lib/flashToast';
 import { resolvePanelPage } from '@/lib/pages';
 import { toast } from '@/lib/toast';
 import { initializeWorkspaceTheme } from '@/lib/workspaceTheme';
+import { inNativeApp } from '@/native/bridge';
 
 const appName = import.meta.env.VITE_APP_NAME || 'ServerOS';
 
@@ -149,4 +150,10 @@ router.on('navigate', (event) => {
         event.detail.page.props.auth as { user?: { id?: number } } | undefined
     )?.user;
     if (user?.id) identify(user.id);
+    // In the ServerOS app: keep this phone's alerts on, for whoever turned them on here.
+    if (inNativeApp()) {
+        void import('@/native/push').then(({ keepPhoneAlertsOn }) =>
+            keepPhoneAlertsOn(user?.id ?? null),
+        );
+    }
 });

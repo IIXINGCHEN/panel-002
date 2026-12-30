@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\Auth\SessionCutoff;
 use App\Support\AvatarIcons;
+use App\Support\Push\PushDevices;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -156,6 +157,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function signOutEverywhere(): void
     {
         DB::table(config('session.table', 'sessions'))->where('user_id', $this->id)->delete();
+        PushDevices::forgetAll($this);
         // Session rows only exist with the database driver: the cutoff turns the rest away (see SessionCutoff).
         $this->forceFill(['remember_token' => Str::random(60), 'sessions_ended_at' => SessionCutoff::now()])->saveQuietly();
     }

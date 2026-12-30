@@ -10,6 +10,7 @@ use App\Http\Controllers\Settings\MarketingEmailsController;
 use App\Http\Controllers\Settings\McpTermsController;
 use App\Http\Controllers\Settings\NavLayoutController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\PushDeviceController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SessionController;
 use App\Http\Middleware\RequirePasswordIfSet;
@@ -45,6 +46,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('settings/sessions/{key}', [SessionController::class, 'destroy'])
         ->where('key', '[a-f0-9]{32}')
         ->name('sessions.destroy');
+
+    Route::post('settings/phone-alerts', [PushDeviceController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('phone-alerts.store');
+    Route::delete('settings/phone-alerts', [PushDeviceController::class, 'destroy'])
+        ->middleware('throttle:20,1')
+        ->name('phone-alerts.destroy');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')

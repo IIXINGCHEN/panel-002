@@ -36,6 +36,7 @@ import SettingsRow from '@/components/workspace/SettingsRow.vue';
 import Tile from '@/components/workspace/Tile.vue';
 import AvatarIconPicker from '@/components/workspace/settings/AvatarIconPicker.vue';
 import SupportReportCard from '@/components/workspace/settings/SupportReportCard.vue';
+import PhoneAlerts from '@/components/workspace/settings/PhoneAlerts.vue';
 import PhoneNotificationTest from '@/components/workspace/settings/PhoneNotificationTest.vue';
 import type { PhoneNotification } from '@/native/bridge';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
@@ -61,7 +62,9 @@ const props = defineProps<{
     marketingEmails: boolean | null;
     /** Where a support ticket starts with the report on it, when a package adds tickets. */
     supportTicketPath?: string | null;
-    /** Sample phone alerts, with the phone layout on (SERVEROS_MOBILE). */
+    /** Alerts on the phone the app is on, once the panel can send them. */
+    phoneAlerts?: { on: boolean; choice: 'all' | 'problems' | 'none' } | null;
+    /** Sample phone alerts until it can, with the phone layout on (SERVEROS_MOBILE). */
     pushTests?: { key: string; message: PhoneNotification }[] | null;
     deleteAccount: {
         hasPassword: boolean;
@@ -90,6 +93,7 @@ function submitDelete(): void {
 const notify = useForm({
     alert_emails: props.notifications.alertEmails,
     weekly_summary: props.notifications.weeklySummary,
+    ...(props.phoneAlerts ? { alert_phone: props.phoneAlerts.choice } : {}),
 });
 
 function saveNotifications(): void {
@@ -388,6 +392,19 @@ function saveMarketingEmails(on: boolean): void {
         </div>
     </Tile>
 
+    <PhoneAlerts
+        v-if="phoneAlerts"
+        :on="phoneAlerts.on"
+        :choice="notify.alert_phone ?? 'all'"
+        :user="user.id"
+        :gets-alerts="notifications.getsAlerts"
+        @choose="
+            (choice) => {
+                notify.alert_phone = choice;
+                saveNotifications();
+            }
+        "
+    />
     <PhoneNotificationTest v-if="pushTests?.length" :tests="pushTests" />
 
     <Tile

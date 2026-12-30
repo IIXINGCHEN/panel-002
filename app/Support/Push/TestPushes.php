@@ -58,12 +58,8 @@ final class TestPushes
         );
     }
 
-    /** The workspace page's path on its dashboard host, without the host. */
     private static function path(Workspace $workspace, string $path): string
     {
-        $url = $workspace->url($path);
-        $query = parse_url($url, PHP_URL_QUERY);
-
-        return (parse_url($url, PHP_URL_PATH) ?: '/').(is_string($query) && $query !== '' ? '?'.$query : '');
+        return PushMessage::path($workspace, $path);
     }
 }

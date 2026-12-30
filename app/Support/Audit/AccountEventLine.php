@@ -54,6 +54,8 @@ final class AccountEventLine
             'mcp_terms.accepted' => ['Accepted the MCP terms', []],
             'marketing_emails.on' => ['Turned on emails about ServerOS updates and offers', []],
             'marketing_emails.off' => ['Turned off emails about ServerOS updates and offers', []],
+            'phone_alerts.on' => filled($meta['name'] ?? null) ? ['Turned on alerts on :name', ['name' => $meta['name']]] : ['Turned on alerts on a phone', []],
+            'phone_alerts.off' => filled($meta['name'] ?? null) ? ['Turned off alerts on :name', ['name' => $meta['name']]] : ['Turned off alerts on a phone', []],
             'account.deleted' => ['Deleted the account', []],
             'account.suspended' => ['Suspended your account', []],
             'account.unsuspended' => ['Lifted the suspension on your account', []],

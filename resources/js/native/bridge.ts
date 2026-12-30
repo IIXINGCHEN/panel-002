@@ -4,7 +4,8 @@
 // browser neither exists and every call here does nothing, so pages can call these freely.
 //
 // Every message is JSON with a version, so an older app can ignore what it doesn't know. Nothing
-// sent over the bridge may carry a secret, and nothing the bridge offers returns one.
+// sent over the bridge may carry a secret, and nothing the bridge offers returns one. The one
+// answer the app gives is the phone's push token (push.ts), which only the panel's key can use.
 
 export type HapticStyle =
     | 'selection'
@@ -27,7 +28,8 @@ export type PhoneNotification = {
 
 export type BridgeMessage =
     | { type: 'haptic'; style: HapticStyle }
-    | { type: 'notify'; after: number; notification: PhoneNotification };
+    | { type: 'notify'; after: number; notification: PhoneNotification }
+    | { type: 'push'; ask: boolean };
 
 type Poster = { postMessage: (message: string) => void };
 
@@ -57,16 +59,19 @@ export function inNativeApp(): boolean {
     return channel() !== null;
 }
 
-function post(message: BridgeMessage): void {
+function post(message: BridgeMessage): boolean {
     const to = channel();
     if (!to) {
-        return;
+        return false;
     }
 
     try {
         to.postMessage(JSON.stringify({ v: VERSION, ...message }));
+
+        return true;
     } catch {
         // An app that can't take the message is no reason to break the page.
+        return false;
     }
 }
 
@@ -84,4 +89,12 @@ export function testNotification(
     after = 5,
 ): void {
     post({ type: 'notify', after, notification });
+}
+
+/**
+ * Asks for the phone's push token; the app answers with a "serveros:push" event (push.ts). With
+ * `ask` it asks for permission to notify if it never has. False when there's no app to ask.
+ */
+export function askForPush(ask: boolean): boolean {
+    return post({ type: 'push', ask });
 }

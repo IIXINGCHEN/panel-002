@@ -6,8 +6,8 @@ the app switcher, haptics, downloads to the share sheet and the offline screen. 
 messages to the app go through `resources/js/native/bridge.ts`, and the app only answers the
 main frame of the panel it was pointed at.
 
-This is a preview. Phone sign-in with device keys, push notifications and confirming
-destructive actions with Face ID come in the next phases.
+This is a preview. Phone sign-in with device keys and confirming destructive actions with
+Face ID come in the next phases.
 
 ## What you need
 
@@ -50,9 +50,25 @@ php artisan serve --host=0.0.0.0 --port=8077
 
 Plain http only works for addresses on your own network; anything else must be https.
 
-## Trying alerts
+## Alerts
 
-Real push needs the paid Apple Developer Program, so until then there are two ways to try them:
+The panel sends them through Apple's push service (`App\Support\Push`), to phones that turned
+them on in Settings › Profile. That needs the paid Apple Developer Program, once:
+
+1. In the developer account, turn on Push Notifications for the app's bundle id, and make an APNs
+   key under Keys. It downloads once, as a `.p8` file.
+2. On the panel, set `APNS_PRIVATE_KEY` (the file's contents, as they are or base64-encoded),
+   `APNS_KEY_ID` and `APNS_TEAM_ID`, then `php artisan config:cache`. Until all three are set the
+   panel offers nobody alerts, and shows the samples below instead.
+3. In `Config/Local.xcconfig`, set `SERVEROS_TEAM` to the paid team and `SERVEROS_ENTITLEMENTS` to
+   `Config/Push.entitlements`, then run `xcodegen` and build.
+
+A key only sends to apps from its own account, so a panel someone hosts themselves can't send
+alerts to the store's app yet. That needs a relay.
+
+## Trying alerts without an account
+
+There are two ways to see how they look:
 
 - **On your phone:** in the app, open Settings › Profile (with `SERVEROS_MOBILE` on) and send
   yourself a sample alert under Phone notifications. It arrives after 5 seconds, so lock the phone
