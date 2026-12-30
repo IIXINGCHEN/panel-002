@@ -4,6 +4,10 @@
 {{ $paragraph }}
 
 @endforeach
+@if ($copy ?? null)
+{{ $copy }}
+
+@endif
 @foreach ($sections as $section)
 @if (! empty($section['title']))
 {{ $section['title'] }}

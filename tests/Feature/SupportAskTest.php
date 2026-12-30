@@ -28,7 +28,7 @@ test('a self-hosted workspace’s admins are asked to donate or get a license af
     $this->actingAs($workspace->owner)->get($workspace->url().'/')
         ->assertInertia(fn (Assert $page) => $page->where('supportAsk', [
             'donateUrl' => 'https://serveros.com/donate',
-            'licenseUrl' => 'https://serveros.com/settings/licenses',
+            'licenseUrl' => 'https://serveros.com/settings/licenses?from=home',
             'licensePrice' => '£199',
         ]));
 

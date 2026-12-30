@@ -11,7 +11,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 final class BrandMail
 {
     /**
-     * @param  array{image: string, heading: string, paragraphs?: list<string>, sections?: list<Section>, after?: list<string>, button?: array{label: string, url: string}|null, link?: array{label: string, url: string}|null, note?: string|null, signature?: string|null, footer?: list<string>, align?: 'center'|'left'}  $content
+     * @param  array{image: string, heading: string, paragraphs?: list<string>, copy?: string|null, sections?: list<Section>, after?: list<string>, button?: array{label: string, url: string}|null, link?: array{label: string, url: string}|null, note?: string|null, signature?: string|null, footer?: list<string>, align?: 'center'|'left'}  $content
      */
     public static function apply(MailMessage $mail, array $content): MailMessage
     {
@@ -19,7 +19,7 @@ final class BrandMail
     }
 
     /**
-     * @param  array{image: string, heading: string, brand?: string|null, paragraphs?: list<string>, sections?: list<Section>, after?: list<string>, button?: array{label: string, url: string}|null, link?: array{label: string, url: string}|null, note?: string|null, signature?: string|null, footer?: list<string>, align?: 'center'|'left', unsubscribe?: array{url: string, label: string}}  $content
+     * @param  array{image: string, heading: string, brand?: string|null, paragraphs?: list<string>, copy?: string|null, sections?: list<Section>, after?: list<string>, button?: array{label: string, url: string}|null, link?: array{label: string, url: string}|null, note?: string|null, signature?: string|null, footer?: list<string>, align?: 'center'|'left', unsubscribe?: array{url: string, label: string}}  $content
      * @return array<string, mixed>
      */
     public static function data(array $content): array
@@ -27,6 +27,8 @@ final class BrandMail
         $data = $content + [
             'brand' => null,
             'paragraphs' => [],
+            // Something long to copy whole, such as a key: it wraps wherever it has to.
+            'copy' => null,
             'sections' => [],
             'after' => [],
             'button' => null,

@@ -11,9 +11,15 @@ use Illuminate\Support\Number;
  */
 final class LicenseOffer
 {
-    public static function url(): string
+    /** Thirty minutes with the people who build ServerOS, for anyone who'd rather ask first. */
+    public const string CALL = 'https://cal.com/serveros/30min';
+
+    /** Where to buy one. `$from` says which place in the panel the link is in, and nothing about who opened it. */
+    public static function url(?string $from = null): string
     {
-        return (string) config('serveros.license.url');
+        $url = (string) config('serveros.license.url');
+
+        return $from === null || $url === '' ? $url : $url.(str_contains($url, '?') ? '&' : '?').'from='.$from;
     }
 
     public static function currency(): string
@@ -53,6 +59,6 @@ final class LicenseOffer
     /** @return array{url: string, prices: list<array{machines: int, price: int, label: string}>} */
     public static function props(): array
     {
-        return ['url' => self::url(), 'prices' => self::prices()];
+        return ['url' => self::url('settings'), 'prices' => self::prices()];
     }
 }

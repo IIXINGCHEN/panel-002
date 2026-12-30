@@ -30,7 +30,7 @@ final class SupportAsk
 
         return [
             'donateUrl' => (string) config('serveros.support_ask.donate_url'),
-            'licenseUrl' => LicenseOffer::url(),
+            'licenseUrl' => LicenseOffer::url('home'),
             'licensePrice' => LicenseOffer::from(),
         ];
     }

@@ -15,6 +15,8 @@ export type SubscriptionNotice = {
     href?: string;
     external?: boolean;
     newTab?: boolean;
+    robot?: boolean;
+    more?: { label: string; href: string } | null;
     image?: string | null;
     dismiss?: () => void;
     dismissLabel?: string;
@@ -121,6 +123,8 @@ export function useSubscriptionNotice(): ComputedRef<SubscriptionNotice | null> 
                 href: notice.href,
                 external: true,
                 newTab: notice.newTab === true,
+                robot: notice.robot === true,
+                more: notice.more ?? null,
                 image: notice.image ?? null,
                 dismiss: hideFor ? () => hideNotice(hideFor.key) : undefined,
                 dismissLabel: hideFor

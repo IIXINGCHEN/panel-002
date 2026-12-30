@@ -64,7 +64,7 @@ function dismiss(): void {
                 rel="noopener"
                 :class="appButtonClasses('primary', 'sm')"
                 @click="dismiss"
-                >{{ $t('Get a license') }}</a
+                >{{ $t('See what you get') }}</a
             >
             <a
                 :href="ask.donateUrl"

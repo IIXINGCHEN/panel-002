@@ -74,7 +74,7 @@ test('a self-hosted install built from source has its own License page, saying h
             ->where('paidFeatures', ['custom_domains', 'own_log_storage', 'fleet_status_page', 'evidence_packs'])
             ->where('machines', 0)
             ->where('offer', [
-                'url' => 'https://serveros.com/settings/licenses',
+                'url' => 'https://serveros.com/settings/licenses?from=settings',
                 'prices' => [
                     ['machines' => 10, 'price' => 19_900, 'label' => '£199'],
                     ['machines' => 50, 'price' => 99_900, 'label' => '£999'],
@@ -107,7 +107,7 @@ test('the license on offer comes from config: where to buy it and its prices, lo
     ]);
 
     expect(LicenseOffer::props())->toBe([
-        'url' => 'https://example.com/buy',
+        'url' => 'https://example.com/buy?from=settings',
         'prices' => [
             ['machines' => 10, 'price' => 30_000, 'label' => '£300'],
             ['machines' => 50, 'price' => 120_000, 'label' => '£1,200'],

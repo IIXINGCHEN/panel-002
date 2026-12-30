@@ -16,6 +16,12 @@
         <x-mail.text :lead="$loop->first">{!! nl2br(e($paragraph), false) !!}</x-mail.text>
     @endforeach
 
+    @if ($copy ?? null)
+        <x-mail.block padding="18px 22px">
+            <p style="margin:0; font-family:{!! $mono !!}; font-size:13px; line-height:21px; color:#151515; word-break:break-all; overflow-wrap:anywhere;">{{ $copy }}</p>
+        </x-mail.block>
+    @endif
+
     @foreach ($sections as $section)
         <x-mail.block>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
