@@ -18,6 +18,7 @@ use App\Support\Machines\Readme\ReadmeFacts;
 use App\Support\Machines\Readme\ReadmeWords;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
@@ -277,6 +278,17 @@ test('with no model, out of messages, or when the model fails, the panel writes 
         ->assertInertia(fn (Assert $page) => $page->where('readme.source', 'panel')->where('readme.reason', $reason)->where('readme.writing', false));
 })->with(['no_model', 'quota', 'error']);
 
+test('a machine with no plan name is called a server, not the provider', function () {
+    [, $web] = readmeMachine();
+    $web->forceFill(['tier' => null, 'facts' => [...$web->facts, 'hosting' => ['provider' => 'Hetzner', 'region' => 'fsn1']]])->save();
+    Http::fake();
+
+    (new WriteMachineReadme($web->id))->handle(app(ReadmeFacts::class), app(ReadmeWords::class));
+
+    expect(MachineReadme::query()->where('machine_id', $web->id)->sole()->sections['intro'])
+        ->toStartWith('web-1 is a Hetzner server in Falkenstein running Ubuntu 24.04.');
+});
+
 test('it is written right after the first scan, checked at most once an hour, and written again only when the facts change', function () {
     Queue::fake();
     [$workspace, $web] = readmeMachine();
@@ -337,6 +349,25 @@ test('the page shows the facts at once and the words as Writing until they arriv
             ->where('readme.words.services', fn ($services) => $services['app:shop'] === 'The Shop website. A push to main on northwind/shop deploys a new version.'
                 && $services['systemd:fail2ban.service'] === 'A system service.')
             ->where('readme.generatedAt', fn (string $at) => abs(now()->diffInSeconds($at)) < 5));
+});
+
+test('two people opening the readme for the first time at once share one row', function () {
+    Queue::fake();
+    [, $web] = readmeMachine();
+    MachineReadme::query()->where('machine_id', $web->id)->delete();
+    // The other person's row lands between this one's look for a row and its insert.
+    $raced = false;
+    DB::listen(function ($query) use ($web, &$raced) {
+        if ($raced || ! str_starts_with($query->sql, 'select') || ! str_contains($query->sql, 'machine_readmes')) {
+            return;
+        }
+        $raced = true;
+        DB::table('machine_readmes')->insert(['machine_id' => $web->id, 'state' => MachineReadme::WRITING, 'created_at' => now(), 'updated_at' => now()]);
+    });
+
+    expect(MachineReadmes::queue($web)->exists)->toBeTrue()
+        ->and($raced)->toBeTrue()
+        ->and(MachineReadme::query()->where('machine_id', $web->id)->count())->toBe(1);
 });
 
 test('the readme opens first the first time each person opens a newly imported machine', function () {

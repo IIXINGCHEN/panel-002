@@ -750,3 +750,9 @@ Route::domain(Dashboard::host())
             Route::get('settings/license', CommunityLicenseController::class)->name('workspace.settings.license');
         }
     });
+
+// An address on the dashboard that no page has. Without a route there's no session either, and the
+// 404 couldn't tell who's signed in or offer them the way back.
+Route::domain(Dashboard::host())->group(function () {
+    Route::fallback(fn () => abort(404));
+});

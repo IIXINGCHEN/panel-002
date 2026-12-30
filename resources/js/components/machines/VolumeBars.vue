@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 
 const { percent, bars = 22 } = defineProps<{
     percent: number;
     bars?: number;
 }>();
+
+const { isNew } = useDashboardDesign();
 
 const lit = computed(() =>
     percent <= 0
@@ -27,8 +30,12 @@ const lit = computed(() =>
             class="h-[22px] w-[5px] shrink-0 rounded-[2px]"
             :class="
                 index <= lit
-                    ? 'bg-linear-to-b from-[#8aa4ff] to-[#3d63ff] shadow-[0_0_6px_0_rgb(61_99_255/0.35)]'
-                    : 'bg-(color:--light-e6) dark:bg-(color:--dark-26)'
+                    ? isNew
+                        ? 'bg-[#4c5ee6] dark:bg-[#a3b0e5]'
+                        : 'bg-linear-to-b from-[#8aa4ff] to-[#3d63ff] shadow-[0_0_6px_0_rgb(61_99_255/0.35)]'
+                    : isNew
+                      ? 'bg-[#dfe3f5] dark:bg-[#23253a]'
+                      : 'bg-(color:--light-e6) dark:bg-(color:--dark-26)'
             "
         />
     </span>

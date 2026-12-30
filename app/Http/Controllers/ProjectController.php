@@ -19,6 +19,7 @@ use App\Support\Deploys\AppNodes;
 use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\DeployRequest;
 use App\Support\GitHub\GitHubApp;
+use App\Support\Imports\Imports;
 use App\Support\Integrations\OpenBao\SecretReferences;
 use App\Support\Projects\AppSettings;
 use App\Support\Projects\Connections;
@@ -85,6 +86,8 @@ class ProjectController extends Controller
                 ];
             })->values(),
             'tags' => Tags::forPage($workspace),
+            // Importing moved to Services; the classic dashboard still opens it from here.
+            'importSetup' => Inertia::optional(fn () => Gate::allows('manageSettings', $workspace) ? Imports::setup($workspace) : null),
             ...SavedViews::props($request, $workspace, 'projects'),
         ]);
     }

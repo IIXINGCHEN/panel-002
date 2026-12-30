@@ -12,8 +12,10 @@ import {
 } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
+import StatusBadge from '@/components/dash/StatusBadge.vue';
 import type { MachineCloudServer } from '@/components/integrations/integrations';
 import type { MachineTailnet } from '@/components/integrations/tailscale';
+import { machineStatus } from '@/components/machines/machineTabs';
 import type { Machine } from '@/components/machines/machines';
 import CloudServerTray from '@/components/machines/server/CloudServerTray.vue';
 import MovePanel from '@/components/machines/MovePanel.vue';
@@ -40,6 +42,7 @@ import type { Tag } from '@/components/tags/tags';
 import TailnetTray from '@/components/machines/TailnetTray.vue';
 import TunnelSettings from '@/components/machines/TunnelSettings.vue';
 import type { TunnelSettingsProps } from '@/components/machines/TunnelSettings.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { usePathTab } from '@/composables/usePathTab';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import machinesRoutes from '@/routes/workspace/machines';
@@ -80,6 +83,9 @@ const serverActions =
 function serverAction(action: ServerAction): void {
     serverActions.value?.open(action);
 }
+
+const { isNew } = useDashboardDesign();
+const status = computed(() => machineStatus(props.machine));
 
 const args = computed(() => ({
     workspace: props.workspace.slug,
@@ -208,6 +214,11 @@ onBeforeUnmount(() => {
         ]"
     >
         <template #meta>
+            <StatusBadge
+                v-if="isNew"
+                :status="status.status"
+                :label="status.label"
+            />
             <span
                 v-if="saved"
                 class="text-[12.5px] text-fg-faint"
@@ -217,7 +228,7 @@ onBeforeUnmount(() => {
         </template>
         <template #actions>
             <DashButton
-                v-if="canManage"
+                v-if="canManage && !isNew"
                 icon="terminal-fill"
                 :label="$t('Terminal')"
                 :href="`${machineUrl}/terminal`"
@@ -242,20 +253,30 @@ onBeforeUnmount(() => {
             :updates-waiting="updatesWaiting"
         />
 
-        <div class="flex grow flex-col xl:flex-row">
+        <div class="flex grow flex-col" :class="isNew ? 'pb-4' : 'xl:flex-row'">
             <template v-if="tab === 'general'">
-                <div class="flex min-w-0 flex-1 flex-col gap-3 px-6 py-4">
-                    <MachineDetails
+                <div
+                    class="flex min-w-0 flex-col gap-3 px-6 max-sm:px-4"
+                    :class="isNew ? 'pt-4 pb-3' : 'flex-1 py-4'"
+                >
+                    <div
                         v-if="machine.id"
-                        :machine="machine"
-                        :workspace-slug="workspace.slug"
-                        :environments="environments"
-                        :detected="detected"
-                        :providers="providers"
-                        :tags="tags"
-                        :can-manage="canManage"
-                        @saved="markSaved"
-                    />
+                        class="flex flex-col gap-3"
+                        :class="
+                            isNew && 'xl:grid xl:grid-cols-2 xl:items-start'
+                        "
+                    >
+                        <MachineDetails
+                            :machine="machine"
+                            :workspace-slug="workspace.slug"
+                            :environments="environments"
+                            :detected="detected"
+                            :providers="providers"
+                            :tags="tags"
+                            :can-manage="canManage"
+                            @saved="markSaved"
+                        />
+                    </div>
                     <CloudServerTray
                         v-if="cloudServer && canManage"
                         :cloud="cloudServer"

@@ -3815,11 +3815,17 @@ html.dark {
  * from its edges, in line with the toolbar and the header above them. Tables inside a card keep
  * the card's edges.
  */
-.dash-new #main .dash-table:not(.dash-card .dash-table, .dash-table-bare) {
+.dash-new
+    #main
+    .dash-table:not(
+        :is(.dash-card, .dash-tray, .dash-box, .ds-tile) .dash-table,
+        .dash-table-bare
+    ) {
     margin: 0 1.25rem 1.25rem;
-    border: 0.5px solid var(--dash-edge-card);
-    border-radius: 10px;
-    background: var(--dash-bg-card);
+    border: 5px solid var(--dash-bg-tray);
+    border-radius: 14px;
+    background: var(--dash-bg-tray-panel) padding-box;
+    box-shadow: 0 0 0 0.5px var(--dash-edge-tray);
 
     & > table > tbody > tr:last-child > td {
         border-bottom-color: transparent;
@@ -3866,7 +3872,12 @@ html.dark {
  * puts the name on each cell). Nothing is cut off at the panel's edge.
  */
 @media (width < 40rem) {
-    .dash-new #main .dash-table:not(.dash-card .dash-table, .dash-table-bare) {
+    .dash-new
+        #main
+        .dash-table:not(
+            :is(.dash-card, .dash-tray, .dash-box, .ds-tile) .dash-table,
+            .dash-table-bare
+        ) {
         margin: 0 1rem 1rem;
     }
 
@@ -4973,4 +4984,117 @@ html:has(.au) body {
 
 .dash-new .ds-tick[data-on] path {
     stroke: #ffffff;
+}
+
+/*
+ * One look for every box in the new dashboard: a raised frame with the darker panel set into it,
+ * as DashTray draws it. A box with no title is only the frame and the panel. A box inside another
+ * box has no frame of its own.
+ */
+.dash-card-strong {
+    border-color: var(--dash-edge-strong);
+}
+
+.dash-card-down {
+    border-color: color-mix(in srgb, var(--dash-down) 35%, transparent);
+}
+
+.dash-new {
+    --box-edge: var(--dash-edge-tray);
+
+    & .dash-card-down,
+    & .ds-tile-danger {
+        --box-edge: color-mix(in srgb, var(--dash-down) 35%, transparent);
+    }
+
+    & :is(.dash-card, .dash-box, .ds-tile) {
+        --tile-bg: var(--dash-bg-tray-panel);
+        --tile-head: transparent;
+        --tile-edge: var(--dash-edge-tray-panel);
+
+        border: 5px solid var(--dash-bg-tray);
+        border-radius: 14px;
+        background: var(--dash-bg-tray-panel) padding-box;
+        box-shadow:
+            0 0 0 0.5px var(--box-edge),
+            inset 0 0 0 0.5px var(--dash-edge-tray-panel),
+            var(--dash-shadow-card);
+    }
+
+    /* A tile with a title: the title sits on the frame, the content on the panel. */
+    & .ds-tile:has(> .ds-tile-head) {
+        padding: 0 5px 5px;
+        border: 0;
+        background: var(--dash-bg-tray);
+
+        & > .ds-tile-head {
+            border-bottom: 0;
+            background: none;
+        }
+
+        & > .ds-tile-divider {
+            display: none;
+        }
+
+        & > .ds-tile-body {
+            overflow: clip;
+            border-radius: 10px;
+            background: var(--dash-bg-tray-panel);
+            box-shadow: 0 0 0 0.5px var(--dash-edge-tray-panel);
+        }
+
+        & > .ds-tile-body:first-child {
+            margin-top: 5px;
+        }
+    }
+
+    /* Inside another box. */
+    &
+        :is(.dash-tray, .dash-card, .dash-box, .ds-tile)
+        :is(.dash-card, .dash-box, .ds-tile) {
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    & .ds-tray > .ds-tile {
+        border: 0;
+        border-radius: 10px;
+    }
+
+    /* The console stays dark in the light theme too, so its frame is its own greys. */
+    & .dash-console {
+        padding: 0 5px 5px;
+        border-radius: 14px;
+        background: var(--dark-1b);
+
+        & > header {
+            padding-inline: 13px 11px;
+            border-bottom: 0;
+            background: none;
+        }
+
+        & > header ~ * {
+            background: var(--dark-15);
+        }
+
+        & > header + * {
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+        }
+
+        & > :last-child {
+            border-bottom-right-radius: 10px;
+            border-bottom-left-radius: 10px;
+        }
+    }
+
+    &.dark .dash-console {
+        background: var(--dash-bg-tray);
+    }
+
+    & .dash-tray-rows > :first-child {
+        border-top-width: 0;
+    }
 }

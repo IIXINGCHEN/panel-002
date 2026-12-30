@@ -588,3 +588,30 @@ test('a machine’s security updates on the Updates page are never fewer than th
     $machine->forceFill(['security_updates_count' => 40])->save();
     $this->get(pkgUrl($workspace, '/updates'))->assertInertia(fn (Assert $page) => $page->where('machines.0.security', 40));
 });
+
+test('a link about one package opens Updates on its vulnerabilities, the machines that have it and the version that fixes it', function () {
+    $workspace = Workspace::factory()->create();
+    [$one, $two, $clean] = Machine::factory()->for($workspace)->count(3)->create()->all();
+    $bad = Vulnerability::query()->create(['cve' => 'CVE-2026-0001', 'severity' => 'critical', 'title' => 'Reads past a buffer']);
+    $less = Vulnerability::query()->create(['cve' => 'CVE-2026-0002', 'severity' => 'high']);
+    $find = fn (Machine $machine, Vulnerability $v, string $source = 'openssl', array $more = []) => MachineVulnerability::query()->create(['machine_id' => $machine->id, 'vulnerability_id' => $v->id, 'source' => $source, 'packages' => ['openssl', 'libssl3t64'], 'installed' => '3.0.1', 'fixed_by' => '3.0.2', 'detected_at' => now(), ...$more]);
+    $find($one, $less);
+    $find($one, $bad);
+    $find($two, $bad);
+    $find($clean, $bad, more: ['resolved_at' => now()]);
+
+    $this->actingAs($workspace->owner)->get(pkgUrl($workspace, '/updates?package=openssl'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('view', 'packages')
+        ->where('focus.package', 'openssl')
+        ->where('focus.packages', ['openssl', 'libssl3t64'])
+        ->where('focus.fixes.count', 2)
+        ->where('focus.fixes.cves.0.title', 'Reads past a buffer')
+        ->where('focus.machines', [
+            ['id' => $one->id, 'installed' => '3.0.1', 'fixedBy' => '3.0.2'],
+            ['id' => $two->id, 'installed' => '3.0.1', 'fixedBy' => '3.0.2'],
+        ]));
+
+    // Fixed everywhere since: just the packages.
+    $this->get(pkgUrl($workspace, '/updates?package=nginx'))->assertInertia(fn (Assert $page) => $page->where('focus', null)->where('view', 'packages'));
+    $this->get(pkgUrl($workspace, '/updates'))->assertInertia(fn (Assert $page) => $page->where('focus', null)->where('view', null));
+});

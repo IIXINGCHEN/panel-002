@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import BoxSection from '@/components/dash/BoxSection.vue';
+import FigureStrip from '@/components/dash/FigureStrip.vue';
+import type { Figure } from '@/components/dash/FigureStrip.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { Link, usePage } from '@inertiajs/vue3';
 import { LoaderCircle } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
@@ -447,6 +451,18 @@ function recorded(): void {
     if (change.value === 'timing') timingAsked.value = true;
     emit('changed');
 }
+
+const { isNew } = useDashboardDesign();
+const figures = computed<Figure[]>(() =>
+    tiles.value.map((tile) => ({
+        key: tile.label,
+        label: tile.label,
+        value: tile.value,
+        detail: tile.note,
+        // The words that stand in for a number are only muted here: the strip sets the size.
+        tone: tile.tone.split(' ').at(-1) || undefined,
+    })),
+);
 </script>
 
 <template>
@@ -643,7 +659,13 @@ function recorded(): void {
                 </button>
             </section>
 
+            <FigureStrip
+                v-if="isNew"
+                :label="$t('Summary')"
+                :figures="figures"
+            />
             <ul
+                v-else
                 class="grid grid-cols-2 gap-4 lg:grid-cols-5"
                 :aria-label="$t('Summary')"
             >
@@ -701,16 +723,15 @@ function recorded(): void {
                     :format="ms"
                     :min-max="10"
                 />
-                <section
+                <BoxSection
                     v-else
-                    class="ds-tile flex min-h-48 min-w-0 flex-col gap-3 p-4"
-                    :aria-label="$t('Response time')"
+                    icon="activity-fill"
+                    :title="$t('Response time')"
+                    panel-class="p-4"
+                    classic-class="ds-tile flex min-h-48 min-w-0 flex-col gap-3 p-4"
+                    classic-head="flex"
+                    classic-title="text-[13px]/5 font-medium text-(--ds-text-muted)"
                 >
-                    <h3
-                        class="text-[13px]/5 font-medium text-(--ds-text-muted)"
-                    >
-                        {{ $t('Response time') }}
-                    </h3>
                     <div
                         class="flex flex-1 flex-col items-center justify-center gap-1 px-4 text-center text-[13px]/5"
                     >
@@ -735,21 +756,19 @@ function recorded(): void {
                             {{ $t('Record response times') }}
                         </button>
                     </div>
-                </section>
+                </BoxSection>
             </div>
 
             <div class="grid gap-4 lg:grid-cols-2">
-                <section
+                <BoxSection
                     v-for="table in tables"
                     :key="table.key"
-                    class="ds-tile min-w-0 overflow-hidden"
-                    :aria-label="table.title"
+                    icon="table-fill"
+                    :title="table.title"
+                    classic-class="ds-tile min-w-0 overflow-hidden"
+                    classic-head="px-4 pt-3 pb-2"
+                    classic-title="text-[13px]/5 font-medium text-(--ds-text-muted)"
                 >
-                    <h3
-                        class="px-4 pt-3 pb-2 text-[13px]/5 font-medium text-(--ds-text-muted)"
-                    >
-                        {{ table.title }}
-                    </h3>
                     <table
                         class="w-full table-fixed border-collapse text-left text-[13px]/5"
                     >
@@ -816,7 +835,7 @@ function recorded(): void {
                             </tr>
                         </tbody>
                     </table>
-                </section>
+                </BoxSection>
             </div>
 
             <p v-if="existing" class="text-xs text-(--ds-text-faint)">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BoxSection from '@/components/dash/BoxSection.vue';
 import SideRail from '@/components/workspace/SideRail.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Plus } from '@lucide/vue';
@@ -62,6 +63,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { timeAgo } from '@/lib/timeAgo';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import workspaceRoutes from '@/routes/workspace';
 import integrationRoutes from '@/routes/workspace/integrations';
@@ -295,8 +297,15 @@ onMounted(() => {
 });
 onBeforeUnmount(() => clearTimeout(opsTimer));
 
-const sectionTitle =
-    'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
+const { isNew } = useDashboardDesign();
+const box = {
+    panelClass: 'gap-2.5 px-[13px] py-3',
+    classicClass:
+        'flex flex-col gap-2.5 border-t-[0.5px] border-edge-tabs pt-[18px]',
+    classicHead: 'flex items-center gap-2',
+    classicTitle:
+        'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary',
+};
 const rowLabel =
     'min-w-0 flex-1 text-[13px]/5 tracking-[-0.005em] text-fg-muted';
 const fieldClass =
@@ -312,6 +321,18 @@ const fieldClass =
             { label: integration.label, logo: integration.logo },
         ]"
     >
+        <template v-if="isNew" #meta>
+            <StatusBadge
+                v-if="integration.attention"
+                status="down"
+                :label="$t('Needs attention')"
+            />
+            <StatusBadge
+                v-else
+                :status="failing ? 'down' : 'live'"
+                :label="failing ? $t('Needs a new token') : $t('Connected')"
+            />
+        </template>
         <template #actions>
             <DashButton
                 icon="history"
@@ -331,7 +352,22 @@ const fieldClass =
     </DashHeader>
 
     <div class="flex min-h-full flex-col">
-        <div class="flex flex-wrap items-center gap-3 px-6 pt-5 pb-4">
+        <template v-if="isNew">
+            <h1 class="sr-only">{{ integration.label }}</h1>
+            <div class="px-4 pt-4 sm:px-6 md:hidden">
+                <StatusBadge
+                    v-if="integration.attention"
+                    status="down"
+                    :label="$t('Needs attention')"
+                />
+                <StatusBadge
+                    v-else
+                    :status="failing ? 'down' : 'live'"
+                    :label="failing ? $t('Needs a new token') : $t('Connected')"
+                />
+            </div>
+        </template>
+        <div v-else class="flex flex-wrap items-center gap-3 px-6 pt-5 pb-4">
             <IntegrationLogo :logo="integration.logo" small />
             <h1
                 class="min-w-0 truncate text-[20px]/7 font-medium tracking-[-0.02em] text-fg-primary"
@@ -358,9 +394,15 @@ const fieldClass =
         </div>
 
         <div
-            class="flex grow flex-col border-t-[0.5px] border-edge-tabs xl:flex-row"
+            class="flex grow flex-col"
+            :class="!isNew && 'border-t-[0.5px] border-edge-tabs xl:flex-row'"
         >
-            <div class="flex min-w-0 flex-1 flex-col gap-2.5 px-6 py-4">
+            <div
+                class="flex min-w-0 flex-col gap-2.5 px-6"
+                :class="
+                    isNew ? 'pt-4 pb-2.5 empty:pb-0 max-sm:px-4' : 'flex-1 py-4'
+                "
+            >
                 <div
                     v-if="plainHttp || failing || integration.lastError"
                     class="flex items-start gap-2.5 rounded-[10px] border-[0.5px] px-3.5 py-3 text-[13px]/5"
@@ -728,21 +770,26 @@ const fieldClass =
                 </DashTray>
             </div>
 
-            <SideRail>
-                <section
-                    class="flex flex-col gap-2.5"
-                    :aria-label="$t('Account')"
+            <component
+                :is="isNew ? 'div' : SideRail"
+                :class="
+                    isNew &&
+                    'grid items-stretch gap-2.5 px-6 pb-4 max-sm:px-4 lg:grid-cols-2'
+                "
+            >
+                <BoxSection
+                    v-bind="box"
+                    icon="user-fill"
+                    :title="$t('Account')"
+                    classic-class="flex flex-col gap-2.5"
                 >
-                    <div class="flex items-center gap-2">
-                        <h2 :class="[sectionTitle, 'flex-1']">
-                            {{ $t('Account') }}
-                        </h2>
+                    <template #actions>
                         <DashButton
                             size="sm"
                             :label="$t('Rename')"
                             @click="renaming = true"
                         />
-                    </div>
+                    </template>
                     <div class="flex items-center gap-2">
                         <span :class="rowLabel">{{ $t('Provider') }}</span>
                         <span class="text-[13px]/5 text-fg-secondary">{{
@@ -793,7 +840,7 @@ const fieldClass =
                             />{{ $t('Encrypted') }}</span
                         >
                     </div>
-                </section>
+                </BoxSection>
 
                 <OpenBaoPaths
                     v-if="openBaoPaths"
@@ -804,12 +851,12 @@ const fieldClass =
                     :integration-id="integration.id"
                 />
 
-                <section
+                <BoxSection
                     v-if="usage.length"
-                    class="flex flex-col gap-2 border-t-[0.5px] border-edge-tabs pt-[18px]"
-                    :aria-label="$t('Used for')"
+                    v-bind="box"
+                    icon="layers-fill"
+                    :title="$t('Used for')"
                 >
-                    <h2 :class="sectionTitle">{{ $t('Used for') }}</h2>
                     <p
                         v-for="line in usage"
                         :key="line"
@@ -817,13 +864,13 @@ const fieldClass =
                     >
                         {{ line }}
                     </p>
-                </section>
+                </BoxSection>
 
-                <section
-                    class="flex flex-col gap-2.5 border-t-[0.5px] border-edge-tabs pt-[18px]"
-                    :aria-label="$t('What it can do')"
+                <BoxSection
+                    v-bind="box"
+                    icon="setup-fill"
+                    :title="$t('What it can do')"
                 >
-                    <h2 :class="sectionTitle">{{ $t('What it can do') }}</h2>
                     <div
                         v-for="capability in provider.capabilities"
                         :key="capability.key"
@@ -843,13 +890,13 @@ const fieldClass =
                             }}</span>
                         </span>
                     </div>
-                </section>
+                </BoxSection>
 
-                <section
-                    class="flex flex-col gap-2.5 border-t-[0.5px] border-edge-tabs pt-[18px]"
-                    :aria-label="$t('Disconnect')"
+                <BoxSection
+                    v-bind="box"
+                    icon="info-fill"
+                    :title="$t('Disconnect')"
                 >
-                    <h2 :class="sectionTitle">{{ $t('Disconnect') }}</h2>
                     <div class="flex items-center gap-2.5">
                         <p
                             class="min-w-0 flex-1 text-[12px]/4 tracking-[-0.005em] text-fg-muted"
@@ -879,8 +926,8 @@ const fieldClass =
                             @click="disconnecting = true"
                         />
                     </div>
-                </section>
-            </SideRail>
+                </BoxSection>
+            </component>
         </div>
     </div>
 

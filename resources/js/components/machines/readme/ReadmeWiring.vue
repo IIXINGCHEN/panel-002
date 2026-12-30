@@ -32,6 +32,7 @@ const local = computed(() =>
 const remote = computed(() =>
     facts.wiring.deps.filter((dep) => dep.machine !== null),
 );
+const viaPrivate = computed(() => remote.value.some((dep) => dep.private));
 const empty = computed(() => !entry.value && apps.value.length === 0);
 
 const chipClass =
@@ -291,7 +292,8 @@ watch(
 
             <div
                 v-if="remote.length"
-                class="ml-[28px] flex flex-col justify-center gap-[25px] pt-[42px] pb-[21px]"
+                class="flex flex-col justify-center gap-[25px] pt-[42px] pb-[21px]"
+                :class="viaPrivate ? 'ml-[112px]' : 'ml-[28px]'"
             >
                 <span
                     v-for="dep in remote"

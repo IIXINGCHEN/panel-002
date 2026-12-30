@@ -271,7 +271,9 @@ watch(
                   : 'bg-surface-sidebar'
         "
     >
-        <SubscriptionBanner v-if="!paneled" />
+        <SubscriptionBanner
+            v-if="!paneled || subscriptionNotice?.tone === 'brand'"
+        />
         <div
             class="relative flex min-h-0 flex-1 overflow-hidden font-ui text-fg-primary antialiased"
             :class="paneled ? 'flex-col bg-surface-ground' : 'bg-surface-main'"
@@ -402,7 +404,9 @@ watch(
                         ]
                     "
                 >
-                    <SubscriptionBanner v-if="paneled" />
+                    <SubscriptionBanner
+                        v-if="paneled && subscriptionNotice?.tone !== 'brand'"
+                    />
                     <AppHeader
                         data-theme-part="topbar"
                         :in-panel="paneled"

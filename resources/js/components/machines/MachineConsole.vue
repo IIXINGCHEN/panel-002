@@ -269,7 +269,7 @@ onBeforeUnmount(() => {
                     class="dark workspace-panel relative flex flex-col overflow-hidden bg-(color:--dark-15) font-ui text-(--ds-text)"
                     :class="
                         inline
-                            ? 'h-[min(62vh,520px)] rounded-[10px] border-[0.5px] border-(color:--dark-28) shadow-card'
+                            ? 'dash-console h-[min(62vh,520px)] rounded-[10px] border-[0.5px] border-(color:--dark-28) shadow-card'
                             : 'console-panel mx-2 mb-2 h-[min(80vh,780px)] rounded-2xl border border-white/[0.08] shadow-[0_-24px_80px_-20px_rgb(0_0_0/0.6)]'
                     "
                 >

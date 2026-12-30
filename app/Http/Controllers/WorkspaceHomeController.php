@@ -142,8 +142,8 @@ class WorkspaceHomeController extends Controller
             'recentDeploys' => fn () => $this->recentDeploys($machines),
             'busiest' => fn () => $this->busiest($machines),
             // The new dashboard opens on everything you run: the projects, then each machine and the services on it.
-            'projects' => fn () => $request->user()->dashboard_design === 'new' ? $this->projects($workspace) : null,
-            'infra' => fn () => $request->user()->dashboard_design === 'new' ? $this->infra($machines) : null,
+            'projects' => fn () => $request->user()->dashboard_design !== null ? $this->projects($workspace) : null,
+            'infra' => fn () => $request->user()->dashboard_design !== null ? $this->infra($machines) : null,
             'security' => $securityOf,
             'backups' => fn () => $this->backups($machines, $recentBackupsOf()),
             'panelUpdate' => Edition::installAdmin($request->user(), $workspace) ? PanelUpdates::notice() : null,
@@ -630,22 +630,23 @@ class WorkspaceHomeController extends Controller
         $title = $cves === 1
             ? $this->t('1 :severity CVE in :package', ['severity' => $security['severity'], 'package' => $security['package']])
             : $this->t(':count :severity CVEs in :package', ['count' => $cves, 'severity' => $security['severity'], 'package' => $security['package']]);
-        $brief = trim(implode(' ', array_filter([
-            match (true) {
-                $security['exploited'] === 1 => $this->t('One is being exploited.'),
-                $security['exploited'] > 1 => $this->t(':count are being exploited.', ['count' => $security['exploited']]),
-                default => null,
-            },
-            $this->updatesWaiting($security['updates']),
-        ])));
+        $exploited = match (true) {
+            $security['exploited'] === 1 => $this->t('One is being exploited.'),
+            $security['exploited'] > 1 => $this->t(':count are being exploited.', ['count' => $security['exploited']]),
+            default => null,
+        };
+        $brief = trim($exploited.' '.$this->updatesWaiting($security['updates']));
+        $fix = $security['affected'] === 1 && isset($security['machines'][0])
+            ? $this->t('The fix is ready to install on :machine.', ['machine' => $security['machines'][0]['name']])
+            : $this->t('The fix is ready to install on :count machines.', ['count' => $security['affected']]);
 
         return [
             'id' => 'security-'.$security['package'],
             'severity' => WorkspaceHealth::WARNING,
             'title' => $title,
-            'detail' => $brief,
+            'detail' => trim($exploited.' '.$fix),
             'brief' => $brief,
-            'href' => route('workspace.updates.index', ['workspace' => $workspace->slug]),
+            'href' => route('workspace.updates.index', ['workspace' => $workspace->slug, 'package' => $security['package']]),
             'action' => $this->t('Review'),
             'since' => null,
             'machineId' => null,

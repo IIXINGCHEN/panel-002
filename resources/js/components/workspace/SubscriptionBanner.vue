@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Check, X } from '@lucide/vue';
+import { ArrowRight, Check, X } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import { SolarCopy as Copy } from '@/lib/solarIcons';
 import { computed, ref } from 'vue';
@@ -19,7 +19,8 @@ const page = usePage<{
 }>();
 
 const message = useSubscriptionNotice();
-// The new dashboard: one quiet line at the top of the page, in line with the page's header.
+// The new dashboard: one quiet line at the top of the page, in line with the page's header. The
+// brand's own news is the blue strip from serveros.com's home page, across the whole window.
 const { isNew } = useDashboardDesign();
 const upgrade = useUpgradeLink();
 
@@ -58,7 +59,38 @@ const canManageBilling = computed(
 
 <template>
     <div
-        v-if="message"
+        v-if="message && isNew && message.tone === 'brand' && message.href"
+        class="relative flex min-h-10 shrink-0 items-center justify-center bg-[#4c5ee6] py-2 font-ui text-[14px]/5 font-medium tracking-[-0.012em] text-white"
+        :class="message.dismissible ? 'px-14 max-sm:pr-12 max-sm:pl-5' : 'px-5'"
+        role="status"
+    >
+        <a
+            :href="message.href"
+            :target="message.newTab ? '_blank' : undefined"
+            :rel="message.newTab ? 'noopener' : undefined"
+            class="group rounded-[4px] text-center text-balance focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white"
+        >
+            {{ message.text }}
+            <span
+                class="ml-1.5 inline-flex items-center gap-[5px] whitespace-nowrap underline-offset-3 group-hover:underline"
+            >
+                {{ message.action }}
+                <ArrowRight class="size-3.5" aria-hidden="true" />
+            </span>
+        </a>
+        <button
+            v-if="message.dismissible"
+            type="button"
+            class="absolute top-1/2 right-3 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-[8px] text-white/85 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+            :aria-label="hideLabel"
+            :title="hideLabel"
+            @click="message.dismiss?.()"
+        >
+            <X class="size-4" :stroke-width="1.5" />
+        </button>
+    </div>
+    <div
+        v-else-if="message"
         class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 py-1.5 font-ui text-[13px]/5"
         :class="
             isNew

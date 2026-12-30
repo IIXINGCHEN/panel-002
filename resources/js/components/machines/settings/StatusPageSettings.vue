@@ -16,6 +16,7 @@ import type { FieldOption } from '@/components/machines/settings/FieldSelect.vue
 import DashTray from '@/components/dash/DashTray.vue';
 import SettingsRow from '@/components/machines/settings/SettingsRow.vue';
 import EmbedOptions from '@/components/status/EmbedOptions.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { useUpgradeLink } from '@/composables/useUpgradeLink';
 import { SolarCopy as Copy } from '@/lib/solarIcons';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -325,6 +326,7 @@ function removeImage(kind: ImageKind): void {
     );
 }
 
+const { isNew } = useDashboardDesign();
 const sectionTitle =
     'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
 const rowLabel =
@@ -334,7 +336,49 @@ const rowValue =
 </script>
 
 <template>
-    <div class="flex min-w-0 flex-1 flex-col gap-3 px-6 py-4">
+    <div
+        v-if="isNew"
+        class="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pt-4 text-[13px]/5 max-sm:px-4"
+    >
+        <button
+            type="button"
+            class="flex cursor-pointer items-center gap-1.5 rounded-[4px] text-fg-secondary hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+            @click="emit('back')"
+        >
+            <FilledIcon
+                name="chevron-right"
+                :size="14"
+                class="rotate-180 text-fg-muted"
+            />
+            {{ $t('All settings') }}
+        </button>
+        <span class="grow" />
+        <span
+            v-if="live && statusPage.public"
+            class="text-fg-muted"
+            :title="
+                $t(
+                    'Visitors can ask for an email when something goes wrong and when it’s fixed.',
+                )
+            "
+            >{{ $t('Subscribers') }}
+            <span class="text-fg-secondary tabular-nums">{{
+                statusPage.subscribers.toLocaleString()
+            }}</span></span
+        >
+        <DashButton
+            v-if="live"
+            :href="statusPage.url"
+            external
+            size="sm"
+            :icon="ArrowUpRight"
+            :label="$t('View page')"
+        />
+    </div>
+    <div
+        class="flex min-w-0 flex-col gap-3 px-6 py-4"
+        :class="isNew ? 'max-sm:px-4' : 'flex-1'"
+    >
         <input
             ref="iconInput"
             type="file"
@@ -355,7 +399,7 @@ const rowValue =
         />
         <div
             v-if="!planAllows"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border-[0.5px] border-edge-strong bg-surface-card px-[18px] py-3 shadow-card"
+            class="dash-box flex flex-wrap items-center justify-between gap-3 rounded-[10px] border-[0.5px] border-edge-strong bg-surface-card px-[18px] py-3 shadow-card"
         >
             <p class="text-[13px]/5 text-fg-secondary">
                 {{ $t('Status pages are part of Pro and Scale.') }}
@@ -815,7 +859,7 @@ const rowValue =
         </DashTray>
     </div>
 
-    <SideRail>
+    <SideRail v-if="!isNew">
         <button
             type="button"
             class="flex w-fit cursor-pointer items-center gap-1.5 text-[13px]/5 tracking-[-0.005em] text-fg-secondary hover:text-fg-primary"

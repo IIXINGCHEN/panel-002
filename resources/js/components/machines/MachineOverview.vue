@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import SideRail from '@/components/workspace/SideRail.vue';
 import { trans } from 'laravel-vue-i18n';
-import { Link } from '@inertiajs/vue3';
 import { Check } from '@lucide/vue';
 import { computed } from 'vue';
 import type {
@@ -12,16 +10,15 @@ import type {
 } from '@/lib/updateRestarts';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashTray from '@/components/dash/DashTray.vue';
+import DashButton from '@/components/dash/DashButton.vue';
 import GaugeDial from '@/components/dash/GaugeDial.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
-import type { FilledIconName } from '@/components/icons/filledIcons';
 import DiskUsagePanel from '@/components/machines/DiskUsagePanel.vue';
 import DockerPanel from '@/components/machines/DockerPanel.vue';
 import DotRidge from '@/components/machines/DotRidge.vue';
 import TailnetSummary from '@/components/machines/TailnetSummary.vue';
 import MachineGlobe from '@/components/machines/MachineGlobe.vue';
-import UsageRing from '@/components/machines/UsageRing.vue';
-import VolumeBars from '@/components/machines/VolumeBars.vue';
+import MeterBlocks from '@/components/machines/MeterBlocks.vue';
 import {
     bytesLabel,
     memoryOf,
@@ -32,6 +29,7 @@ import {
     systemName,
     uptimeLabel,
 } from '@/components/machines/machineFormat';
+import { environmentLabels } from '@/components/machines/machines';
 import type { Machine } from '@/components/machines/machines';
 import { placeOf } from '@/components/machines/regions';
 import {
@@ -47,9 +45,6 @@ import { operationActive } from '@/components/integrations/useOperation';
 import type { ServerAction } from '@/components/machines/server/MachineServerActions.vue';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import integrationRoutes from '@/routes/workspace/integrations';
-import activityRoutes from '@/routes/workspace/activity';
-import logsRoutes from '@/routes/workspace/logs';
-import projectsRoutes from '@/routes/workspace/projects';
 
 export type UsagePoint = {
     ts: number;
@@ -126,7 +121,6 @@ const props = defineProps<{
     range: string;
     loadingRange: boolean;
     overview: MachineOverviewData;
-    services: number;
     canManage: boolean;
     online: boolean;
     cloudServer?: MachineCloudServer | null;
@@ -138,7 +132,7 @@ const props = defineProps<{
 const metric = defineModel<Metric>('metric', { default: 'cpu' });
 
 const emit = defineEmits<{
-    tab: [tab: 'services' | 'updates' | 'backups'];
+    tab: [tab: 'backups'];
     range: [range: string];
     server: [action: ServerAction];
 }>();
@@ -180,8 +174,14 @@ const summary = computed<
     {
         label: trans('Region'),
         value: place.value
-            ? `${place.value.city} (${regionCode.value})`
+            ? `${place.value.city} (${props.machine.facts?.hosting?.zone ?? regionCode.value})`
             : (regionCode.value ?? '–'),
+    },
+    { label: trans('System'), value: systemName(props.machine) ?? '–' },
+    { label: trans('Size'), value: sizeName(props.machine) ?? '–' },
+    {
+        label: trans('Environment'),
+        value: environmentLabels[props.machine.environment] ?? '–',
     },
     { label: trans('Public IP'), value: props.machine.ip, mono: true },
     {
@@ -189,8 +189,6 @@ const summary = computed<
         value: privateAddress(props.machine) ?? '–',
         mono: true,
     },
-    { label: trans('System'), value: systemName(props.machine) ?? '–' },
-    { label: trans('Size'), value: sizeName(props.machine) ?? '–' },
     {
         label: trans('Agent'),
         value: props.machine.daemonVersion
@@ -198,16 +196,35 @@ const summary = computed<
             : '–',
     },
     { label: trans('Up for'), value: upFor.value },
+    { label: trans('CPU model'), value: props.machine.facts?.cpu_model ?? '–' },
+    {
+        label: trans('Kernel'),
+        value: props.machine.facts?.kernel
+            ? [props.machine.facts.kernel, props.machine.facts.arch]
+                  .filter(Boolean)
+                  .join(' · ')
+            : '–',
+    },
+    ...(props.traffic
+        ? [
+              {
+                  label: trans('Traffic in'),
+                  value: trafficLabel(props.traffic.received),
+              },
+              {
+                  label: trans('Traffic out'),
+                  value: trafficLabel(props.traffic.sent),
+              },
+          ]
+        : []),
 ]);
 
-const system = computed(() =>
-    [
-        [trans('Kernel'), props.machine.facts?.kernel],
-        [trans('Architecture'), props.machine.facts?.arch],
-        [trans('CPU model'), props.machine.facts?.cpu_model],
-        [trans('Zone'), props.machine.facts?.hosting?.zone],
-    ].map(([label, value]) => ({ label: label ?? '', value: value || '–' })),
-);
+/** What went over the network, and since when it's been counted. */
+function trafficLabel(bytes: number): string {
+    const since = props.traffic?.since;
+
+    return `${bytesLabel(bytes)} ${since ? sinceLabel(since) : trans('this month')}`;
+}
 
 const cpuNow = computed(() => props.live?.cpu ?? props.machine.cpu);
 const memory = computed(() =>
@@ -215,10 +232,6 @@ const memory = computed(() =>
         ...props.machine,
         memoryMb: props.live?.memoryMb ?? props.machine.memoryMb,
     }),
-);
-
-const memoryReadout = computed(() =>
-    memory.value ? bytesLabel(memory.value.used) : '–',
 );
 
 function readingTime(iso: string): { date: string; time: string } {
@@ -362,12 +375,6 @@ const storage = computed(() => {
     };
 });
 
-const rootDisk = computed(() => {
-    const disks = (props.machine.disks ?? []).filter((disk) => disk.total > 0);
-
-    return disks.find((disk) => disk.mount === '/') ?? disks[0] ?? null;
-});
-
 const points = computed(() =>
     props.range === '24h' ? props.day : (props.history ?? props.day),
 );
@@ -407,20 +414,6 @@ const stats = computed(() => {
     };
 });
 
-const dayCpu = computed(() => {
-    const known = props.day
-        .map((point) => point.cpu)
-        .filter((v): v is number => v !== null);
-
-    return known.length
-        ? Math.round(known.reduce((sum, v) => sum + v, 0) / known.length)
-        : null;
-});
-
-const cpuAvg = computed(() =>
-    props.machine.setup ? null : (dayCpu.value ?? cpuNow.value),
-);
-
 const ranges = computed(() => [
     { value: '1h', label: trans('last hour') },
     { value: '6h', label: trans('last 6 hours') },
@@ -459,134 +452,6 @@ function sinceLabel(iso: string): string {
     });
 }
 
-const usage = computed(() => {
-    const disk = rootDisk.value;
-    const traffic = props.traffic;
-
-    return [
-        {
-            key: 'cpu',
-            title: trans('CPU'),
-            color: '#3d63ff',
-            percent: cpuAvg.value,
-            value:
-                cpuAvg.value === null
-                    ? '–'
-                    : trans(':percent% avg', { percent: String(cpuAvg.value) }),
-            of:
-                cpuAvg.value !== null && props.machine.facts?.cpu_cores
-                    ? trans('of :count vCPU', {
-                          count: String(props.machine.facts.cpu_cores),
-                      })
-                    : '',
-        },
-        {
-            key: 'memory',
-            title: trans('Memory'),
-            color: '#14b8a6',
-            percent: memory.value?.percent ?? null,
-            value: memory.value ? bytesLabel(memory.value.used) : '–',
-            of: memory.value
-                ? trans('out of :total', {
-                      total: bytesLabel(memory.value.total),
-                  })
-                : '',
-        },
-        {
-            key: 'disk',
-            title: trans('Disk'),
-            color: '#a78bfa',
-            percent: disk ? (disk.used / disk.total) * 100 : null,
-            value: disk ? bytesLabel(disk.used) : '–',
-            of: disk
-                ? trans('out of :total', { total: bytesLabel(disk.total) })
-                : '',
-        },
-        {
-            key: 'traffic',
-            title: trans('Traffic'),
-            color: '#f0943c',
-            percent: null,
-            value: traffic ? bytesLabel(traffic.received + traffic.sent) : '–',
-            of: traffic
-                ? traffic.since
-                    ? sinceLabel(traffic.since)
-                    : trans('this month')
-                : '',
-            hint: traffic
-                ? trans(':in in, :out out', {
-                      in: bytesLabel(traffic.received),
-                      out: bytesLabel(traffic.sent),
-                  })
-                : undefined,
-        },
-    ];
-});
-
-const projectsUrl = computed(
-    () => onWorkspace(projectsRoutes.index(props.workspaceSlug)).url,
-);
-
-const links = computed<
-    {
-        key: string;
-        icon: FilledIconName;
-        label: string;
-        detail: string;
-        tab?: 'services' | 'updates';
-        href?: string;
-    }[]
->(() => [
-    {
-        key: 'services',
-        icon: 'layers-fill',
-        label: trans('Services'),
-        detail: String(props.services),
-        tab: 'services',
-    },
-    {
-        key: 'projects',
-        icon: 'projects-fill',
-        label: trans('Projects'),
-        detail: String(props.overview.projects),
-        href: projectsUrl.value,
-    },
-    {
-        key: 'updates',
-        icon: 'update-fill',
-        label: trans('Updates'),
-        detail: props.overview.updates.count
-            ? trans(':count waiting', {
-                  count: String(props.overview.updates.count),
-              })
-            : trans('Up to date'),
-        tab: 'updates',
-    },
-    // What this machine has been saying, and what was done to it.
-    {
-        key: 'logs',
-        icon: 'file-fill',
-        label: trans('Logs'),
-        detail: '',
-        href: onWorkspace(
-            logsRoutes.index(props.workspaceSlug, {
-                query: { machine: String(props.machine.id) },
-            }),
-        ).url,
-    },
-    {
-        key: 'activity',
-        icon: 'activity-fill',
-        label: trans('Activity'),
-        detail: '',
-        href: onWorkspace(
-            activityRoutes.index(props.workspaceSlug, {
-                query: { machine: String(props.machine.id) },
-            }),
-        ).url,
-    },
-]);
-
 const FINISHED = ['succeeded', 'failed', 'cancelled', 'timed_out', 'refused'];
 
 const backupRuns = computed(() => {
@@ -609,7 +474,19 @@ const backupRuns = computed(() => {
         runs.set(key, run);
     }
 
-    return [...runs.values()].slice(0, 4);
+    return [...runs.values()];
+});
+
+const lastBackup = computed(() => {
+    const run = backupRuns.value[0];
+    if (!run) return { label: trans('None yet'), detail: '', failed: false };
+    const failed = run.failed === run.total;
+
+    return {
+        label: runLabel(run.at),
+        detail: failed ? trans('Failed') : bytesLabel(run.bytes),
+        failed,
+    };
 });
 
 const backingUp = computed(() =>
@@ -650,8 +527,15 @@ const cloudAccountUrl = computed(() =>
 );
 
 const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
-    { key: 'reboot', label: trans('Restart') },
-    { key: 'power_cycle', label: trans('Power cycle') },
+    ...(props.cloudServer?.can.includes('power')
+        ? [
+              { key: 'reboot' as const, label: trans('Restart') },
+              { key: 'power_cycle' as const, label: trans('Power cycle') },
+          ]
+        : []),
+    ...(props.cloudServer?.can.includes('resize')
+        ? [{ key: 'resize' as const, label: trans('Resize') }]
+        : []),
     ...(props.cloudServer?.can.includes('snapshots')
         ? [{ key: 'snapshots' as const, label: trans('Snapshots') }]
         : []),
@@ -659,48 +543,11 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
 </script>
 
 <template>
-    <div class="flex min-h-full flex-col xl:flex-row">
-        <div class="flex min-w-0 flex-1 flex-col gap-2.5 px-6 py-4">
+    <div class="@container flex flex-col">
+        <div class="flex min-w-0 flex-col gap-2.5 px-6 py-4 max-sm:px-4">
             <slot name="notices" />
 
-            <DashTray
-                icon="machines-fill"
-                :title="$t('Summary')"
-                panel-class="px-[18px] pt-3 pb-3.5"
-            >
-                <dl class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
-                    <div
-                        v-for="item in summary"
-                        :key="item.label"
-                        class="flex min-w-0 flex-col gap-[3px]"
-                    >
-                        <dt
-                            class="text-[12px]/4 tracking-[-0.005em] text-fg-tertiary"
-                        >
-                            {{ item.label }}
-                        </dt>
-                        <dd class="flex min-w-0 items-center gap-1.5">
-                            <BrandLogo
-                                v-if="item.logo"
-                                :name="machine.provider"
-                                :size="14"
-                            />
-                            <span
-                                class="truncate text-fg-primary"
-                                :class="
-                                    item.mono
-                                        ? 'font-ui-mono text-[12.5px]/5'
-                                        : 'text-[13px]/5 font-medium tracking-[-0.01em]'
-                                "
-                                :title="item.value"
-                                >{{ item.value }}</span
-                            >
-                        </dd>
-                    </div>
-                </dl>
-            </DashTray>
-
-            <div class="flex flex-wrap items-stretch gap-4">
+            <div class="flex flex-wrap items-stretch gap-2.5">
                 <DashTray
                     icon="monitors-fill"
                     :title="$t('Live')"
@@ -721,7 +568,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                         />
                         <GaugeDial
                             :value="memory?.percent ?? 0"
-                            :readout="memoryReadout"
+                            :readout="memory ? bytesLabel(memory.used) : '–'"
                             :label="$t('Memory')"
                             tone="teal"
                         />
@@ -794,76 +641,6 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                     </div>
                 </DashTray>
             </div>
-
-            <DashTray
-                v-if="storage"
-                icon="database-fill"
-                :title="$t('Storage')"
-                panel-class="px-[18px] pt-3 pb-3.5"
-            >
-                <template #meta>
-                    <span class="text-fg-tertiary tabular-nums"
-                        >{{ storage.size.used }} / {{ storage.size.total
-                        }}<template v-if="storage.asOf">
-                            · {{ storage.asOf }}</template
-                        ></span
-                    >
-                </template>
-                <template #actions>
-                    <span class="flex shrink-0 items-center gap-2">
-                        <span
-                            class="text-[12.5px]/4 font-medium text-fg-secondary tabular-nums"
-                            >{{ storage.percent }}%</span
-                        >
-                        <span
-                            class="relative h-1 w-10 overflow-hidden rounded-[2px] bg-(color:--light-e6) dark:bg-(color:--dark-2a)"
-                            aria-hidden="true"
-                        >
-                            <span
-                                class="absolute inset-y-0 left-0 rounded-[2px] bg-[#6b8cff]"
-                                :style="{ width: `${storage.percent}%` }"
-                            />
-                        </span>
-                    </span>
-                </template>
-                <div class="grid gap-y-4 sm:grid-cols-3">
-                    <div
-                        v-for="(volume, index) in volumes"
-                        :key="volume.key"
-                        class="flex min-w-0 flex-col gap-2.5"
-                        :class="[
-                            index > 0 ? 'sm:pl-4' : '',
-                            index < volumes.length - 1
-                                ? 'sm:border-r-[0.5px] sm:border-edge-row sm:pr-4'
-                                : '',
-                        ]"
-                    >
-                        <span
-                            class="flex min-w-0 items-center gap-1.5 text-[12px]/4"
-                        >
-                            <span class="shrink-0 text-fg-tertiary">{{
-                                volume.label
-                            }}</span>
-                            <span
-                                class="truncate font-ui-mono text-[11px] text-fg-faint"
-                                >{{ volume.detail }}</span
-                            >
-                        </span>
-                        <span class="flex items-baseline gap-1 text-[13px]/5">
-                            <span
-                                class="text-[15px] font-medium tracking-[-0.01em] text-fg-primary tabular-nums"
-                                >{{ volume.size.used }}</span
-                            >
-                            <span class="text-fg-tertiary"
-                                >/ {{ volume.size.total }}</span
-                            >
-                        </span>
-                        <div class="overflow-hidden">
-                            <VolumeBars :percent="volume.percent" />
-                        </div>
-                    </div>
-                </div>
-            </DashTray>
 
             <DashTray
                 icon="monitors-fill"
@@ -961,64 +738,251 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
             </DashTray>
 
             <DashTray
-                icon="info-fill"
-                :title="$t('System')"
-                panel-class="gap-3 px-[18px] pt-3 pb-3.5"
+                icon="machines-fill"
+                :title="$t('Summary')"
+                panel-class="px-[18px] pt-3 pb-3.5"
             >
-                <dl class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
+                <dl
+                    class="grid grid-cols-2 gap-x-4 gap-y-3 @2xl:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-6"
+                >
                     <div
-                        v-for="item in system"
+                        v-for="item in summary"
                         :key="item.label"
                         class="flex min-w-0 flex-col gap-[3px]"
                     >
-                        <dt class="text-[12px]/4 text-fg-tertiary">
+                        <dt
+                            class="text-[12px]/4 tracking-[-0.005em] text-fg-tertiary"
+                        >
                             {{ item.label }}
                         </dt>
-                        <dd
-                            class="truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                            :title="item.value"
+                        <dd class="flex min-w-0 items-center gap-1.5">
+                            <BrandLogo
+                                v-if="item.logo"
+                                :name="machine.provider"
+                                :size="14"
+                            />
+                            <span
+                                class="truncate text-fg-primary"
+                                :class="
+                                    item.mono
+                                        ? 'font-ui-mono text-[12.5px]/5'
+                                        : 'text-[13px]/5 font-medium tracking-[-0.01em]'
+                                "
+                                :title="item.value"
+                                >{{ item.value }}</span
+                            >
+                        </dd>
+                    </div>
+                    <div class="flex min-w-0 flex-col gap-[3px]">
+                        <dt
+                            class="text-[12px]/4 tracking-[-0.005em] text-fg-tertiary"
                         >
-                            {{ item.value }}
+                            {{ $t('Last backup') }}
+                        </dt>
+                        <dd class="flex min-w-0">
+                            <button
+                                type="button"
+                                class="flex min-w-0 cursor-pointer items-baseline gap-1.5 rounded-[4px] text-[13px]/5 tracking-[-0.01em] text-fg-primary hover:underline hover:underline-offset-2 focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+                                @click="emit('tab', 'backups')"
+                            >
+                                <span class="truncate font-medium">{{
+                                    backingUp
+                                        ? $t('Backup in progress…')
+                                        : lastBackup.label
+                                }}</span>
+                                <span
+                                    v-if="!backingUp && lastBackup.detail"
+                                    class="shrink-0"
+                                    :class="
+                                        lastBackup.failed
+                                            ? 'text-[#f0695a]'
+                                            : 'text-fg-tertiary'
+                                    "
+                                    >{{ lastBackup.detail }}</span
+                                >
+                            </button>
                         </dd>
                     </div>
                 </dl>
-                <div
+                <details
                     v-if="machine.facts?.interfaces?.length"
-                    class="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-6"
+                    class="mt-3 border-t-[0.5px] border-edge-row pt-2.5"
                 >
-                    <span
-                        class="col-span-2 pb-1 text-[12px]/4 text-fg-tertiary"
-                        >{{ $t('Network interfaces') }}</span
+                    <summary
+                        class="w-fit cursor-pointer rounded-[4px] text-[12px]/4 text-fg-tertiary hover:text-fg-secondary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
                     >
-                    <span
-                        v-for="network in machine.facts.interfaces"
-                        :key="network.name"
-                        class="col-span-2 grid grid-cols-subgrid border-b-[0.5px] border-edge-row py-2 font-ui-mono text-[12px]/4 last:border-b-0"
+                        {{ $t('Network interfaces') }}
+                        <span class="text-fg-muted tabular-nums">{{
+                            machine.facts.interfaces.length
+                        }}</span>
+                    </summary>
+                    <div
+                        class="mt-1 grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-6"
                     >
                         <span
-                            class="truncate text-fg-secondary"
-                            :title="network.name"
-                            >{{ network.name }}</span
+                            v-for="network in machine.facts.interfaces"
+                            :key="network.name"
+                            class="col-span-2 grid grid-cols-subgrid border-b-[0.5px] border-edge-row py-2 font-ui-mono text-[12px]/4 last:border-b-0"
                         >
-                        <span class="min-w-0 truncate text-fg-tertiary">{{
-                            network.addresses.join(', ') || $t('No address')
-                        }}</span>
-                    </span>
-                </div>
+                            <span
+                                class="truncate text-fg-secondary"
+                                :title="network.name"
+                                >{{ network.name }}</span
+                            >
+                            <span class="min-w-0 truncate text-fg-tertiary">{{
+                                network.addresses.join(', ') || $t('No address')
+                            }}</span>
+                        </span>
+                    </div>
+                </details>
             </DashTray>
 
-            <DashTray
-                v-if="machine.id && canManage"
-                icon="folder-fill"
-                :title="$t('Disk space')"
-                panel-class="px-[18px] pt-3 pb-3.5"
+            <div
+                v-if="cloudServer || tailnet?.device"
+                class="flex flex-wrap items-stretch gap-2.5"
             >
+                <DashTray
+                    v-if="cloudServer"
+                    icon="machines-fill"
+                    :title="
+                        $t('Linked to :provider', {
+                            provider: cloudServer.integration.name,
+                        })
+                    "
+                    class="flex-[2_1_440px]"
+                    panel-class="justify-center gap-3 px-[18px] py-3"
+                >
+                    <template v-if="cloudAccountUrl" #actions>
+                        <DashButton
+                            size="sm"
+                            :label="$t('Account')"
+                            :href="cloudAccountUrl"
+                        />
+                    </template>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+                        <div
+                            class="flex min-w-0 flex-[1_1_200px] items-center gap-2.5"
+                        >
+                            <BrandLogo
+                                :name="cloudServer.integration.provider"
+                            />
+                            <span class="flex min-w-0 flex-col text-[13px]">
+                                <span
+                                    class="truncate leading-[18px] font-medium tracking-[-0.01em] text-fg-primary"
+                                    >{{ cloudServer.server.typeLabel }} ·
+                                    {{
+                                        cloudServer.server.city ??
+                                        cloudServer.server.location
+                                    }}</span
+                                >
+                                <span
+                                    class="truncate leading-5 text-fg-tertiary"
+                                    >{{ cloudServer.server.name }} ·
+                                    {{ cloudServer.integration.label }}</span
+                                >
+                            </span>
+                        </div>
+                        <div
+                            v-if="canManage && cloudButtons.length"
+                            class="flex flex-wrap gap-1.5"
+                        >
+                            <DashButton
+                                v-for="item in cloudButtons"
+                                :key="item.key"
+                                size="sm"
+                                :label="item.label"
+                                :disabled="
+                                    cloudBusy && item.key !== 'snapshots'
+                                "
+                                @click="emit('server', item.key)"
+                            />
+                        </div>
+                    </div>
+                    <OperationSteps
+                        v-if="cloudBusy && cloudServer.operation"
+                        :operation="cloudServer.operation"
+                    />
+                </DashTray>
+                <TailnetSummary
+                    v-if="tailnet?.device"
+                    class="flex-[1_1_262px]"
+                    :device="tailnet.device"
+                    :settings-url="canManage ? settingsUrl : null"
+                />
+            </div>
+
+            <DashTray
+                v-if="storage || (machine.id && canManage)"
+                icon="database-fill"
+                :title="$t('Storage')"
+                panel-class="gap-3.5 px-[18px] pt-3 pb-3.5"
+            >
+                <template
+                    v-if="storage && (volumes.length > 1 || storage.asOf)"
+                    #meta
+                >
+                    <span class="text-fg-tertiary tabular-nums"
+                        >{{ storage.size.used }} / {{ storage.size.total
+                        }}<template v-if="storage.asOf">
+                            · {{ storage.asOf }}</template
+                        ></span
+                    >
+                </template>
+                <div v-if="volumes.length" class="grid gap-y-4 sm:grid-cols-3">
+                    <div
+                        v-for="(volume, index) in volumes"
+                        :key="volume.key"
+                        class="flex min-w-0 flex-col gap-2.5"
+                        :class="[
+                            index > 0 ? 'sm:pl-4' : '',
+                            index < volumes.length - 1
+                                ? 'sm:border-r-[0.5px] sm:border-edge-row sm:pr-4'
+                                : '',
+                        ]"
+                    >
+                        <span
+                            class="flex min-w-0 items-center gap-1.5 text-[12px]/4"
+                        >
+                            <span class="shrink-0 text-fg-tertiary">{{
+                                volume.label
+                            }}</span>
+                            <span
+                                class="truncate font-ui-mono text-[11px] text-fg-faint"
+                                >{{ volume.detail }}</span
+                            >
+                        </span>
+                        <span class="flex items-baseline gap-1 text-[13px]/5">
+                            <span
+                                class="text-[15px] font-medium tracking-[-0.01em] text-fg-primary tabular-nums"
+                                >{{ volume.size.used }}</span
+                            >
+                            <span class="text-fg-tertiary"
+                                >/ {{ volume.size.total }}</span
+                            >
+                            <span
+                                class="ml-auto text-[12.5px]/4 text-fg-secondary tabular-nums"
+                                >{{ Math.round(volume.percent) }}%</span
+                            >
+                        </span>
+                        <MeterBlocks
+                            :percent="volume.percent"
+                            :blocks="24"
+                            wide
+                        />
+                    </div>
+                </div>
                 <DiskUsagePanel
+                    v-if="machine.id && canManage"
+                    :class="
+                        volumes.length &&
+                        'border-t-[0.5px] border-edge-row pt-3.5'
+                    "
                     :machine-id="machine.id"
                     :can-manage="canManage"
                     :online="online"
                 />
             </DashTray>
+
             <DashTray
                 v-if="
                     machine.id &&
@@ -1039,252 +1003,5 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                 />
             </DashTray>
         </div>
-
-        <SideRail>
-            <section
-                v-if="cloudServer"
-                class="flex flex-col gap-2.5"
-                :aria-label="
-                    $t('Linked to :provider', {
-                        provider: cloudServer.integration.name,
-                    })
-                "
-            >
-                <div class="flex items-center gap-2">
-                    <h2
-                        class="min-w-0 flex-1 truncate text-[13px]/5 font-medium tracking-[-0.01em] text-fg-tertiary"
-                    >
-                        {{
-                            $t('Linked to :provider', {
-                                provider: cloudServer.integration.name,
-                            })
-                        }}
-                    </h2>
-                    <Link
-                        v-if="cloudAccountUrl"
-                        :href="cloudAccountUrl"
-                        class="flex h-[26px] items-center gap-1 rounded-[7px] border-[0.5px] border-edge-control bg-surface-control pr-[7px] pl-[9px] text-[12px]/4 font-medium text-fg-secondary hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
-                    >
-                        {{ $t('Account') }}
-                        <FilledIcon
-                            name="chevron-right"
-                            class="text-fg-muted"
-                        />
-                    </Link>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <BrandLogo :name="cloudServer.integration.provider" />
-                    <span class="flex min-w-0 flex-col text-[13px]">
-                        <span
-                            class="truncate leading-[18px] font-medium tracking-[-0.01em] text-fg-primary"
-                            >{{ cloudServer.server.typeLabel }} ·
-                            {{
-                                cloudServer.server.city ??
-                                cloudServer.server.location
-                            }}</span
-                        >
-                        <span class="truncate leading-5 text-fg-tertiary"
-                            >{{ cloudServer.server.name }} ·
-                            {{ cloudServer.integration.label }}</span
-                        >
-                    </span>
-                </div>
-                <OperationSteps
-                    v-if="cloudBusy && cloudServer.operation"
-                    :operation="cloudServer.operation"
-                />
-                <div
-                    v-if="canManage && cloudServer.can.includes('power')"
-                    class="flex flex-wrap gap-1.5"
-                >
-                    <button
-                        v-for="item in cloudButtons"
-                        :key="item.key"
-                        type="button"
-                        class="flex h-[26px] cursor-pointer items-center rounded-[7px] border-[0.5px] border-edge-control bg-surface-control px-[9px] text-[12px]/4 font-medium text-fg-secondary hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:cursor-default disabled:opacity-50"
-                        :disabled="cloudBusy && item.key !== 'snapshots'"
-                        @click="emit('server', item.key)"
-                    >
-                        {{ item.label }}
-                    </button>
-                </div>
-            </section>
-
-            <TailnetSummary
-                v-if="tailnet?.device"
-                :device="tailnet.device"
-                :settings-url="canManage ? settingsUrl : null"
-            />
-
-            <section class="flex flex-col gap-3">
-                <div class="flex items-center gap-2">
-                    <h2
-                        class="flex-1 text-[13px]/5 font-medium tracking-[-0.01em] text-fg-tertiary"
-                    >
-                        {{ $t('Usage') }}
-                    </h2>
-                    <button
-                        v-if="cloudServer?.can.includes('resize')"
-                        type="button"
-                        class="flex h-[26px] cursor-pointer items-center gap-1 rounded-[7px] border-[0.5px] border-edge-control bg-surface-control pr-[7px] pl-[9px] text-[12px]/4 font-medium text-fg-secondary hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
-                        @click="emit('server', 'resize')"
-                    >
-                        {{ $t('Resize') }}
-                        <FilledIcon
-                            name="chevron-right"
-                            class="text-fg-muted"
-                        />
-                    </button>
-                </div>
-                <div
-                    v-for="item in usage"
-                    :key="item.key"
-                    class="flex items-start gap-3"
-                    :title="'hint' in item ? item.hint : undefined"
-                >
-                    <span class="pt-px">
-                        <UsageRing
-                            :percent="item.percent"
-                            :color="item.color"
-                        />
-                    </span>
-                    <span class="flex min-w-0 flex-col text-[13px]">
-                        <span
-                            class="leading-[18px] font-medium tracking-[-0.01em] text-fg-primary"
-                            >{{ item.title }}</span
-                        >
-                        <span class="flex gap-1 leading-5">
-                            <span class="text-fg-secondary">{{
-                                item.value
-                            }}</span>
-                            <span class="truncate text-fg-tertiary">{{
-                                item.of
-                            }}</span>
-                        </span>
-                    </span>
-                </div>
-            </section>
-
-            <nav
-                class="flex flex-col gap-0.5 border-y-[0.5px] border-edge-tabs py-2.5"
-                :aria-label="$t('On this machine')"
-            >
-                <template v-for="link in links" :key="link.key">
-                    <Link
-                        v-if="link.href"
-                        :href="link.href"
-                        class="group flex h-[34px] items-center gap-2.5 rounded-[8px] px-2.5 text-[13px]/5 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:hover:bg-(color:--dark-22)"
-                    >
-                        <FilledIcon :name="link.icon" class="text-fg-muted" />
-                        <span
-                            class="font-medium tracking-[-0.01em] text-fg-secondary group-hover:text-fg-primary"
-                            >{{ link.label }}</span
-                        >
-                        <FilledIcon
-                            name="chevron-right"
-                            class="text-fg-muted"
-                        />
-                        <span class="text-fg-tertiary">{{ link.detail }}</span>
-                    </Link>
-                    <button
-                        v-else
-                        type="button"
-                        class="group flex h-[34px] cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 text-left text-[13px]/5 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-(--ds-ring) dark:hover:bg-(color:--dark-22)"
-                        @click="link.tab && emit('tab', link.tab)"
-                    >
-                        <FilledIcon :name="link.icon" class="text-fg-muted" />
-                        <span
-                            class="font-medium tracking-[-0.01em] text-fg-secondary group-hover:text-fg-primary"
-                            >{{ link.label }}</span
-                        >
-                        <FilledIcon
-                            name="chevron-right"
-                            class="text-fg-muted"
-                        />
-                        <span class="text-fg-tertiary">{{ link.detail }}</span>
-                    </button>
-                </template>
-            </nav>
-
-            <section class="flex flex-col gap-3">
-                <div class="flex items-center gap-2">
-                    <h2
-                        class="flex-1 text-[13px]/5 font-medium tracking-[-0.01em] text-fg-tertiary"
-                    >
-                        {{ $t('Backups') }}
-                    </h2>
-                    <button
-                        type="button"
-                        class="flex h-[26px] cursor-pointer items-center gap-1 rounded-[7px] border-[0.5px] border-edge-control bg-surface-control pr-[7px] pl-[9px] text-[12px]/4 font-medium text-fg-secondary hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
-                        @click="emit('tab', 'backups')"
-                    >
-                        {{ $t('All backups') }}
-                        <FilledIcon
-                            name="chevron-right"
-                            class="text-fg-muted"
-                        />
-                    </button>
-                </div>
-                <div v-if="backingUp" class="flex items-center gap-2.5">
-                    <svg
-                        viewBox="0 0 16 16"
-                        class="size-4 shrink-0 animate-spin motion-reduce:animate-none"
-                        aria-hidden="true"
-                    >
-                        <circle
-                            cx="8"
-                            cy="8"
-                            r="6.88"
-                            fill="none"
-                            stroke-width="2.24"
-                            class="stroke-(color:--light-e4) dark:stroke-(color:--dark-26)"
-                        />
-                        <path
-                            d="M8 1.12a6.88 6.88 0 0 1 6.88 6.88"
-                            fill="none"
-                            stroke="#3d63ff"
-                            stroke-width="2.24"
-                        />
-                    </svg>
-                    <span class="text-[13px]/5 text-fg-tertiary">{{
-                        $t('Backup in progress…')
-                    }}</span>
-                </div>
-                <div
-                    v-for="run in backupRuns"
-                    :key="run.at"
-                    class="flex items-center gap-2.5"
-                >
-                    <FilledIcon
-                        name="activity-fill"
-                        :class="run.failed ? 'text-[#f0695a]' : 'text-fg-muted'"
-                    />
-                    <span
-                        class="min-w-0 flex-1 truncate text-[13px]/5 text-fg-secondary"
-                        >{{ runLabel(run.at) }}</span
-                    >
-                    <span
-                        v-if="run.failed === run.total"
-                        class="text-[12px]/4 text-[#f0695a]"
-                        >{{ $t('Failed') }}</span
-                    >
-                    <span
-                        v-else
-                        class="font-ui-mono text-[12px]/4 text-fg-tertiary"
-                        >{{ bytesLabel(run.bytes) }}</span
-                    >
-                </div>
-                <p
-                    v-if="!backingUp && !backupRuns.length"
-                    class="text-[13px]/5 text-fg-muted"
-                >
-                    {{
-                        overview.backup.schedule === 'off'
-                            ? $t('No backups yet. Turn them on in Backups.')
-                            : $t('No backups yet.')
-                    }}
-                </p>
-            </section>
-        </SideRail>
     </div>
 </template>

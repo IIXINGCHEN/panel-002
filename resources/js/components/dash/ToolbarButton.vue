@@ -21,7 +21,7 @@ defineSlots<{ default?: () => unknown }>();
 <template>
     <button
         type="button"
-        class="flex h-8 shrink-0 cursor-pointer items-center gap-[7px] rounded-[8px] border-[0.5px] border-edge-control bg-surface-control pr-3 pl-2.5 font-ui text-[13px]/5 font-medium tracking-[-0.01em] whitespace-nowrap transition-colors duration-150 hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring) data-[state=open]:text-fg-primary"
+        class="flex h-8 shrink-0 cursor-pointer items-center gap-[7px] rounded-[8px] border-[0.5px] border-edge-control bg-surface-control pr-3 pl-2.5 font-ui text-[13px]/5 font-medium tracking-[-0.01em] whitespace-nowrap transition-colors duration-150 hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring) disabled:cursor-default disabled:opacity-60 data-[state=open]:text-fg-primary"
         :class="active ? 'text-fg-primary' : 'text-fg-secondary'"
     >
         <FilledIcon v-if="icon" :name="icon" class="text-fg-muted" />

@@ -2,6 +2,7 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, ref } from 'vue';
+import BoxSection from '@/components/dash/BoxSection.vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashTable from '@/components/dash/DashTable.vue';
 import DashTd from '@/components/dash/DashTd.vue';
@@ -11,6 +12,7 @@ import StatusBadge from '@/components/dash/StatusBadge.vue';
 import type { MachineOverviewData } from '@/components/machines/MachineOverview.vue';
 import UpdateRestartsNote from '@/components/machines/UpdateRestartsNote.vue';
 import { sendJson } from '@/components/updates/updates';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { errorMessage } from '@/lib/errors';
 import { timeAgo } from '@/lib/timeAgo';
 import { toast } from '@/lib/toast';
@@ -97,52 +99,42 @@ async function saveProtected(): Promise<void> {
         saving.value = false;
     }
 }
+
+const { isNew } = useDashboardDesign();
+const heading = computed(() => {
+    const { count } = props.updates;
+    if (count === 0) return trans('Up to date');
+
+    return count === 1
+        ? trans('1 update waiting')
+        : trans(':count updates waiting', { count: String(count) });
+});
+const checkedLine = computed(() =>
+    [
+        props.updates.security
+            ? trans(':count for security', {
+                  count: String(props.updates.security),
+              })
+            : null,
+        props.updates.checkedAt
+            ? trans('Checked :ago', { ago: timeAgo(props.updates.checkedAt) })
+            : trans('Not checked yet'),
+    ]
+        .filter(Boolean)
+        .join(' · '),
+);
 </script>
 
 <template>
     <div class="flex flex-col gap-3 px-6 py-4">
-        <section class="dash-card flex flex-col overflow-hidden">
-            <div class="flex flex-wrap items-center gap-3 px-[18px] py-3">
-                <div class="flex min-w-0 flex-1 flex-col">
-                    <h2
-                        class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                    >
-                        {{
-                            updates.count === 0
-                                ? $t('Up to date')
-                                : updates.count === 1
-                                  ? $t('1 update waiting')
-                                  : $t(':count updates waiting', {
-                                        count: String(updates.count),
-                                    })
-                        }}
-                    </h2>
-                    <p class="text-[13px]/5 text-fg-tertiary">
-                        <template v-if="updates.security">
-                            {{
-                                $t(':count for security', {
-                                    count: String(updates.security),
-                                })
-                            }}
-                            ·
-                        </template>
-                        {{
-                            updates.checkedAt
-                                ? $t('Checked :ago', {
-                                      ago: timeAgo(updates.checkedAt),
-                                  })
-                                : $t('Not checked yet')
-                        }}
-                    </p>
-                </div>
+        <BoxSection icon="update-fill" :title="heading" :meta="checkedLine">
+            <template v-if="canManage" #actions>
                 <DashButton
-                    v-if="canManage"
                     icon="lock-fill"
                     :label="$t('Security scan')"
                     @click="emit('scan')"
                 />
                 <DashButton
-                    v-if="canManage"
                     icon="update-fill"
                     :label="
                         updates.count
@@ -152,7 +144,7 @@ async function saveProtected(): Promise<void> {
                     :disabled="!connected"
                     @click="emit('review')"
                 />
-            </div>
+            </template>
             <div
                 v-if="updates.count && (updates.mayRestart ?? []).length"
                 class="border-t-[0.5px] border-edge-row px-[18px] py-3"
@@ -288,17 +280,13 @@ async function saveProtected(): Promise<void> {
                     )
                 }}
             </p>
-        </section>
+        </BoxSection>
 
-        <section
+        <BoxSection
             v-if="scheduled.length"
-            class="dash-card flex flex-col overflow-hidden"
+            icon="history"
+            :title="$t('Planned installs')"
         >
-            <h2
-                class="px-[18px] py-3 text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-            >
-                {{ $t('Planned installs') }}
-            </h2>
             <DashTable class="border-t-[0.5px] border-edge-row">
                 <template #head>
                     <DashTh icon="history" :width="220" first>{{
@@ -348,17 +336,16 @@ async function saveProtected(): Promise<void> {
                     </DashTd>
                 </DashTr>
             </DashTable>
-        </section>
+        </BoxSection>
 
-        <section
-            class="dash-card flex flex-wrap items-center gap-3 px-[18px] py-3"
-        >
-            <div class="flex min-w-0 flex-1 flex-col">
-                <h2
-                    class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                >
-                    {{ $t('Protected services') }}
-                </h2>
+        <BoxSection icon="layers-fill" :title="$t('Protected services')">
+            <template v-if="canManage && !editing" #actions>
+                <DashButton size="sm" :label="$t('Edit')" @click="edit" />
+            </template>
+            <div
+                class="flex flex-col px-[18px] pb-3"
+                :class="isNew ? 'pt-3' : '-mt-2.5'"
+            >
                 <p v-if="!editing" class="text-[13px]/5 text-fg-tertiary">
                     {{
                         protectedUnits.length
@@ -370,7 +357,7 @@ async function saveProtected(): Promise<void> {
                 </p>
                 <form
                     v-else
-                    class="mt-2 flex flex-wrap items-center gap-2"
+                    class="flex flex-wrap items-center gap-2"
                     @submit.prevent="saveProtected"
                 >
                     <input
@@ -409,12 +396,6 @@ async function saveProtected(): Promise<void> {
                     }}
                 </p>
             </div>
-            <DashButton
-                v-if="canManage && !editing"
-                size="sm"
-                :label="$t('Edit')"
-                @click="edit"
-            />
-        </section>
+        </BoxSection>
     </div>
 </template>

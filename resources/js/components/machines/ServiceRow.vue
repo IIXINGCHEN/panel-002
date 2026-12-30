@@ -47,7 +47,7 @@ const href = computed(
 <template>
     <Link
         :href="href"
-        class="w-full px-4 py-2.5 text-left text-[13px]/4 transition-colors hover:bg-(--ds-row-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ds-ring)"
+        class="w-full px-4 py-2.5 text-left text-[13px]/4 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ds-ring)"
         :class="
             machineName === undefined
                 ? serviceColumns

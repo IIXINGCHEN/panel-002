@@ -31,7 +31,8 @@ final class MachineReadmes
 
     public static function queue(Machine $machine, bool $force = false): MachineReadme
     {
-        $readme = MachineReadme::query()->firstOrNew(['machine_id' => $machine->id]);
+        // Two people can open the page for the first time at once: the second takes the first's row.
+        $readme = MachineReadme::query()->firstOrCreate(['machine_id' => $machine->id], ['state' => MachineReadme::WRITING, 'requested_at' => now()]);
         $readme->forceFill(['state' => MachineReadme::WRITING, 'requested_at' => now()])->save();
         Cache::put(self::checkKey($machine), true, self::CHECK_EVERY_SECONDS);
         WriteMachineReadme::dispatch($machine->id, $force);

@@ -305,6 +305,9 @@ TXT;
         $m = $facts['machine'];
         $t = ReadmeFacts::t(...);
         $what = trim(implode(' ', array_filter([$m['provider'], $m['plan']])));
+        if ($m['plan'] === null && $m['provider'] !== null) {
+            $what = $t(':provider server', ['provider' => $m['provider']]);
+        }
         $sentences = [];
         $sentences[] = match (true) {
             $what !== '' && $m['city'] !== null && $m['os'] !== null => $t(':name is a :what in :city running :os.', ['name' => $m['name'], 'what' => $what, 'city' => $m['city'], 'os' => $m['os']]),

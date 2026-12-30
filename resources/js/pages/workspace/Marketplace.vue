@@ -466,7 +466,7 @@ function day(at: string): string {
 }
 
 const rowList =
-    'flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card';
+    'dash-box flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card';
 const rowItem =
     'flex items-center gap-3.5 px-4 py-3 not-last:border-b-[0.5px] not-last:border-edge-row';
 const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
@@ -831,7 +831,7 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
                 </ul>
                 <p
                     v-else
-                    class="rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-5 py-8 text-center text-[13px]/5 text-fg-muted"
+                    class="dash-box rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-5 py-8 text-center text-[13px]/5 text-fg-muted"
                 >
                     {{ $t('No apps match “:query”.', { query: search }) }}
                 </p>
@@ -855,7 +855,7 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
             </div>
             <p
                 v-if="canDeploy && !canAutomate"
-                class="rounded-[10px] border-[0.5px] border-edge-card bg-surface-card px-4 py-3 text-[13px]/5 text-fg-tertiary"
+                class="dash-box rounded-[10px] border-[0.5px] border-edge-card bg-surface-card px-4 py-3 text-[13px]/5 text-fg-tertiary"
             >
                 {{
                     $t(
@@ -920,7 +920,7 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
             </ul>
             <p
                 v-else
-                class="rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-5 py-8 text-center text-[13px]/5 text-fg-muted"
+                class="dash-box rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-5 py-8 text-center text-[13px]/5 text-fg-muted"
             >
                 {{ $t('No automations match “:query”.', { query: search }) }}
             </p>
@@ -961,7 +961,7 @@ const heading = 'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
             </ul>
             <div
                 v-else
-                class="flex flex-col items-center gap-2 rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-6 py-12 text-center"
+                class="dash-box flex flex-col items-center gap-2 rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-6 py-12 text-center"
             >
                 <p class="text-[14px]/5 font-medium text-fg-primary">
                     {{ $t('Nothing shared yet') }}

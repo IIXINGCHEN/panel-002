@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BoxSection from '@/components/dash/BoxSection.vue';
 import type { EChartsType } from 'echarts/core';
 import type { echarts as LineCharts } from '@/components/machines/lineCharts';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -20,8 +21,10 @@ const props = withDefaults(
         minMax?: number;
         max?: number;
         daily?: boolean;
+        /** In a box already, so it has no frame of its own. */
+        plain?: boolean;
     }>(),
-    { minMax: 1, max: undefined, daily: false },
+    { minMax: 1, max: undefined, daily: false, plain: false },
 );
 
 const plot = ref<HTMLDivElement | null>(null);
@@ -331,11 +334,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <section class="ds-tile flex min-w-0 flex-col gap-3 p-4">
-        <div class="flex items-start justify-between gap-3">
-            <h3 class="text-[13px]/5 font-medium text-(--ds-text-muted)">
-                {{ title }}
-            </h3>
+    <BoxSection
+        icon="activity-fill"
+        :title="title"
+        :plain="plain"
+        panel-class="gap-3 p-4"
+        classic-class="ds-tile flex min-w-0 flex-col gap-3 p-4"
+        classic-head="flex items-start justify-between gap-3"
+        classic-title="text-[13px]/5 font-medium text-(--ds-text-muted)"
+    >
+        <template #actions>
             <div class="flex flex-wrap justify-end gap-x-3 gap-y-1">
                 <span
                     v-for="item in latest"
@@ -363,7 +371,7 @@ onBeforeUnmount(() => {
                     >
                 </span>
             </div>
-        </div>
+        </template>
         <div class="relative h-40">
             <div ref="plot" class="absolute inset-0" aria-hidden="true" />
             <span
@@ -387,5 +395,5 @@ onBeforeUnmount(() => {
         >
             <span v-for="(label, index) in axis" :key="index">{{ label }}</span>
         </div>
-    </section>
+    </BoxSection>
 </template>

@@ -15,7 +15,18 @@ import type { WorkspaceTheme } from '@/lib/workspaceTheme';
 
 const { appearance, updateAppearance } = useAppearance();
 const { design, setDesign } = useDashboardDesign();
+const props = defineProps<{ classicAvailable: boolean }>();
 const page = usePage<{ workspaceTheme?: WorkspaceTheme | null }>();
+// The original is only offered to someone still on it: switching away from it is for good.
+const designs = computed(() => [
+    { value: 'new' as const, label: 'New' },
+    ...(props.classicAvailable
+        ? [{ value: 'classic' as const, label: 'Classic' }]
+        : []),
+    ...(design.value === 'original'
+        ? [{ value: 'original' as const, label: 'Original' }]
+        : []),
+]);
 const forced = computed(() =>
     forcedAppearance(page.props.workspaceTheme?.css ?? null),
 );
@@ -47,10 +58,7 @@ const slotParts = import.meta.glob<Component>(
                 :aria-label="$t('Dashboard')"
             >
                 <button
-                    v-for="[value, label] in [
-                        ['new', 'New'],
-                        ['classic', 'Classic'],
-                    ] as const"
+                    v-for="{ value, label } in designs"
                     :key="value"
                     type="button"
                     class="cursor-pointer"

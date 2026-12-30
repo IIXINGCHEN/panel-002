@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
@@ -32,21 +32,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{ updates: [] }>();
 
-const SECTIONS = [
-    { id: 'readme-wiring', label: () => trans('How it’s wired') },
-    { id: 'readme-services', label: () => trans('What runs here') },
-    { id: 'readme-data', label: () => trans('Where data lives') },
-    { id: 'readme-risks', label: () => trans('What’s risky') },
-    { id: 'readme-good', label: () => trans('Looks good') },
-] as const;
-
 const facts = computed(() => props.readme?.facts ?? null);
 const words = computed(() => props.readme?.words ?? null);
 const writing = computed(() => props.readme?.writing ?? false);
 const requested = ref(false);
 const committing = ref(false);
 const question = ref('');
-const active = ref<string>(SECTIONS[0].id);
 const now = ref(Date.now());
 
 const label = computed(() => {
@@ -63,15 +54,10 @@ const label = computed(() => {
 
 const written = computed(() => {
     void now.value;
-    if (writing.value)
-        return trans('ServerOS is writing this from what’s running now');
+    if (writing.value) return trans('Writing…');
     const at = props.readme?.generatedAt;
 
-    return at
-        ? trans('Written by ServerOS from what’s running now · updated :ago', {
-              ago: timeAgo(at),
-          })
-        : trans('Written by ServerOS from what’s running now');
+    return at ? trans('Updated :updated', { updated: timeAgo(at) }) : null;
 });
 
 const about = computed(() => {
@@ -254,16 +240,28 @@ async function copy(): Promise<void> {
     }
 }
 
+const keepTitle = computed(() => {
+    const repository = props.readme?.repository;
+    if (!repository) return trans('Set up a code repository to keep it in git');
+    if (!repository.connected)
+        return trans('Connect GitHub in Code to add it to :repo', {
+            repo: repository.repo,
+        });
+    if (!props.readme?.canCommit)
+        return trans('You need permission to manage machines to add it.');
+
+    return trans(
+        committing.value ? 'Adding to :repo…' : 'Add to :repo as :file',
+        {
+            repo: repository.repo,
+            file: repository.file,
+        },
+    );
+});
+
 const codeUrl = computed(
     () => onWorkspace(codeRoutes.index(props.workspaceSlug)).url,
 );
-
-function jump(id: string): void {
-    document
-        .getElementById(id)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    active.value = id;
-}
 
 function onRisk(risk: ReadmeRisk): void {
     if (risk.kind === 'updates' && props.canManage) {
@@ -275,7 +273,6 @@ function onRisk(risk: ReadmeRisk): void {
 
 let poll: ReturnType<typeof setInterval> | undefined;
 let clock: ReturnType<typeof setInterval> | undefined;
-let spy: IntersectionObserver | null = null;
 
 watch(
     () => [props.readme === undefined, writing.value] as const,
@@ -296,48 +293,17 @@ watch(
 
 onMounted(() => {
     clock = setInterval(() => (now.value = Date.now()), 30_000);
-    if (typeof IntersectionObserver === 'undefined') return;
-    spy = new IntersectionObserver(
-        (entries) => {
-            const seen = entries
-                .filter((entry) => entry.isIntersecting)
-                .sort(
-                    (a, b) =>
-                        a.boundingClientRect.top - b.boundingClientRect.top,
-                )[0];
-            if (seen) active.value = seen.target.id;
-        },
-        { rootMargin: '-10% 0px -70% 0px' },
-    );
-    for (const section of SECTIONS) {
-        const el = document.getElementById(section.id);
-        if (el) spy.observe(el);
-    }
-});
-
-watch(facts, () => {
-    if (!spy) return;
-    spy.disconnect();
-    requestAnimationFrame(() => {
-        for (const section of SECTIONS) {
-            const el = document.getElementById(section.id);
-            if (el) spy?.observe(el);
-        }
-    });
 });
 
 onBeforeUnmount(() => {
     clearInterval(poll);
     clearInterval(clock);
-    spy?.disconnect();
 });
 </script>
 
 <template>
-    <div class="flex min-h-full max-xl:flex-col">
-        <div
-            class="flex min-w-0 grow flex-col gap-9 px-10 pt-7 pb-12 max-sm:px-4"
-        >
+    <div class="flex flex-col">
+        <div class="flex min-w-0 flex-col gap-6 px-6 pt-4 pb-10 max-sm:px-4">
             <div
                 v-if="readme && !readme.scanned"
                 class="text-[13px]/5 text-fg-muted"
@@ -351,29 +317,114 @@ onBeforeUnmount(() => {
             </div>
 
             <template v-else-if="facts">
-                <section
-                    class="flex flex-col gap-3.5"
-                    :aria-label="$t('Readme')"
+                <DashTray
+                    icon="docs-fill"
+                    :title="$t('About :name', { name: machineName })"
+                    wrap
                 >
-                    <p
-                        class="flex items-center gap-[7px] text-[12px]/4 text-fg-muted"
+                    <template #meta>
+                        <span :title="about">{{ written }}</span>
+                    </template>
+                    <template #actions>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a
+                                v-if="readme?.repository?.pullRequest"
+                                :href="readme.repository.pullRequest"
+                                target="_blank"
+                                rel="noopener"
+                                class="mr-1 text-[12px]/4 text-fg-muted hover:text-fg-secondary"
+                                >{{ $t('Open the pull request') }}</a
+                            >
+                            <DashButton
+                                icon="copy"
+                                :label="$t('Copy as Markdown')"
+                                :disabled="!readme?.markdown"
+                                @click="copy"
+                            />
+                            <DashButton
+                                v-if="
+                                    readme?.repository?.connected &&
+                                    readme.canCommit
+                                "
+                                :title="keepTitle"
+                                :disabled="committing || !readme.markdown"
+                                @click="commit"
+                            >
+                                <BrandLogo name="github" :size="14" />
+                                {{ $t('Keep in git') }}
+                            </DashButton>
+                            <DashButton
+                                v-else
+                                :href="codeUrl"
+                                :title="keepTitle"
+                            >
+                                <BrandLogo name="github" :size="14" />
+                                {{ $t('Keep in git') }}
+                            </DashButton>
+                            <DashButton
+                                :icon="ArrowUpCircleFill"
+                                :label="
+                                    writing
+                                        ? $t('Writing…')
+                                        : $t('Write it again')
+                                "
+                                :loading="requested || writing"
+                                :disabled="
+                                    !readme?.scanned || readme.writesLeft === 0
+                                "
+                                :title="
+                                    readme?.writesLeft === 0
+                                        ? $t(
+                                              'It was written again a few times this hour. Try again later.',
+                                          )
+                                        : undefined
+                                "
+                                @click="writeAgain"
+                            />
+                        </div>
+                    </template>
+                    <div class="flex flex-col gap-2 px-4 pt-4 pb-[18px]">
+                        <p
+                            v-if="words"
+                            class="max-w-[920px] text-[15px]/[25px] text-pretty text-fg-secondary"
+                        >
+                            <ReadmeText :text="words.intro" />
+                        </p>
+                        <p
+                            v-else
+                            class="animate-pulse text-[15px]/[25px] text-fg-faint"
+                        >
+                            {{ $t('Writing…') }}
+                        </p>
+                        <p
+                            v-if="readme?.reason === 'no_model' && !writing"
+                            class="max-w-[760px] text-[12px]/[18px] text-fg-muted"
+                        >
+                            {{ about }}
+                        </p>
+                    </div>
+                    <form
+                        class="flex h-11 items-center gap-2.5 border-t-[0.5px] border-edge-tray-panel pr-2 pl-4"
+                        @submit.prevent="ask"
                     >
-                        <FilledIcon name="sparkle-fill" :size="13" />
-                        {{ written }}
-                    </p>
-                    <p
-                        v-if="words"
-                        class="text-[16px]/[27px] text-fg-secondary"
-                    >
-                        <ReadmeText :text="words.intro" />
-                    </p>
-                    <p
-                        v-else
-                        class="animate-pulse text-[16px]/[27px] text-fg-faint"
-                    >
-                        {{ $t('Writing…') }}
-                    </p>
-                </section>
+                        <FilledIcon
+                            name="sparkle-fill"
+                            :size="14"
+                            class="shrink-0 text-fg-muted"
+                        />
+                        <input
+                            v-model="question"
+                            type="text"
+                            class="h-full min-w-0 grow bg-transparent text-[13px]/[18px] text-fg-primary outline-none placeholder:text-fg-muted"
+                            :placeholder="placeholder"
+                            :aria-label="
+                                $t('Ask about :name', { name: machineName })
+                            "
+                            maxlength="500"
+                        />
+                        <DashButton type="submit" :label="$t('Ask')" />
+                    </form>
+                </DashTray>
 
                 <DashTray
                     id="readme-wiring"
@@ -634,6 +685,7 @@ onBeforeUnmount(() => {
                 </DashTray>
 
                 <DashTray
+                    v-if="facts.good.length"
                     id="readme-good"
                     class="scroll-mt-4"
                     icon="setup-fill"
@@ -641,12 +693,6 @@ onBeforeUnmount(() => {
                     :meta="String(facts.good.length)"
                     panel-class="py-1.5"
                 >
-                    <p
-                        v-if="!facts.good.length"
-                        class="px-4 py-2 text-[13px]/5 text-fg-muted"
-                    >
-                        {{ $t('Nothing to show here yet.') }}
-                    </p>
                     <div
                         v-for="item in facts.good"
                         :key="item.id"
@@ -667,161 +713,6 @@ onBeforeUnmount(() => {
             <p v-else class="animate-pulse text-[16px]/[27px] text-fg-faint">
                 {{ $t('Writing…') }}
             </p>
-        </div>
-
-        <div
-            class="w-[316px] shrink-0 border-l-[0.5px] border-edge-tabs max-xl:w-full max-xl:border-t-[0.5px] max-xl:border-l-0"
-        >
-            <aside
-                class="flex flex-col gap-[22px] p-5 xl:sticky xl:top-0"
-                :aria-label="$t('About this readme')"
-            >
-                <section class="flex flex-col items-start gap-2.5">
-                    <h2 class="text-[13px]/[18px] font-medium text-fg-primary">
-                        {{ $t('About this readme') }}
-                    </h2>
-                    <p class="text-[12px]/[18px] text-fg-muted">{{ about }}</p>
-                    <DashButton
-                        :icon="ArrowUpCircleFill"
-                        :label="writing ? $t('Writing…') : $t('Write it again')"
-                        :loading="requested || writing"
-                        :disabled="!readme?.scanned || readme.writesLeft === 0"
-                        :title="
-                            readme?.writesLeft === 0
-                                ? $t(
-                                      'It was written again a few times this hour. Try again later.',
-                                  )
-                                : undefined
-                        "
-                        @click="writeAgain"
-                    />
-                </section>
-
-                <section class="flex flex-col items-start gap-2.5">
-                    <h2 class="text-[13px]/[18px] font-medium text-fg-primary">
-                        {{ $t('Keep a copy') }}
-                    </h2>
-                    <button
-                        type="button"
-                        class="flex cursor-pointer items-center gap-2 text-[13px]/[18px] text-fg-secondary hover:text-fg-primary disabled:cursor-default disabled:opacity-50"
-                        :disabled="!readme?.markdown"
-                        @click="copy"
-                    >
-                        <FilledIcon
-                            name="copy"
-                            :size="14"
-                            class="text-fg-muted"
-                        />
-                        {{ $t('Copy as Markdown') }}
-                    </button>
-                    <button
-                        v-if="readme?.repository?.connected && readme.canCommit"
-                        type="button"
-                        class="flex cursor-pointer items-center gap-2 text-left text-[13px]/[18px] text-fg-secondary hover:text-fg-primary disabled:cursor-default disabled:opacity-50"
-                        :disabled="committing || !readme.markdown"
-                        @click="commit"
-                    >
-                        <BrandLogo name="github" :size="14" />
-                        {{
-                            committing
-                                ? $t('Adding to :repo…', {
-                                      repo: readme.repository.repo,
-                                  })
-                                : $t('Add to :repo as :file', {
-                                      repo: readme.repository.repo,
-                                      file: readme.repository.file,
-                                  })
-                        }}
-                    </button>
-                    <Link
-                        v-else
-                        :href="codeUrl"
-                        class="flex items-center gap-2 text-left text-[13px]/[18px] text-fg-secondary hover:text-fg-primary"
-                        :title="
-                            readme?.repository && !readme.canCommit
-                                ? $t(
-                                      'You need permission to manage machines to add it.',
-                                  )
-                                : undefined
-                        "
-                    >
-                        <BrandLogo name="github" :size="14" />
-                        {{
-                            readme?.repository
-                                ? readme.repository.connected
-                                    ? $t('Add to :repo as :file', {
-                                          repo: readme.repository.repo,
-                                          file: readme.repository.file,
-                                      })
-                                    : $t(
-                                          'Connect GitHub in Code to add it to :repo',
-                                          {
-                                              repo: readme.repository.repo,
-                                          },
-                                      )
-                                : $t(
-                                      'Set up a code repository to keep it in git',
-                                  )
-                        }}
-                    </Link>
-                    <a
-                        v-if="readme?.repository?.pullRequest"
-                        :href="readme.repository.pullRequest"
-                        target="_blank"
-                        rel="noopener"
-                        class="pl-[22px] text-[12px]/4 text-fg-muted hover:text-fg-secondary"
-                        >{{ $t('Open the pull request') }}</a
-                    >
-                </section>
-
-                <section class="flex flex-col gap-2.5">
-                    <h2 class="text-[13px]/[18px] font-medium text-fg-primary">
-                        {{ $t('Ask about :name', { name: machineName }) }}
-                    </h2>
-                    <form
-                        class="flex h-9 items-center gap-2 rounded-[9px] border-[0.5px] border-(color:--light-d4) bg-surface-field px-2.5 focus-within:border-edge-strong dark:border-(color:--dark-33) dark:bg-(color:--dark-13)"
-                        @submit.prevent="ask"
-                    >
-                        <FilledIcon
-                            name="sparkle-fill"
-                            :size="13"
-                            class="text-fg-muted"
-                        />
-                        <input
-                            v-model="question"
-                            type="text"
-                            class="min-w-0 grow bg-transparent text-[13px]/[18px] text-fg-primary outline-none placeholder:text-fg-faint"
-                            :placeholder="placeholder"
-                            :aria-label="
-                                $t('Ask about :name', { name: machineName })
-                            "
-                            maxlength="500"
-                        />
-                    </form>
-                </section>
-
-                <nav
-                    class="flex flex-col items-start gap-2.5"
-                    :aria-label="$t('On this page')"
-                >
-                    <h2 class="text-[13px]/[18px] font-medium text-fg-primary">
-                        {{ $t('On this page') }}
-                    </h2>
-                    <a
-                        v-for="section in SECTIONS"
-                        :key="section.id"
-                        :href="`#${section.id}`"
-                        class="text-[13px]/[18px] transition-colors hover:text-fg-primary"
-                        :class="
-                            active === section.id
-                                ? 'text-fg-primary'
-                                : 'text-fg-secondary'
-                        "
-                        @click.prevent="jump(section.id)"
-                        >{{ section.label() }}</a
-                    >
-                </nav>
-            </aside>
         </div>
     </div>
 </template>

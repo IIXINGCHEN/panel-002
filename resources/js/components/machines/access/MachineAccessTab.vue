@@ -5,6 +5,8 @@ import { Ellipsis } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import DashAvatar from '@/components/dash/DashAvatar.vue';
 import DashButton from '@/components/dash/DashButton.vue';
+import FigureStrip from '@/components/dash/FigureStrip.vue';
+import type { Figure } from '@/components/dash/FigureStrip.vue';
 import DashTray from '@/components/dash/DashTray.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import {
@@ -20,6 +22,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { timeAgo } from '@/lib/timeAgo';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -316,12 +319,97 @@ watch(
     { immediate: true },
 );
 onBeforeUnmount(() => clearInterval(poll));
+
+const { isNew } = useDashboardDesign();
+
+// How people can sign in over SSH, and who has been trying.
+const figures = computed<Figure[]>(() => {
+    const { ssh, signIns } = props.access;
+    const list: Figure[] = [];
+    if (ssh) {
+        const on = !!ssh.passwords || ssh.keyboardInteractive;
+        list.push(
+            {
+                key: 'passwords',
+                label: trans('Passwords'),
+                value:
+                    ssh.passwords === null
+                        ? '–'
+                        : on
+                          ? trans('On')
+                          : trans('Off'),
+                tone: on ? 'text-status-pending' : undefined,
+                title: trans('Signing in with a password'),
+            },
+            {
+                key: 'root',
+                label: trans('Root'),
+                value: rootLabel(ssh.rootLogin),
+                tone:
+                    ssh.rootLogin === 'yes' ? 'text-status-pending' : undefined,
+                title: trans('Signing in as root'),
+            },
+            {
+                key: 'port',
+                label: trans('Port'),
+                value: ssh.ports.join(', ') || '–',
+                title: trans('Where sshd listens'),
+            },
+        );
+    }
+    if (signIns) {
+        list.push(
+            {
+                key: 'failed',
+                label: trans('Failed sign-ins'),
+                value: signIns.failed.toLocaleString(),
+                title:
+                    signIns.hours === 1
+                        ? trans(
+                              'In the last hour, counted on :name. The addresses never leave it.',
+                              { name: props.machineName },
+                          )
+                        : trans(
+                              'In the last :hours hours, counted on :name. The addresses never leave it.',
+                              {
+                                  hours: String(signIns.hours),
+                                  name: props.machineName,
+                              },
+                          ),
+            },
+            {
+                key: 'sources',
+                label: trans('Addresses'),
+                value: signIns.sources.toLocaleString(),
+            },
+            {
+                key: 'tried-root',
+                label: trans('Tried root'),
+                value: signIns.root.toLocaleString(),
+            },
+            {
+                key: 'with-password',
+                label: trans('With a password'),
+                value: signIns.password.toLocaleString(),
+            },
+        );
+    }
+
+    return list;
+});
 </script>
 
 <template>
-    <div class="flex min-h-full flex-col xl:flex-row">
+    <div class="flex min-h-full flex-col" :class="{ 'xl:flex-row': !isNew }">
         <div class="flex min-w-0 flex-1 flex-col gap-3 px-6 py-4">
+            <FigureStrip
+                v-if="isNew && figures.length"
+                icon="key-fill"
+                :label="$t('SSH server')"
+                :figures="figures"
+            />
             <DashTray
+                v-if="!isNew"
                 icon="lock-fill"
                 :title="$t('SSH Access')"
                 panel-class="px-[18px] pt-3 pb-3.5"
@@ -446,9 +534,21 @@ onBeforeUnmount(() => clearInterval(poll));
                               count: String(withAccess),
                           })
                 "
-                panel-class="px-[18px] pt-3 pb-3.5"
+                :panel-class="isNew ? '' : 'px-[18px] pt-3 pb-3.5'"
             >
                 <template #actions>
+                    <DashButton
+                        v-if="isNew && access.canApprove && people.length"
+                        size="sm"
+                        class="text-status-down!"
+                        :label="$t('Remove everyone')"
+                        :title="
+                            $t('Takes every key ServerOS added off :name.', {
+                                name: machineName,
+                            })
+                        "
+                        @click="confirmAll = true"
+                    />
                     <DashButton
                         v-if="access.canApprove"
                         size="sm"
@@ -470,9 +570,18 @@ onBeforeUnmount(() => clearInterval(poll));
                 </template>
 
                 <div class="overflow-x-auto">
-                    <div class="flex min-w-[660px] flex-col">
+                    <div
+                        class="flex flex-col"
+                        :class="
+                            isNew
+                                ? { 'min-w-[820px]': people.length }
+                                : 'min-w-[660px]'
+                        "
+                    >
                         <div
-                            class="flex items-center gap-3 border-b-[0.5px] border-edge-tabs pb-2 text-[12px]/4 tracking-[-0.005em] text-fg-muted"
+                            v-if="!isNew || people.length"
+                            class="flex items-center gap-3 border-b-[0.5px] border-edge-tabs text-[12px]/4 tracking-[-0.005em] text-fg-muted"
+                            :class="isNew ? 'px-[18px] py-[9px]' : 'pb-2'"
                         >
                             <span class="min-w-0 flex-1">{{
                                 $t('Person')
@@ -496,6 +605,7 @@ onBeforeUnmount(() => clearInterval(poll));
                             v-for="person in people"
                             :key="person.id"
                             class="flex h-[52px] items-center gap-3 border-b-[0.5px] border-edge-tabs last:border-b-0"
+                            :class="{ 'px-[18px]': isNew }"
                         >
                             <span
                                 class="flex min-w-0 flex-1 items-center gap-2.5"
@@ -549,7 +659,12 @@ onBeforeUnmount(() => clearInterval(poll));
                                 >
                             </span>
                             <span
-                                class="flex h-7 w-[128px] shrink-0 items-center rounded-[6px] border-[0.5px] border-edge-card bg-surface-field pr-2 pl-[9px] font-ui-mono text-[12px]/4 text-fg-primary shadow-field"
+                                class="flex w-[128px] shrink-0 items-center font-ui-mono text-[12px]/4"
+                                :class="
+                                    isNew
+                                        ? 'text-fg-secondary'
+                                        : 'h-7 rounded-[6px] border-[0.5px] border-edge-card bg-surface-field pr-2 pl-[9px] text-fg-primary shadow-field'
+                                "
                                 >{{ person.login }}</span
                             >
                             <span class="flex w-[150px] shrink-0 flex-col">
@@ -729,6 +844,7 @@ onBeforeUnmount(() => clearInterval(poll));
                         <div
                             v-if="!people.length"
                             class="flex flex-col gap-0.5 py-6 text-center"
+                            :class="{ 'px-[18px]': isNew }"
                         >
                             <span class="text-[13px]/5 text-fg-secondary">{{
                                 $t(
@@ -749,13 +865,53 @@ onBeforeUnmount(() => clearInterval(poll));
                         </div>
                     </div>
                 </div>
+                <p
+                    v-if="isNew && people.length"
+                    class="border-t-[0.5px] border-edge-tabs px-[18px] py-3 text-[12px]/4 text-fg-muted"
+                >
+                    {{
+                        $t(
+                            'People shows only keys ServerOS added. Keys that were already in authorized_keys on :name, or added there by hand, still work.',
+                            { name: machineName },
+                        )
+                    }}
+                </p>
+            </DashTray>
+
+            <DashTray
+                v-if="isNew"
+                icon="lock-fill"
+                :title="$t('Sign in over SSH')"
+            >
+                <div class="flex items-center gap-3 py-3 pr-3 pl-[18px]">
+                    <code
+                        class="min-w-0 flex-1 truncate font-ui-mono text-[13px]/5 text-fg-primary"
+                        :title="command"
+                        >{{ command }}</code
+                    >
+                    <DashButton
+                        size="sm"
+                        icon="copy"
+                        :label="$t('Copy')"
+                        @click="copy(command)"
+                    />
+                </div>
+                <p
+                    class="border-t-[0.5px] border-edge-tabs px-[18px] py-3 text-[12px]/[18px] text-pretty text-fg-muted"
+                >
+                    {{
+                        $t(
+                            'Works for everyone with access. Anyone else in the workspace can ask here with their public key, and an owner or admin approves it.',
+                        )
+                    }}
+                </p>
             </DashTray>
 
             <DashTray
                 icon="activity-fill"
                 :title="$t('Recent changes')"
                 :meta="$t('Last 7 days')"
-                panel-class="px-[18px] pt-3 pb-3.5"
+                :panel-class="isNew ? '' : 'px-[18px] pt-3 pb-3.5'"
             >
                 <template #actions>
                     <Link
@@ -776,6 +932,7 @@ onBeforeUnmount(() => clearInterval(poll));
                         v-for="event in access.history"
                         :key="event.id"
                         class="flex items-center gap-3 border-b-[0.5px] border-edge-tabs py-[9px] last:border-b-0"
+                        :class="{ 'px-[18px]': isNew }"
                     >
                         <span
                             v-if="
@@ -836,6 +993,7 @@ onBeforeUnmount(() => clearInterval(poll));
         </div>
 
         <aside
+            v-if="!isNew"
             class="flex w-full shrink-0 flex-col gap-[22px] border-edge-tabs p-5 max-xl:border-t-[0.5px] xl:w-[316px] xl:border-l-[0.5px]"
         >
             <section class="flex flex-col gap-2.5">

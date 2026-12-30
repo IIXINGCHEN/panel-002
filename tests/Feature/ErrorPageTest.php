@@ -16,7 +16,18 @@ test('unknown pages get our 404, with the right way back', function () {
     $workspace = Workspace::factory()->create();
     $this->actingAs($workspace->owner)->get($workspace->url().'/no-such-page')
         ->assertNotFound()
-        ->assertInertia(fn (Assert $page) => $page->where('home.label', 'Back to dashboard'));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('home.label', 'Back to dashboard')
+            ->where('home.href', '/'.$workspace->slug)
+            ->where('workspace', '/'.$workspace->slug));
+
+    // Someone else's workspace is no way back: its own address wouldn't open either.
+    $other = Workspace::factory()->create();
+    $this->get($other->url().'/no-such-page')
+        ->assertNotFound()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('home.href', '/dashboard')
+            ->where('workspace', null));
 
     $this->getJson('/no-such-page')->assertNotFound()->assertJsonStructure(['message']);
 });
@@ -39,4 +50,13 @@ test('an error page an extension rendered is left as it is', function () {
 
     $this->get('/made-by-an-extension')->assertNotFound()->assertSee('The extension’s own page.');
     $this->get('/not-the-extensions')->assertNotFound()->assertDontSee('The extension’s own page.');
+});
+
+test('an address no page has still knows who is signed in', function () {
+    $workspace = Workspace::factory()->create();
+    $path = $workspace->url().'/no-such-page';
+
+    expect(app('router')->getRoutes()->match(Request::create($path))->gatherMiddleware())->toContain('web');
+    $this->get($path)->assertNotFound();
+    $this->getJson($path)->assertNotFound();
 });

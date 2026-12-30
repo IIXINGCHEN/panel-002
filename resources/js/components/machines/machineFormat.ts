@@ -1,4 +1,5 @@
 import { trans } from 'laravel-vue-i18n';
+import { environmentLabels } from '@/components/machines/machines';
 import type { Machine } from '@/components/machines/machines';
 
 const GB = 1024 ** 3;
@@ -154,4 +155,30 @@ export function sizeName(machine: Machine): string | null {
     ].filter(Boolean);
 
     return parts.length ? parts.join(' · ') : null;
+}
+
+/** What the classic dashboard says beside a machine's name: environment, provider and system. */
+export function machineChips(
+    machine: Machine,
+): { key: string; label: string; logo?: string }[] {
+    const region = machine.region ?? machine.facts?.hosting?.region ?? null;
+
+    return [
+        { key: 'env', label: environmentLabels[machine.environment] },
+        {
+            key: 'provider',
+            label: [
+                machine.provider === 'Other'
+                    ? trans('Other')
+                    : machine.provider,
+                region,
+            ]
+                .filter(Boolean)
+                .join(' · '),
+            logo: machine.provider,
+        },
+        { key: 'os', label: systemName(machine, true) },
+    ].filter((chip): chip is { key: string; label: string; logo?: string } =>
+        Boolean(chip.label),
+    );
 }

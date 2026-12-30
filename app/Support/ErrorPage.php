@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Http\Middleware\SetLocale;
-use App\Models\Workspace;
 use App\Support\Extensions\Extensions;
 use App\Support\Workspaces\Dashboard;
 use Illuminate\Http\Request;
@@ -41,6 +40,7 @@ class ErrorPage
             return Inertia::render('errors/Error', [
                 'status' => $status,
                 'home' => self::home($request),
+                'workspace' => self::workspace($request),
                 'site' => rtrim((string) config('app.url'), '/').'/',
                 'support' => (string) config('mail.support.address'),
             ])->toResponse($request)->setStatusCode($status);
@@ -68,8 +68,7 @@ class ErrorPage
         }
 
         if (Dashboard::on($request) && $request->user() !== null) {
-            $slug = explode('/', ltrim($request->getPathInfo(), '/'), 2)[0];
-            $back = $slug !== '' && Workspace::query()->where('slug', $slug)->exists() ? '/'.$slug : route('dashboard', absolute: false);
+            $back = self::workspace($request) ?? route('dashboard', absolute: false);
 
             return ['href' => $back, 'label' => 'Back to dashboard'];
         }
@@ -78,5 +77,17 @@ class ErrorPage
         }
 
         return ['href' => $site, 'label' => 'Go to the homepage'];
+    }
+
+    /** The workspace the address was in, if it's one of theirs: its pages are where they were headed. */
+    private static function workspace(Request $request): ?string
+    {
+        $user = $request->user();
+        if ($user === null || ! Dashboard::on($request)) {
+            return null;
+        }
+        $slug = explode('/', ltrim($request->getPathInfo(), '/'), 2)[0];
+
+        return $slug !== '' && $user->workspaces()->where('slug', $slug)->exists() ? '/'.$slug : null;
     }
 }

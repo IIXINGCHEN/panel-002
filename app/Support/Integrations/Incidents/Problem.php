@@ -100,7 +100,7 @@ final readonly class Problem
                 $fix->isEmpty() ? 'No fixed version is out yet.' : 'Fixed by '.$fix->implode(', ').'.',
                 $vulnerability->url(),
             ])),
-            url: $workspace->url('/updates'),
+            url: $workspace->url('/updates?package='.rawurlencode((string) $findings->first()?->source)),
             since: $findings->min('detected_at') ?? CarbonImmutable::now(),
             source: $machines->implode(', '),
             critical: $vulnerability->severity === 'critical',

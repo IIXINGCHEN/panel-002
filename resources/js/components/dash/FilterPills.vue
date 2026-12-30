@@ -17,7 +17,7 @@ const { options, label } = defineProps<{
     <div
         role="radiogroup"
         :aria-label="label"
-        class="flex h-[31px] shrink-0 items-center gap-0.5 rounded-[8px] border-[0.5px] border-edge-row bg-surface-well p-0.5 shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)]"
+        class="flex h-[31px] shrink-0 items-center gap-0.5 rounded-[8px] border-[0.5px] border-edge-row bg-surface-well p-0.5 dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)]"
     >
         <button
             v-for="option in options"
@@ -28,7 +28,7 @@ const { options, label } = defineProps<{
             class="flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 font-ui text-[12.5px]/4 font-medium tracking-[-0.005em] whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
             :class="
                 option.value === value
-                    ? 'bg-surface-pill text-fg-primary shadow-[0_1px_1.5px_rgb(0_0_0/0.5),inset_0_1px_0_rgb(255_255_255/0.05)]'
+                    ? 'bg-surface-pill text-fg-primary shadow-card dark:shadow-[0_1px_1.5px_rgb(0_0_0/0.5),inset_0_1px_0_rgb(255_255_255/0.05)]'
                     : 'text-fg-tertiary hover:text-fg-secondary'
             "
             @click="value = option.value"

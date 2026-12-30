@@ -9,8 +9,8 @@ use Illuminate\Http\Request;
 
 /**
  * The machines count in the new dashboard's top bar: the state of each machine in the workspace,
- * so how many are up shows on every page. Only for people on the new dashboard, and only on a
- * workspace's pages.
+ * so how many are up shows on every page. Not for people still on the original
+ * dashboard, and only on a workspace's pages.
  */
 final class DashboardRail
 {
@@ -23,7 +23,7 @@ final class DashboardRail
         $workspace = $request->route('workspace');
         $user = $request->user();
 
-        if (! $request->routeIs('workspace.*') || ! $workspace instanceof Workspace || ! $user instanceof User || $user->dashboard_design !== 'new') {
+        if (! $request->routeIs('workspace.*') || ! $workspace instanceof Workspace || ! $user instanceof User || $user->dashboard_design === null) {
             return null;
         }
 

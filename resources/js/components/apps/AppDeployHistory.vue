@@ -10,6 +10,7 @@ import {
     shortSha,
     triggerLabel,
 } from '@/components/apps/appTypes';
+import BoxSection from '@/components/dash/BoxSection.vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashTable from '@/components/dash/DashTable.vue';
 import DashTd from '@/components/dash/DashTd.vue';
@@ -159,30 +160,23 @@ function duration(row: DeployRow): string {
 </script>
 
 <template>
-    <section class="dash-card flex flex-col overflow-hidden">
-        <div class="flex flex-wrap items-center gap-3 px-[18px] py-3">
-            <div class="flex min-w-0 flex-1 flex-col">
-                <h2
-                    class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                >
-                    {{ $t('Deploys') }}
-                </h2>
-                <p class="text-[13px]/5 text-fg-tertiary">
-                    {{
-                        $t(
-                            'Every deploy and rollback of :app. Open one to read its log.',
-                            { app: service },
-                        )
-                    }}
-                </p>
-            </div>
+    <BoxSection
+        icon="history"
+        :title="$t('Deploys')"
+        :meta="
+            $t('Every deploy and rollback of :app. Open one to read its log.', {
+                app: service,
+            })
+        "
+    >
+        <template #actions>
             <FilterPills
                 v-if="rows"
                 v-model="filter"
                 :options="pills"
                 :label="$t('Show')"
             />
-        </div>
+        </template>
 
         <DashTable class="border-t-[0.5px] border-edge-row">
             <template #head>
@@ -303,5 +297,5 @@ function duration(row: DeployRow): string {
                 @click="loadMore"
             />
         </div>
-    </section>
+    </BoxSection>
 </template>

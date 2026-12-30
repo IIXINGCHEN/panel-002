@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { Link } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import {
@@ -37,6 +38,7 @@ type MachineJob = {
     error: { message?: string; next_step?: string } | null;
 } | null;
 
+const { isNew } = useDashboardDesign();
 const props = defineProps<{
     workspaceSlug: string;
     machineId: number;
@@ -410,7 +412,12 @@ const select =
 
         <div
             ref="viewer"
-            class="relative min-h-80 flex-1 basis-0 overflow-auto rounded-[14px] border-[0.5px] border-edge-tray bg-surface-tray py-3 font-ui-mono text-[12px]/[18px] shadow-card"
+            class="relative min-h-80 flex-1 basis-0 overflow-auto border-[0.5px] py-3 font-ui-mono text-[12px]/[18px] shadow-card"
+            :class="
+                isNew
+                    ? 'dash-box'
+                    : 'rounded-[14px] border-edge-tray bg-surface-tray'
+            "
             role="log"
             :aria-label="$t('Service logs')"
             aria-live="off"

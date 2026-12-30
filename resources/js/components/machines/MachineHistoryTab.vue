@@ -224,7 +224,7 @@ function via(entry: Entry): string | null {
 
         <div
             v-else-if="!loading && entries.length === 0"
-            class="flex flex-col items-center gap-1 rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-6 py-10 text-center"
+            class="dash-box flex flex-col items-center gap-1 rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-6 py-10 text-center"
         >
             <p class="text-[13.5px]/5 font-medium text-fg-primary">
                 {{
@@ -258,7 +258,7 @@ function via(entry: Entry): string | null {
                     {{ day.label }}
                 </h3>
                 <ol
-                    class="flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
+                    class="dash-box flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
                 >
                     <li
                         v-for="entry in day.entries"

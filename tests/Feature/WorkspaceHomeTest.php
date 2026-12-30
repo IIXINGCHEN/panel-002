@@ -167,8 +167,9 @@ test('the worst vulnerable package is drawn with the machines it is on, and asks
         ->where('security.high', 1)
         ->where('security.updates', 3)
         ->where('issues.0.title', '2 critical CVEs in openssl')
+        ->where('issues.0.detail', 'One is being exploited. The fix is ready to install on 4 machines.')
         ->where('issues.0.brief', 'One is being exploited. 3 security updates are waiting.')
-        ->where('issues.0.href', route('workspace.updates.index', ['workspace' => $workspace->slug]))
+        ->where('issues.0.href', route('workspace.updates.index', ['workspace' => $workspace->slug, 'package' => 'openssl']))
         ->where('issues.0.dismissible', false));
 });
 

@@ -1,13 +1,12 @@
 <script setup lang="ts">
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { trans } from 'laravel-vue-i18n';
 import { router, usePage } from '@inertiajs/vue3';
-import { Check, ChevronDown, Search } from '@lucide/vue';
-import {
-    SolarEye as Eye,
-    SolarEyeOff as EyeOff,
-    SolarFolderPlus as FolderPlus,
-} from '@/lib/solarIcons';
+import { Check } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import FilterPills from '@/components/dash/FilterPills.vue';
+import SearchWell from '@/components/dash/SearchWell.vue';
+import ToolbarButton from '@/components/dash/ToolbarButton.vue';
 import CpuBar from '@/components/machines/CpuBar.vue';
 import {
     bytes,
@@ -237,6 +236,27 @@ function sortedGroups<T extends { name: string; services: Service[] }>(
 const needle = computed(() => search.value.trim().toLowerCase());
 
 const showOther = ref(false);
+
+// The filter pills: the services by status, and what runs outside them when the daemon reports it.
+const views = computed(() => [
+    ...tabs.value,
+    ...(props.other
+        ? [
+              {
+                  value: 'other' as const,
+                  label: trans('Other processes'),
+                  count: props.other.top.length,
+              },
+          ]
+        : []),
+]);
+const view = computed<StatusFilter | 'other'>({
+    get: () => (showOther.value ? 'other' : filter.value),
+    set: (value) => {
+        showOther.value = value === 'other';
+        if (value !== 'other') filter.value = value;
+    },
+});
 const otherRows = computed(() =>
     (props.other?.top ?? []).filter(
         (group) =>
@@ -540,182 +560,90 @@ function keepStack(entry: Entry): void {
 }
 
 defineExpose({ startNew });
+
+const { isNew } = useDashboardDesign();
 </script>
 
 <template>
     <div class="flex flex-col gap-3">
-        <div class="flex flex-wrap items-center gap-2">
+        <div
+            class="flex flex-wrap items-center gap-2"
+            :class="isNew && 'px-3 pt-3'"
+        >
             <div class="max-w-full overflow-x-auto">
-                <div
-                    class="ds-segments"
-                    role="group"
-                    :aria-label="$t('Filter by status')"
-                >
-                    <button
-                        v-for="option in tabs"
-                        :key="option.value"
-                        type="button"
-                        class="cursor-pointer gap-1.5"
-                        :aria-pressed="!showOther && filter === option.value"
-                        @click="
-                            filter = option.value;
-                            showOther = false;
-                        "
-                    >
-                        {{ option.label }}
-                        <span
-                            class="text-xs/4 tabular-nums"
-                            :class="
-                                !showOther && filter === option.value
-                                    ? 'text-(--ds-text-muted)'
-                                    : 'text-(--ds-text-faint)'
-                            "
-                        >
-                            {{ option.count }}
-                        </span>
-                    </button>
-                    <button
-                        v-if="other"
-                        type="button"
-                        class="cursor-pointer gap-1.5"
-                        :aria-pressed="showOther"
-                        :title="
-                            $t(
-                                'Not services: started from a login session, cron or the kernel',
-                            )
-                        "
-                        @click="showOther = true"
-                    >
-                        {{ $t('Other processes') }}
-                        <span
-                            class="text-xs/4 tabular-nums"
-                            :class="
-                                showOther
-                                    ? 'text-(--ds-text-muted)'
-                                    : 'text-(--ds-text-faint)'
-                            "
-                        >
-                            {{ other.top.length }}
-                        </span>
-                    </button>
-                </div>
+                <FilterPills
+                    v-model="view"
+                    :options="views"
+                    :label="$t('Filter by status')"
+                />
             </div>
 
             <div class="ml-auto flex flex-wrap items-center gap-2">
-                <label
-                    class="ds-raised-button w-full cursor-text focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--ds-ring) sm:w-60"
-                >
-                    <Search
-                        class="size-3.5 shrink-0 text-(--ds-text-muted)"
-                        :stroke-width="1.6"
-                    />
-                    <span class="sr-only">{{
+                <SearchWell
+                    v-model="search"
+                    :placeholder="
                         showOther
                             ? $t('Search processes')
                             : $t('Search services')
-                    }}</span>
-                    <input
-                        v-model="search"
-                        type="search"
-                        :placeholder="
-                            showOther
-                                ? $t('Search processes')
-                                : $t('Search services')
-                        "
-                        class="h-full min-w-0 grow bg-transparent text-[13px]/4 text-(--ds-text) outline-none placeholder:text-(--ds-text-faint) [&::-webkit-search-cancel-button]:hidden"
-                    />
-                </label>
+                    "
+                    :width="220"
+                />
 
                 <template v-if="!showOther && canManage && selected.length">
-                    <button
+                    <ToolbarButton
                         v-if="selectedServices.some((s) => !s.hidden)"
-                        type="button"
-                        class="ds-raised-button cursor-pointer text-[13px]!"
                         :disabled="hiding"
                         @click="setHidden(true)"
                     >
-                        <EyeOff
-                            class="size-3.5 text-(--ds-text-muted)"
-                            :stroke-width="1.75"
-                        />
                         {{ $t('Hide') }}
-                        <span class="font-medium tabular-nums">{{
+                        <span class="tabular-nums">{{
                             selectedServices.filter((s) => !s.hidden).length
                         }}</span>
-                    </button>
-                    <button
+                    </ToolbarButton>
+                    <ToolbarButton
                         v-if="selectedServices.some((s) => s.hidden)"
-                        type="button"
-                        class="ds-raised-button cursor-pointer text-[13px]!"
                         :disabled="hiding"
                         @click="setHidden(false)"
                     >
-                        <Eye
-                            class="size-3.5 text-(--ds-text-muted)"
-                            :stroke-width="1.75"
-                        />
                         {{ $t('Unhide') }}
-                        <span class="font-medium tabular-nums">{{
+                        <span class="tabular-nums">{{
                             selectedServices.filter((s) => s.hidden).length
                         }}</span>
-                    </button>
-                    <button
-                        type="button"
-                        class="ds-raised-button cursor-pointer text-[13px]!"
+                    </ToolbarButton>
+                    <ToolbarButton
+                        :label="$t('Clear')"
                         @click="selected = []"
-                    >
-                        {{ ' ' + $t('Clear') + ' ' }}
-                    </button>
+                    />
                 </template>
 
-                <button
+                <ToolbarButton
                     v-if="!showOther && hiddenCount > 0"
-                    type="button"
-                    class="ds-raised-button cursor-pointer text-[13px]!"
+                    :active="showHidden"
                     :aria-pressed="showHidden"
                     @click="showHidden = !showHidden"
                 >
-                    <component
-                        :is="showHidden ? EyeOff : Eye"
-                        class="size-3.5 text-(--ds-text-muted)"
-                        :stroke-width="1.75"
-                    />
                     {{
                         showHidden ? $t('Leave out hidden') : $t('Show hidden')
                     }}
-                    <span class="text-(--ds-text-muted) tabular-nums">{{
+                    <span class="text-fg-muted tabular-nums">{{
                         hiddenCount
                     }}</span>
-                </button>
+                </ToolbarButton>
 
-                <button
+                <ToolbarButton
                     v-if="!showOther && canManage"
-                    type="button"
-                    class="ds-raised-button cursor-pointer text-[13px]!"
+                    icon="folder-fill"
+                    :label="$t('New group')"
                     @click="startNew()"
-                >
-                    <FolderPlus
-                        class="size-3.5 text-(--ds-text-muted)"
-                        :stroke-width="1.75"
-                    />
-                    {{ $t('New group') + ' ' }}
-                </button>
+                />
 
                 <DropdownMenu v-if="!showOther">
                     <DropdownMenuTrigger as-child>
-                        <button
-                            type="button"
-                            class="ds-raised-button cursor-pointer text-[13px]!"
-                        >
-                            <span class="text-(--ds-text-muted)">{{
-                                $t('Sort')
-                            }}</span>
-                            <span class="font-medium">{{ sortLabel }}</span>
-                            <ChevronDown
-                                class="size-2.5 text-(--ds-text-muted)"
-                                :stroke-width="2"
-                            />
-                        </button>
+                        <ToolbarButton
+                            icon="sort-fill"
+                            :label="sortLabel"
+                            :title="$t('Sort')"
+                        />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                         class="ds-modal min-w-40 font-ui"
@@ -747,12 +675,12 @@ defineExpose({ startNew });
 
         <div
             v-if="showOther && other"
-            class="ds-tile overflow-x-auto"
+            class="dash-card overflow-x-auto"
             role="table"
             :aria-label="$t('Other processes')"
         >
             <div
-                class="ds-tile-head hidden h-9.5 border-b border-(--ds-divider) px-4 text-xs/4 font-medium text-(--ds-text-muted) md:grid"
+                class="hidden h-9.5 border-b-[0.5px] border-edge-row px-4 text-xs/4 font-medium text-fg-secondary md:grid"
                 :class="processColumns"
                 role="row"
             >
@@ -766,7 +694,7 @@ defineExpose({ startNew });
             <div
                 v-for="group in otherRows"
                 :key="`${group.user}-${group.name}-${group.kernel}`"
-                class="border-b border-(--ds-divider) px-4 py-2.5 text-[13px]/4"
+                class="border-b-[0.5px] border-edge-row px-4 py-2.5 text-[13px]/4"
                 :class="processColumns"
                 role="row"
             >
@@ -807,7 +735,7 @@ defineExpose({ startNew });
 
             <p
                 v-if="otherRows.length === 0"
-                class="border-b border-(--ds-divider) px-4 py-8 text-center text-[13px]/5 text-(--ds-text-muted)"
+                class="border-b-[0.5px] border-edge-row px-4 py-8 text-center text-[13px]/5 text-(--ds-text-muted)"
             >
                 {{
                     other.top.length
@@ -837,12 +765,12 @@ defineExpose({ startNew });
 
         <div
             v-else
-            class="ds-tile overflow-x-auto"
+            class="dash-card overflow-x-auto"
             role="table"
             :aria-label="$t('Services')"
         >
             <div
-                class="ds-tile-head hidden h-9.5 border-b border-(--ds-divider) px-4 text-xs/4 font-medium text-(--ds-text-muted) md:grid"
+                class="hidden h-9.5 border-b-[0.5px] border-edge-row px-4 text-xs/4 font-medium text-fg-secondary md:grid"
                 :class="serviceColumns"
                 role="row"
             >
@@ -884,7 +812,7 @@ defineExpose({ startNew });
             <div
                 v-for="entry in building"
                 :key="`building-${entry.jobId}`"
-                class="border-b border-(--ds-divider) last:border-b-0"
+                class="border-b-[0.5px] border-edge-row last:border-b-0"
                 role="rowgroup"
             >
                 <BuildingServiceRow
@@ -897,7 +825,7 @@ defineExpose({ startNew });
             <div
                 v-for="entry in groupRows"
                 :key="entry.id"
-                class="border-b border-(--ds-divider) last:border-b-0"
+                class="border-b-[0.5px] border-edge-row last:border-b-0"
                 role="rowgroup"
             >
                 <ServiceGroupRow
@@ -916,7 +844,7 @@ defineExpose({ startNew });
                 <div
                     v-if="isOpen(entry)"
                     :id="`group-${entry.kind}-${entry.name.replace(/\W+/g, '-')}`"
-                    class="border-t border-(--ds-divider) bg-(--ds-subtle)/40"
+                    class="border-t-[0.5px] border-edge-row bg-(--ds-subtle)/40"
                 >
                     <ServiceRow
                         v-for="service in entry.services"
@@ -928,7 +856,7 @@ defineExpose({ startNew });
                         :selected="selected.includes(service.key)"
                         nested
                         @toggle="toggleSelected(service)"
-                        class="border-b border-(--ds-divider) last:border-b-0"
+                        class="border-b-[0.5px] border-edge-row last:border-b-0"
                     />
                     <p
                         v-if="entry.services.length === 0"
@@ -955,7 +883,7 @@ defineExpose({ startNew });
             <div
                 v-for="service in loose"
                 :key="service.key"
-                class="border-b border-(--ds-divider) last:border-b-0"
+                class="border-b-[0.5px] border-edge-row last:border-b-0"
                 role="rowgroup"
             >
                 <ServiceRow

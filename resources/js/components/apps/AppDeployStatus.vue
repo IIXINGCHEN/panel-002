@@ -382,7 +382,7 @@ const machineUrl = computed(
 
     <section
         v-else-if="failure"
-        class="dash-card flex flex-col gap-3 border-[color-mix(in_srgb,var(--dash-down)_35%,transparent)]! px-[18px] py-3.5"
+        class="dash-card dash-card-down flex flex-col gap-3 px-[18px] py-3.5"
     >
         <div class="flex items-start gap-3">
             <CircleX

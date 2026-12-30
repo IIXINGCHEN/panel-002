@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BoxSection from '@/components/dash/BoxSection.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Ellipsis, Plus, X } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
@@ -98,6 +99,7 @@ import DangerButton from '@/components/workspace/DangerButton.vue';
 import ImageUploadField from '@/components/workspace/ImageUploadField.vue';
 import SubmitButton from '@/components/workspace/SubmitButton.vue';
 import TickBox from '@/components/workspace/TickBox.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { usePathTab } from '@/composables/usePathTab';
 import { useZipUpload } from '@/composables/useZipUpload';
 import { describe, errorMessage, jobReason, reasonIn } from '@/lib/errors';
@@ -271,6 +273,7 @@ const logo = computed(() =>
         : `${props.service.name} ${props.service.details?.image ?? ''}`,
 );
 
+const { isNew } = useDashboardDesign();
 const chips = computed(() => {
     const list: {
         key: string;
@@ -1350,9 +1353,18 @@ onBeforeUnmount(() => {
     <DashHeader
         :crumbs="[
             { label: $t('Services'), href: servicesUrl },
-            { label: displayName },
+            isNew
+                ? {
+                      label: displayName,
+                      logo: service.icon ? undefined : logo,
+                      image: service.icon ?? undefined,
+                  }
+                : { label: displayName },
         ]"
     >
+        <template v-if="isNew" #meta>
+            <StatusBadge :status="status.status" :label="status.label" />
+        </template>
         <template #actions>
             <DropdownMenu>
                 <DropdownMenuTrigger as-child>
@@ -1590,7 +1602,15 @@ onBeforeUnmount(() => {
     </DashHeader>
 
     <div class="flex min-h-full flex-col">
-        <div class="flex flex-wrap items-center gap-3 px-6 pt-5 pb-4">
+        <template v-if="isNew">
+            <h1 class="sr-only">{{ displayName }}</h1>
+            <StatusBadge
+                class="self-start px-4 pt-4 pb-3 sm:px-6 md:hidden"
+                :status="status.status"
+                :label="status.label"
+            />
+        </template>
+        <div v-else class="flex flex-wrap items-center gap-3 px-6 pt-5 pb-4">
             <BrandLogo :name="logo" :src="service.icon" :size="22" />
             <h1
                 class="min-w-0 truncate text-[20px]/7 font-medium tracking-[-0.02em] text-fg-primary"
@@ -1688,7 +1708,7 @@ onBeforeUnmount(() => {
         >
             <div
                 v-if="!managed"
-                class="dash-card flex flex-wrap items-center gap-4 border-edge-strong! px-[18px] py-3.5"
+                class="dash-card dash-card-strong flex flex-wrap items-center gap-4 px-[18px] py-3.5"
             >
                 <div class="flex min-w-0 grow flex-col gap-0.5">
                     <p class="text-[13px]/5 font-medium text-fg-primary">
@@ -1709,7 +1729,7 @@ onBeforeUnmount(() => {
             </div>
             <div
                 v-if="needsRepair"
-                class="dash-card flex flex-wrap items-center gap-4 border-edge-strong! px-[18px] py-3.5"
+                class="dash-card dash-card-strong flex flex-wrap items-center gap-4 px-[18px] py-3.5"
             >
                 <div class="flex min-w-0 grow flex-col gap-0.5">
                     <p class="text-[13px]/5 font-medium text-fg-primary">
@@ -1749,8 +1769,15 @@ onBeforeUnmount(() => {
             </div>
         </div>
 
-        <div v-if="tab === 'overview'" class="flex grow flex-col xl:flex-row">
-            <div class="flex min-w-0 flex-1 flex-col gap-3 px-6 py-4">
+        <div
+            v-if="tab === 'overview'"
+            class="flex grow flex-col"
+            :class="{ 'xl:flex-row': !isNew }"
+        >
+            <div
+                class="flex min-w-0 flex-col gap-3 px-6"
+                :class="isNew ? 'pt-4 pb-3 max-sm:px-4' : 'flex-1 py-4'"
+            >
                 <ServiceUsage
                     :stats="stats"
                     :usage="usage"
@@ -1824,6 +1851,8 @@ onBeforeUnmount(() => {
                 :limits="app?.limits ?? null"
                 :mem-limit="memLimit"
                 :machine-name="machine.name"
+                :machine-url="machineUrl"
+                :machine-provider="machine.provider"
                 :links="links"
                 :can-manage="canManage"
                 @limits="limitsOpen = true"
@@ -1946,23 +1975,31 @@ onBeforeUnmount(() => {
         />
 
         <div v-else-if="tab === 'files'" class="px-6 py-4">
-            <FileBrowser
-                :machine-id="machine.id ?? 0"
-                :places="files.places"
-                :max-write="files.maxWrite"
-                :max-read="files.maxRead"
-                :console-lock="consoleLock"
-                :available="canManage && commandsEnabled && online"
-                :empty-hint="
-                    managed
-                        ? $t(
-                              'ServerOS didn’t find a folder for this service when it adopted it, so there’s nowhere it may look.',
-                          )
-                        : $t(
-                              'ServerOS can open the files of services it deployed or adopted. Adopt this service to browse its files here.',
-                          )
-                "
-            />
+            <BoxSection
+                icon="folder-fill"
+                :title="$t('Files')"
+                panel-class="p-3"
+                classic-class=""
+                classic-head="hidden"
+            >
+                <FileBrowser
+                    :machine-id="machine.id ?? 0"
+                    :places="files.places"
+                    :max-write="files.maxWrite"
+                    :max-read="files.maxRead"
+                    :console-lock="consoleLock"
+                    :available="canManage && commandsEnabled && online"
+                    :empty-hint="
+                        managed
+                            ? $t(
+                                  'ServerOS didn’t find a folder for this service when it adopted it, so there’s nowhere it may look.',
+                              )
+                            : $t(
+                                  'ServerOS can open the files of services it deployed or adopted. Adopt this service to browse its files here.',
+                              )
+                    "
+                />
+            </BoxSection>
         </div>
 
         <div v-else-if="tab === 'database' && database" class="px-6 py-4">

@@ -78,7 +78,7 @@ const visible = computed(() => {
         </div>
 
         <div
-            class="overflow-x-auto rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
+            class="dash-box overflow-x-auto rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
             role="table"
         >
             <div

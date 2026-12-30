@@ -41,6 +41,16 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked -p serveros-gateway \
     && cp target/release/serveros-gateway /usr/local/bin/serveros-gateway
 
+# The classic dashboard, for people who chose it in Settings › Appearance: a
+# finished build that doesn't change (CLASSIC.md on the classic-dashboard
+# branch). It goes on 31 March 2027.
+FROM composer AS classic
+ARG CLASSIC_COMMIT=e381f6ae8dda85f80e371b2801786425eae595e4
+RUN git init -q /classic \
+    && git -C /classic fetch -q --depth 1 https://github.com/serveroshq/panel.git "${CLASSIC_COMMIT}" \
+    && git -C /classic checkout -q FETCH_HEAD \
+    && test -f /classic/build-classic/manifest.json
+
 # PHP with the extensions the panel uses. phpredis is pinned so a new
 # release can't break the build: for hours after 6.4.0 came out, PECL
 # still named 6.3.0 as stable and install-php-extensions gave 6.4.0 the
@@ -106,6 +116,7 @@ FROM php AS panel
 ARG SERVEROS_VERSION=dev
 COPY --from=gateway /usr/local/bin/serveros-gateway /usr/local/bin/serveros-gateway
 COPY --from=build /app /app
+COPY --from=classic /classic/build-classic /app/public/build-classic
 COPY docker/self-hosted/Caddyfile /etc/caddy/Caddyfile
 COPY docker/self-hosted/php.ini /usr/local/etc/php/conf.d/zz-serveros.ini
 COPY docker/self-hosted/entrypoint.sh /usr/local/bin/serveros-entrypoint

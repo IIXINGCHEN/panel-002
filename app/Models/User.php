@@ -63,7 +63,10 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
-    /** The dashboard a new account starts on. Older accounts keep the classic one until they switch. */
+    /**
+     * The dashboard a new account starts on. 'classic' is the one from before the new brand (ClassicDashboard),
+     * and null the original from before ServerOS 4, which older accounts keep until they switch.
+     */
     public const NEW_ACCOUNT_DASHBOARD = 'new';
 
     /**

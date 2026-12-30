@@ -28,6 +28,7 @@ import PackagesTable from '@/components/updates/PackagesTable.vue';
 import RolloutDetailDialog from '@/components/updates/RolloutDetailDialog.vue';
 import RolloutDialog from '@/components/updates/RolloutDialog.vue';
 import RolloutsTable from '@/components/updates/RolloutsTable.vue';
+import SecurityPanel from '@/components/updates/SecurityPanel.vue';
 import UpdatesCards from '@/components/updates/UpdatesCards.vue';
 import UpdatesMachineList from '@/components/updates/UpdatesMachineList.vue';
 import UpdatesPackageList from '@/components/updates/UpdatesPackageList.vue';
@@ -39,6 +40,7 @@ import {
 import type {
     Rollout,
     RolloutDetail,
+    SecurityFocus,
     SecuritySummary,
     TagChoice,
     UpdatesMachine,
@@ -70,6 +72,7 @@ const props = defineProps<{
     containers: ContainerRow[];
     commandsEnabled: boolean;
     view: View | null;
+    focus: SecurityFocus | null;
 }>();
 
 const page = usePage<{ workspaceAccess: WorkspaceAccess | null }>();
@@ -433,6 +436,24 @@ function rolloutCreated(rollout: Rollout): void {
     view.value = 'rollouts';
     reload();
     openRollout(rollout.id);
+}
+
+// Arriving from a "Needs attention" link opens on the problem it named, over the packages that fix it.
+const focusOpen = ref(props.focus !== null);
+const focusPackages = computed(() =>
+    props.packages.filter(
+        (p) => p.machineIds.length && props.focus?.packages.includes(p.name),
+    ),
+);
+function installFocus(): void {
+    rolloutPackages.value = focusPackages.value;
+    focusOpen.value = false;
+    rolloutOpenDialog.value = true;
+}
+function allSecurity(): void {
+    focusOpen.value = false;
+    view.value = 'packages';
+    filter.value = 'security';
 }
 
 const offlineWaiting = computed(
@@ -835,6 +856,16 @@ const nothingWaiting = computed(
         </template>
     </div>
 
+    <SecurityPanel
+        v-if="focus"
+        v-model:open="focusOpen"
+        :focus="focus"
+        :machines="machines"
+        :can-manage="canManage"
+        :installable="focusPackages.length > 0"
+        @install="installFocus"
+        @all="allSecurity"
+    />
     <RolloutDialog
         v-model:open="rolloutOpenDialog"
         :packages="rolloutPackages"

@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import DashTab from '@/components/dash/DashTab.vue';
 import DashTabs from '@/components/dash/DashTabs.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import monitorsRoutes from '@/routes/workspace/monitors';
 import settingsRoutes from '@/routes/workspace/settings';
@@ -16,6 +17,7 @@ const { active, local = false } = defineProps<{
 
 const emit = defineEmits<{ select: [tab: 'monitors' | 'incidents'] }>();
 
+const { isNew } = useDashboardDesign();
 const page = usePage<{ workspace: { slug: string } }>();
 const slug = computed(() => page.props.workspace.slug);
 
@@ -50,7 +52,7 @@ function pick(tab: 'monitors' | 'incidents', event: MouseEvent): void {
         />
         <DashTab
             :label="$t('Incidents')"
-            icon="activity-fill"
+            :icon="isNew ? 'history' : 'activity-fill'"
             :active="active === 'incidents'"
             :href="local ? undefined : incidentsHref"
             @click="pick('incidents', $event)"

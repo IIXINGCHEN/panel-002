@@ -366,7 +366,7 @@ function since(item: AccessItem): string {
 
         <div
             v-if="!available"
-            class="flex flex-col items-start gap-3 rounded-[14px] border-[0.5px] border-edge-card bg-surface-card px-6 py-6"
+            class="dash-box flex flex-col items-start gap-3 rounded-[14px] border-[0.5px] border-edge-card bg-surface-card px-6 py-6"
         >
             <p class="text-[14px]/5 font-medium text-fg-primary">
                 {{
@@ -508,7 +508,7 @@ function since(item: AccessItem): string {
                         },
                     ]"
                     :key="tile.label"
-                    class="flex flex-col gap-1 rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-4 py-3.5"
+                    class="dash-box flex flex-col gap-1 rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-4 py-3.5"
                 >
                     <span class="text-[12.5px]/4 text-fg-muted">{{
                         tile.label
@@ -550,7 +550,7 @@ function since(item: AccessItem): string {
                 </div>
                 <div
                     v-if="summary.patches.severities.length === 0"
-                    class="rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-5 py-6 text-[13px]/5 text-fg-muted"
+                    class="dash-box rounded-[12px] border-[0.5px] border-edge-card bg-surface-card px-5 py-6 text-[13px]/5 text-fg-muted"
                 >
                     {{
                         $t(
@@ -560,7 +560,7 @@ function since(item: AccessItem): string {
                 </div>
                 <div
                     v-else
-                    class="overflow-x-auto rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
+                    class="dash-box overflow-x-auto rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
                 >
                     <table class="w-full min-w-[620px] text-[13px]/5">
                         <thead>
@@ -656,7 +656,7 @@ function since(item: AccessItem): string {
                     {{ $t('Access reviews') }}
                 </h2>
                 <div
-                    class="flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
+                    class="dash-box flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
                 >
                     <div
                         class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4"
@@ -744,7 +744,7 @@ function since(item: AccessItem): string {
                         }}
                     </h2>
                     <ol
-                        class="flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
+                        class="dash-box flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
                     >
                         <li
                             v-for="control in controls"
@@ -778,7 +778,7 @@ function since(item: AccessItem): string {
                         {{ $t('In the pack') }}
                     </h2>
                     <ol
-                        class="flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
+                        class="dash-box flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
                     >
                         <li
                             v-for="(text, file) in FILES"

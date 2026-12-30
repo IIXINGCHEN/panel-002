@@ -21,6 +21,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import {
     nodeName,
     ago,
@@ -67,6 +68,8 @@ const emit = defineEmits<{
     addExisting: [];
     addResource: [kind: Exclude<NodeKind, 'app'>];
 }>();
+
+const { isNew } = useDashboardDesign();
 
 const nodes = computed(() => groups.flatMap((g) => g.nodes));
 const nodeById = computed(() => new Map(nodes.value.map((n) => [n.id, n])));
@@ -211,6 +214,8 @@ type Wire = {
     to: { x: number; y: number };
     label: string;
     labelAt: { x: number; y: number };
+    /** Where the label goes when it's the service being pointed at, not the database. */
+    farLabelAt?: { x: number; y: number };
     start: boolean;
     error: string | null;
 };
@@ -218,13 +223,24 @@ const wires = ref<Wire[]>([]);
 
 // The setting each line carries shows when you point at one of its ends, or when it failed.
 const pointed = ref<number | null>(null);
+const lit = (wire: Wire) =>
+    pointed.value !== null && wire.ends.includes(pointed.value);
 const labelled = computed(() =>
-    wires.value.filter(
-        (wire) =>
-            wire.label &&
-            (wire.state === 'failed' ||
-                (pointed.value !== null && wire.ends.includes(pointed.value))),
-    ),
+    wires.value
+        .filter((wire) => wire.label && (wire.state === 'failed' || lit(wire)))
+        .map((wire) => ({
+            ...wire,
+            labelAt:
+                wire.farLabelAt && wire.ends[0] === pointed.value
+                    ? wire.farLabelAt
+                    : wire.labelAt,
+        })),
+);
+// Lines share their way, so the ones pointed at are drawn last, over the others.
+const drawn = computed(() =>
+    isNew.value
+        ? [...wires.value].sort((a, b) => Number(lit(a)) - Number(lit(b)))
+        : wires.value,
 );
 
 function cardRef(id: number) {
@@ -263,6 +279,139 @@ function box(el: HTMLElement, origin: DOMRect): Box {
 
 type Side = 'left' | 'right' | 'top' | 'bottom';
 type Route = 'straight' | 'bracket';
+
+/** Along, up or down the lane at x, then along again, with rounded corners. */
+function lanePath(
+    from: { x: number; y: number },
+    x: number,
+    to: { x: number; y: number },
+): string {
+    const dy = to.y - from.y;
+    if (Math.abs(dy) < 1 && (to.x - x) * (x - from.x) > 0)
+        return `M ${from.x} ${from.y} H ${to.x}`;
+    const r = Math.min(10, Math.abs(dy) / 2);
+    const down = dy > 0 ? r : -r;
+    const on = to.x > x ? r : -r;
+
+    return `M ${from.x} ${from.y} H ${x - r} Q ${x} ${from.y} ${x} ${from.y + down} V ${to.y - down} Q ${x} ${to.y} ${x + on} ${to.y} H ${to.x}`;
+}
+
+type Plan = {
+    link: ProjectLink;
+    a: Box;
+    r: Box;
+    from: Side;
+    to: Side;
+    route: Route;
+};
+
+// Databases used by the same services share one lane, so six apps on a database and a cache are one
+// line that branches at each end, not twelve that cross. Neighbours on a machine join directly.
+function lanes(plans: Plan[]): Wire[] {
+    const direct = (plan: Plan) =>
+        (plan.from === 'top' || plan.from === 'bottom') &&
+        Math.abs(
+            plan.from === 'top'
+                ? plan.a.top - plan.r.bottom
+                : plan.r.top - plan.a.bottom,
+        ) <= 60;
+    const users = new Map<number, number[]>();
+    for (const { link } of plans.filter((plan) => !direct(plan)))
+        users.set(link.resource, [
+            ...(users.get(link.resource) ?? []),
+            link.app,
+        ]);
+    const laneOf = (plan: Plan) =>
+        `${plan.r.left < plan.a.right ? 'back' : 'on'}:${(users.get(plan.link.resource) ?? []).sort((a, b) => a - b).join()}`;
+
+    const routed = plans.filter((plan) => !direct(plan));
+    const keys = [...new Set(routed.map(laneOf))].sort((a, b) =>
+        a.startsWith('back') === b.startsWith('back')
+            ? 0
+            : a.startsWith('back')
+              ? -1
+              : 1,
+    );
+    const start = Math.max(0, ...routed.map((plan) => plan.a.right)) + 24;
+    const ahead = routed
+        .filter((plan) => plan.r.left >= plan.a.right)
+        .map((plan) => plan.r.left - 24);
+    const end = Math.max(start, ahead.length ? Math.min(...ahead) : start + 60);
+    const step = Math.min(18, (end - start) / Math.max(1, keys.length));
+    const laneX = (key: string) =>
+        (start + end) / 2 + (keys.indexOf(key) - (keys.length - 1) / 2) * step;
+
+    const exits = new Map<number, string[]>();
+    for (const key of keys)
+        for (const plan of routed.filter((item) => laneOf(item) === key)) {
+            const list = exits.get(plan.link.app) ?? [];
+            if (!list.includes(key)) exits.set(plan.link.app, [...list, key]);
+        }
+
+    return [...plans]
+        .sort(
+            (p, q) =>
+                Number(p.link.state === 'applied') -
+                Number(q.link.state === 'applied'),
+        )
+        .map((plan) => {
+            const { link, a, r } = plan;
+            const resource = nodeById.value.get(link.resource);
+            const shared = {
+                id: link.id,
+                ends: [link.app, link.resource] as [number, number],
+                state: link.state,
+                label:
+                    link.env[0] ??
+                    (resource?.template
+                        ? linkSettings[resource.template]
+                        : '') ??
+                    '',
+                start: false,
+                error: link.error,
+            };
+            if (direct(plan)) {
+                const from = {
+                    x: a.cx,
+                    y: plan.from === 'top' ? a.top : a.bottom,
+                };
+                const to = {
+                    x: r.cx,
+                    y: plan.from === 'top' ? r.bottom : r.top,
+                };
+
+                return {
+                    ...shared,
+                    from,
+                    to,
+                    d: `M ${from.x} ${from.y} L ${to.x} ${to.y}`,
+                    labelAt: { x: from.x, y: (from.y + to.y) / 2 },
+                };
+            }
+            const key = laneOf(plan);
+            const own = exits.get(link.app) ?? [key];
+            const gap = Math.min(
+                12,
+                (a.bottom - a.top - 20) / Math.max(1, own.length - 1),
+            );
+            const x = laneX(key);
+            const from = {
+                x: a.right,
+                y: a.cy + (own.indexOf(key) - (own.length - 1) / 2) * gap,
+            };
+            const to = { x: r.left < a.right ? r.right : r.left, y: r.cy };
+
+            return {
+                ...shared,
+                from,
+                to,
+                d: lanePath(from, x, to),
+                start: true,
+                labelAt: { x: from.x + 6, y: from.y },
+                farLabelAt: { x: Math.min(x, to.x) + 12, y: to.y },
+            };
+        });
+}
 
 function measure(): void {
     const root = content.value;
@@ -310,6 +459,11 @@ function measure(): void {
 
         return [{ link, a, r, from, to, route }];
     });
+
+    if (isNew.value) {
+        wires.value = lanes(plans);
+        return;
+    }
 
     const spread = new Map<string, number>();
     const ends = (
@@ -402,8 +556,41 @@ function measure(): void {
 }
 
 const viewportHeight = computed(() =>
-    Math.min(560, Math.max(279, Math.ceil(natural.value.height))),
+    isNew.value
+        ? Math.min(
+              720,
+              Math.ceil(
+                  natural.value.height *
+                      (touched.value ? fitted.value : scale.value),
+              ),
+          )
+        : Math.min(560, Math.max(279, Math.ceil(natural.value.height))),
 );
+
+// The new dashboard opens with the whole map in view, unless that would make it too small to read.
+const fitted = ref(1);
+const overflows = computed(
+    () =>
+        touched.value ||
+        natural.value.height * fitted.value > 721 ||
+        natural.value.width * fitted.value >
+            (viewport.value?.clientWidth ?? Infinity) + 1,
+);
+
+function open(): void {
+    const el = viewport.value;
+    if (!el || !natural.value.width) return;
+    fitted.value = Math.max(
+        0.75,
+        Math.min(
+            1,
+            el.clientWidth / natural.value.width,
+            720 / natural.value.height,
+        ),
+    );
+    scale.value = fitted.value;
+    nextTick(centre);
+}
 
 function centre(): void {
     const el = viewport.value;
@@ -484,7 +671,9 @@ function endPan(event: PointerEvent): void {
 function relayout(): void {
     nextTick(() => {
         measure();
-        if (!touched.value && scale.value === 1) offset.value = { x: 0, y: 0 };
+        if (isNew.value && !touched.value) open();
+        else if (!touched.value && scale.value === 1)
+            offset.value = { x: 0, y: 0 };
     });
 }
 
@@ -525,7 +714,7 @@ defineExpose({ fit });
         :title="$t('Map')"
         :meta="nodes.length ? summary : null"
     >
-        <template #actions>
+        <template v-if="!isNew || overflows" #actions>
             <button
                 type="button"
                 :class="control"
@@ -583,8 +772,9 @@ defineExpose({ fit });
             class="relative cursor-grab touch-none overflow-hidden select-none [--map-dot:rgb(0_0_0/0.1)] active:cursor-grabbing dark:[--map-dot:rgb(255_255_255/0.09)]"
             :style="{
                 height: `${viewportHeight}px`,
-                backgroundImage:
-                    'radial-gradient(circle, var(--map-dot) 0.75px, transparent 0.9px)',
+                backgroundImage: isNew
+                    ? undefined
+                    : 'radial-gradient(circle, var(--map-dot) 0.75px, transparent 0.9px)',
                 backgroundSize: `${20 * scale}px ${20 * scale}px`,
                 backgroundPosition: `${offset.x}px ${offset.y}px`,
             }"
@@ -596,17 +786,19 @@ defineExpose({ fit });
             <div
                 ref="content"
                 class="absolute top-0 left-0 flex w-max origin-top-left items-stretch gap-[177px] px-6 pt-[18px] pb-[17px]"
+                :class="{ 'pt-6! pb-6!': isNew }"
                 :style="{
                     transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
                 }"
             >
                 <svg
                     class="pointer-events-none absolute top-0 left-0 overflow-visible"
+                    :class="{ 'z-10': isNew }"
                     :width="natural.width"
                     :height="natural.height"
                     aria-hidden="true"
                 >
-                    <g v-for="wire in wires" :key="wire.id">
+                    <g v-for="wire in drawn" :key="wire.id">
                         <path
                             :d="wire.d"
                             fill="none"
@@ -619,14 +811,13 @@ defineExpose({ fit });
                                     ? 'stroke-status-down'
                                     : wire.state === 'pending'
                                       ? 'animate-[dash-flow_1.4s_linear_infinite] stroke-status-deploying motion-reduce:animate-none'
-                                      : pointed !== null &&
-                                          wire.ends.includes(pointed)
+                                      : lit(wire)
                                         ? 'stroke-dash-blue'
                                         : 'stroke-(color:--light-c4) dark:stroke-(color:--dark-4a)',
                             ]"
                         />
                         <circle
-                            v-for="(p, i) in [wire.from, wire.to]"
+                            v-for="(p, i) in isNew ? [] : [wire.from, wire.to]"
                             :key="i"
                             :cx="p.x"
                             :cy="p.y"
@@ -640,11 +831,17 @@ defineExpose({ fit });
                     v-for="(column, c) in [left, right]"
                     :key="c"
                     class="flex w-[270px] flex-col gap-5"
+                    :class="{ 'justify-center': isNew }"
                 >
                     <div
                         v-for="group in column"
                         :key="group.id"
-                        class="relative flex grow flex-col justify-center rounded-[12px] border border-dashed border-(color:--light-d4) bg-black/[0.01] px-[20.5px] pt-[35px] pb-[15px] dark:border-(color:--dark-34) dark:bg-white/[0.01]"
+                        class="relative flex flex-col justify-center rounded-[12px] px-[20.5px] pt-[35px]"
+                        :class="
+                            isNew
+                                ? 'border-[0.5px] border-edge-tray bg-surface-tray pb-5'
+                                : 'grow border border-dashed border-(color:--light-d4) bg-black/[0.01] pb-[15px] dark:border-(color:--dark-34) dark:bg-white/[0.01]'
+                        "
                     >
                         <p
                             class="absolute top-2 left-[11px] flex items-center gap-1.5"
@@ -846,7 +1043,7 @@ defineExpose({ fit });
                 <span
                     v-for="wire in labelled"
                     :key="`label-${wire.id}`"
-                    class="pointer-events-none absolute -translate-y-1/2 rounded-[5px] border-[0.5px] border-edge-strong bg-white px-1.5 py-0.5 font-ui-mono text-[10.5px]/[14px] whitespace-nowrap dark:bg-(color:--dark-19)"
+                    class="pointer-events-none absolute z-10 -translate-y-1/2 rounded-[5px] border-[0.5px] border-edge-strong bg-white px-1.5 py-0.5 font-ui-mono text-[10.5px]/[14px] whitespace-nowrap dark:bg-(color:--dark-19)"
                     :class="[
                         wire.state === 'failed'
                             ? 'text-status-down'

@@ -7,7 +7,7 @@ export type User = {
     two_factor_enabled?: boolean;
     mcp_terms_accepted_at?: string | null;
     nav_layout?: 'top' | 'sidebar' | null;
-    dashboard_design?: 'new' | null;
+    dashboard_design?: 'new' | 'classic' | null;
     blur_ips?: boolean;
     appearance?: 'light' | 'dark' | 'system' | null;
     appearance_version?: number;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BoxSection from '@/components/dash/BoxSection.vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
@@ -65,18 +66,17 @@ const error = computed(
 </script>
 
 <template>
-    <section
-        class="flex flex-col gap-2 border-t-[0.5px] border-edge-tabs pt-[18px]"
-        :aria-label="$t('Allowed paths')"
+    <BoxSection
+        icon="key-fill"
+        :title="$t('Allowed paths')"
+        panel-class="gap-2.5 px-[13px] py-3"
+        classic-class="flex flex-col gap-2 border-t-[0.5px] border-edge-tabs pt-[18px]"
+        classic-head="flex items-center gap-2"
+        classic-title="text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
     >
-        <div class="flex items-center gap-2">
-            <h2
-                class="flex-1 text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
-            >
-                {{ $t('Allowed paths') }}
-            </h2>
+        <template #actions>
             <DashButton size="sm" :label="$t('Edit')" @click="editing = true" />
-        </div>
+        </template>
         <p v-if="paths.length === 0" class="text-[12px]/4 text-fg-muted">
             {{
                 $t(
@@ -106,7 +106,7 @@ const error = computed(
                 >
             </li>
         </ul>
-    </section>
+    </BoxSection>
 
     <Dialog v-model:open="editing">
         <DialogContent

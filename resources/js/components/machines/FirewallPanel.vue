@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FigureStrip from '@/components/dash/FigureStrip.vue';
+import type { Figure } from '@/components/dash/FigureStrip.vue';
 import SideRail from '@/components/workspace/SideRail.vue';
 import { trans } from 'laravel-vue-i18n';
 import { router } from '@inertiajs/vue3';
@@ -17,6 +19,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { SelectMenu } from '@/components/ui/select';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { describe, errorMessage, jobReason } from '@/lib/errors';
 import { toast } from '@/lib/toast';
 import { workspacePath } from '@/lib/workspaceRoute';
@@ -387,10 +390,74 @@ const allRules = ref(false);
 const shownRules = computed(() =>
     allRules.value ? rules.value : rules.value.slice(0, RULES_SHOWN),
 );
+
+const { isNew } = useDashboardDesign();
+
+// What the firewall does, then what can be reached through it.
+const figures = computed<Figure[]>(() => {
+    const f = props.firewall;
+    const list: Figure[] = [];
+    if (f?.supported) {
+        const added = f.rules.filter((rule) => rule.managed).length;
+        list.push(
+            {
+                key: 'state',
+                label: trans('Firewall'),
+                value: state.value.text,
+                tone: state.value.tone,
+                detail: f.backend && f.backend !== 'none' ? f.backend : null,
+            },
+            {
+                key: 'incoming',
+                label: trans('Incoming'),
+                value: incoming.value.text,
+                tone: incoming.value.tone,
+                title: trans('When no rule matches'),
+            },
+            {
+                key: 'rules',
+                label: trans('Rules'),
+                value: f.rules.length,
+                detail: added
+                    ? trans(':count added by ServerOS', {
+                          count: String(added),
+                      })
+                    : null,
+            },
+        );
+    }
+    if (ports.value.length) {
+        list.push(
+            {
+                key: 'open',
+                label: trans('Open ports'),
+                value: counts.value.open,
+            },
+            {
+                key: 'restricted',
+                label: trans('Some addresses'),
+                value: counts.value.restricted,
+            },
+            {
+                key: 'closed',
+                label: trans('Closed ports'),
+                value: counts.value.closed,
+            },
+            {
+                key: 'databases',
+                label: trans('Databases open'),
+                value: counts.value.databases,
+                tone: counts.value.databases ? 'text-status-down' : undefined,
+            },
+        );
+    }
+
+    return list;
+});
 </script>
 
 <template>
-    <div class="flex min-h-full flex-col xl:flex-row">
+    <div class="flex min-h-full flex-col" :class="{ 'xl:flex-row': !isNew }">
         <div class="flex min-w-0 flex-col gap-3 px-6 py-4 xl:flex-1">
             <div
                 v-if="problem"
@@ -405,11 +472,26 @@ const shownRules = computed(() =>
                 <p>{{ problem }}</p>
             </div>
 
+            <FigureStrip
+                v-if="isNew && figures.length"
+                icon="lock-fill"
+                :label="$t('Firewall')"
+                :figures="figures"
+            />
+            <p
+                v-for="note in isNew ? notes : []"
+                :key="note.text"
+                class="px-1 text-[12px]/[18px] tracking-[-0.005em]"
+                :class="note.warn ? 'text-status-pending' : 'text-fg-muted'"
+            >
+                {{ note.text }}
+            </p>
+
             <DashTray
                 icon="lock-fill"
                 :title="$t('Listening ports')"
                 :meta="
-                    ports.length
+                    ports.length && !isNew
                         ? $t(':open of :total open to the internet', {
                               open: String(counts.open),
                               total: String(ports.length),
@@ -632,7 +714,7 @@ const shownRules = computed(() =>
             </DashTray>
         </div>
 
-        <SideRail>
+        <SideRail v-if="!isNew">
             <section
                 v-if="firewall?.supported || !firewall"
                 class="flex flex-col gap-2.5"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
 import { computed } from 'vue';
+import BoxSection from '@/components/dash/BoxSection.vue';
 import TimeSeriesChart from '@/components/machines/TimeSeriesChart.vue';
 import type { UsagePoint } from '@/components/service/serviceTypes';
 import { size } from '@/components/service/serviceTypes';
@@ -21,16 +22,15 @@ const rate = (v: number) => `${size(v)}/s`;
 </script>
 
 <template>
-    <section
-        class="dash-card flex shrink-0 flex-col gap-3 border-edge-strong! px-[18px] pt-3 pb-3.5"
-        :aria-label="$t('Usage over time')"
+    <BoxSection
+        class="shrink-0"
+        icon="monitors-fill"
+        :title="$t('Usage over time')"
+        classic-class="dash-card dash-card-strong flex flex-col gap-3 px-[18px] pt-3 pb-3.5"
+        classic-head="flex items-center gap-2"
+        classic-title="text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
     >
-        <div class="flex items-center gap-2">
-            <h2
-                class="min-w-0 flex-1 text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
-            >
-                {{ $t('Usage over time') }}
-            </h2>
+        <template #actions>
             <div
                 class="flex gap-0.5 rounded-[7px] border-[0.5px] border-edge-row bg-surface-well p-0.5"
                 role="group"
@@ -52,9 +52,10 @@ const rate = (v: number) => `${size(v)}/s`;
                     {{ option }}
                 </button>
             </div>
-        </div>
-        <div class="grid gap-3 lg:grid-cols-2">
+        </template>
+        <div class="dash-tray-cells grid gap-3 lg:grid-cols-2">
             <TimeSeriesChart
+                plain
                 :title="trans('CPU')"
                 :timestamps="timestamps"
                 :series="[
@@ -69,6 +70,7 @@ const rate = (v: number) => `${size(v)}/s`;
                 :max="100"
             />
             <TimeSeriesChart
+                plain
                 :title="trans('Memory')"
                 :timestamps="timestamps"
                 :series="[
@@ -82,6 +84,7 @@ const rate = (v: number) => `${size(v)}/s`;
                 :min-max="1024 * 1024"
             />
             <TimeSeriesChart
+                plain
                 v-if="network"
                 class="lg:col-span-2"
                 :title="trans('Network')"
@@ -102,5 +105,5 @@ const rate = (v: number) => `${size(v)}/s`;
                 :min-max="1024"
             />
         </div>
-    </section>
+    </BoxSection>
 </template>

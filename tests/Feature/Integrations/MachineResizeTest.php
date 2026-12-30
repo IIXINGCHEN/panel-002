@@ -30,9 +30,9 @@ test('Resize is offered for a machine on a cloud server, and not for one added b
     $this->actingAs($workspace->owner)->get($workspace->url("/machines/{$byHand->id}"))
         ->assertInertia(fn (Assert $page) => $page->where('cloudServer', null));
 
-    // The Usage card's button follows that same flag.
+    // The cloud server card's button follows that same flag.
     expect(file_get_contents(resource_path('js/components/machines/MachineOverview.vue')))
-        ->toMatch('/<button\s+v-if="cloudServer\?\.can\.includes\(\'resize\'\)"[^>]*@click="emit\(\'server\', \'resize\'\)"/');
+        ->toMatch('/cloudServer\?\.can\.includes\(\'resize\'\)\s+\? \[\{ key: \'resize\' as const/');
 
     $this->actingAs($workspace->owner)->getJson($workspace->url("/machines/{$byHand->id}/server/types"))->assertNotFound();
     $this->actingAs($workspace->owner)->postJson($workspace->url("/machines/{$byHand->id}/server/resize"), ['type' => 'cx32'])->assertNotFound();

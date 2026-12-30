@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import UsageMeter from '@/components/machines/UsageMeter.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 
 type Props = {
     cpu: number;
@@ -7,6 +9,9 @@ type Props = {
 };
 
 const props = defineProps<Props>();
+
+// The new dashboard draws load the same way in every table.
+const { isNew } = useDashboardDesign();
 
 const BAR_COUNT = 20;
 const BRIGHT_TAIL = 3;
@@ -65,7 +70,8 @@ const bars = computed(() => {
 </script>
 
 <template>
-    <div class="flex min-w-0 items-center gap-2.5">
+    <UsageMeter v-if="isNew && themed" :percent="cpu">{{ cpu }}%</UsageMeter>
+    <div v-else class="flex min-w-0 items-center gap-2.5">
         <div
             class="flex min-w-0 items-center gap-[1.5px] overflow-hidden"
             aria-hidden="true"

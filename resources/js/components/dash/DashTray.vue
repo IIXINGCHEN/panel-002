@@ -10,6 +10,7 @@ const {
     as = 'section',
     panelClass = '',
     stacked = false,
+    wrap = false,
 } = defineProps<{
     icon?: FilledIconName;
     title?: string;
@@ -18,6 +19,8 @@ const {
     panelClass?: string;
     /** Puts the meta on its own line under the title, for a sentence too long to sit beside it. */
     stacked?: boolean;
+    /** Lets the actions wrap under the title where there isn't room beside it. */
+    wrap?: boolean;
 }>();
 
 const slots = defineSlots<{
@@ -40,7 +43,10 @@ const titled = computed(() => title !== '' || slots.title !== undefined);
     >
         <header
             class="dash-tray-head flex min-h-[43px] min-w-0 items-center gap-[9px] pt-3 pr-[11px] pb-[11px] pl-[13px]"
-            :class="{ 'max-sm:flex-wrap max-sm:gap-y-3': stacked }"
+            :class="{
+                'max-sm:flex-wrap max-sm:gap-y-3': stacked,
+                'flex-wrap gap-y-2': wrap && !stacked,
+            }"
         >
             <span
                 v-if="icon || $slots.icon"
@@ -61,6 +67,11 @@ const titled = computed(() => title !== '' || slots.title !== undefined);
             </span>
             <div
                 class="flex min-w-0"
+                :style="
+                    wrap && !stacked
+                        ? { maxWidth: 'calc(100% - 24px)' }
+                        : undefined
+                "
                 :class="
                     stacked
                         ? 'flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-24px)]'

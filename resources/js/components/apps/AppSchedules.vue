@@ -4,6 +4,7 @@ import { trans } from 'laravel-vue-i18n';
 import { computed, ref, watch } from 'vue';
 import type { AppDeploy, Schedule } from '@/components/apps/appTypes';
 import { fieldErrors, rowStatus, sendJson } from '@/components/apps/appTypes';
+import BoxSection from '@/components/dash/BoxSection.vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import ConsolePasskeyUnlock from '@/components/machines/ConsolePasskeyUnlock.vue';
 import DashSwitch from '@/components/dash/DashSwitch.vue';
@@ -350,32 +351,26 @@ const unavailable = computed(() => props.deploy.schedulesUnavailable);
 </script>
 
 <template>
-    <section class="dash-card flex flex-col overflow-hidden">
-        <div class="flex flex-wrap items-center gap-3 px-[18px] py-3">
-            <div class="flex min-w-0 flex-1 flex-col">
-                <h2
-                    class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                >
-                    {{ $t('Scheduled commands') }}
-                </h2>
-                <p class="text-[13px]/5 text-fg-tertiary">
-                    {{
-                        unavailable ??
-                        $t(
-                            'Each runs in :app’s live container when it’s due, as the person who saved it, never on top of its own last run. Times are UTC.',
-                            { app: deploy.service },
-                        )
-                    }}
-                </p>
-            </div>
+    <BoxSection
+        icon="history"
+        stacked
+        :title="$t('Scheduled commands')"
+        :meta="
+            unavailable ??
+            $t(
+                'Each runs in :app’s live container when it’s due, as the person who saved it, never on top of its own last run. Times are UTC.',
+                { app: deploy.service },
+            )
+        "
+    >
+        <template v-if="canManage && !unavailable" #actions>
             <DashButton
-                v-if="canManage && !unavailable"
                 size="sm"
                 :label="$t('Add command')"
                 :disabled="saving || list.length >= 20"
                 @click="openAdd"
             />
-        </div>
+        </template>
 
         <p
             v-if="!unavailable && canManage && !consoleLock.twoFactorEnabled"
@@ -533,7 +528,7 @@ const unavailable = computed(() => props.deploy.schedulesUnavailable);
                 </td>
             </tr>
         </DashTable>
-    </section>
+    </BoxSection>
 
     <Dialog v-model:open="editOpen">
         <DialogContent

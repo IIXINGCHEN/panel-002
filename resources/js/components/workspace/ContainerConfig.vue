@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
+import FilledIcon from '@/components/icons/FilledIcon.vue';
 import { trans } from 'laravel-vue-i18n';
 import { Check } from '@lucide/vue';
 import { SolarCopy as Copy, SolarRotateCw as RotateCw } from '@/lib/solarIcons';
@@ -120,15 +122,25 @@ async function copy(): Promise<void> {
 const heading = 'text-[13px]/5 font-medium text-(--ds-text)';
 const row =
     'grid gap-x-4 gap-y-0.5 border-b border-(--ds-divider) py-2 last:border-b-0 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]';
+
+const { isNew } = useDashboardDesign();
 </script>
 
 <template>
     <section class="ds-tile flex flex-col font-ui text-[13px]/5">
         <header
-            class="flex flex-wrap items-center justify-between gap-3 border-b border-(--ds-divider) px-5 py-4"
+            class="ds-tile-head flex flex-wrap items-center justify-between gap-3 border-b border-(--ds-divider) px-5 py-4"
         >
-            <div class="flex flex-col gap-0.5">
-                <h3 class="text-sm/5 font-semibold">
+            <FilledIcon
+                v-if="isNew"
+                name="box"
+                :size="15"
+                class="self-start text-fg-muted"
+            />
+            <div class="flex min-w-0 flex-col gap-0.5 in-[.dash-new]:flex-1">
+                <h3
+                    class="text-sm/5 font-semibold in-[.dash-new]:text-[13.5px]/5 in-[.dash-new]:font-medium"
+                >
                     {{ $t('Container config') }}
                 </h3>
                 <p class="text-(--ds-text-muted)">
@@ -164,113 +176,118 @@ const row =
                 </AppButton>
             </div>
         </header>
+        <div class="ds-tile-body flex flex-col">
+            <p v-if="unavailable" class="px-5 py-4 text-(--ds-text-muted)">
+                {{ unavailable }}
+            </p>
+            <p
+                v-else-if="running && !inspect"
+                class="px-5 py-4 text-(--ds-text-muted)"
+            >
+                {{ $t('Reading it from the machine…') }}
+            </p>
+            <p v-else-if="failed && !inspect" class="px-5 py-4 text-(--ds-red)">
+                {{ failed }}
+            </p>
+            <p v-else-if="!inspect" class="px-5 py-4 text-(--ds-text-muted)">
+                {{
+                    canLoad
+                        ? $t(
+                              'Load it to see networks, ports, mounts and labels.',
+                          )
+                        : $t('The machine needs to be online to read it.')
+                }}
+            </p>
 
-        <p v-if="unavailable" class="px-5 py-4 text-(--ds-text-muted)">
-            {{ unavailable }}
-        </p>
-        <p
-            v-else-if="running && !inspect"
-            class="px-5 py-4 text-(--ds-text-muted)"
-        >
-            {{ $t('Reading it from the machine…') }}
-        </p>
-        <p v-else-if="failed && !inspect" class="px-5 py-4 text-(--ds-red)">
-            {{ failed }}
-        </p>
-        <p v-else-if="!inspect" class="px-5 py-4 text-(--ds-text-muted)">
-            {{
-                canLoad
-                    ? $t('Load it to see networks, ports, mounts and labels.')
-                    : $t('The machine needs to be online to read it.')
-            }}
-        </p>
-
-        <div v-else class="flex flex-col gap-5 px-5 py-4">
-            <div v-if="networks.length" class="flex flex-col">
-                <h4 :class="heading">{{ $t('Networks') }}</h4>
-                <div v-for="n in networks" :key="n.name" :class="row">
-                    <span class="font-ui-mono break-all">{{ n.name }}</span>
-                    <span class="text-(--ds-text-secondary)">
-                        <span class="font-ui-mono">{{ n.ip || '–' }}</span>
-                        <template v-if="n.aliases.length">
-                            {{
-                                ' · ' +
-                                $t('aliases :names', {
-                                    names: n.aliases.join(', '),
-                                })
-                            }}
-                        </template>
-                    </span>
+            <div v-else class="flex flex-col gap-5 px-5 py-4">
+                <div v-if="networks.length" class="flex flex-col">
+                    <h4 :class="heading">{{ $t('Networks') }}</h4>
+                    <div v-for="n in networks" :key="n.name" :class="row">
+                        <span class="font-ui-mono break-all">{{ n.name }}</span>
+                        <span class="text-(--ds-text-secondary)">
+                            <span class="font-ui-mono">{{ n.ip || '–' }}</span>
+                            <template v-if="n.aliases.length">
+                                {{
+                                    ' · ' +
+                                    $t('aliases :names', {
+                                        names: n.aliases.join(', '),
+                                    })
+                                }}
+                            </template>
+                        </span>
+                    </div>
                 </div>
-            </div>
 
-            <div v-if="ports.length" class="flex flex-col">
-                <h4 :class="heading">{{ $t('Ports') }}</h4>
-                <div v-for="p in ports" :key="p.port" :class="row">
-                    <span class="font-ui-mono">{{ p.port }}</span>
-                    <span
-                        class="font-ui-mono break-all text-(--ds-text-secondary)"
-                        >{{
-                            p.published.length
-                                ? p.published.join(', ')
-                                : $t('Not published')
-                        }}</span
-                    >
+                <div v-if="ports.length" class="flex flex-col">
+                    <h4 :class="heading">{{ $t('Ports') }}</h4>
+                    <div v-for="p in ports" :key="p.port" :class="row">
+                        <span class="font-ui-mono">{{ p.port }}</span>
+                        <span
+                            class="font-ui-mono break-all text-(--ds-text-secondary)"
+                            >{{
+                                p.published.length
+                                    ? p.published.join(', ')
+                                    : $t('Not published')
+                            }}</span
+                        >
+                    </div>
                 </div>
-            </div>
 
-            <div v-if="mounts.length" class="flex flex-col">
-                <h4 :class="heading">{{ $t('Mounts') }}</h4>
-                <div v-for="m in mounts" :key="m.destination" :class="row">
-                    <span class="font-ui-mono break-all">{{
-                        m.destination
-                    }}</span>
-                    <span
-                        class="font-ui-mono break-all text-(--ds-text-secondary)"
-                    >
-                        {{ m.source }}
-                        <span class="font-ui text-(--ds-text-muted)">{{
-                            ' · ' +
-                            m.type +
-                            (m.readOnly ? ' · ' + $t('read-only') : '')
+                <div v-if="mounts.length" class="flex flex-col">
+                    <h4 :class="heading">{{ $t('Mounts') }}</h4>
+                    <div v-for="m in mounts" :key="m.destination" :class="row">
+                        <span class="font-ui-mono break-all">{{
+                            m.destination
                         }}</span>
-                    </span>
+                        <span
+                            class="font-ui-mono break-all text-(--ds-text-secondary)"
+                        >
+                            {{ m.source }}
+                            <span class="font-ui text-(--ds-text-muted)">{{
+                                ' · ' +
+                                m.type +
+                                (m.readOnly ? ' · ' + $t('read-only') : '')
+                            }}</span>
+                        </span>
+                    </div>
                 </div>
-            </div>
 
-            <div v-if="labels.length" class="flex flex-col">
-                <h4 :class="heading">{{ $t('Labels') }}</h4>
-                <div v-for="l in labels" :key="l.key" :class="row">
-                    <span class="font-ui-mono break-all">{{ l.key }}</span>
-                    <span
+                <div v-if="labels.length" class="flex flex-col">
+                    <h4 :class="heading">{{ $t('Labels') }}</h4>
+                    <div v-for="l in labels" :key="l.key" :class="row">
+                        <span class="font-ui-mono break-all">{{ l.key }}</span>
+                        <span
+                            class="font-ui-mono break-all text-(--ds-text-secondary)"
+                            >{{ l.value }}</span
+                        >
+                    </div>
+                </div>
+
+                <div v-if="envNames.length" class="flex flex-col gap-1.5">
+                    <h4 :class="heading">
+                        {{ $t('Environment') }}
+                        <span class="font-normal text-(--ds-text-muted)">{{
+                            ' · ' + $t('names only')
+                        }}</span>
+                    </h4>
+                    <p
                         class="font-ui-mono break-all text-(--ds-text-secondary)"
-                        >{{ l.value }}</span
                     >
+                        {{ envNames.join('  ') }}
+                    </p>
                 </div>
-            </div>
 
-            <div v-if="envNames.length" class="flex flex-col gap-1.5">
-                <h4 :class="heading">
-                    {{ $t('Environment') }}
-                    <span class="font-normal text-(--ds-text-muted)">{{
-                        ' · ' + $t('names only')
-                    }}</span>
-                </h4>
-                <p class="font-ui-mono break-all text-(--ds-text-secondary)">
-                    {{ envNames.join('  ') }}
-                </p>
+                <details class="group">
+                    <summary
+                        class="cursor-pointer text-(--ds-text-secondary) select-none hover:text-(--ds-text)"
+                    >
+                        {{ $t('Full JSON') }}
+                    </summary>
+                    <pre
+                        class="mt-2 max-h-[32rem] overflow-auto rounded-lg border border-(--ds-border) bg-(--ds-row-hover) p-3 font-ui-mono text-xs/5"
+                        >{{ json }}</pre>
+                </details>
             </div>
-
-            <details class="group">
-                <summary
-                    class="cursor-pointer text-(--ds-text-secondary) select-none hover:text-(--ds-text)"
-                >
-                    {{ $t('Full JSON') }}
-                </summary>
-                <pre
-                    class="mt-2 max-h-[32rem] overflow-auto rounded-lg border border-(--ds-border) bg-(--ds-row-hover) p-3 font-ui-mono text-xs/5"
-                    >{{ json }}</pre>
-            </details>
         </div>
     </section>
 </template>

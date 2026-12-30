@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BoxSection from '@/components/dash/BoxSection.vue';
 import { trans } from 'laravel-vue-i18n';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Ellipsis, Plus } from '@lucide/vue';
@@ -11,13 +12,12 @@ import {
     useTemplateRef,
     watch,
 } from 'vue';
-import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTab from '@/components/dash/DashTab.vue';
 import DashTabs from '@/components/dash/DashTabs.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
-import type { DashStatus } from '@/components/dash/StatusBadge.vue';
+import BrandLogo from '@/components/dash/BrandLogo.vue';
 import type { ImportPlatform } from '@/components/imports/types';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
@@ -47,6 +47,12 @@ import MachineServicesTab from '@/components/machines/MachineServicesTab.vue';
 import type { ScheduledTask } from '@/components/machines/MachineServicesTab.vue';
 import MachineUpdatesTab from '@/components/machines/MachineUpdatesTab.vue';
 import MachineReadme from '@/components/machines/readme/MachineReadme.vue';
+import ClassicMachineOverview from '@/components/machines/classic/MachineOverview.vue';
+import ClassicMachineReadme from '@/components/machines/classic/MachineReadme.vue';
+import MachineTabCount from '@/components/machines/MachineTabCount.vue';
+import { machineChips } from '@/components/machines/machineFormat';
+import { machineStatus, machineTabs } from '@/components/machines/machineTabs';
+import type { MachineTabKey } from '@/components/machines/machineTabs';
 import type { MachineReadmeData } from '@/components/machines/readme/readme';
 import SecurityScan from '@/components/machines/SecurityScan.vue';
 import type {
@@ -56,8 +62,6 @@ import type {
 import UpdatesDialog from '@/components/machines/UpdatesDialog.vue';
 import { buildingServices as findBuilding } from '@/components/machines/buildingServices';
 import type { BuildingService } from '@/components/machines/buildingServices';
-import { systemName } from '@/components/machines/machineFormat';
-import { environmentLabels } from '@/components/machines/machines';
 import type { Machine } from '@/components/machines/machines';
 import MaintenanceBanner from '@/components/maintenance/MaintenanceBanner.vue';
 import MachineServerActions from '@/components/machines/server/MachineServerActions.vue';
@@ -91,8 +95,12 @@ import { useWhenVisible } from '@/composables/useWhenVisible';
 import { describe, errorMessage } from '@/lib/errors';
 import type { HealthIssue } from '@/lib/healthIssues';
 import { toast } from '@/lib/toast';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
+import activityRoutes from '@/routes/workspace/activity';
+import logsRoutes from '@/routes/workspace/logs';
 import machinesRoutes from '@/routes/workspace/machines';
+import projectsRoutes from '@/routes/workspace/projects';
 import servicesRoutes from '@/routes/workspace/services';
 import type { Workspace, WorkspaceAccess } from '@/types';
 
@@ -194,16 +202,7 @@ const settingsUrl = computed(
         ).url,
 );
 
-type TabKey =
-    | 'overview'
-    | 'readme'
-    | 'services'
-    | 'system-updates'
-    | 'backups'
-    | 'firewall'
-    | 'access'
-    | 'history'
-    | 'terminal';
+type TabKey = MachineTabKey;
 
 const ALIASES: Record<string, TabKey> = {
     scheduled: 'services',
@@ -240,24 +239,6 @@ const current = computed<TabKey>(
     () => ALIASES[tab.value] ?? (tab.value as TabKey),
 );
 
-const tabs = computed<{ key: TabKey; label: string; icon: FilledIconName }[]>(
-    () => [
-        { key: 'overview', label: trans('Overview'), icon: 'monitors-fill' },
-        { key: 'readme', label: trans('Readme'), icon: 'docs-fill' },
-        { key: 'services', label: trans('Services'), icon: 'layers-fill' },
-        {
-            key: 'system-updates',
-            label: trans('Updates'),
-            icon: 'update-fill',
-        },
-        { key: 'backups', label: trans('Backups'), icon: 'activity-fill' },
-        { key: 'firewall', label: trans('Firewall'), icon: 'settings-fill' },
-        { key: 'access', label: trans('Access'), icon: 'key-fill' },
-        { key: 'history', label: trans('History'), icon: 'history' },
-        { key: 'terminal', label: trans('Terminal'), icon: 'terminal-fill' },
-    ],
-);
-
 function go(key: TabKey | 'updates'): void {
     tab.value = key === 'updates' ? 'system-updates' : key;
     document.querySelector('main [data-machine-tabs]')?.scrollIntoView({
@@ -283,53 +264,40 @@ watch(
     { immediate: true },
 );
 
-const status = computed<{ status: DashStatus; label: string }>(() => {
-    if (props.machine.maintenance)
-        return { status: 'pending', label: trans('In maintenance') };
-    if (props.machine.setup)
-        return {
-            status: 'deploying',
-            label: {
-                connecting: trans('Connecting'),
-                discovering: trans('Discovering'),
-                securing: trans('Securing'),
-            }[props.machine.setup],
-        };
-    switch (props.machine.connection) {
-        case 'online':
-        case 'demo':
-            return { status: 'live', label: trans('Live') };
-        case 'degraded':
-            return { status: 'pending', label: trans('Delayed') };
-        case 'connecting':
-            return { status: 'deploying', label: trans('Connecting') };
-        default:
-            return { status: 'down', label: trans('Offline') };
-    }
-});
+// The new dashboard's header has the machine's name on phones too; the classic one's doesn't.
+const { isNew } = useDashboardDesign();
 
-const regionCode = computed(
-    () => props.machine.region ?? props.machine.facts?.hosting?.region ?? null,
-);
-const chips = computed(() =>
-    [
-        { key: 'env', label: environmentLabels[props.machine.environment] },
-        {
-            key: 'provider',
-            label: [
-                props.machine.provider === 'Other'
-                    ? trans('Other')
-                    : props.machine.provider,
-                regionCode.value,
-            ]
-                .filter(Boolean)
-                .join(' · '),
-            logo: props.machine.provider,
-        },
-        { key: 'os', label: systemName(props.machine, true) },
-    ].filter((chip): chip is { key: string; label: string; logo?: string } =>
-        Boolean(chip.label),
-    ),
+const status = computed(() => machineStatus(props.machine));
+
+// This machine on the workspace's own pages: what it's part of, what it has been saying, and
+// what was done to it.
+const links = computed<{ label: string; icon: FilledIconName; href: string }[]>(
+    () => {
+        const query = { machine: String(props.machine.id) };
+
+        return [
+            {
+                label: trans('Projects'),
+                icon: 'projects-fill',
+                href: onWorkspace(projectsRoutes.index(props.workspace.slug))
+                    .url,
+            },
+            {
+                label: trans('Logs'),
+                icon: 'file-fill',
+                href: onWorkspace(
+                    logsRoutes.index(props.workspace.slug, { query }),
+                ).url,
+            },
+            {
+                label: trans('Activity'),
+                icon: 'activity-fill',
+                href: onWorkspace(
+                    activityRoutes.index(props.workspace.slug, { query }),
+                ).url,
+            },
+        ];
+    },
 );
 
 const consoleContainers = computed(() =>
@@ -374,6 +342,10 @@ const buildingServices = computed<BuildingService[]>(() =>
 );
 const visibleServiceCount = computed(
     () => listedServices.value.filter((service) => !service.hidden).length,
+);
+
+const tabs = computed(() =>
+    machineTabs(visibleServiceCount.value, props.overview.updates.count),
 );
 
 const hasPlan = computed(
@@ -634,15 +606,12 @@ onBeforeUnmount(() => {
                 label: machine.name,
                 logo: machine.iconUrl ? undefined : machine.provider,
                 image: machine.iconUrl,
-                href:
-                    current === 'access' || current === 'readme'
-                        ? machineBase
-                        : undefined,
             },
-            ...(current === 'access' ? [{ label: $t('Access') }] : []),
-            ...(current === 'readme' ? [{ label: $t('Readme') }] : []),
         ]"
     >
+        <template v-if="isNew" #meta>
+            <StatusBadge :status="status.status" :label="status.label" />
+        </template>
         <template #actions>
             <DropdownMenu v-if="machine.id">
                 <DropdownMenuTrigger as-child>
@@ -736,6 +705,16 @@ onBeforeUnmount(() => {
                         </DropdownMenuItem>
                     </template>
                     <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        v-for="link in links"
+                        :key="link.href"
+                        as-child
+                    >
+                        <Link :href="link.href">
+                            <FilledIcon :name="link.icon" />
+                            {{ link.label }}
+                        </Link>
+                    </DropdownMenuItem>
                     <DropdownMenuItem as-child>
                         <Link :href="settingsUrl">
                             <FilledIcon name="settings-fill" />
@@ -786,7 +765,17 @@ onBeforeUnmount(() => {
     </DashHeader>
 
     <div class="flex min-h-full flex-col">
-        <div class="flex flex-wrap items-center gap-3 px-6 pt-5 pb-4">
+        <!-- The header has the name and, where there's room, the status. The classic
+             dashboard keeps its own row for them. -->
+        <template v-if="isNew">
+            <h1 class="sr-only">{{ machine.name }}</h1>
+            <StatusBadge
+                class="self-start px-4 pt-4 pb-3 sm:px-6 md:hidden"
+                :status="status.status"
+                :label="status.label"
+            />
+        </template>
+        <div v-else class="flex flex-wrap items-center gap-3 px-6 pt-5 pb-4">
             <img
                 v-if="machine.iconUrl"
                 :src="machine.iconUrl"
@@ -801,7 +790,7 @@ onBeforeUnmount(() => {
             <StatusBadge :status="status.status" :label="status.label" />
             <span class="grow" />
             <span
-                v-for="chip in chips"
+                v-for="chip in machineChips(machine)"
                 :key="chip.key"
                 class="flex h-[26px] items-center gap-1.5 rounded-full border-[0.5px] border-(color:--light-dc) bg-(color:--light-f4) px-2.5 text-[12px]/4 font-medium tracking-[-0.005em] whitespace-nowrap text-fg-secondary dark:border-(color:--dark-30) dark:bg-(color:--dark-20)"
             >
@@ -811,25 +800,18 @@ onBeforeUnmount(() => {
         </div>
 
         <DashTabs data-machine-tabs>
-            <span v-for="item in tabs" :key="item.key" class="relative">
-                <DashTab
-                    :label="item.label"
-                    :icon="item.icon"
-                    :active="current === item.key"
-                    @click="go(item.key)"
-                />
-                <span
-                    v-if="
-                        item.key === 'system-updates' && overview.updates.count
-                    "
-                    class="pointer-events-none absolute top-[11.5px] left-[20.5px] size-[9px] rounded-full border-[1.5px] border-surface-main bg-status-deploying"
-                    :aria-label="
-                        $t(':count updates waiting', {
-                            count: String(overview.updates.count),
-                        })
-                    "
-                />
-            </span>
+            <DashTab
+                v-for="item in tabs"
+                :key="item.key"
+                :label="item.label"
+                :icon="item.icon"
+                :active="current === item.key"
+                @click="go(item.key)"
+            >
+                <template v-if="item.count" #suffix>
+                    <MachineTabCount :tab="item" />
+                </template>
+            </DashTab>
             <DashTab
                 v-if="machine.id"
                 :label="$t('Settings')"
@@ -838,8 +820,10 @@ onBeforeUnmount(() => {
             />
         </DashTabs>
 
-        <MachineOverview
+        <component
+            :is="isNew ? MachineOverview : ClassicMachineOverview"
             v-if="current === 'overview'"
+            v-bind="isNew ? {} : { services: visibleServiceCount }"
             v-model:metric="metric"
             class="grow"
             :machine="machine"
@@ -851,7 +835,6 @@ onBeforeUnmount(() => {
             :range="range"
             :loading-range="loadingHistory"
             :overview="overview"
-            :services="visibleServiceCount"
             :can-manage="canManage"
             :online="online"
             @tab="go"
@@ -917,9 +900,10 @@ onBeforeUnmount(() => {
                     }}
                 </p>
             </template>
-        </MachineOverview>
+        </component>
 
-        <MachineReadme
+        <component
+            :is="isNew ? MachineReadme : ClassicMachineReadme"
             v-else-if="current === 'readme' && machine.id"
             class="grow"
             :readme="readme"
@@ -1015,12 +999,13 @@ onBeforeUnmount(() => {
             >
                 {{ $t('The terminal needs permission to manage machines.') }}
             </p>
-            <section class="flex flex-col gap-3" :aria-label="$t('Files')">
-                <h2
-                    class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                >
-                    {{ $t('Files') }}
-                </h2>
+            <BoxSection
+                icon="folder-fill"
+                :title="$t('Files')"
+                panel-class="p-3"
+                classic-class="flex flex-col gap-3"
+                classic-head="flex"
+            >
                 <FileBrowser
                     :machine-id="machine.id ?? 0"
                     :places="files.places"
@@ -1030,7 +1015,7 @@ onBeforeUnmount(() => {
                     :available="canManage && deployEnabled && online"
                     empty-hint="ServerOS can open the folders of services it deployed or adopted, and there aren’t any on this machine yet. Deploy or adopt a service to browse its files here."
                 />
-            </section>
+            </BoxSection>
         </div>
     </div>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BoxSection from '@/components/dash/BoxSection.vue';
 import SideRail from '@/components/workspace/SideRail.vue';
 import { Link, router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
@@ -17,6 +18,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { fieldLabel } from '@/lib/machinePolicies';
 import type {
     MachinePolicy,
@@ -314,16 +316,27 @@ function removeMachine(): void {
     });
 }
 
-const sectionTitle =
-    'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary';
+// The new dashboard has these as cards under the rest, not in a column of their own.
+const { isNew } = useDashboardDesign();
+const box = {
+    panelClass: 'gap-2.5 px-[13px] py-3',
+    classicClass: 'flex flex-col gap-2.5',
+    classicHead: 'flex items-center gap-2',
+    classicTitle:
+        'text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary',
+};
 const rowLabel =
     'min-w-0 flex-1 text-[13px]/5 tracking-[-0.005em] text-fg-muted';
 </script>
 
 <template>
-    <SideRail>
-        <section class="flex flex-col gap-2.5" :aria-label="$t('Daemon')">
-            <h2 :class="sectionTitle">{{ $t('Daemon') }}</h2>
+    <component
+        :is="isNew ? 'div' : SideRail"
+        :class="
+            isNew && 'grid items-stretch gap-3 px-6 max-sm:px-4 lg:grid-cols-2'
+        "
+    >
+        <BoxSection v-bind="box" icon="machines-fill" :title="$t('Daemon')">
             <div class="flex items-center gap-2">
                 <span :class="rowLabel">{{ $t('Version') }}</span>
                 <span
@@ -442,10 +455,13 @@ const rowLabel =
             >
                 {{ $t('Edit policies') }}
             </Link>
-        </section>
+        </BoxSection>
 
-        <section class="flex flex-col gap-2.5" :aria-label="$t('Status page')">
-            <h2 :class="sectionTitle">{{ $t('Status page') }}</h2>
+        <BoxSection
+            v-bind="box"
+            icon="monitors-fill"
+            :title="$t('Status page')"
+        >
             <button
                 type="button"
                 class="flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] bg-surface-hover py-2 pr-2 pl-2.5 text-left hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
@@ -484,14 +500,14 @@ const rowLabel =
                     class="text-fg-muted"
                 />
             </button>
-        </section>
+        </BoxSection>
 
-        <section
+        <BoxSection
             v-if="canManage && machine.id"
-            class="flex flex-col gap-2.5"
-            :aria-label="$t('Collected data')"
+            v-bind="box"
+            icon="database-fill"
+            :title="$t('Collected data')"
         >
-            <h2 :class="sectionTitle">{{ $t('Collected data') }}</h2>
             <div class="flex items-center gap-2.5">
                 <div class="flex min-w-0 flex-1 flex-col">
                     <span
@@ -519,14 +535,14 @@ const rowLabel =
             >
                 {{ clearStatus }}
             </p>
-        </section>
+        </BoxSection>
 
-        <section
+        <BoxSection
             v-if="canManage && machine.id"
-            class="flex flex-col gap-2.5"
-            :aria-label="$t('Remove machine')"
+            v-bind="box"
+            icon="info-fill"
+            :title="$t('Remove machine')"
         >
-            <h2 :class="sectionTitle">{{ $t('Remove machine') }}</h2>
             <div class="flex items-center gap-2.5">
                 <p
                     class="min-w-0 flex-1 text-[12px]/4 tracking-[-0.005em] text-fg-muted"
@@ -547,8 +563,8 @@ const rowLabel =
                     @click="removing = true"
                 />
             </div>
-        </section>
-    </SideRail>
+        </BoxSection>
+    </component>
 
     <ClearDataDialog
         v-if="machine.id"

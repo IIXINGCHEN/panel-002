@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BoxSection from '@/components/dash/BoxSection.vue';
 import { trans } from 'laravel-vue-i18n';
 import { computed } from 'vue';
 import type { Service, ServiceStat } from '@/components/machines/serviceFormat';
@@ -134,24 +135,32 @@ const rows = computed(() => {
 </script>
 
 <template>
-    <dl
-        class="dash-card grid shrink-0 gap-x-6 gap-y-4 border-edge-strong! p-[18px] text-[13px]/5 sm:grid-cols-2 lg:grid-cols-3"
+    <BoxSection
+        class="shrink-0"
+        icon="info-fill"
+        :title="$t('Details')"
+        classic-class="dash-card dash-card-strong shrink-0"
+        classic-head="hidden"
     >
-        <div
-            v-for="row in rows"
-            :key="row.key"
-            class="flex min-w-0 flex-col gap-0.5"
-            :class="row.wide && 'sm:col-span-2 lg:col-span-3'"
+        <dl
+            class="grid gap-x-6 gap-y-4 p-[18px] text-[13px]/5 sm:grid-cols-2 lg:grid-cols-3"
         >
-            <dt :class="row.warn ? 'text-status-pending' : 'text-fg-muted'">
-                {{ row.label }}
-            </dt>
-            <dd
-                class="break-all text-fg-secondary"
-                :class="row.mono && 'font-ui-mono text-[12px]/5'"
+            <div
+                v-for="row in rows"
+                :key="row.key"
+                class="flex min-w-0 flex-col gap-0.5"
+                :class="row.wide && 'sm:col-span-2 lg:col-span-3'"
             >
-                {{ row.value }}
-            </dd>
-        </div>
-    </dl>
+                <dt :class="row.warn ? 'text-status-pending' : 'text-fg-muted'">
+                    {{ row.label }}
+                </dt>
+                <dd
+                    class="break-all text-fg-secondary"
+                    :class="row.mono && 'font-ui-mono text-[12px]/5'"
+                >
+                    {{ row.value }}
+                </dd>
+            </div>
+        </dl>
+    </BoxSection>
 </template>

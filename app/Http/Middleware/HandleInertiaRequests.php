@@ -8,6 +8,7 @@ use App\Models\AgentTask;
 use App\Models\Workspace;
 use App\Support\Admin\Impersonation;
 use App\Support\Brand;
+use App\Support\ClassicDashboard;
 use App\Support\Docs\DocsUrl;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
@@ -57,7 +58,9 @@ class HandleInertiaRequests extends Middleware
 
     public function version(Request $request): ?string
     {
-        $version = parent::version($request);
+        $version = ClassicDashboard::chosenBy($request->user())
+            ? ClassicDashboard::version()
+            : parent::version($request);
 
         return $this->isMarketing($request) ? 'marketing-'.$version : $version;
     }

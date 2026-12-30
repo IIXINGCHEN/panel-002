@@ -43,6 +43,7 @@ class UpdatesController extends Controller
             ->whereIn('state', ['queued', 'running'])->where('updated_at', '>=', now()->subMinutes(DaemonJob::STALE_AFTER_MINUTES))
             ->pluck('machine_id')->unique()->values();
         $packages = self::packages($machines, $rows, $findings);
+        $asked = is_string($request->query('package')) ? $request->query('package') : null;
 
         return Inertia::render('workspace/Updates', [
             'workspace' => $workspace->toPageProps(),
@@ -59,8 +60,35 @@ class UpdatesController extends Controller
                 ->filter(fn (array $tag) => $tag['machineIds'] !== [])->values()->all(),
             'containers' => ImageUpdates::present($machines),
             'commandsEnabled' => (bool) config('daemon.commands_enabled'),
-            'view' => in_array($request->query('view'), ['packages', 'machines', 'containers', 'rollouts'], true) ? $request->query('view') : null,
+            'view' => in_array($request->query('view'), ['packages', 'machines', 'containers', 'rollouts'], true) ? $request->query('view') : ($asked === null ? null : 'packages'),
+            'focus' => $asked === null ? null : self::focus($asked, $findings),
         ]);
+    }
+
+    /**
+     * The package a link asked about (?package=openssl): its open vulnerabilities and the machines that
+     * have them. Null once it's fixed everywhere.
+     *
+     * @param  Collection<int, MachineVulnerability>  $findings
+     * @return array{package: string, packages: list<string>, fixes: array<string, mixed>|null, machines: list<array{id: int, installed: string|null, fixedBy: string|null}>}|null
+     */
+    private static function focus(string $package, Collection $findings): ?array
+    {
+        $found = $findings->where('source', $package);
+        if ($found->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'package' => $package,
+            'packages' => array_values($found->flatMap(fn (MachineVulnerability $f) => [$f->source, ...($f->packages ?? [])])->unique()->all()),
+            'fixes' => self::fixes(array_values($found->pluck('vulnerability')->unique('id')->all())),
+            'machines' => array_values($found->groupBy('machine_id')->map(fn (Collection $on) => [
+                'id' => $on->firstOrFail()->machine_id,
+                'installed' => $on->firstOrFail()->installed,
+                'fixedBy' => $on->pluck('fixed_by')->filter()->first(),
+            ])->all()),
+        ];
     }
 
     /**

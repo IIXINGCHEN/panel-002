@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashTray from '@/components/dash/DashTray.vue';
 import HomeAllLink from '@/components/home/HomeAllLink.vue';
+import MeterBlocks from '@/components/machines/MeterBlocks.vue';
 import IconTip from '@/components/workspace/IconTip.vue';
 import { timeAgo } from '@/lib/timeAgo';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -54,13 +55,6 @@ const connecting = { tone: 'text-fg-muted', label: trans('Connecting') };
 
 function connection(machine: InfraMachine): { tone: string; label: string } {
     return CONNECTION[machine.connection] ?? connecting;
-}
-
-function meterTone(value: number): string {
-    if (value >= 90) return 'bg-status-down';
-    if (value >= 75) return 'bg-status-pending';
-
-    return 'bg-fg-tertiary';
 }
 
 function machineHref(id: number): string {
@@ -138,7 +132,11 @@ const grid =
                             class="truncate text-[13.5px]/5 font-medium tracking-[-0.01em] text-fg-primary"
                             >{{ machine.name }}</span
                         >
+                        <!-- The figures above count the ones online, so only the rest say so. -->
                         <span
+                            v-if="
+                                !['online', 'demo'].includes(machine.connection)
+                            "
                             class="text-[12px]/4"
                             :class="connection(machine).tone"
                             >{{ connection(machine).label }}</span
@@ -190,16 +188,7 @@ const grid =
                                 value === null ? '–' : `${value}%`
                             }}</span>
                         </span>
-                        <span
-                            class="h-1 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.07]"
-                        >
-                            <span
-                                v-if="value !== null"
-                                class="block h-full rounded-full"
-                                :class="meterTone(value)"
-                                :style="{ width: `${Math.max(2, value)}%` }"
-                            />
-                        </span>
+                        <MeterBlocks :percent="value ?? 0" wide />
                     </span>
                 </span>
 

@@ -52,6 +52,19 @@ export type PackageFixes = {
     cves: PackageCve[];
 };
 
+/** The package a "Needs attention" link asked about, with its open vulnerabilities. */
+export type SecurityFocus = {
+    package: string;
+    /** The installed packages it covers, as the updates list names them. */
+    packages: string[];
+    fixes: PackageFixes;
+    machines: {
+        id: number;
+        installed: string | null;
+        fixedBy: string | null;
+    }[];
+};
+
 export type UpdatesMachine = {
     id: number;
     name: string;

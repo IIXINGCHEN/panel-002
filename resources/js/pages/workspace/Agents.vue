@@ -222,7 +222,7 @@ onBeforeUnmount(() => clearInterval(poll));
             </p>
             <div
                 v-if="blocker"
-                class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] border-[0.5px] border-edge-card bg-surface-card px-3.5 py-2.5"
+                class="dash-box flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] border-[0.5px] border-edge-card bg-surface-card px-3.5 py-2.5"
                 role="status"
             >
                 <FilledIcon
@@ -301,7 +301,7 @@ onBeforeUnmount(() => clearInterval(poll));
 
             <ul
                 v-if="rows.length"
-                class="flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
+                class="dash-box flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge-card bg-surface-card"
             >
                 <li
                     v-for="task in rows"
