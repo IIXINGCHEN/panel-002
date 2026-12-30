@@ -5,6 +5,7 @@ use App\Models\DaemonJob;
 use App\Models\DeploySource;
 use App\Models\Machine;
 use App\Models\Workspace;
+use App\Support\Deploys\BuildSettings;
 use Illuminate\Http\Client\Request as GatewayRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -232,3 +233,53 @@ test('a read-only volume is refused when the build settings are saved, saying wh
     $save()->assertAccepted();
     expect(lastAppDeploy()['volumes'])->toBe([['name' => 'config', 'path' => '/etc/app', 'read_only' => true]]);
 });
+
+test('an app that writes to a volume can be set to keep its old version running, and a database never can', function () {
+    config()->set('daemon.overlap_since', '0.1.1-pre.70');
+    [$workspace, $machine, $url] = failedApp('0.1.1-pre.70', ['volumes' => [['name' => 'uploads', 'path' => '/app/storage']]]);
+    $this->withoutVite();
+    $page = fn () => $this->actingAs($workspace->owner)->get($workspace->url()."/machines/{$machine->id}/services/app:shop")->assertOk();
+
+    // Off unless it's chosen: the daemon stops the app before the new version starts.
+    $page()->assertInertia(fn (Assert $page) => $page->where('deploy.stopsForVolumes', true)->where('deploy.isDatabase', false)->where('deploy.build.overlap', false));
+
+    $this->actingAs($workspace->owner)->putJson($url.'/build', ['overlap' => true])->assertAccepted()->assertJsonPath('changed', ['overlap']);
+    expect(lastAppDeploy())->overlap->toBeTrue()->volumes->toBe([['name' => 'uploads', 'path' => '/app/storage']]);
+
+    // It stays on through other changes, until it's turned off.
+    DaemonJob::query()->update(['state' => 'succeeded', 'finished_at' => now()]);
+    $page()->assertInertia(fn (Assert $page) => $page->where('deploy.build.overlap', true));
+    $this->actingAs($workspace->owner)->putJson($url.'/build', ['port' => 9000])->assertAccepted();
+    expect(lastAppDeploy())->overlap->toBeTrue()->port->toBe(9000);
+    DaemonJob::query()->update(['state' => 'succeeded', 'finished_at' => now()]);
+    $this->actingAs($workspace->owner)->putJson($url.'/build', ['overlap' => false])->assertAccepted()->assertJsonPath('changed', ['overlap']);
+    expect(lastAppDeploy())->not->toHaveKey('overlap');
+
+    // An older daemon runs both either way. The choice is kept for when it updates.
+    $machine->forceFill(['daemon_version' => '0.1.1-pre.69'])->save();
+    DaemonJob::query()->update(['state' => 'succeeded', 'finished_at' => now()]);
+    $page()->assertInertia(fn (Assert $page) => $page->where('deploy.stopsForVolumes', false));
+    $this->actingAs($workspace->owner)->putJson($url.'/build', ['overlap' => true])->assertAccepted();
+    expect(lastAppDeploy())->overlap->toBeTrue();
+});
+
+test('two copies of a database are never allowed on the same files', function (string $image, bool $database) {
+    [$workspace, $machine, $url] = failedApp('0.1.1-pre.70', [
+        'repo' => '', 'commit' => BuildSettings::imageCommit($image), 'build' => ['method' => 'image', 'image' => $image],
+        'volumes' => [['name' => 'data', 'path' => '/data']],
+    ]);
+    $this->withoutVite();
+    $this->actingAs($workspace->owner)->get($workspace->url()."/machines/{$machine->id}/services/app:shop")
+        ->assertInertia(fn (Assert $page) => $page->where('deploy.isDatabase', $database));
+
+    $answer = $this->actingAs($workspace->owner)->putJson($url.'/build', ['overlap' => true]);
+    $database
+        ? $answer->assertUnprocessable()->assertJsonValidationErrors(['overlap' => 'two running on the same files lose data'])
+        : $answer->assertAccepted();
+})->with([
+    'postgres' => ['postgres:18', true],
+    'a registry’s MariaDB' => ['ghcr.io/acme/mariadb:11', true],
+    'pgvector' => ['pgvector/pgvector:pg17', true],
+    'PostGIS' => ['postgis/postgis:17-3.5', true],
+    'Ghost' => ['ghost:5', false],
+]);

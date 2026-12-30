@@ -248,6 +248,7 @@ final class Deploys
                 'name' => Schema::string('Lowercase letters, digits, dots, dashes and underscores, like data.', maxLength: 63),
                 'path' => Schema::string('The folder in the container, like /data.', maxLength: 500),
             ], ['name', 'path']), 'Named volumes kept between deploys.', BuildSettings::MAX_VOLUMES),
+            'overlap' => Schema::boolean('Keep the live version running while a new one starts, though both can write to its volumes (default off: an app that writes to a volume is stopped first, so it’s down while the new version starts). Only for an app that’s safe to run twice on the same files, like a site that keeps uploads. Never turn it on for a database: it loses data.'),
             'release_command' => $text('Run once in the new version before it serves (migrations, say). If it fails, the deploy fails and the live version keeps serving.'),
             'post_deploy_command' => $text('Run in the new container once it’s live. A failure is only a warning.'),
             'submodules' => Schema::boolean('Fetch the repository’s submodules (default on).'),

@@ -40,6 +40,9 @@ final class AppEdits
         if (DaemonJobQueue::hasReadOnlyVolume($next->volumes) && ($reason = DaemonJobQueue::featureRefusal($machine, 'read_only_volumes')) !== null) {
             throw ValidationException::withMessages([$prefix.'volumes' => $reason]);
         }
+        if ($next->overlap && AppScaling::isDatabase($machine, $app, $spec)) {
+            throw ValidationException::withMessages([$prefix.'overlap' => BuildSettings::NO_OVERLAP]);
+        }
         if ($next->method === BuildSettings::COMPOSE && $next->port === null && ($spec['domains'] ?? []) !== []) {
             throw ValidationException::withMessages([$prefix.'port' => 'Give the port your Compose file publishes, so the domain has somewhere to send visitors.']);
         }

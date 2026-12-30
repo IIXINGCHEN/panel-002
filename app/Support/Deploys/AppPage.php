@@ -50,6 +50,8 @@ final class AppPage
             'detectedPort' => self::detectedPort($machine, $app),
             'canDeployBuild' => $new,
             'canScale' => DaemonJobQueue::canScale($machine),
+            'stopsForVolumes' => DaemonJobQueue::stopsForVolumes($machine),
+            'isDatabase' => AppScaling::isDatabase($machine, $app, $spec),
             // Copies of another machine's app: that app's page scales them.
             'copyOf' => AppNodes::copyOf($machine, $app),
             'update' => $new ? null : 'Update the ServerOS daemon on '.$machine->name.' to v'.config('daemon.deploy_build_since').' or later for Railpack, images, volumes, release commands and the rest of the build settings.',

@@ -891,6 +891,18 @@ class DaemonJobQueue
         return self::atLeast($machine, (string) config('daemon.deploy_build_since'));
     }
 
+    /**
+     * Whether the daemon stops the live version of an app that writes to a
+     * volume before it starts a new one, unless the deploy says `overlap`.
+     * Older ones run both on the same files for a moment.
+     */
+    public static function stopsForVolumes(Machine $machine): bool
+    {
+        $since = config('daemon.overlap_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
     public static function canUseRegistryLogins(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.registry_logins_since'));

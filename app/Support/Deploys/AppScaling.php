@@ -84,7 +84,8 @@ final class AppScaling
     public const int MIN_COPY_MB = 64;
 
     private const array DATABASES = ['postgres', 'postgresql', 'mysql', 'mariadb', 'mongo', 'mongodb', 'redis', 'valkey', 'keydb', 'dragonfly',
-        'clickhouse', 'elasticsearch', 'opensearch', 'cassandra', 'couchdb', 'influxdb', 'rabbitmq', 'minio', 'etcd', 'memcached', 'neo4j', 'cockroach', 'timescaledb'];
+        'clickhouse', 'elasticsearch', 'opensearch', 'cassandra', 'couchdb', 'influxdb', 'rabbitmq', 'minio', 'etcd', 'memcached', 'neo4j', 'cockroach', 'timescaledb',
+        'timescaledb-ha', 'pgvector', 'postgis', 'percona', 'percona-server'];
 
     public function __construct(private readonly DaemonJobQueue $queue) {}
 
@@ -373,16 +374,21 @@ final class AppScaling
         return self::unsafeReason($machine, $app, $spec, $sharedStorage, $composeService);
     }
 
+    /** Whether an image is a database's own, like postgres:18 or ghcr.io/acme/mariadb. */
+    public static function isDatabaseImage(string $image): bool
+    {
+        $last = strtolower(preg_replace('/[:@].*$/', '', substr((string) strrchr('/'.$image, '/'), 1)) ?? '');
+
+        return in_array($last, self::DATABASES, true);
+    }
+
     /** @param  array<string, mixed>  $spec */
-    private static function isDatabase(Machine $machine, string $app, array $spec): bool
+    public static function isDatabase(Machine $machine, string $app, array $spec): bool
     {
         $image = ImageDeploy::of($spec)['reference'] ?? null;
         $name = $image !== null ? $image->repository : (is_string($spec['build']['image'] ?? null) ? $spec['build']['image'] : null);
-        if ($name !== null) {
-            $last = strtolower(preg_replace('/[:@].*$/', '', substr((string) strrchr('/'.$name, '/'), 1)) ?? '');
-            if (in_array($last, self::DATABASES, true)) {
-                return true;
-            }
+        if ($name !== null && self::isDatabaseImage($name)) {
+            return true;
         }
         $found = AppReleases::find($machine, $app);
 

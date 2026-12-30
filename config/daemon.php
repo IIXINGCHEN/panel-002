@@ -64,6 +64,11 @@ return [
     // post-deploy commands, the shared network, health start periods,
     // installing Docker and reading a repository on any git host.
     'deploy_build_since' => env('DAEMON_DEPLOY_BUILD_SINCE', '0.1.1-pre.51'),
+    // Stopping the live version of an app that writes to a volume before a
+    // new one starts on the same files, unless its deploys say `overlap`
+    // (serveroshq/daemon#103). Older daemons always run both, so nothing is
+    // refused by this: it only decides what the app's page says will happen.
+    'overlap_since' => env('DAEMON_OVERLAP_SINCE', '0.1.1-pre.70'),
     // Running an app as several copies behind its proxy (the scale job, and
     // replicas on deploys). Unset until a daemon release carries it: no
     // machine is sent a scale job, and apps have no Scaling tab.

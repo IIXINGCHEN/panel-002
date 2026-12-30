@@ -141,6 +141,8 @@ export type BuildSettings = {
     port: number | null;
     health: Health;
     volumes: Volume[];
+    /** Whether two versions may write to its volumes at once. */
+    overlap: boolean;
     releaseCommand: string | null;
     postDeployCommand: string | null;
     submodules: boolean;
@@ -163,6 +165,10 @@ export type AppDeploy = {
     detectedPort: number | null;
     canDeployBuild: boolean;
     canScale: boolean;
+    /** Whether its daemon stops an app that writes to a volume before a new version starts. */
+    stopsForVolumes: boolean;
+    /** Two of them can never run on the same files. */
+    isDatabase: boolean;
     /** Set on a copy of another machine's app, which that app's page scales. */
     copyOf: { app: string; machineId: number; machine: string } | null;
     update: string | null;
