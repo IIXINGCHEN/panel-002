@@ -4,7 +4,9 @@ use App\Models\Activity;
 use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Models\Workspace;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Client\Request as GatewayRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -102,4 +104,40 @@ test('an older daemon can’t install Docker, and the deploy keeps saying how to
     $this->actingAs($workspace->owner)->postJson($base.'/docker/install', ['confirm' => true])->assertStatus(409);
     $this->actingAs($workspace->owner)->postJson($base.'/deploy', ['template' => 'custom-dockerfile', 'service' => 'shop', 'repo' => 'https://github.com/acme/shop', 'commit' => str_repeat('a', 40)])
         ->assertUnprocessable()->assertJsonValidationErrors(['form' => 'get.docker.com']);
+});
+
+test('a report with news of many jobs looks them and their machine up once', function () {
+    [, $machine] = jobsMachine();
+    $ids = collect(range(1, 5))->map(fn () => DaemonJob::query()->create([
+        'id' => (string) Str::uuid(), 'machine_id' => $machine->id, 'kind' => 'image_packages', 'state' => 'running', 'log' => [], 'command' => ['job' => ['type' => 'image_packages']],
+    ])->id);
+    $update = fn (string $id, array $payload) => ['v' => 1, 'kind' => 'job_update', 'payload' => ['job_id' => $id, ...$payload]];
+    $lookups = ['daemon_jobs' => 0, 'machines' => 0];
+    DB::listen(function (QueryExecuted $query) use (&$lookups) {
+        foreach (array_keys($lookups) as $table) {
+            $lookups[$table] += (int) str_starts_with($query->sql, "select * from \"{$table}\" where");
+        }
+    });
+
+    // The first job has two updates in the one report: its log keeps both.
+    $this->postJson("/api/gateway/machines/{$machine->uid}/ingest", ['envelopes' => [
+        $update($ids[0], ['state' => 'running', 'log' => ['one']]),
+        ...$ids->map(fn (string $id) => $update($id, ['state' => 'succeeded', 'log' => ['two']])),
+    ]], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
+
+    expect($lookups['daemon_jobs'])->toBe(1)
+        ->and($lookups['machines'])->toBe(1)
+        ->and(DaemonJob::query()->findMany($ids)->pluck('state')->unique()->all())->toBe(['succeeded'])
+        ->and(DaemonJob::query()->find($ids[0])->log)->toBe(['one', 'two']);
+});
+
+test('a report can’t change another machine’s job', function () {
+    [$workspace, $machine] = jobsMachine();
+    $other = Machine::factory()->for($workspace)->create();
+    $job = DaemonJob::query()->create(['id' => (string) Str::uuid(), 'machine_id' => $other->id, 'kind' => 'deploy', 'service' => 'shop', 'state' => 'running', 'command' => []]);
+
+    $this->postJson("/api/gateway/machines/{$machine->uid}/ingest", [
+        'envelopes' => [['v' => 1, 'kind' => 'job_update', 'payload' => ['job_id' => $job->id, 'state' => 'failed']]],
+    ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertNotFound()->assertJsonPath('code', 'job_unknown');
+    expect($job->fresh()->state)->toBe('running');
 });
