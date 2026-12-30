@@ -8,6 +8,7 @@ import {
     shortSha,
     triggerLabel,
 } from '@/components/apps/appTypes';
+import DeployProgress from '@/components/apps/DeployProgress.vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
 import DeployLog from '@/components/deployments/DeployLog.vue';
@@ -64,6 +65,44 @@ const jobRoute = computed(() => ({
     job: props.row?.id ?? '',
 }));
 
+/** Where it's got to, from the log's own checks: sooner than the list hears of it. */
+const fresh = ref<Pick<
+    Deployment,
+    'id' | 'state' | 'phase' | 'progress'
+> | null>(null);
+const now = computed(() =>
+    props.row && fresh.value?.id === props.row.id && isGoing(props.row)
+        ? { ...props.row, ...fresh.value }
+        : props.row,
+);
+// One that worked while someone watched stays a moment with every step ticked.
+const justDone = ref<string | null>(null);
+let doneTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+    () => [now.value?.id, now.value?.state] as const,
+    ([id, state], [idBefore, before]) => {
+        if (
+            open.value &&
+            id &&
+            id === idBefore &&
+            state === 'succeeded' &&
+            ['queued', 'running'].includes(before ?? '')
+        ) {
+            clearTimeout(doneTimer);
+            justDone.value = id;
+            doneTimer = setTimeout(() => (justDone.value = null), 4000);
+        }
+    },
+);
+onBeforeUnmount(() => clearTimeout(doneTimer));
+/** An app's deploy has steps to show; a serverless build only a bar. */
+const stepped = computed(
+    () =>
+        !!now.value &&
+        ['deploy', 'rollback'].includes(now.value.kind) &&
+        (isGoing(now.value) || justDone.value === now.value.id),
+);
+
 async function load(): Promise<void> {
     clearTimeout(timer);
     const id = props.row?.id;
@@ -88,6 +127,19 @@ async function load(): Promise<void> {
             if (line && !lines.includes(line)) lines.push(line);
         }
         log.value = lines;
+        const { state, phase, progress } = answer.body as Pick<
+            Deployment,
+            'state' | 'phase' | 'progress'
+        >;
+        fresh.value = {
+            id,
+            state: answer.body.stale === true ? 'stale' : state,
+            phase,
+            progress,
+        };
+        if (isGoing(props.row) && !isGoing(now.value ?? props.row)) {
+            emit('changed');
+        }
         logError.value = null;
     } catch (cause) {
         if (props.row?.id !== id) return;
@@ -237,12 +289,12 @@ function copy(command: string): void {
                                 >{{ row.name }}</SheetTitle
                             >
                             <StatusBadge
-                                v-bind="deployBadge(row)"
+                                v-bind="deployBadge(now ?? row)"
                                 class="h-5!"
                                 :label="
                                     row.live
                                         ? $t('Live')
-                                        : deployBadge(row).label
+                                        : deployBadge(now ?? row).label
                                 "
                             />
                         </div>
@@ -267,9 +319,13 @@ function copy(command: string): void {
 
                 <div
                     v-if="
-                        hasFailed(row) || isGoing(row) || row.repo || row.image
+                        hasFailed(row) ||
+                        isGoing(row) ||
+                        stepped ||
+                        row.repo ||
+                        row.image
                     "
-                    class="flex max-h-[45%] shrink-0 flex-col gap-4 overflow-y-auto px-5 pt-5 pb-5 text-[13.5px]/[21px]"
+                    class="flex max-h-[55%] shrink-0 flex-col gap-4 overflow-y-auto px-5 pt-5 pb-5 text-[13.5px]/[21px]"
                 >
                     <div v-if="hasFailed(row)">
                         <h3 class="font-medium text-pretty break-words">
@@ -299,6 +355,17 @@ function copy(command: string): void {
                             }}</span>
                         </button>
                     </div>
+                    <DeployProgress
+                        v-else-if="stepped && now"
+                        :key="row.id"
+                        bare
+                        class="-mt-5"
+                        :row="now"
+                        :name="row.name"
+                        :branch="row.branch"
+                        :machine="row.machine.name"
+                        :line="null"
+                    />
                     <div
                         v-else-if="isGoing(row)"
                         class="h-1 shrink-0 overflow-hidden rounded-full bg-[rgb(127_135_180/0.18)]"
@@ -306,7 +373,7 @@ function copy(command: string): void {
                         :aria-valuenow="row.progress ?? 0"
                         aria-valuemin="0"
                         aria-valuemax="100"
-                        :aria-label="deployBadge(row).label"
+                        :aria-label="deployBadge(now ?? row).label"
                     >
                         <div
                             class="h-full rounded-full bg-[#4c5ee6] transition-[width] duration-500 ease-out motion-reduce:transition-none"

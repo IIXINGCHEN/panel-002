@@ -7,13 +7,22 @@ import { currentStep, deploySteps } from '@/components/apps/deploySteps';
 import DotSpinner from '@/components/apps/DotSpinner.vue';
 
 /** A deploy while it runs: the app, and the steps it's going through under it. */
-const { row, name, branch, machine, line } = defineProps<{
+const {
+    row,
+    name,
+    branch,
+    machine,
+    line,
+    bare = false,
+} = defineProps<{
     row: DeployRow;
     name: string;
     branch: string | null;
     machine: string;
     /** The newest line of its log. */
     line: string | null;
+    /** Only the robots and the steps, where the app and its state are said already. */
+    bare?: boolean;
 }>();
 defineSlots<{ actions?: () => unknown }>();
 
@@ -65,7 +74,7 @@ const version = computed(() =>
 
 <template>
     <section class="deploy-progress">
-        <div class="deploy-progress-box deploy-progress-app">
+        <div v-if="!bare" class="deploy-progress-box deploy-progress-app">
             <div class="flex min-h-12 items-center gap-3 px-4 py-2">
                 <DotSpinner
                     :state="live ? 'done' : stale ? 'waiting' : 'running'"
