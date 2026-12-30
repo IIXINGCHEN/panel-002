@@ -636,7 +636,7 @@ const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:t
                     <template v-if="canManage">
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            class="text-status-down focus:text-status-down"
+                            variant="destructive"
                             @select="confirmingDelete = true"
                         >
                             {{ $t('Delete workflow') }}

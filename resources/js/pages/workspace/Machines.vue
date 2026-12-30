@@ -1870,7 +1870,7 @@ function formatBytes(bytes: number | undefined): string {
                                     <template v-if="canManage">
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem
-                                            class="text-(--ds-red) focus:bg-(--ds-red)/10 focus:text-(--ds-red)"
+                                            variant="destructive"
                                             @select="askDelete(row.machine)"
                                         >
                                             {{ $t('Delete machine') }}

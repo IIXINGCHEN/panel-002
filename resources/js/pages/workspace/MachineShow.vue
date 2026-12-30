@@ -680,7 +680,7 @@ onBeforeUnmount(() => {
                         </template>
                         <DropdownMenuItem
                             v-if="cloudServer.can.includes('delete_servers')"
-                            class="text-status-down"
+                            variant="destructive"
                             @select="serverAction('delete')"
                         >
                             <FilledIcon name="box" />

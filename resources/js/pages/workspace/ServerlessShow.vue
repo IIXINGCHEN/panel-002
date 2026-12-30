@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                        class="text-status-down!"
+                        variant="destructive"
                         :disabled="app.removing && !app.error"
                         @select="removeOpen = true"
                     >
@@ -669,7 +669,7 @@ onBeforeUnmount(() => {
                                     >
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem
-                                            class="text-status-down!"
+                                            variant="destructive"
                                             @select="cancel(item)"
                                         >
                                             {{ $t('Cancel deploy') }}

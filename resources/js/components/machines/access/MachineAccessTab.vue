@@ -818,7 +818,7 @@ const figures = computed<Figure[]>(() => {
                                         >
                                             <DropdownMenuSeparator />
                                             <DropdownMenuItem
-                                                class="text-(--ds-red) focus:bg-(--ds-red)/10 focus:text-(--ds-red)"
+                                                variant="destructive"
                                                 @select="
                                                     send(
                                                         'delete',

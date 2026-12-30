@@ -1071,7 +1071,7 @@ onBeforeUnmount(() => {
                                     </template>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
-                                        class="text-status-down focus:text-status-down"
+                                        variant="destructive"
                                         @select="removing = monitor"
                                     >
                                         {{ $t('Delete monitor') }}

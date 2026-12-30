@@ -560,7 +560,7 @@ const iconButton =
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            class="text-(--ds-red)"
+                            variant="destructive"
                             :disabled="running"
                             @select="destroy"
                         >

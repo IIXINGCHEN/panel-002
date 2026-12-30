@@ -1074,7 +1074,7 @@ const pullRequestUrl = computed(() =>
                             {{ $t('Rename :name', { name: env?.name ?? '' }) }}
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                            class="text-status-down focus:bg-status-down/10 focus:text-status-down"
+                            variant="destructive"
                             @select="
                                 () => {
                                     removeServices = true;

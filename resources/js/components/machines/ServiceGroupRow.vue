@@ -337,13 +337,10 @@ const ports = computed(() =>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            class="text-(--ds-red) focus:bg-(--ds-red)/10 focus:text-(--ds-red)"
+                            variant="destructive"
                             @select="emit('delete')"
                         >
-                            <Trash2
-                                class="size-4 text-current"
-                                :stroke-width="1.75"
-                            />
+                            <Trash2 class="size-4" :stroke-width="1.75" />
                             {{ $t('Delete group') + ' ' }}
                         </DropdownMenuItem>
                     </template>

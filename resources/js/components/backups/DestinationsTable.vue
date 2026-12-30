@@ -164,13 +164,10 @@ const emit = defineEmits<{
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            class="text-status-down focus:text-status-down"
+                            variant="destructive"
                             @select="emit('remove', destination)"
                         >
-                            <Trash2
-                                class="size-4 text-current"
-                                :stroke-width="1.75"
-                            />
+                            <Trash2 class="size-4" :stroke-width="1.75" />
                             {{ $t('Remove') }}
                         </DropdownMenuItem>
                     </DropdownMenuContent>

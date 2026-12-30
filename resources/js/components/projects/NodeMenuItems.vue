@@ -68,11 +68,8 @@ defineEmits<{
         <X class="size-4" :stroke-width="1.75" />
         {{ $t('Take out of the project') }}
     </DropdownMenuItem>
-    <DropdownMenuItem
-        class="text-status-down focus:bg-status-down/10 focus:text-status-down"
-        @select="$emit('delete')"
-    >
-        <Trash2 class="size-4 text-current" :stroke-width="1.75" />
+    <DropdownMenuItem variant="destructive" @select="$emit('delete')">
+        <Trash2 class="size-4" :stroke-width="1.75" />
         {{ $t('Delete…') }}
     </DropdownMenuItem>
 </template>

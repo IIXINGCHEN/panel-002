@@ -1488,7 +1488,7 @@ onBeforeUnmount(() => {
                     <template v-if="removable && canManage">
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            class="text-status-down focus:bg-status-down/10 focus:text-status-down"
+                            variant="destructive"
                             :disabled="!canRemove"
                             @select="removing = true"
                         >

@@ -262,13 +262,10 @@ const actionable = computed(
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            class="text-(--ds-red) focus:bg-(--ds-red)/10 focus:text-(--ds-red)"
+                            variant="destructive"
                             @select="emit('action', 'remove')"
                         >
-                            <Trash2
-                                class="size-4 text-current"
-                                :stroke-width="1.75"
-                            />
+                            <Trash2 class="size-4" :stroke-width="1.75" />
                             {{ $t('Remove stack…') + ' ' }}
                         </DropdownMenuItem>
                     </DropdownMenuContent>
