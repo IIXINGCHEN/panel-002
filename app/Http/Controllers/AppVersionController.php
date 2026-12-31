@@ -23,6 +23,7 @@ use App\Support\Integrations\GitLab\GitLabHooks;
 use App\Support\Integrations\GitLab\GitLabRepositories;
 use App\Support\Integrations\IntegrationFailed;
 use App\Support\Projects\AppSettings;
+use App\Support\Updates\PanelPorts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -271,8 +272,17 @@ class AppVersionController extends Controller
             $request->boolean('move_settings'),
         );
 
+        $sharing = $request->boolean('share_ports') && PanelPorts::canShare($machine, $request->user());
         try {
-            $record = $queue->deploy($machine, $request->user(), $changed['job']);
+            $job = DeployRequest::withProxy($changed['job'], DeployRequest::proxy($machine, $data['domain'], null, $sharing));
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages(['domain' => collect($e->errors())->flatten()->first()]);
+        }
+
+        try {
+            $record = $sharing && PanelPorts::needed($machine, $job)
+                ? PanelPorts::deploy($queue, $machine, $request->user(), $job)
+                : $queue->deploy($machine, $request->user(), $job);
         } catch (RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], 503);
         }

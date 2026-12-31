@@ -25,6 +25,7 @@ class TrustCloudflare
 
     public function handle(Request $request, Closure $next): Response
     {
+        self::throughFront($request);
         $edge = (string) $request->server->get('REMOTE_ADDR');
         $visitor = trim((string) $request->headers->get('CF-Connecting-IP'));
 
@@ -43,6 +44,26 @@ class TrustCloudflare
         }
 
         return $next($request);
+    }
+
+    /**
+     * Self-hosted sharing its ports with the apps on its server, the
+     * server's Caddy hands requests on from a private address and says who
+     * they came from, dropping what a visitor claimed. The panel's own ports
+     * are only open to the server then, so that can be believed.
+     */
+    private static function throughFront(Request $request): void
+    {
+        $from = (string) $request->server->get('REMOTE_ADDR');
+        $visitor = trim((string) $request->headers->get('X-Forwarded-For'));
+        if (config('serveros.front') !== 'caddy' || filter_var($visitor, FILTER_VALIDATE_IP) === false || ! IpUtils::checkIp($from, self::TUNNEL_RANGES)) {
+            return;
+        }
+        $request->server->set('REMOTE_ADDR', $visitor);
+        if (strtolower((string) $request->headers->get('X-Forwarded-Proto')) === 'https') {
+            $request->server->set('HTTPS', 'on');
+        }
+        $request->headers->remove('X-Forwarded-For');
     }
 
     /**

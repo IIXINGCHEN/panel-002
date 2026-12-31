@@ -108,6 +108,10 @@ case "$role" in
             export SERVEROS_HTTP=serve
             log "behind a Cloudflare Tunnel: plain HTTP serves the panel, and Cloudflare does HTTPS"
         fi
+        if [ "${SERVEROS_FRONT:-}" = caddy ]; then
+            export SERVEROS_HTTP=serve
+            log "behind the server's own Caddy, which does HTTPS and shares ports 80 and 443 with its apps"
+        fi
         publish_panel_ca
         (php artisan daemon:sync-releases --no-interaction >/dev/null 2>&1 || true) &
         # Not set up yet: the setup code the installer asks for, in the log.

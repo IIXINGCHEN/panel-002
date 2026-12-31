@@ -61,6 +61,9 @@ x-panel: &panel
         DAEMON_GATEWAY_PROBE_HOST: ${DAEMON_GATEWAY_PROBE_HOST-${SERVEROS_BIND:-host.docker.internal}}
         DAEMON_GATEWAY_HOST: ${SERVEROS_GATEWAY_HOST:-${SERVEROS_DOMAIN}}:${GATEWAY_PORT:-8443}
         SERVEROS_TUNNEL: ${SERVEROS_TUNNEL:-}
+        # caddy when the server's own Caddy has ports 80 and 443 and hands the
+        # panel's visitors on (serveros-panel share-ports).
+        SERVEROS_FRONT: ${SERVEROS_FRONT:-}
         DAEMON_GATEWAY_INTERNAL_URL: http://gateway:8090
         DAEMON_GATEWAY_SECRET: ${DAEMON_GATEWAY_SECRET:?Set DAEMON_GATEWAY_SECRET in .env}
         DAEMON_RELEASE_PUBKEY: ${DAEMON_RELEASE_PUBKEY:-5245716675785d7bf5dc36d783fa5c690c705da4d542082f398e3e79543d06f8}

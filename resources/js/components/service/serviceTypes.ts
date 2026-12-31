@@ -33,6 +33,8 @@ export type ServiceAddress = {
     canMove: boolean;
     /** A free address it could have, when the machine can serve one. */
     free: string | null;
+    /** The panel is on this machine, and gives up having its web ports to itself for this. */
+    sharesPorts?: boolean;
     port: number;
     /** Opens it on your own computer while it has no address. */
     tunnel: string | null;

@@ -6,11 +6,13 @@ use App\Models\DaemonJob;
 use App\Models\Machine;
 use App\Models\User;
 use App\Support\DaemonJobQueue;
+use App\Support\Edition;
 use App\Support\Projects\Placement;
 use App\Support\ServiceTemplates\RepositoryDetector;
 use App\Support\ServiceTemplates\Runtimes;
 use App\Support\ServiceTemplates\ServiceTemplate;
 use App\Support\ServiceTemplates\TemplateDeployment;
+use App\Support\Updates\PanelPorts;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\IpUtils;
@@ -155,6 +157,10 @@ final class DeployRequest
         }
         $owners = self::domainOwners($machine, $service);
         foreach ($fields as $domain => $field) {
+            $panel = PanelPorts::ownName($machine, (string) $domain);
+            if ($panel !== null && self::domainOwner($machine, (string) $domain, '') !== $service) {
+                throw ValidationException::withMessages([$field => self::say('Addresses at and under :panel are this ServerOS panel’s own. Give the app another one.', ['panel' => $panel])]);
+            }
             $owner = $owners[strtolower((string) $domain)] ?? null;
             if ($owner !== null) {
                 throw ValidationException::withMessages([$field => "{$domain} is already {$owner}’s domain on {$machine->name}. Give this one another, or move {$owner} first."]);
@@ -240,7 +246,10 @@ final class DeployRequest
             return null;
         }
 
-        return str_replace('.', '-', $ip).'.sslip.io';
+        $base = str_replace('.', '-', $ip).'.sslip.io';
+
+        // A panel without a domain has that name itself: 203.0.113.5.sslip.io is the same server under another.
+        return Edition::selfHosted() && PanelPorts::nameAbove($base) !== null ? $ip.'.sslip.io' : $base;
     }
 
     /** @return list<string> */
@@ -287,39 +296,89 @@ final class DeployRequest
     /**
      * The proxy a deploy asks for, when it has a domain for one to serve
      * and isn't the one the machine already uses. Null keeps it as it is.
+     * With $sharing, the panel gives up having ports 80 and 443 to itself
+     * before the deploy is sent.
      */
-    public static function proxy(Machine $machine, ?string $domain, ?string $proxy): ?string
+    public static function proxy(Machine $machine, ?string $domain, ?string $proxy, bool $sharing = false): ?string
     {
         if (blank($domain)) {
             return null;
         }
 
         $current = $machine->proxy ?? 'caddy';
-        $effective = blank($proxy) ? $current : $proxy;
+        $effective = blank($proxy) ? self::usualProxy($machine) : $proxy;
         if ($effective === 'none') {
             if (! DaemonJobQueue::canUseExternalProxy($machine)) {
                 throw ValidationException::withMessages(['proxy' => $machine->name.'’s daemon is too old to deploy without a reverse proxy. It updates itself, or run “sudo serverosd update” on the server.']);
             }
-        } else {
+        } elseif (! $sharing || $effective !== 'caddy') {
             self::assertPortsFree($machine, $effective, $current);
         }
 
-        if (blank($proxy) || $proxy === $current) {
+        if ($effective === $current) {
             return null;
         }
         if (! DaemonJobQueue::canChooseProxy($machine)) {
             throw ValidationException::withMessages(['proxy' => $machine->name.'’s daemon is too old to switch reverse proxy. It updates itself, or run “sudo serverosd update” on the server.']);
         }
 
-        return $proxy;
+        return $effective;
+    }
+
+    /**
+     * The proxy a deploy uses when nobody chose one: the machine's own, but
+     * the nginx or Apache a server already has over a Caddy that couldn't
+     * start beside it, and always Caddy next to the panel, which shares its
+     * ports through that.
+     */
+    public static function usualProxy(Machine $machine): string
+    {
+        $current = $machine->proxy ?? 'caddy';
+        if (! DaemonJobQueue::canChooseProxy($machine)) {
+            return $current;
+        }
+        if (PanelPorts::shareable($machine) || PanelPorts::shared($machine)) {
+            return 'caddy';
+        }
+
+        return $current === 'caddy' ? self::webServerHere($machine) ?? $current : $current;
+    }
+
+    /**
+     * nginx or Apache from the system's packages, running as a service and
+     * alone on the web ports. One built by hand or by another panel isn't
+     * counted: its config is somewhere the daemon doesn't look.
+     */
+    public static function webServerHere(Machine $machine): ?string
+    {
+        $found = [];
+        foreach ($machine->inventory['listeners'] ?? [] as $listener) {
+            if (is_array($listener) && in_array((int) ($listener['port'] ?? 0), [80, 443], true)) {
+                $found[] = self::listenerName($listener);
+            }
+        }
+        $found = array_values(array_unique($found));
+        [$proxy, $programs] = match (count($found) === 1 ? $found[0] : null) {
+            'nginx' => ['nginx', ['/usr/sbin/nginx', '/usr/bin/nginx']],
+            'apache2' => ['apache', ['/usr/sbin/apachectl', '/usr/sbin/apache2']],
+            default => [null, []],
+        };
+        foreach ($proxy === null ? [] : $machine->inventory['services'] ?? [] as $service) {
+            if (is_array($service) && ($service['manager'] ?? null) === 'systemd' && ($service['status'] ?? null) === 'running'
+                && in_array(explode(' ', (string) ($service['exec'] ?? ''))[0], $programs, true)) {
+                return $proxy;
+            }
+        }
+
+        return null;
     }
 
     /** Whether the machine's proxy can serve a new domain: it has one, and nothing else holds ports 80 and 443. */
     public static function canServeDomain(Machine $machine): bool
     {
-        $proxy = $machine->proxy ?? 'caddy';
+        $proxy = self::usualProxy($machine);
 
-        return $proxy !== 'none' && self::portsHeld($machine, $proxy, $proxy) === [];
+        return $proxy !== 'none' && self::portsProblem($machine, $proxy, $proxy) === null;
     }
 
     /**
@@ -329,17 +388,72 @@ final class DeployRequest
      */
     private static function assertPortsFree(Machine $machine, string $proxy, string $current): void
     {
-        $held = self::portsHeld($machine, $proxy, $current);
-        if ($held === []) {
-            return;
+        $problem = self::portsProblem($machine, $proxy, $current);
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['proxy' => $problem.' '.self::portsFix($machine, $proxy)]);
+        }
+    }
+
+    /** What keeps a proxy from serving an address here, or null when ports 80 and 443 are free for it. */
+    public static function portsProblem(Machine $machine, string $proxy, string $current): ?string
+    {
+        $shareable = PanelPorts::shareable($machine);
+        if ($proxy !== 'caddy' && ($shareable || PanelPorts::shared($machine))) {
+            return self::say('The ServerOS panel on this server shares ports 80 and 443 with your apps through Caddy, so :proxy can’t have them.', ['proxy' => Machine::PROXIES[$proxy] ?? $proxy]);
+        }
+        if ($shareable) {
+            return self::say('The ServerOS panel on this server is using ports 80 and 443, which an address needs.');
         }
 
-        $who = collect($held)->map(fn (string $name, int $port) => "{$name} is using port {$port}")->implode(' and ');
-        $next = DaemonJobQueue::canUseExternalProxy($machine)
-            ? 'Choose None as the reverse proxy and point your tunnel or proxy at the app’s port, or free ports 80 and 443.'
-            : 'Free ports 80 and 443, or update this machine’s daemon and choose None. It updates itself, or run “sudo serverosd update” on the server.';
+        $held = self::portsHeld($machine, $proxy, $current);
+        if ($held === []) {
+            return null;
+        }
+        if (count(array_unique($held)) > 1) {
+            return self::say(':first is using port 80 and :second is using port 443, so ServerOS can’t serve an address on this machine.', ['first' => $held[80], 'second' => $held[443]]);
+        }
+        $port = array_key_first($held);
 
-        throw ValidationException::withMessages(['proxy' => $who.'. ServerOS will not stop it. '.$next]);
+        return count($held) > 1
+            ? self::say(':program is using ports 80 and 443, so ServerOS can’t serve an address on this machine.', ['program' => $held[$port]])
+            : self::say(':program is using port :port, so ServerOS can’t serve an address on this machine.', ['program' => $held[$port], 'port' => (string) $port]);
+    }
+
+    public static function portsFix(Machine $machine, string $proxy): string
+    {
+        if (PanelPorts::shareable($machine) || PanelPorts::shared($machine)) {
+            return $proxy === 'caddy'
+                ? self::say('The person who installed the panel can deploy an app with an address here from the dashboard, and ServerOS then sets the panel and your apps up to share the ports. Running “sudo serveros-panel share-ports” on the server once does the same.')
+                : self::say('Choose Caddy instead.');
+        }
+        if (self::heldByAPanel($machine)) {
+            return self::say('That’s the ServerOS panel on this server. Update the panel, then run “sudo serveros-panel share-ports” on the server once. After that, apps here can have an address too.');
+        }
+
+        return DaemonJobQueue::canUseExternalProxy($machine)
+            ? self::say('ServerOS won’t stop it. Free ports 80 and 443, or choose None as the reverse proxy and point your own tunnel or proxy at the app’s port.')
+            : self::say('ServerOS won’t stop it. Free ports 80 and 443, or update this machine’s daemon and choose None as the reverse proxy. It updates itself, or run “sudo serverosd update” on the server.');
+    }
+
+    /** A self-hosted panel's container has the web ports, whether it's this panel or another. */
+    private static function heldByAPanel(Machine $machine): bool
+    {
+        foreach ($machine->inventory['services'] ?? [] as $service) {
+            if (is_array($service) && str_contains((string) ($service['details']['image'] ?? ''), 'serveroshq/panel')
+                && array_intersect([80, 443], array_map('intval', (array) ($service['ports'] ?? []))) !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param  array<string, string>  $replace */
+    private static function say(string $text, array $replace = []): string
+    {
+        $line = __($text, $replace);
+
+        return is_string($line) ? $line : $text;
     }
 
     /**
@@ -364,10 +478,25 @@ final class DeployRequest
             if ($name === null || self::proxyOwns($name, $proxy) || self::proxyOwns($name, $current)) {
                 continue;
             }
-            $held[(int) $listener['port']] = $name;
+            $port = (int) $listener['port'];
+            $held[$port] = $name === 'docker-proxy' ? self::containerOn($machine, $port) ?? $name : $name;
         }
 
         return $held;
+    }
+
+    /** The container that publishes a port: Docker holds it as docker-proxy, which says nothing about whose it is. */
+    private static function containerOn(Machine $machine, int $port): ?string
+    {
+        foreach ($machine->inventory['services'] ?? [] as $service) {
+            if (is_array($service) && in_array($service['manager'] ?? null, ['docker', 'compose'], true)
+                && in_array($port, array_map('intval', (array) ($service['ports'] ?? [])), true)
+                && is_string($service['name'] ?? null) && $service['name'] !== '') {
+                return $service['name'];
+            }
+        }
+
+        return null;
     }
 
     /** @param  array<string, mixed>  $listener */

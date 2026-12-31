@@ -4,6 +4,7 @@ namespace App\Support\Deploys;
 
 use App\Models\DaemonJob;
 use App\Support\DaemonJobQueue;
+use App\Support\Updates\PanelPorts;
 use Illuminate\Support\Str;
 
 final class DeployFailure
@@ -55,6 +56,12 @@ final class DeployFailure
         $text = $message."\n".implode("\n", $output);
         $has = fn (string $pattern): bool => preg_match($pattern, $text) === 1;
 
+        if ($phase === PanelPorts::PHASE) {
+            return [
+                'cause' => 'This server couldn’t be set up to share ports 80 and 443 between your ServerOS panel and your apps, so nothing was deployed.',
+                'fix' => 'Try again. If it keeps failing, deploy the app without an address and give it one later from its page.',
+            ];
+        }
         if ($phase === 'docker' && $has('/Docker is installed but isn[\'’]t running/i')) {
             return [
                 'cause' => 'Docker is installed on this machine but isn’t running, so nothing could be built or started.',

@@ -102,6 +102,12 @@ const badge = computed(() =>
         : null,
 );
 
+// Its first step while the panel sets up sharing the server's ports, kept once that's done.
+const sharesPorts = ref(false);
+const sharing = computed(
+    () => job.value?.phase === 'sharing' && job.value.state === 'queued',
+);
+
 const finished = computed(() =>
     job.value ? FINISHED.includes(job.value.state) : false,
 );
@@ -131,6 +137,7 @@ async function load(): Promise<void> {
         if (response.ok) {
             job.value = body as FollowedJob;
             loadError.value = null;
+            if (sharing.value) sharesPorts.value = true;
             emit('update', job.value);
         } else {
             loadError.value = describe(response.status, body);
@@ -149,6 +156,7 @@ watch(
         clearTimeout(timer);
         following.value = next;
         job.value = null;
+        sharesPorts.value = false;
         void load();
     },
     { immediate: true },
@@ -279,7 +287,11 @@ defineExpose({ finished, failed });
             >
         </div>
 
-        <DeploySteps v-if="stepped && job" :key="job.id" :row="job" />
+        <DeploySteps
+            v-if="stepped && job"
+            :key="job.id"
+            :row="{ ...job, sharesPorts }"
+        />
         <div
             v-else-if="job && !finished && job.progress !== null"
             class="h-1 overflow-hidden rounded-full bg-black/6 dark:bg-white/8"
@@ -293,6 +305,23 @@ defineExpose({ finished, failed });
                 :style="{ width: `${job.progress}%` }"
             />
         </div>
+
+        <p
+            v-if="sharing"
+            class="text-fg-secondary"
+            role="status"
+            aria-live="polite"
+        >
+            {{
+                loadError
+                    ? $t(
+                          'Your panel is restarting. This picks up again by itself in a moment.',
+                      )
+                    : $t(
+                          'ServerOS is setting your panel and your apps up to share this server. It takes a minute or two and the panel goes offline for a moment, then the deploy carries on by itself. You can close this.',
+                      )
+            }}
+        </p>
 
         <p v-if="job?.state === 'stale'" class="text-fg-secondary">
             {{
@@ -414,7 +443,11 @@ defineExpose({ finished, failed });
             </p>
         </div>
 
-        <p v-if="loadError" class="text-[12px]/4 text-status-down" role="alert">
+        <p
+            v-if="loadError && !sharing"
+            class="text-[12px]/4 text-status-down"
+            role="alert"
+        >
             {{ loadError }}
         </p>
 

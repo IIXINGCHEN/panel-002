@@ -19,12 +19,25 @@ export type SteppedDeploy = {
     progress: number | null;
     /** What it's made from: a template's files, a Compose file in a repository, an image, or code. */
     source?: 'template' | 'compose' | 'image' | 'code';
+    /** It waited, or still does, for the panel to share the server's web ports. */
+    sharesPorts?: boolean;
 };
 
 /** What a deploy goes through, in the words of someone waiting for it. The machine reports finer phases than these. */
 export function deploySteps(
-    row: Pick<SteppedDeploy, 'kind' | 'source'>,
+    row: Pick<SteppedDeploy, 'kind' | 'source' | 'sharesPorts'>,
 ): DeployStep[] {
+    if (row.sharesPorts) {
+        return [
+            {
+                label: trans('Get this server ready'),
+                now: trans('Getting the server ready'),
+                scene: 'waiting',
+            },
+            ...deploySteps({ ...row, sharesPorts: false }),
+        ];
+    }
+
     if (row.kind === 'rollback') {
         return [
             {
@@ -134,6 +147,9 @@ const ROLLBACK: Record<string, number> = {
 
 /** Which step it's on, from 0: -1 before it starts, and past the last once it's live. */
 export function currentStep(row: SteppedDeploy): number {
+    if (row.sharesPorts) {
+        return currentStep({ ...row, sharesPorts: false }) + 1;
+    }
     if (row.state === 'succeeded') return deploySteps(row).length;
     if (row.state === 'queued') return -1;
     const rollback = row.kind === 'rollback';

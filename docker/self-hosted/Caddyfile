@@ -10,8 +10,9 @@
 #
 # Behind a Cloudflare Tunnel (SERVEROS_TUNNEL=cloudflare), cloudflared hands
 # requests on over plain HTTP and Cloudflare does HTTPS, so plain HTTP
-# serves the panel instead of sending visitors to HTTPS. The entrypoint sets
-# SERVEROS_HTTP and ACME_EMAIL_OPTION.
+# serves the panel instead of sending visitors to HTTPS. It's the same behind
+# the server's own Caddy (SERVEROS_FRONT=caddy, serveros-panel share-ports).
+# The entrypoint sets SERVEROS_HTTP and ACME_EMAIL_OPTION.
 {
 	skip_install_trust
 	{$ACME_EMAIL_OPTION}

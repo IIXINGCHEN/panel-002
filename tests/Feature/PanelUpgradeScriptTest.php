@@ -38,7 +38,7 @@ beforeEach(function () {
         compose)
             shift 3
             case "$*" in
-                'exec -T web php artisan panel:update-claim') echo '17 2026.12.15.1' ;;
+                'exec -T web php artisan panel:update-claim '*) echo '17 2026.12.15.1' ;;
                 'exec -T web php artisan panel:update-finished 17') echo finished ;;
                 'exec -T web php artisan panel:update-finished 17 --failed='*) echo "$*" ;;
                 'exec -T web cat /app/VERSION') echo "${FAKE_DOCKER_VERSION:-2026.12.15.1}" ;;
@@ -103,6 +103,17 @@ test('an upgrade to an image that is nowhere stops and leaves .env as it was', f
     expect($result->failed())->toBeTrue()
         ->and($result->errorOutput())->toContain('there\'s no image by that name here')
         ->and(File::get("{$this->install}/.env"))->toBe($env);
+})->onlyOnLinux();
+
+test('a panel that shares its ports isn’t moved to a version that can’t', function () {
+    $env = File::get("{$this->install}/.env")."SERVEROS_FRONT=caddy\n";
+    File::put("{$this->install}/.env", $env);
+    $result = upgradeTo('3.12.0', registry: 'serveros/panel:3.12.0');
+
+    expect($result->failed())->toBeTrue()
+        ->and($result->errorOutput())->toContain('Run serveros-panel share-ports off first')
+        ->and(File::get("{$this->install}/.env"))->toBe($env)
+        ->and(File::exists("{$this->install}/compose.yaml.new"))->toBeFalse();
 })->onlyOnLinux();
 
 test('an upgrade stops when it can’t pull and the copy here is the one running', function () {

@@ -16,6 +16,7 @@ use App\Support\Images\RegistryClient;
 use App\Support\Integrations\DockerHub\DockerHubApps;
 use App\Support\Integrations\DockerHub\DockerHubRepositories;
 use App\Support\Integrations\IntegrationFailed;
+use App\Support\Updates\PanelPorts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -99,7 +100,8 @@ class DockerHubController extends Controller
 
         DeployRequest::assertWildcard($machine, $data['domain'] ?? null, (bool) ($data['wildcard'] ?? false));
         DeployRequest::assertDocker($machine, $request->user());
-        $proxy = DeployRequest::proxy($machine, $data['domain'] ?? null, $data['proxy'] ?? null);
+        $sharing = $request->boolean('share_ports') && PanelPorts::canShare($machine, $request->user());
+        $proxy = DeployRequest::proxy($machine, $data['domain'] ?? null, $data['proxy'] ?? null, $sharing);
         $https = DeployRequest::https($machine, $data['domain'] ?? null, $data['https'] ?? null);
         $env = ImageDeploy::env($data['extra_env'] ?? null);
 
@@ -116,7 +118,9 @@ class DockerHubController extends Controller
 
         $job = DeployRequest::withHttps(DeployRequest::withProxy(ImageDeploy::job($data, $image, $digest, $env), $proxy), $https);
         try {
-            $record = $queue->deploy($machine, $request->user(), $job);
+            $record = $sharing && PanelPorts::needed($machine, $job)
+                ? PanelPorts::deploy($queue, $machine, $request->user(), $job)
+                : $queue->deploy($machine, $request->user(), $job);
         } catch (RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], 503);
         }

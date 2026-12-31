@@ -201,13 +201,19 @@ class WorkspaceDomainController extends Controller
     public function tlsCheck(Request $request): SymfonyResponse
     {
         abort_unless(in_array($request->server->get('REMOTE_ADDR'), ['127.0.0.1', '::1'], true), 404);
-        $domain = strtolower((string) $request->query('domain'));
-        $ours = (string) config('app.domain');
-        $allowed = $domain === Dashboard::host()
-            || (Edition::selfHosted() ? self::selfHostedServes($domain, $ours) : ($domain === $ours || str_ends_with($domain, ".{$ours}")))
-            || WorkspaceDomain::query()->where('hostname', $domain)->whereIn('state', ['pending', 'active'])->exists();
+        $allowed = self::serves(strtolower((string) $request->query('domain')));
 
         return response($allowed ? 'ok' : 'denied', $allowed ? 200 : 404);
+    }
+
+    /** Whether a name is one the panel answers on: its own, a workspace's, or a domain a workspace added. */
+    public static function serves(string $domain): bool
+    {
+        $ours = (string) config('app.domain');
+
+        return $domain === Dashboard::host()
+            || (Edition::selfHosted() ? self::selfHostedServes($domain, $ours) : ($domain === $ours || str_ends_with($domain, ".{$ours}")))
+            || WorkspaceDomain::query()->where('hostname', $domain)->whereIn('state', ['pending', 'active'])->exists();
     }
 
     private static function selfHostedServes(string $domain, string $ours): bool

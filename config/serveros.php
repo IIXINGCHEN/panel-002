@@ -36,6 +36,11 @@ return [
     // visitor's address comes from Cloudflare's headers.
     'tunnel' => env('SERVEROS_TUNNEL'),
 
+    // caddy once the server's own Caddy has ports 80 and 443 and hands the
+    // panel its visitors (serveros-panel share-ports), so their address
+    // comes from its headers.
+    'front' => env('SERVEROS_FRONT'),
+
     // cloudflared's ready check, on its metrics port next to the panel.
     'tunnel_ready_url' => env('SERVEROS_TUNNEL_READY_URL', 'http://cloudflared:20241/ready'),
 

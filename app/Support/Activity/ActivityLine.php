@@ -266,6 +266,8 @@ final class ActivityLine
             'panel.backup_key' => $set($meta['replaced'] ?? false ? 'switched to a new recovery key for the backups of' : 'confirmed a recovery key for the backups of', null, $meta['replaced'] ?? false ? 'warn' : 'neutral'),
             'panel.updated' => $set('is on', $t(':to, updated from :from', ['to' => $meta['to'] ?? '', 'from' => $meta['from'] ?? '']), 'good'),
             'panel.mail_test' => ($meta['failed'] ?? false) ? $set('couldn’t send a test email to', null, 'bad') : $set('sent a test email to'),
+            'panel.ports_shared' => $set('now shares ports 80 and 443 with your apps', null, 'good'),
+            'panel.ports_failed' => $set('couldn’t share ports 80 and 443 with your apps', null, 'bad'),
             'panel.update_failed' => $set('couldn’t update', $t('to :version', ['version' => $meta['version'] ?? '']), 'bad'),
             'panel.scheduler_stopped' => $set('has no recent scheduler heartbeat', null, 'bad'),
             'panel.worker_stopped' => $set('has no recent queue worker heartbeat', null, 'bad'),
@@ -716,7 +718,7 @@ final class ActivityLine
             $out['mono'] = true;
         } elseif (in_array($a->action, ['backup.failed', 'backup.restore_failed'], true)) {
             $out['detail'] = $meta['error'] ?? null;
-        } elseif ($a->action === 'panel.update_failed') {
+        } elseif (in_array($a->action, ['panel.update_failed', 'panel.ports_failed'], true)) {
             $out['detail'] = $meta['error'] ?? null;
         } elseif ($a->action === 'monitor.down') {
             $out['detail'] = $meta['cause'] ?? null;
@@ -735,7 +737,7 @@ final class ActivityLine
             $out['detail'] = $t(($meta['reason'] ?? null) === 'left' ? 'They left the workspace.' : 'Their access expired.');
         }
 
-        if (! $a->byPerson() && in_array($a->action, ['machine.offline', 'machine.online', 'machine.disk_full', 'monitor.down', 'monitor.up', 'chart_alert.over', 'chart_alert.ok', 'backup.failed', 'backup.restore_failed', 'machine.connect', 'service.down', 'service.up', 'service.crash_loop', 'workflow.run', 'workflow.failed', 'workflow.skipped', 'workflow.expire', 'app.push_skipped', 'app.push_replaced', 'app.schedule_skipped', 'fix.done', 'fix.failed', 'mcp.revoke', 'domain.active', 'machine.daemon_updated', 'daemon.update_waiting', 'panel.updated', 'panel.update_failed', 'panel.certificate_expiring', 'panel.gateway_certificate_expiring', 'panel.gateway_unreachable', 'panel.gateway_certificate_mismatch', 'email_domain.unverified', 'cloud.suspend', 'cloud.resume', 'cloud.end', 'cloud.throttle', 'machine.ssh_access.failed', 'machine.ssh_access.end', 'service.deploy_done', 'service.deploy_failed', 'backup.restore_done', 'machine.cves_fixed'], true)) {
+        if (! $a->byPerson() && in_array($a->action, ['machine.offline', 'machine.online', 'machine.disk_full', 'monitor.down', 'monitor.up', 'chart_alert.over', 'chart_alert.ok', 'backup.failed', 'backup.restore_failed', 'machine.connect', 'service.down', 'service.up', 'service.crash_loop', 'workflow.run', 'workflow.failed', 'workflow.skipped', 'workflow.expire', 'app.push_skipped', 'app.push_replaced', 'app.schedule_skipped', 'fix.done', 'fix.failed', 'mcp.revoke', 'domain.active', 'machine.daemon_updated', 'daemon.update_waiting', 'panel.updated', 'panel.update_failed', 'panel.ports_shared', 'panel.ports_failed', 'panel.certificate_expiring', 'panel.gateway_certificate_expiring', 'panel.gateway_unreachable', 'panel.gateway_certificate_mismatch', 'email_domain.unverified', 'cloud.suspend', 'cloud.resume', 'cloud.end', 'cloud.throttle', 'machine.ssh_access.failed', 'machine.ssh_access.end', 'service.deploy_done', 'service.deploy_failed', 'backup.restore_done', 'machine.cves_fixed'], true)) {
             $out['leads'] = true;
         }
 

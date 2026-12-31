@@ -16,6 +16,7 @@ use App\Support\Deploys\GitRemote;
 use App\Support\Projects\Placement;
 use App\Support\ServiceTemplates\ServiceTemplateCatalog;
 use App\Support\ServiceTemplates\TemplateDeployment;
+use App\Support\Updates\PanelPorts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -58,7 +59,7 @@ class MachineDeployController extends Controller
         DeployRequest::assertBaseDir($machine, $data['base_dir'] ?? null);
         DeployRequest::assertDocker($machine, $request->user());
         DeployRequest::assertDomainFree($machine, $data['domain'] ?? null, $data['service']);
-        $proxy = DeployRequest::proxy($machine, $data['domain'] ?? null, $data['proxy'] ?? null);
+        $proxy = DeployRequest::proxy($machine, $data['domain'] ?? null, $data['proxy'] ?? null, $this->sharing($request, $machine));
         $https = DeployRequest::https($machine, $data['domain'] ?? null, $data['https'] ?? null);
         $resolved = $this->resolveCommit($data['repo'], $data['commit'] ?? $data['branch'] ?? null, $workspace, $refs);
         $data['commit'] = $resolved['commit'];
@@ -84,15 +85,18 @@ class MachineDeployController extends Controller
         return response()->json(['templates' => $templates->toPageProps($machine)]);
     }
 
-    public function taken(Workspace $workspace, Machine $machine): JsonResponse
+    public function taken(Request $request, Workspace $workspace, Machine $machine): JsonResponse
     {
         abort_unless($machine->workspace_id === $workspace->id, 404);
         Gate::authorize('manageMachines', $workspace);
         $build = DaemonJobQueue::canDeployBuild($machine);
+        $sharesPorts = PanelPorts::canShare($machine, $request->user());
 
         return response()->json([
             ...Placement::taken($machine),
-            'proxy' => $machine->proxy,
+            'proxy' => DeployRequest::usualProxy($machine),
+            // nginx or Apache that's here already, which apps are added to.
+            'joinsProxy' => ($machine->proxy ?? 'caddy') !== DeployRequest::usualProxy($machine) ? DeployRequest::webServerHere($machine) : null,
             'canChooseProxy' => DaemonJobQueue::canChooseProxy($machine),
             'canUseExternalProxy' => DaemonJobQueue::canUseExternalProxy($machine),
             'canChooseHttps' => DaemonJobQueue::canChooseHttps($machine),
@@ -104,7 +108,9 @@ class MachineDeployController extends Controller
             ],
             'domains' => Placement::domains($machine),
             'freeAddress' => DeployRequest::freeAddressBase($machine),
-            'canServeDomain' => DeployRequest::canServeDomain($machine),
+            'canServeDomain' => $sharesPorts || DeployRequest::canServeDomain($machine),
+            'portsProblems' => (object) $this->portsProblems($machine, $sharesPorts),
+            'sharesPorts' => $sharesPorts,
             'machines' => $workspace->machines()->orderBy('name')->get()
                 ->map(fn (Machine $other) => [
                     'id' => $other->id,
@@ -114,6 +120,24 @@ class MachineDeployController extends Controller
                     'canDeployBuild' => DaemonJobQueue::canDeployBuild($other),
                 ])->values()->all(),
         ]);
+    }
+
+    /**
+     * Why each proxy can't serve an address here, for the ones that can't.
+     *
+     * @return array<string, array{problem: string, fix: string}>
+     */
+    private function portsProblems(Machine $machine, bool $sharesPorts): array
+    {
+        $problems = [];
+        foreach (array_diff(array_keys(Machine::PROXIES), $sharesPorts ? ['none', 'caddy'] : ['none']) as $proxy) {
+            $problem = DeployRequest::portsProblem($machine, $proxy, $machine->proxy ?? 'caddy');
+            if ($problem !== null) {
+                $problems[$proxy] = ['problem' => $problem, 'fix' => DeployRequest::portsFix($machine, $proxy)];
+            }
+        }
+
+        return $problems;
     }
 
     private function deployTemplate(Request $request, Workspace $workspace, Machine $machine, DaemonJobQueue $queue, ServiceTemplateCatalog $catalog, RefResolver $refs): JsonResponse
@@ -139,7 +163,7 @@ class MachineDeployController extends Controller
         DeployRequest::assertBaseDir($machine, $data['base_dir'] ?? null);
         DeployRequest::assertDocker($machine, $request->user());
         DeployRequest::assertDomainFree($machine, $template->web ? ($data['domain'] ?? null) : null, $data['service']);
-        $proxy = DeployRequest::proxy($machine, $template->web ? ($data['domain'] ?? null) : null, $data['proxy'] ?? null);
+        $proxy = DeployRequest::proxy($machine, $template->web ? ($data['domain'] ?? null) : null, $data['proxy'] ?? null, $this->sharing($request, $machine));
         $https = DeployRequest::https($machine, $template->web ? ($data['domain'] ?? null) : null, $data['https'] ?? null);
         $resolved = null;
         if ($template->isApp()) {
@@ -214,11 +238,19 @@ class MachineDeployController extends Controller
         return $workspace->url("/machines/{$machine->id}/services/app:{$service}");
     }
 
+    /** The person was told the panel goes offline for a moment to share its ports, and pressed Deploy. */
+    private function sharing(Request $request, Machine $machine): bool
+    {
+        return $request->boolean('share_ports') && PanelPorts::canShare($machine, $request->user());
+    }
+
     /** @param  array<string, mixed>  $job */
     private function dispatch(Request $request, Machine $machine, DaemonJobQueue $queue, array $job): JsonResponse
     {
         try {
-            $record = $queue->deploy($machine, $request->user(), $job);
+            $record = PanelPorts::needed($machine, $job) && $this->sharing($request, $machine)
+                ? PanelPorts::deploy($queue, $machine, $request->user(), $job)
+                : $queue->deploy($machine, $request->user(), $job);
         } catch (RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], 503);
         }

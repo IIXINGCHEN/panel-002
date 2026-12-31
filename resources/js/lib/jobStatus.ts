@@ -26,7 +26,12 @@ export function jobStatus(
     switch (state) {
         case 'queued':
             return {
-                label: phase === 'waiting' ? trans('Waiting') : trans('Queued'),
+                label:
+                    phase === 'waiting'
+                        ? trans('Waiting')
+                        : phase === 'sharing'
+                          ? trans('Getting the server ready')
+                          : trans('Queued'),
                 tone: 'blue',
                 busy: true,
             };

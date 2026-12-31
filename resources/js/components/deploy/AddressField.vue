@@ -14,6 +14,7 @@ import {
     SolarCircleAlert as CircleAlert,
     SolarCircleCheck as CircleCheck,
     SolarCopy as Copy,
+    SolarInfo as Info,
     SolarLockKeyhole as LockKeyhole,
 } from '@/lib/solarIcons';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -45,6 +46,9 @@ const {
     canChooseProxy = false,
     canChooseHttps = false,
     canUseExternalProxy = false,
+    portsProblems = {},
+    sharesPorts = false,
+    joinsProxy = null,
     takenDomains = [],
     errors = {},
 } = defineProps<{
@@ -61,6 +65,12 @@ const {
     canChooseHttps?: boolean;
     /** None: don't install or start a proxy. Needs a new enough daemon. */
     canUseExternalProxy?: boolean;
+    /** Why a proxy can't serve an address here, by proxy, and what to do: another program has ports 80 and 443. */
+    portsProblems?: Record<string, { problem: string; fix: string }>;
+    /** The panel is on this machine and this deploy gets it to share those ports. */
+    sharesPorts?: boolean;
+    /** nginx or Apache that the server had already, when apps are added to that. */
+    joinsProxy?: Proxy | null;
     /** Domains other apps on the machine serve. */
     takenDomains?: { domain: string; app: string }[];
     errors?: Record<string, string>;
@@ -123,6 +133,48 @@ const proxyOptions = computed<SelectMenuOption<Proxy>[]>(() => [
 
 // Only the domain field when the app has no free address to offer.
 const showsDomain = computed(() => !offersFree || mode.value === 'domain');
+
+const portsProblem = computed(() => portsProblems[chosenProxy.value] ?? null);
+
+// What the deploy said about the proxy, until another one is chosen.
+const refusedProxy = ref<Proxy | null>(null);
+watch(
+    () => errors.proxy,
+    (message) => (refusedProxy.value = message ? chosenProxy.value : null),
+    { immediate: true },
+);
+const proxyError = computed(() => {
+    if (errors.proxy && refusedProxy.value === chosenProxy.value) {
+        return errors.proxy;
+    }
+
+    return portsProblem.value
+        ? `${portsProblem.value.problem} ${portsProblem.value.fix}`
+        : null;
+});
+
+// Whether the deploy has an address for a proxy to serve.
+const asksProxy = computed(() =>
+    showsDomain.value ? !!domain.value : mode.value === 'free',
+);
+
+// The panel has the web ports of its own server until the first deploy that needs them.
+const showsSharing = computed(
+    () => sharesPorts && asksProxy.value && chosenProxy.value === 'caddy',
+);
+
+// A free address only asks when the machine's own proxy can't serve it.
+const showsProxy = computed(() => {
+    if (!canChooseProxy || !asksProxy.value) return false;
+
+    return (
+        showsDomain.value ||
+        currentProxy.value === 'none' ||
+        currentProxy.value in portsProblems ||
+        proxy.value !== '' ||
+        !!errors.proxy
+    );
+});
 
 const owner = computed(() => {
     const wanted = bareDomain(domain.value);
@@ -264,7 +316,10 @@ function chooseMode(next: AddressMode): void {
                     >https://{{ freeName ?? `…${freeAddress ?? ''}` }}</span
                 >
             </div>
-            <p :class="hint">
+            <p
+                v-if="!portsProblem && !(showsProxy && chosenProxy === 'none')"
+                :class="hint"
+            >
                 {{
                     chosenProxy === 'none'
                         ? $t(
@@ -284,9 +339,11 @@ function chooseMode(next: AddressMode): void {
 
         <p v-else-if="offersFree && mode === 'none'" :class="hint">
             {{
-                $t(
-                    'It only listens on the machine itself. Give it an address any time from its page.',
-                )
+                portsProblems[currentProxy]
+                    ? `${$t('It only listens on the machine itself.')} ${portsProblems[currentProxy].problem}`
+                    : $t(
+                          'It only listens on the machine itself. Give it an address any time from its page.',
+                      )
             }}
         </p>
 
@@ -469,48 +526,88 @@ function chooseMode(next: AddressMode): void {
                     </div>
                 </template>
             </div>
+        </template>
 
-            <div
-                v-if="
-                    canChooseProxy && (showsDomain ? !!domain : mode === 'free')
-                "
-                class="mt-1 flex flex-col gap-1.5"
-            >
-                <label for="deploy-proxy" :class="label">{{
-                    $t('Reverse proxy')
-                }}</label>
-                <SelectMenu
-                    id="deploy-proxy"
-                    :model-value="chosenProxy"
-                    :options="proxyOptions"
-                    :class="select"
-                    @update:model-value="(value) => (proxy = value)"
-                />
-                <p v-if="chosenProxy === 'none'" :class="hint">
+        <div
+            v-if="showsSharing"
+            class="mt-1 flex items-start gap-2.5 rounded-[10px] border-[0.5px] border-edge bg-surface-field px-3.5 py-3 text-[13px]/5"
+        >
+            <Info
+                class="mt-0.5 size-4 shrink-0 text-dash-blue"
+                :stroke-width="1.75"
+                aria-hidden="true"
+            />
+            <div class="flex min-w-0 flex-col gap-0.5">
+                <p class="text-fg-primary">
+                    {{ $t('Your ServerOS panel is on this server too') }}
+                </p>
+                <p class="text-fg-secondary">
                     {{
                         $t(
-                            'ServerOS won’t install or start a reverse proxy, or stop the one already on this machine. Point your tunnel or proxy at the app’s port.',
+                            'When you deploy, ServerOS sets the two up to share it. The panel goes offline for a moment, then your app deploys by itself. This only happens once.',
                         )
                     }}
-                </p>
-                <p v-else-if="chosenProxy !== currentProxy" :class="hint">
-                    {{
-                        $t(
-                            'This machine uses :from now. Deploying moves every site on it to :to and stops :from, since only one of them can use ports 80 and 443.',
-                            {
-                                from: PROXY_NAMES[currentProxy],
-                                to: PROXY_NAMES[chosenProxy],
-                            },
-                        )
-                    }}
-                </p>
-                <p v-if="errors.proxy" :class="errorClass">
-                    {{ errors.proxy }}
                 </p>
             </div>
-            <p v-else-if="errors.proxy" :class="errorClass">
-                {{ errors.proxy }}
+        </div>
+        <p
+            v-else-if="joinsProxy && asksProxy && chosenProxy === joinsProxy"
+            :class="hint"
+        >
+            {{
+                $t(
+                    'This server already runs :proxy, so your app is added to it. The sites on it stay as they are.',
+                    { proxy: PROXY_NAMES[joinsProxy] },
+                )
+            }}
+        </p>
+
+        <div v-if="showsProxy" class="mt-1 flex flex-col gap-1.5">
+            <label for="deploy-proxy" :class="label">{{
+                $t('Reverse proxy')
+            }}</label>
+            <SelectMenu
+                id="deploy-proxy"
+                :model-value="chosenProxy"
+                :options="proxyOptions"
+                :class="select"
+                @update:model-value="(value) => (proxy = value)"
+            />
+            <p v-if="chosenProxy === 'none'" :class="hint">
+                {{
+                    $t(
+                        'ServerOS won’t install or start a reverse proxy, or stop the one already on this machine. Point your tunnel or proxy at the app’s port.',
+                    )
+                }}
             </p>
+            <p
+                v-else-if="chosenProxy !== currentProxy && !portsProblem"
+                :class="hint"
+            >
+                {{
+                    $t(
+                        'This machine uses :from now. Deploying moves every site on it to :to and stops :from, since only one of them can use ports 80 and 443.',
+                        {
+                            from: PROXY_NAMES[currentProxy],
+                            to: PROXY_NAMES[chosenProxy],
+                        },
+                    )
+                }}
+            </p>
+        </div>
+        <p v-if="proxyError && asksProxy" :class="errorClass" role="alert">
+            {{ proxyError }}
+            <button
+                v-if="offersFree && portsProblem"
+                type="button"
+                class="mt-1 block cursor-pointer text-fg-secondary underline decoration-fg-faint underline-offset-2 hover:text-fg-primary"
+                @click="chooseMode('none')"
+            >
+                {{ $t('Carry on without an address') }}
+            </button>
+        </p>
+
+        <template v-if="showsDomain">
             <label
                 v-if="domain && canChooseHttps && chosenProxy !== 'none'"
                 class="mt-1 flex cursor-pointer items-start gap-2.5 text-[13px]/5 select-none"

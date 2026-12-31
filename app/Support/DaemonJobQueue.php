@@ -31,6 +31,7 @@ use App\Support\Integrations\Sentry\SentryReleases;
 use App\Support\Machines\MachineMoves;
 use App\Support\Machines\MachinePolicies;
 use App\Support\Otel\AppVariables;
+use App\Support\Updates\PanelPorts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -171,12 +172,12 @@ class DaemonJobQueue
      * Send a job that was held in the panel (a push deploy waiting for the
      * deploy before it) to its machine now.
      */
-    public function release(DaemonJob $record): void
+    public function release(DaemonJob $record, string $line = 'The deploy before it finished: starting now.'): void
     {
         if (! $record->held || $record->state !== 'queued' || $record->command === null) {
             return;
         }
-        $record->forceFill(['held' => false, 'phase' => null, 'log' => [...($record->log ?? []), 'The deploy before it finished: starting now.']])->save();
+        $record->forceFill(['held' => false, 'phase' => null, 'log' => [...($record->log ?? []), $line]])->save();
 
         $reason = self::needsPlan($record->machine, $record->kind)
             ?? ($record->kind === 'deploy' ? MachineMoves::deployRefusal($record->machine, $record->service) : null);
@@ -490,7 +491,12 @@ class DaemonJobQueue
             'trigger' => $trigger,
         ]);
 
-        $read = $this->send($job->machine, $record, $command, how: ['retry' => true]);
+        // It never got the server's ports, so it waits for them again.
+        $sharing = ($job->error['phase'] ?? null) === PanelPorts::PHASE && PanelPorts::canShare($job->machine, $user);
+        if ($sharing) {
+            PanelPorts::hold($record, $user);
+        }
+        $read = $sharing ? null : $this->send($job->machine, $record, $command, how: ['retry' => true]);
         $this->recordActivity($job->machine, $user, $job->kind, $command['job'] ?? [], $job->service, array_filter(['retry' => true, 'trigger' => $trigger]));
         self::recordSecretRead($job->machine, $record, $read, ['retry' => true]);
 

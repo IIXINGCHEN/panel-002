@@ -11,6 +11,7 @@ use App\Models\ProjectLink;
 use App\Models\ProjectNode;
 use App\Models\ServiceSample;
 use App\Models\TrafficRollup;
+use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
@@ -48,6 +49,7 @@ use App\Support\Projects\ProjectFacts;
 use App\Support\Traffic\ExistingSites;
 use App\Support\Traffic\SiteTraffic;
 use App\Support\Traffic\TrafficSwitch;
+use App\Support\Updates\PanelPorts;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
@@ -163,7 +165,7 @@ class MachineServiceController extends Controller
                     ];
                 }),
             'composeDomain' => $deploy === null ? $domain : null,
-            'address' => $live === null ? null : self::address($machine, $live, $deploy === null, $workspace->id),
+            'address' => $live === null ? null : self::address($machine, $live, $deploy === null, $request->user()),
             'app' => $deploy === null ? null : [
                 ...$domain,
                 'commit' => $deploy->command['job']['commit'] ?? null,
@@ -218,9 +220,9 @@ class MachineServiceController extends Controller
      * Where something ServerOS deployed answers, or how to give it an
      * address. Null for what isn't opened in a browser, like a database.
      *
-     * @return array{service: string, url: string|null, domains: list<string>, canMove: bool, free: string|null, port: int, tunnel: string|null, stack: bool}|null
+     * @return array{service: string, url: string|null, domains: list<string>, canMove: bool, free: string|null, sharesPorts: bool, port: int, tunnel: string|null, stack: bool}|null
      */
-    private static function address(Machine $machine, DaemonJob $deploy, bool $stack, int $workspaceId): ?array
+    private static function address(Machine $machine, DaemonJob $deploy, bool $stack, User $user): ?array
     {
         if (! AppDeploys::isWeb($deploy)) {
             return null;
@@ -228,14 +230,16 @@ class MachineServiceController extends Controller
         $spec = (array) $deploy->command['job'];
         $service = (string) $deploy->service;
         $base = DeployRequest::freeAddressBase($machine);
+        $sharesPorts = PanelPorts::canShare($machine, $user);
         $url = AppDeploys::url($deploy) ?? $machine->localAddress((int) $spec['port']);
 
         return [
             'service' => $service,
             'url' => $url,
             'domains' => array_values(array_filter((array) ($spec['domains'] ?? []), 'is_string')),
-            'canMove' => AppDomainChange::possible($spec, $workspaceId),
-            'free' => $base === null || ! DeployRequest::canServeDomain($machine) ? null : "{$service}.{$base}",
+            'canMove' => AppDomainChange::possible($spec, $machine->workspace_id),
+            'free' => $base === null || ! ($sharesPorts || DeployRequest::canServeDomain($machine)) ? null : "{$service}.{$base}",
+            'sharesPorts' => $sharesPorts,
             'port' => (int) $spec['port'],
             'tunnel' => $url === null ? DeployRequest::tunnel($machine, (int) $spec['port']) : null,
             'stack' => $stack,

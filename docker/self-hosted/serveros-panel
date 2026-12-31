@@ -18,6 +18,8 @@
 #   serveros-panel domain <name> [email]  move the panel to another domain (point its A record here first)
 #   serveros-panel bind <address>       listen on one of the server's IP addresses only (the panel on 80 and 443, machines on 8443)
 #   serveros-panel bind all             listen on all of them again
+#   serveros-panel share-ports          share ports 80 and 443 with the apps you deploy on this server
+#   serveros-panel share-ports off      give them back to the panel alone
 #   serveros-panel artisan <command>    run an artisan command in the panel
 #   serveros-panel restart | stop | start
 set -euo pipefail
@@ -96,13 +98,25 @@ unset_env() {
     sed -i "/^$1=/d" .env
 }
 
-wait_healthy() {
+env_value() {
+    # env_value KEY: what .env sets it to, without quotes.
+    local value
+    value="$(grep -E "^$1=" .env | tail -n1 | cut -d= -f2- || true)"
+    value="${value#[\"\']}"
+    printf '%s' "${value%[\"\']}"
+}
+
+healthy() {
     local tries=0
     until compose exec -T web curl -fsS http://127.0.0.1:8081/up >/dev/null 2>&1; do
         tries=$((tries + 1))
-        [ "$tries" -lt 90 ] || fail "the panel didn't come up in 3 minutes: serveros-panel logs web"
+        [ "$tries" -lt 90 ] || return 1
         sleep 2
     done
+}
+
+wait_healthy() {
+    healthy || fail "the panel didn't come up in 3 minutes: serveros-panel logs web"
 }
 
 valid_schedule() {
@@ -268,18 +282,312 @@ EOF
     fi
 }
 
+# Sharing ports 80 and 443. The panel's own web server has them after an
+# install, so an app on the same server can't have an address. Sharing puts
+# Caddy on the server in front of both: the panel moves to a port on
+# 127.0.0.1, as it does behind a tunnel, and the ServerOS daemon adds each
+# app's site to the same Caddy, as it does on any other machine.
+CADDY_DIR=/etc/caddy
+CADDY_DATA=/var/lib/caddy/.local/share/caddy
+CADDY_IMPORT="import $CADDY_DIR/serveros.d/*.caddy"
+DAEMON_CONFIG=/etc/serveros/daemon.toml
+SHARE_ERROR=''
+
+free_port() {
+    # The first port from this one up that nothing on the server listens on.
+    local port="$1" taken
+    taken=" $(ss -ltnH 2>/dev/null | awk '{ sub(/.*:/, "", $4); print $4 }' | tr '\n' ' ' || true)"
+    while [[ "$taken" == *" $port "* ]]; do port=$((port + 1)); done
+    printf '%s' "$port"
+}
+
+machine_id() {
+    # Which of the panel's machines this server is, when it's one of them.
+    [ -r "$DAEMON_CONFIG" ] || return 0
+    awk -F'"' '/^\[/ { section = $0 } section == "[machine]" && /^id[ =]/ { print $2; exit }' "$DAEMON_CONFIG" \
+        | grep -xE '[0-9a-fA-F-]{36}' || true
+}
+
+caddyfile_is_ours() {
+    # No Caddyfile, the one Caddy's package comes with, or one that only
+    # reads the sites ServerOS writes. Anything else is somebody's own.
+    local file="$CADDY_DIR/Caddyfile" shipped
+    [ -s "$file" ] || return 0
+    shipped="$(dpkg-query -W -f='${Conffiles}\n' caddy 2>/dev/null | awk -v file="$file" '$1 == file { print $2 }' || true)"
+    if [ -n "$shipped" ] && [ "$(md5sum < "$file" | cut -d' ' -f1)" = "$shipped" ]; then return 0; fi
+    [ -z "$(grep -vE '^[[:space:]]*(#.*)?$' "$file" | grep -vxF "$CADDY_IMPORT" || true)" ]
+}
+
+share_state() {
+    # shared, ok (it can be), or one word for why it can't.
+    local key
+    if [ -n "$(env_value SERVEROS_FRONT)" ]; then echo shared; return 0; fi
+    if [ -n "$(env_value SERVEROS_TUNNEL)" ]; then echo tunnel; return 0; fi
+    if [ -n "$(env_value SERVEROS_BIND)" ]; then echo bind; return 0; fi
+    for key in SERVEROS_LOCAL HTTP_PORT HTTPS_PORT CADDY_GLOBAL_OPTIONS CADDY_EXTRA_CONFIG GATEWAY_PANEL_CA DAEMON_PANEL_CA; do
+        if [ -n "$(env_value "$key")" ]; then echo settings; return 0; fi
+    done
+    if [ ! -d /run/systemd/system ] || ! { command -v apt-get || command -v caddy; } >/dev/null 2>&1; then echo system; return 0; fi
+    if ! caddyfile_is_ours; then echo caddy; return 0; fi
+    echo ok
+}
+
+share_refusal() {
+    case "$1" in
+        tunnel) echo "the panel is behind a Cloudflare Tunnel, so ports 80 and 443 are free for your apps already." ;;
+        bind) echo "the panel is bound to $(env_value SERVEROS_BIND). Run serveros-panel bind all first, or keep your apps on another address (docs: On a server with several IP addresses)." ;;
+        settings) echo "this install has web settings of its own in $DIR/.env (ports, Caddy options or certificates), which sharing would replace." ;;
+        system) echo "this needs a server with systemd, and apt to install Caddy with." ;;
+        caddy) echo "$CADDY_DIR/Caddyfile has sites of its own, which sharing would replace." ;;
+    esac
+}
+
+install_caddy() {
+    if command -v caddy >/dev/null 2>&1 && systemctl cat caddy.service >/dev/null 2>&1; then return 0; fi
+    say "Installing Caddy"
+    (
+        set -e
+        export DEBIAN_FRONTEND=noninteractive
+        wait='DPkg::Lock::Timeout=300'
+        apt-get -o "$wait" update -q
+        apt-get -o "$wait" install -y -q ca-certificates curl gnupg
+        curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key \
+            | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+        curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt > /etc/apt/sources.list.d/caddy-stable.list
+        chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+        apt-get -o "$wait" update -q
+        apt-get -o "$wait" install -y -q -o Dpkg::Options::=--force-confold caddy
+    )
+    # Checked here: a subshell's own set -e is off when its caller tests it.
+    command -v caddy >/dev/null 2>&1 && systemctl cat caddy.service >/dev/null 2>&1 || return 1
+    # The package starts it, which fails while the panel has the ports.
+    systemctl stop caddy >/dev/null 2>&1 || true
+    systemctl reset-failed caddy >/dev/null 2>&1 || true
+}
+
+plain_caddyfile() {
+    printf '%s\n' '# Installed by ServerOS. Per-service sites live in serveros.d; Caddy' '# gets and renews their certificates on its own.' "$CADDY_IMPORT"
+}
+
+write_front() {
+    # Caddy's config for a server the panel and its apps share. The comment
+    # with the daemon's own question in it tells the daemon it's asked.
+    local domain email panel ask
+    domain="$(env_value SERVEROS_DOMAIN)"
+    email="$(env_value ACME_EMAIL)"
+    panel="$(env_value HTTP_PORT)"
+    # 47019 and 47020 are the daemon's own.
+    ask="127.0.0.1:$(free_port 47120)"
+    mkdir -p "$CADDY_DIR/serveros.d" || return 1
+    cat > "$CADDY_DIR/Caddyfile" <<EOF || return 1
+# Written by serveros-panel share-ports: the ServerOS panel and the apps on
+# this server share ports 80 and 443. The panel's site is in
+# serveros-panel.caddy, and each app's is in serveros.d.
+{
+${email:+	email $email
+}	# Which names may get a certificate as they're first visited: the panel's
+	# own, or else what the daemon says for apps with wildcard subdomains
+	# (ask http://127.0.0.1:47019/caddy-ask).
+	on_demand_tls {
+		ask http://$ask/
+	}
+}
+
+$CADDY_IMPORT
+import $CADDY_DIR/serveros-panel.caddy
+EOF
+    cat > "$CADDY_DIR/serveros-panel.caddy" <<EOF || return 1
+# Written by serveros-panel share-ports, and again by serveros-panel domain.
+(serveros-panel) {
+	reverse_proxy $panel {
+		# A restart or an upgrade takes a moment: wait for it.
+		lb_try_duration 30s
+		lb_try_interval 500ms
+	}
+	handle_errors {
+		header Retry-After 5
+		header Refresh 5
+		respond "ServerOS is starting. This page opens by itself in a moment." 503
+	}
+}
+
+$domain {
+	import serveros-panel
+}
+
+# Every other name, like a workspace's own domain.
+https:// {
+	tls {
+		on_demand
+	}
+	import serveros-panel
+}
+
+http:// {
+	redir https://{host}{uri} permanent
+}
+
+http://$ask {
+	bind 127.0.0.1
+	reverse_proxy $panel {
+		rewrite /api/internal/tls-check?{query}
+		header_up Host 127.0.0.1:8081
+		@no status 4xx 5xx
+		handle_response @no {
+			reverse_proxy 127.0.0.1:47019 {
+				rewrite /caddy-ask?{query}
+			}
+		}
+	}
+}
+EOF
+    chmod 644 "$CADDY_DIR/Caddyfile" "$CADDY_DIR/serveros-panel.caddy"
+    caddy validate --config "$CADDY_DIR/Caddyfile" --adapter caddyfile >/dev/null 2>&1
+}
+
+copy_certificates() {
+    # The panel's certificates come along, so it answers straight away and
+    # Let's Encrypt isn't asked for the same ones again.
+    mkdir -p "$CADDY_DATA" || return 1
+    compose exec -T web sh -c 'cd "${XDG_DATA_HOME:-/data}/caddy" && [ -d certificates ] && tar cf - --exclude=certificates/local certificates' 2>/dev/null \
+        | tar xf - -C "$CADDY_DATA" --no-same-owner --keep-newer-files 2>/dev/null || return 1
+    chown -R caddy:caddy /var/lib/caddy/.local
+    chmod -R go-rwx "$CADDY_DATA"
+}
+
+open_web_ports() {
+    # Docker's ports go round the server's firewall. Caddy's don't.
+    if command -v ufw >/dev/null 2>&1 && [[ "$(ufw status 2>/dev/null)" == *"Status: active"* ]]; then
+        ufw allow 80/tcp >/dev/null && ufw allow 443/tcp >/dev/null && ufw allow 443/udp >/dev/null || return 1
+    fi
+    if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+        local rule
+        for rule in 80/tcp 443/tcp 443/udp; do
+            firewall-cmd --quiet --add-port="$rule" && firewall-cmd --quiet --permanent --add-port="$rule" || return 1
+        done
+    fi
+}
+
+front_answers() {
+    # The panel, through Caddy: from the server itself, then on its own
+    # address from a container, which the server's firewall sees as outside.
+    local domain address tries=0
+    domain="$(env_value SERVEROS_DOMAIN)"
+    until curl -fsS --max-time 10 -o /dev/null --resolve "$domain:443:127.0.0.1" "https://$domain/login" 2>/dev/null; do
+        tries=$((tries + 1))
+        if [ "$tries" -ge 45 ]; then SHARE_ERROR="the panel didn't answer on https://$domain through Caddy (journalctl -u caddy says why)"; return 1; fi
+        systemctl is-active --quiet caddy || { SHARE_ERROR="Caddy didn't start (journalctl -u caddy says why)"; return 1; }
+        sleep 2
+    done
+    address="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n1 || true)"
+    [ -n "$address" ] || return 0
+    compose exec -T web curl -kfsS --max-time 10 -o /dev/null --resolve "$domain:443:$address" "https://$domain/login" 2>/dev/null \
+        || { SHARE_ERROR="the server's firewall keeps ports 80 and 443 closed to Caddy"; return 1; }
+}
+
+share_steps() {
+    # Every step says when it fails: set -e is off in here, since the caller
+    # tests how it went.
+    copy_certificates || true
+    set_env HTTP_PORT "127.0.0.1:$(free_port 18080)"
+    set_env HTTPS_PORT "127.0.0.1:$(free_port 18443)"
+    write_front || { SHARE_ERROR="Caddy didn't take its config"; return 1; }
+    open_web_ports || { SHARE_ERROR="the server's firewall didn't take a rule for ports 80 and 443"; return 1; }
+    set_env SERVEROS_FRONT caddy
+    # Behind Caddy the panel uses certificates of its own inside Docker,
+    # where the gateway reaches it, as it does behind a tunnel.
+    set_env CADDY_GLOBAL_OPTIONS local_certs
+    set_env GATEWAY_PANEL_CA /gateway/panel-ca.crt
+    # The web container first, so Caddy has the ports a moment after they're free.
+    compose up -d web || { SHARE_ERROR="the panel didn't restart on its new port"; return 1; }
+    systemctl enable caddy >/dev/null 2>&1 || true
+    systemctl restart caddy && sleep 1 && systemctl is-active --quiet caddy \
+        || { SHARE_ERROR="Caddy didn't start (journalctl -u caddy says why)"; return 1; }
+    { compose up -d --remove-orphans && healthy; } || { SHARE_ERROR="the panel didn't come back up"; return 1; }
+    front_answers
+}
+
+unshare_steps() {
+    systemctl disable --now caddy >/dev/null 2>&1 || true
+    rm -f "$CADDY_DIR/serveros-panel.caddy"
+    plain_caddyfile > "$CADDY_DIR/Caddyfile"
+    local key
+    for key in SERVEROS_FRONT HTTP_PORT HTTPS_PORT CADDY_GLOBAL_OPTIONS GATEWAY_PANEL_CA; do unset_env "$key"; done
+    compose up -d --remove-orphans && healthy
+}
+
+share_ports() {
+    local state sites answer
+    [ "$(id -u)" -eq 0 ] || fail "run this as root: sudo serveros-panel share-ports"
+    if [ -z "${SERVEROS_UPDATER:-}" ]; then
+        exec 9>"$DIR/.updater.lock"
+        flock -w 60 9 || fail "an update is running. Try again when it's done."
+    fi
+    state="$(share_state)"
+    if [ "${1:-}" = off ]; then
+        [ "$state" = shared ] || fail "the panel isn't sharing its ports."
+        sites="$(find "$CADDY_DIR/serveros.d" -name '*.caddy' 2>/dev/null | wc -l | tr -d ' ')"
+        if [ "$sites" -gt 0 ] && [ -t 0 ]; then
+            read -r -p "$sites app address(es) on this server stop working. Type off to go on: " answer
+            [ "$answer" = off ] || fail "nothing changed."
+        fi
+        say "Giving ports 80 and 443 back to the panel"
+        unshare_steps || fail "the panel didn't come back up: serveros-panel logs web"
+        say "The panel has ports 80 and 443 to itself again."
+        return 0
+    fi
+    if [ "$state" = shared ]; then say "The panel shares ports 80 and 443 already."; return 0; fi
+    [ "$state" = ok ] || fail "$(share_refusal "$state")"
+    install_caddy || fail "couldn't install Caddy. Nothing changed."
+    say "Moving the panel behind Caddy"
+    # Left behind only when this is cut off partway: the updater then puts
+    # everything back.
+    : > .sharing
+    if ! share_steps; then
+        say "That didn't work: putting everything back"
+        unshare_steps || fail "$SHARE_ERROR, and the panel didn't come back up after: serveros-panel logs web"
+        rm -f .sharing
+        fail "$SHARE_ERROR. The panel is back as it was."
+    fi
+    rm -f .sharing
+    say "The panel and the apps on this server share ports 80 and 443 now."
+}
+
+finish_share() {
+    compose exec -T web php artisan panel:share-finished "$@" || true
+}
+
 finish_update() {
     compose exec -T web php artisan panel:update-finished "$@" || true
 }
 
 updater() {
-    local claim id version running
+    local claim id version running said
     exec 9>"$DIR/.updater.lock"
     flock -n 9 || return 0
-    claim="$(compose exec -T web php artisan panel:update-claim 2>/dev/null | tr -d '\r' | tail -n1)" || return 0
+    if [ -f .sharing ]; then
+        say "$(date -u '+%F %T') Sharing the ports was cut off partway: putting everything back"
+        unshare_steps || return 0
+        rm -f .sharing
+        finish_share --failed="The server restarted partway. The panel is back as it was."
+        return 0
+    fi
+    claim="$(compose exec -T web php artisan panel:update-claim --machine="$(machine_id)" --share="$(share_state)" 2>/dev/null | tr -d '\r' | tail -n1)" || return 0
     if [ -z "$claim" ]; then
         # Nothing to update: bring the backup's time up to date instead.
         schedule
+        return 0
+    fi
+    if [ "$claim" = share ]; then
+        say "$(date -u '+%F %T') Sharing ports 80 and 443, as asked for in the panel"
+        if said="$(SERVEROS_UPDATER=1 "$0" share-ports 2>&1)"; then
+            printf '%s\n' "$said"
+            finish_share
+        else
+            printf '%s\n' "$said"
+            said="$(printf '%s\n' "$said" | tail -n1)"
+            finish_share --failed="${said#serveros-panel: }"
+        fi
         return 0
     fi
     id="${claim%% *}"
@@ -337,6 +645,10 @@ upgrade() {
     # Read both files before changing the image pin or replacing either file.
     docker run --rm --entrypoint cat "$target" /app/docker/self-hosted/compose.yaml > compose.yaml.new \
         || fail "couldn't read the compose file from $target. Nothing changed: .env still names $(image)."
+    if [ -n "$(env_value SERVEROS_FRONT)" ] && ! grep -q SERVEROS_FRONT compose.yaml.new; then
+        rm -f compose.yaml.new
+        fail "that version can't share ports 80 and 443 with your apps. Run serveros-panel share-ports off first, then upgrade to it. Nothing changed."
+    fi
     docker run --rm --entrypoint cat "$target" /app/docker/self-hosted/serveros-panel > /usr/local/bin/serveros-panel.new \
         || fail "couldn't read the script from $target. Nothing changed: .env still names $(image)."
     chmod +x /usr/local/bin/serveros-panel.new
@@ -371,6 +683,10 @@ domain() {
     set_env SERVEROS_DOMAIN "$name"
     [ -z "$email" ] || set_env ACME_EMAIL "$email"
     say "Restarting on $name"
+    if [ -n "$(env_value SERVEROS_FRONT)" ]; then
+        write_front || fail "Caddy didn't take $name: journalctl -u caddy"
+        systemctl reload caddy
+    fi
     compose up -d --remove-orphans
     wait_healthy
     say "The panel is at https://$name now${old:+, not $old}."
@@ -387,13 +703,13 @@ bind_address() {
     address="${address#[}"
     address="${address%]}"
     [ -n "$address" ] || fail "give the address, like: serveros-panel bind 203.0.113.10 (or serveros-panel bind all)"
+    [ -z "$(env_value SERVEROS_FRONT)" ] || fail "the panel shares ports 80 and 443 with the apps on this server. Run serveros-panel share-ports off first."
     grep -q GATEWAY_PUBLISH compose.yaml || fail "this install is older than bind. Run serveros-panel upgrade latest first, then this again."
-    current_value() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2- || true; }
     port_of() { local port="${1##*:}"; printf '%s' "${port:-$2}"; }
-    http="$(port_of "$(current_value HTTP_PORT)" 80)"
-    https="$(port_of "$(current_value HTTPS_PORT)" 443)"
-    gateway="$(port_of "$(current_value GATEWAY_PORT)" 8443)"
-    [ -z "$(current_value SERVEROS_TUNNEL)" ] || tunnel=1
+    http="$(port_of "$(env_value HTTP_PORT)" 80)"
+    https="$(port_of "$(env_value HTTPS_PORT)" 443)"
+    gateway="$(port_of "$(env_value GATEWAY_PORT)" 8443)"
+    [ -z "$(env_value SERVEROS_TUNNEL)" ] || tunnel=1
 
     if [ "$address" != all ]; then
         printf '%s' "$address" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$|^[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}$' \
@@ -457,6 +773,7 @@ case "$command" in
     setup-code) compose exec -T web php artisan install:code "$@" ;;
     domain) domain "$@" ;;
     bind) bind_address "$@" ;;
+    share-ports) share_ports "$@" ;;
     artisan)
         # With something piped in (a password, say) there's no terminal to give it.
         if [ -t 0 ] && [ -t 1 ]; then compose exec web php artisan "$@"; else compose exec -T web php artisan "$@"; fi ;;

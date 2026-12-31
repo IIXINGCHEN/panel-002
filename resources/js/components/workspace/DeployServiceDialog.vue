@@ -16,7 +16,7 @@ import DashButton from '@/components/dash/DashButton.vue';
 import DashCheckbox from '@/components/dash/DashCheckbox.vue';
 import AddressField from '@/components/deploy/AddressField.vue';
 import { bareDomain } from '@/components/deploy/address';
-import type { AddressMode } from '@/components/deploy/address';
+import type { AddressMode, Proxy } from '@/components/deploy/address';
 import BuildFields from '@/components/deploy/BuildFields.vue';
 import {
     buildPayload,
@@ -65,6 +65,7 @@ import {
 import TemplateCatalogue from '@/components/deploy/TemplateCatalogue.vue';
 import type { CatalogueGroup } from '@/components/deploy/TemplateCatalogue.vue';
 import TemplateLogo from '@/components/deploy/TemplateLogo.vue';
+import { unshown } from '@/components/deploy/unshown';
 import {
     PackError,
     archiveName,
@@ -242,6 +243,11 @@ const canChooseHttps = ref(false);
 const freeAddress = ref<string | null>(null);
 // Whether the machine has a proxy to serve one, with ports 80 and 443 to itself.
 const canServeDomain = ref(true);
+// Why not, by proxy, and what to do about it.
+const portsProblems = ref<Record<string, { problem: string; fix: string }>>({});
+// The panel has those ports, and shares them with this deploy.
+const sharesPorts = ref(false);
+const joinsProxy = ref<Proxy | null>(null);
 
 // The catalogue.
 const query = ref('');
@@ -1144,11 +1150,17 @@ async function loadTaken(): Promise<void> {
             domains?: { domain: string; app: string }[];
             freeAddress?: string | null;
             canServeDomain?: boolean;
+            portsProblems?: Record<string, { problem: string; fix: string }>;
+            sharesPorts?: boolean;
+            joinsProxy?: Proxy | null;
             machines?: DeployMachine[];
         };
         taken.value = { services: body.services, ports: body.ports };
         freeAddress.value = body.freeAddress ?? null;
         canServeDomain.value = body.canServeDomain ?? true;
+        portsProblems.value = body.portsProblems ?? {};
+        sharesPorts.value = Boolean(body.sharesPorts);
+        joinsProxy.value = body.joinsProxy ?? null;
         machineProxy.value = body.proxy ?? null;
         canChooseProxy.value = Boolean(body.canChooseProxy);
         canChooseHttps.value = Boolean(body.canChooseHttps);
@@ -1721,6 +1733,7 @@ async function deploy(): Promise<void> {
                     form.value.proxy !== (machineProxy.value ?? 'caddy')
                         ? form.value.proxy
                         : null,
+                ...(routed && sharesPorts.value ? { share_ports: true } : {}),
                 https:
                     domain &&
                     canChooseHttps.value &&
@@ -1770,13 +1783,25 @@ async function deploy(): Promise<void> {
             ) {
                 advancedOpen.value = true;
             }
-            void nextTick(() =>
-                document
-                    .querySelector(
-                        '#deploy-configure [role="alert"], #deploy-configure .text-status-down',
-                    )
-                    ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+            await nextTick();
+            const missing = unshown(
+                errors.value,
+                document.querySelector('#deploy-configure')?.textContent ?? '',
             );
+            if (missing.length) {
+                errors.value = { ...errors.value, form: missing.join(' ') };
+                await nextTick();
+            }
+            const said = Object.values(errors.value);
+            [
+                ...document.querySelectorAll(
+                    '#deploy-configure [role="alert"], #deploy-configure .text-status-down',
+                ),
+            ]
+                .find((line) =>
+                    said.some((message) => line.textContent.includes(message)),
+                )
+                ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 
             return;
         }
@@ -3040,6 +3065,9 @@ watch(
                             :can-choose-proxy="canChooseProxy"
                             :can-choose-https="canChooseHttps"
                             :can-use-external-proxy="canUseExternalProxy"
+                            :ports-problems="portsProblems"
+                            :shares-ports="sharesPorts"
+                            :joins-proxy="joinsProxy"
                             :taken-domains="capabilities?.domains ?? []"
                             :errors="errors"
                         />

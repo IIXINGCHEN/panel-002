@@ -91,7 +91,8 @@ final class SetAppDomain extends Tool
         $wildcard = DeployRequest::isWildcard($changed['domains']);
         $moved = $changed['moved'];
 
-        $record = $this->deploys->deploy($context, $machine, $changed['job']);
+        $proxy = Deploys::check(fn () => DeployRequest::proxy($machine, $data['domain'], null));
+        $record = $this->deploys->deploy($context, $machine, DeployRequest::withProxy($changed['job'], is_string($proxy) ? $proxy : null));
         $record = $context->waitForJob($record, (int) ($args['wait'] ?? 0));
 
         return [
