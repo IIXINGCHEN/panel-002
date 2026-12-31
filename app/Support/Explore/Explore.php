@@ -568,6 +568,8 @@ final class Explore
         return match ($db->getDriverName()) {
             'pgsql' => $db->transaction(function () use ($db, $ms, $work): mixed {
                 $db->statement("set local statement_timeout = {$ms}");
+                // Postgres compiles a question it guesses is big, which here takes seconds longer than answering it. Before Postgres 11 there's no such setting.
+                $db->select("select set_config(name, 'off', true) from pg_settings where name = 'jit'");
                 $answer = $work();
                 $db->statement('set local statement_timeout = default');
 
