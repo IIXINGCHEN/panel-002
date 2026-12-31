@@ -22,6 +22,7 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import { Input } from '@/components/ui/input';
 import AppButton from '@/components/workspace/AppButton.vue';
 import MorphHeight from '@/components/workspace/MorphHeight.vue';
@@ -321,6 +322,11 @@ const labelClass = 'text-[12.5px]/4 text-(--ds-text-muted)';
                             )
                         }}
                     </DialogDescription>
+                    <GuideButton
+                        class="mt-1.5 self-start"
+                        to="/guides/backups#1-add-a-destination"
+                        :label="$t('Where do I get these details?')"
+                    />
                 </div>
 
                 <div class="flex flex-col gap-4 p-5">

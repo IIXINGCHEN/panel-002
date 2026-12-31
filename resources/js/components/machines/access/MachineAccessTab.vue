@@ -412,6 +412,8 @@ const figures = computed<Figure[]>(() => {
                 v-if="!isNew"
                 icon="lock-fill"
                 :title="$t('SSH Access')"
+                guide="/guides/machines#ssh-access"
+                :guide-label="$t('How access works')"
                 panel-class="px-[18px] pt-3 pb-3.5"
             >
                 <template #meta>

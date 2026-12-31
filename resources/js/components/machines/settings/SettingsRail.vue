@@ -69,6 +69,7 @@ const props = defineProps<{
     planAllows: boolean;
     collectedData?: CollectedData;
     canManage: boolean;
+    rented: boolean;
 }>();
 
 const emit = defineEmits<{ status: []; cleared: [] }>();
@@ -311,6 +312,7 @@ watch(removing, (open) => {
 function removeMachine(): void {
     if (confirmation.value !== props.machine.name) return;
     router.delete(onWorkspace(machinesRoutes.destroy(args.value)).url, {
+        data: { server: props.rented },
         onStart: () => (deleting.value = true),
         onFinish: () => (deleting.value = false),
     });
@@ -336,7 +338,13 @@ const rowLabel =
             isNew && 'grid items-stretch gap-3 px-6 max-sm:px-4 lg:grid-cols-2'
         "
     >
-        <BoxSection v-bind="box" icon="machines-fill" :title="$t('Daemon')">
+        <BoxSection
+            v-bind="box"
+            icon="machines-fill"
+            :title="$t('Daemon')"
+            guide="/guides/machine-policies"
+            :guide-label="$t('What’s a policy?')"
+        >
             <div class="flex items-center gap-2">
                 <span :class="rowLabel">{{ $t('Version') }}</span>
                 <span
@@ -507,6 +515,8 @@ const rowLabel =
             v-bind="box"
             icon="database-fill"
             :title="$t('Collected data')"
+            guide="/guides/clearing-machine-data"
+            :guide-label="$t('What gets cleared?')"
         >
             <div class="flex items-center gap-2.5">
                 <div class="flex min-w-0 flex-1 flex-col">
@@ -542,6 +552,8 @@ const rowLabel =
             v-bind="box"
             icon="info-fill"
             :title="$t('Remove machine')"
+            guide="/guides/disconnecting"
+            :guide-label="$t('What happens to the server?')"
         >
             <div class="flex items-center gap-2.5">
                 <p
@@ -581,14 +593,23 @@ const rowLabel =
         >
             <DialogHeader>
                 <DialogTitle>{{
-                    $t('Remove :name?', { name: machine.name })
+                    rented
+                        ? $t('Delete :name and its server?', {
+                              name: machine.name,
+                          })
+                        : $t('Remove :name?', { name: machine.name })
                 }}</DialogTitle>
                 <DialogDescription>
                     {{
-                        $t(
-                            'It leaves :workspace with its deploy history and status page. The server keeps running, and nothing on it is touched.',
-                            { workspace: workspaceName },
-                        )
+                        rented
+                            ? $t(
+                                  'You rent this server here, so removing the machine cancels it and deletes everything on it, for good. Its deploy history and status page in :workspace go too.',
+                                  { workspace: workspaceName },
+                              )
+                            : $t(
+                                  'It leaves :workspace with its deploy history and status page. The server keeps running, and nothing on it is touched.',
+                                  { workspace: workspaceName },
+                              )
                     }}
                 </DialogDescription>
             </DialogHeader>
@@ -618,7 +639,9 @@ const rowLabel =
                     <DashButton
                         type="submit"
                         variant="danger"
-                        :label="$t('Remove machine')"
+                        :label="
+                            rented ? $t('Delete server') : $t('Remove machine')
+                        "
                         :loading="deleting"
                         :disabled="confirmation !== machine.name"
                     />

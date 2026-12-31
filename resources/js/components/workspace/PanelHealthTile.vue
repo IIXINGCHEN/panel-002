@@ -245,7 +245,13 @@ const dotClass: Record<Tone, string> = {
 </script>
 
 <template>
-    <Tile id="health" :title="$t('Panel health')" :icon="ShieldCheck">
+    <Tile
+        id="health"
+        :title="$t('Panel health')"
+        :icon="ShieldCheck"
+        guide="/guides/self-hosting#checking-on-your-install"
+        :guide-label="$t('What gets checked?')"
+    >
         <dl class="flex flex-col gap-3">
             <div
                 v-for="row in rows"

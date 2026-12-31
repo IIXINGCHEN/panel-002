@@ -48,7 +48,10 @@ const parts = computed(() => {
             :label="$t('Clear filters')"
             @click="emit('clear')"
         />
-        <div v-if="$slots.default" class="mt-4">
+        <div
+            v-if="$slots.default"
+            class="mt-4 flex flex-wrap items-center justify-center gap-2"
+        >
             <slot />
         </div>
     </div>

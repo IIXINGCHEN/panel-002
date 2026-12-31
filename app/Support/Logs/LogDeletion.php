@@ -6,7 +6,7 @@ use App\Models\LogEntry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
-/** @phpstan-type Scope array{service: string|null, level: string|null, q: string|null, since: int|null, ids: list<int>|null} */
+/** @phpstan-type Scope array{service: string|null, level: string|null, q: string|null, since: int|null, until?: int|null, ids: list<int>|null} */
 final class LogDeletion
 {
     public const CHUNK = 2000;
@@ -28,6 +28,7 @@ final class LogDeletion
             ->when($scope['service'], fn (Builder $q, string $service) => $q->where('service', $service))
             ->when($scope['level'], fn (Builder $q, string $level) => $q->whereIn('level', $level === 'error' ? ['error'] : ['error', 'warn']))
             ->when($scope['since'], fn (Builder $q, int $since) => $q->where('logged_at', '>=', $since))
+            ->when($scope['until'] ?? null, fn (Builder $q, int $until) => $q->where('logged_at', '<', $until))
             ->when($scope['q'], fn (Builder $q, string $text) => $q->whereLike('message', '%'.addcslashes($text, '%_\\').'%'));
     }
 

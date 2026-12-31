@@ -338,7 +338,12 @@ const checkedLine = computed(() =>
             </DashTable>
         </BoxSection>
 
-        <BoxSection icon="layers-fill" :title="$t('Protected services')">
+        <BoxSection
+            icon="layers-fill"
+            :title="$t('Protected services')"
+            guide="/guides/os-updates#protected-services"
+            :guide-label="$t('What does protecting do?')"
+        >
             <template v-if="canManage && !editing" #actions>
                 <DashButton size="sm" :label="$t('Edit')" @click="edit" />
             </template>

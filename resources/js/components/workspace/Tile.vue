@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
 import { inject, useId } from 'vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import SettingsSection from '@/components/workspace/settings/SettingsSection.vue';
 import { SETTINGS_SECTIONS } from '@/components/workspace/settings/sections';
+import type { Guide } from '@/lib/guides';
 
 type Props = {
     title?: string;
@@ -13,6 +15,9 @@ type Props = {
     danger?: boolean;
     padded?: boolean;
     wide?: boolean;
+    /** The guide that explains this tile, and what its button asks. */
+    guide?: Guide;
+    guideLabel?: string;
 };
 
 const props = withDefaults(defineProps<Props>(), {
@@ -34,6 +39,8 @@ const sectioned = inject(SETTINGS_SECTIONS, false);
         :danger="danger"
         :padded="padded"
         :wide="wide"
+        :guide="guide"
+        :guide-label="guideLabel"
     >
         <template v-if="$slots.head" #head>
             <slot name="head" />
@@ -81,6 +88,7 @@ const sectioned = inject(SETTINGS_SECTIONS, false);
                         </p>
                     </div>
                 </slot>
+                <GuideButton v-if="guide" :to="guide" :label="guideLabel" />
                 <div
                     v-if="$slots.actions"
                     class="ml-auto flex shrink-0 flex-wrap items-center gap-2"

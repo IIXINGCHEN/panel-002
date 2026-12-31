@@ -13,6 +13,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import { Input } from '@/components/ui/input';
 import AppButton from '@/components/workspace/AppButton.vue';
 import MorphHeight from '@/components/workspace/MorphHeight.vue';
@@ -355,6 +356,11 @@ const textarea =
                               : $t('OpenID Connect connection')
                     }}
                 </DialogDescription>
+                <GuideButton
+                    class="self-start max-sm:self-center"
+                    to="/guides/sso"
+                    :label="$t('How to set up SSO')"
+                />
             </DialogHeader>
 
             <MorphHeight>

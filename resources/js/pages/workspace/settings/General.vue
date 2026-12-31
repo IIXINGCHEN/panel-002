@@ -50,6 +50,8 @@ type Props = {
     logoIcon: string | null;
     canManageSettings: boolean;
     canDelete: boolean;
+    /** Servers rented here, which have to be deleted before the workspace can be. */
+    rentedServers: string[];
     canManageAlerts: boolean;
     alerts: {
         email: boolean;
@@ -484,6 +486,8 @@ const fieldLabel =
         id="alerts"
         icon="info-fill"
         :title="$t('Alerts')"
+        guide="/guides/monitors#alerts"
+        :guide-label="$t('When do I get one?')"
         :description="$t('Who hears about it when something breaks.')"
         :padded="false"
     >
@@ -565,6 +569,12 @@ const fieldLabel =
         id="github"
         logo="github"
         title="GitHub"
+        :guide="
+            githubSetup && !githubSetup.ready
+                ? '/guides/self-hosting#connecting-github'
+                : '/guides/deploy-on-push'
+        "
+        :guide-label="$t('How deploys from GitHub work')"
         :description="
             $t('Deploy from your repositories and get pull request previews.')
         "
@@ -660,6 +670,8 @@ const fieldLabel =
         id="registries"
         icon="package-fill"
         :title="$t('Container registries')"
+        guide="/guides/deploy-your-code#a-docker-image"
+        :guide-label="$t('Do I need one?')"
         :description="
             $t('Logins for private images. Public images deploy without one.')
         "
@@ -740,8 +752,22 @@ const fieldLabel =
                 )
             "
         >
+            <span
+                v-if="rentedServers.length"
+                class="mt-1 text-[12.5px]/[18px] text-(--ds-amber)"
+            >
+                {{
+                    $t(
+                        'You still rent servers here: :names. Delete them first.',
+                        { names: rentedServers.join(', ') },
+                    )
+                }}
+            </span>
             <template #actions>
-                <DashButton @click="confirmingDelete = true">
+                <DashButton
+                    :disabled="rentedServers.length > 0"
+                    @click="confirmingDelete = true"
+                >
                     <span class="text-status-down">{{
                         $t('Delete workspace')
                     }}</span>

@@ -23,10 +23,6 @@ final class LogCounts
     /** @var array<string, bool> */
     private static array $keepsHours = [];
 
-    private const BUCKETS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440];
-
-    private const MAX_BARS = 90;
-
     /** @param  list<array{machine_id: int, service: string, logged_at: int, level: string}>  $rows */
     public static function add(array $rows, ?string $connection = null): void
     {
@@ -236,70 +232,6 @@ final class LogCounts
     private static function mysql(Connection $db): bool
     {
         return in_array($db->getDriverName(), ['mysql', 'mariadb'], true);
-    }
-
-    /**
-     * @param  list<int>  $machineIds
-     * @return array{bucketMinutes: int, buckets: list<array{at: int, lines: int, warn: int, error: int}>}
-     */
-    public static function histogram(array $machineIds, int $minutes, ?string $service = null, ?string $level = null, ?string $connection = null): array
-    {
-        $bucketMinutes = self::BUCKETS[array_key_last(self::BUCKETS)];
-        foreach (self::BUCKETS as $size) {
-            if ($minutes / $size <= self::MAX_BARS) {
-                $bucketMinutes = $size;
-                break;
-            }
-        }
-        $size = $bucketMinutes * self::MINUTE;
-
-        $now = CarbonImmutable::now()->getTimestampMs();
-        $last = $now - ($now % $size);
-        $first = $last - (int) ceil($minutes / $bucketMinutes - 1) * $size;
-
-        $counts = [];
-        if ($machineIds !== []) {
-            $db = DB::connection($connection ?? LogStore::ours());
-            $filtered = fn ($q) => $q->whereIn('machine_id', $machineIds)
-                ->when($service !== null, fn ($q) => $q->where('service', $service))
-                ->when($level !== null, fn ($q) => $q->whereIn('level', $level === 'error' ? ['error'] : ['error', 'warn']));
-            $tally = function (iterable $rows) use (&$counts): void {
-                foreach ($rows as $row) {
-                    $bucket = (int) $row->bucket;
-                    $counts[$bucket] ??= ['lines' => 0, 'warn' => 0, 'error' => 0];
-                    $counts[$bucket]['lines'] += (int) $row->n;
-                    if ($row->level === 'error' || $row->level === 'warn') {
-                        $counts[$bucket][$row->level] += (int) $row->n;
-                    }
-                }
-            };
-
-            // Bars of an hour or more come from the hourly sums, as far as they go, and minutes after.
-            $minutesFrom = $first;
-            $hoursUntil = $size % self::HOUR === 0 && self::keepsHours($connection) ? self::hoursUntil() : null;
-            if ($hoursUntil !== null && $hoursUntil > $first) {
-                $tally($filtered($db->table('log_count_hours'))
-                    ->where('hour', '>=', $first)
-                    ->where('hour', '<', $hoursUntil)
-                    ->selectRaw("hour - (hour % {$size}) as bucket, level, sum(n) as n")
-                    ->groupByRaw("hour - (hour % {$size}), level")
-                    ->get());
-                $minutesFrom = $hoursUntil;
-            }
-
-            $tally($filtered($db->table('log_counts'))
-                ->where('minute', '>=', $minutesFrom)
-                ->selectRaw("minute - (minute % {$size}) as bucket, level, sum(n) as n")
-                ->groupByRaw("minute - (minute % {$size}), level")
-                ->get());
-        }
-
-        $buckets = [];
-        for ($at = $first; $at <= $last; $at += $size) {
-            $buckets[] = ['at' => $at, ...($counts[$at] ?? ['lines' => 0, 'warn' => 0, 'error' => 0])];
-        }
-
-        return ['bucketMinutes' => $bucketMinutes, 'buckets' => $buckets];
     }
 
     /** @param  list<int>  $machineIds */

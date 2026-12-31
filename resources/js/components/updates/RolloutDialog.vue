@@ -9,6 +9,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import TagChip from '@/components/tags/TagChip.vue';
 import AppButton from '@/components/workspace/AppButton.vue';
 import MorphHeight from '@/components/workspace/MorphHeight.vue';
@@ -345,6 +346,11 @@ const label = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                 >
                     {{ packageLine }}
                 </DialogDescription>
+                <GuideButton
+                    class="self-start max-sm:self-center"
+                    to="/guides/os-updates#rolling-out-updates"
+                    :label="$t('What do these choices do?')"
+                />
             </DialogHeader>
 
             <MorphHeight>

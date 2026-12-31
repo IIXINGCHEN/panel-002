@@ -14,6 +14,7 @@ return [
         Tools\ProjectTools::class,
         Tools\ImportTools::class,
         Tools\MonitorTools::class,
+        Tools\ExploreTools::class,
         Tools\StatusPageTools::class,
         Tools\WorkflowTools::class,
         Tools\AgentTools::class,

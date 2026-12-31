@@ -374,6 +374,19 @@ $extensions->addSetupProfile(new SetupProfile(
 
 `list_setup_profiles` (`GET /api/v1/setup-profiles`) shows every workspace the profiles and their fields.
 
+## Servers a package rents out
+
+A package that rents servers to people says which machines run on one:
+
+```php
+$extensions->addRentedCheck(
+    fn (Machine $machine): bool => MyServer::query()->where('machine_id', $machine->id)->exists(),
+    fn (Workspace $workspace): array => MyServer::query()->where('workspace_id', $workspace->id)->pluck('name')->all(),
+);
+```
+
+Removing a machine normally leaves its server alone, and the panel says so. For a rented one, the Remove dialog and `remove_machine` say instead that the server is cancelled and everything on it is deleted, and the panel refuses a removal that didn't come with that warning. The cancelling is the package's own, from `Machine::deleting`. The second closure names the servers a workspace rents: neither the workspace nor its owner's account can be deleted while there are any.
+
 ## Everything else
 
 Use Laravel's own package tools: `loadMigrationsFrom`, `mergeConfigFrom`, `commands`, and `callAfterResolving(Schedule::class, ...)` for scheduled jobs.

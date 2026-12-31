@@ -242,6 +242,19 @@ const outdated = computed(() => [
     ...new Set(props.policies.flatMap((policy) => policy.outdated)),
 ]);
 
+/** The first few by name: a big workspace can have hundreds waiting. */
+const outdatedNames = computed(() => {
+    const [first, second, ...rest] = outdated.value;
+
+    return rest.length > 1
+        ? trans(':first, :second and :count more', {
+              first,
+              second,
+              count: String(rest.length),
+          })
+        : outdated.value.join(', ');
+});
+
 function followers(policy: Row): string {
     if (policy.machines === 0) return trans('No machines');
 
@@ -260,6 +273,8 @@ const labelClass = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
     <div class="flex flex-col">
         <Tile
             :title="$t('Machine policies')"
+            guide="/guides/machine-policies"
+            :guide-label="$t('What’s a policy?')"
             :description="
                 $t(
                     'Choose what your machines look for, collect and send. A machine follows its own policy, else the first policy whose rules match it, else the default.',
@@ -439,7 +454,7 @@ const labelClass = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
             {{
                 $t(
                     ':names run a daemon older than :version, so they can’t turn discovery or logs off at the source, or wait for update approval, yet. They update themselves. Logs a policy turns off are still dropped as they arrive.',
-                    { names: outdated.join(', '), version: since },
+                    { names: outdatedNames, version: since },
                 )
             }}
         </p>

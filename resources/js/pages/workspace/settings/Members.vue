@@ -643,7 +643,13 @@ const selectClass =
             :role-options="joinRoleOptions"
         />
 
-        <Tile id="roles" :title="$t('Roles')" :icon="ShieldCheck">
+        <Tile
+            id="roles"
+            :title="$t('Roles')"
+            :icon="ShieldCheck"
+            guide="/guides/members-and-roles#roles"
+            :guide-label="$t('What can each role do?')"
+        >
             <dl class="grid gap-3 sm:grid-cols-2">
                 <div
                     v-for="role in roles"

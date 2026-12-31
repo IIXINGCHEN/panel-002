@@ -94,6 +94,7 @@ import { usePathTab } from '@/composables/usePathTab';
 import { useUpgradeLink } from '@/composables/useUpgradeLink';
 import { useWhenVisible } from '@/composables/useWhenVisible';
 import { describe, errorMessage } from '@/lib/errors';
+import type { Guide } from '@/lib/guides';
 import type { HealthIssue } from '@/lib/healthIssues';
 import { toast } from '@/lib/toast';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
@@ -239,6 +240,16 @@ const tab = usePathTab(
 const current = computed<TabKey>(
     () => ALIASES[tab.value] ?? (tab.value as TabKey),
 );
+const tabGuides: Partial<Record<TabKey, Guide>> = {
+    readme: '/guides/machines#the-readme',
+    services: '/guides/services',
+    'system-updates': '/guides/os-updates#one-machine-at-a-time',
+    backups: '/guides/backups',
+    firewall: '/guides/firewall',
+    access: '/guides/machines#ssh-access',
+    history: '/guides/machine-history',
+    terminal: '/guides/machines#the-console',
+};
 
 function go(key: TabKey | 'updates'): void {
     tab.value = key === 'updates' ? 'system-updates' : key;
@@ -609,6 +620,7 @@ onBeforeUnmount(() => {
                 image: machine.iconUrl,
             },
         ]"
+        :guide="tabGuides[current]"
     >
         <template v-if="isNew" #meta>
             <StatusBadge :status="status.status" :label="status.label" />
@@ -1005,6 +1017,8 @@ onBeforeUnmount(() => {
             <BoxSection
                 icon="folder-fill"
                 :title="$t('Files')"
+                guide="/guides/machines#files"
+                :guide-label="$t('What can I open here?')"
                 panel-class="p-3"
                 classic-class="flex flex-col gap-3"
                 classic-head="flex"

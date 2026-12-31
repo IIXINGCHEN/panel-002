@@ -62,4 +62,15 @@ final class LogTextSearch
 
         return $id === null ? null : max(0, (int) $id - self::FIRST_SLICE);
     }
+
+    /**
+     * The id past the last line logged before a time, a little late for lines that came in
+     * late, or null when nothing has been logged since.
+     */
+    public static function ceiling(string $connection, int $untilMs): ?int
+    {
+        $id = LogEntry::on($connection)->where('logged_at', '>=', $untilMs)->orderBy('logged_at')->value('id');
+
+        return $id === null ? null : (int) $id + self::FIRST_SLICE;
+    }
 }

@@ -66,9 +66,11 @@ test('the Logs page reads lines, services and the chart from the workspace\'s ow
             ->where('lines.0.message', 'from their database')
             ->where('lines.1.message', 'their nginx failed')
             ->where('services', fn ($services) => collect($services)->pluck('name')->sort()->values()->all() === ['nginx.service', 'umami-umami-1'])
-            ->missing('histogram')
-            ->loadDeferredProps(fn (Assert $reload) => $reload
-                ->where('histogram.buckets', fn ($buckets) => collect($buckets)->last()['lines'] === 2 && collect($buckets)->last()['error'] === 1)));
+            ->missing('overview')
+            ->loadDeferredProps('overview', fn (Assert $reload) => $reload
+                ->where('overview.levels.info', fn ($points) => collect($points)->last() === 1)
+                ->where('overview.levels.error', fn ($points) => collect($points)->last() === 1)
+                ->where('overview.services', fn ($services) => collect($services)->pluck('name')->sort()->values()->all() === ['nginx.service', 'umami-umami-1'])));
 
     $this->actingAs($workspace->owner)->get(lsrUrl($workspace).'?q=nginx')
         ->assertInertia(fn (Assert $page) => $page->has('lines', 1)->where('lines.0.message', 'their nginx failed'));
@@ -145,8 +147,10 @@ test('an own store that doesn\'t answer still opens the page, empty, and says wh
             ->where('logStore.status', 'unreachable')
             ->where('logStore.error', fn (?string $error) => $error !== null && $error !== '')
             ->has('lines', 0)
-            ->loadDeferredProps(fn (Assert $reload) => $reload
-                ->where('histogram.buckets', fn ($buckets) => collect($buckets)->sum('lines') === 0)));
+            ->loadDeferredProps('overview', fn (Assert $reload) => $reload->where('overview', null)));
+
+    $this->actingAs($workspace->owner)->get(lsrUrl($workspace, '/logs?view=groups'))
+        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps('groups', fn (Assert $reload) => $reload->where('groups', null)));
 
     expect($store->fresh()->status)->toBe('unreachable')
         ->and($store->fresh()->last_error)->not->toBeNull();

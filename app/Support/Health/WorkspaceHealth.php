@@ -99,6 +99,12 @@ class WorkspaceHealth
             array_push($issues, ...$found);
         }
 
+        foreach ($workspace->chartAlerts()->where('state', 'over')->where('paused', false)->get() as $alert) {
+            $issues[] = $this->issue("alert-{$alert->id}-over", self::WARNING, "{$alert->name} is {$alert->limit_side} its limit",
+                'You set this alert up on a chart. Open it to see what happened and when.',
+                "/monitors/alerts/{$alert->id}", 'Open alert', $alert->changed_at, null);
+        }
+
         array_push($issues, ...$this->backupIssues($machines, $recentBackups));
 
         $rank = [self::CRITICAL => 0, self::WARNING => 1, self::NOTICE => 2];

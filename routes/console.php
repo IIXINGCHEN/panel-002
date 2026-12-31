@@ -40,6 +40,10 @@ Schedule::command('model:prune', ['--model' => [ChatPost::class, PastBackup::cla
 Schedule::command('machines:watch')->everyMinute()->withoutOverlapping(5);
 Schedule::command('integrations:incidents')->everyMinute()->withoutOverlapping(5);
 Schedule::command('integrations:metrics')->everyMinute()->withoutOverlapping(5)->onOneServer();
+Schedule::command('telemetry:send')->everyMinute()->withoutOverlapping(5)->onOneServer();
+Schedule::command('telemetry:send --collectors')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();
+Schedule::command('telemetry:send --prune')->hourlyAt(37)->withoutOverlapping(30)->onOneServer();
+Schedule::command('charts:alerts')->everyMinute()->withoutOverlapping(5)->onOneServer();
 Schedule::command('maintenance:tick')->everyMinute()->withoutOverlapping(5);
 Schedule::command('updates:check-due')->hourlyAt(23)->withoutOverlapping(30);
 Schedule::command('updates:tick')->everyMinute()->withoutOverlapping(5);

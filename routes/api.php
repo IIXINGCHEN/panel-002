@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\DaemonGatewayController;
 use App\Http\Controllers\Api\DaemonReleaseController;
 use App\Http\Controllers\Api\DeployHookController;
 use App\Http\Controllers\Api\GitSourceController;
+use App\Http\Controllers\Api\OtelIngestController;
 use App\Http\Controllers\Api\SlackController;
 use App\Http\Controllers\Api\V1\ApiController;
 use App\Http\Controllers\Api\WidgetController;
@@ -43,6 +44,7 @@ Route::post('docker-hub/webhook/{token}', DockerHubWebhookController::class)->wh
 Route::post('hooks/workflows/{token}', [WorkflowController::class, 'hook'])->middleware('throttle:60,1')->where('token', 'wh_[A-Za-z0-9]{40}')->name('workflows.hook');
 Route::post('hooks/deploy/{token}', DeployHookController::class)->middleware('throttle:60,1')->where('token', DeployHooks::TOKEN_PATTERN)->name('deploy-hooks.receive');
 Route::post('n8n/callback/{run}/{node}/{token}', N8nCallbackController::class)->whereNumber('run')->where(['node' => '[A-Za-z0-9_-]{1,64}', 'token' => '[a-f0-9]{64}'])->middleware('throttle:60,1')->name('n8n.callback');
+Route::post('otel/v1/{signal}', OtelIngestController::class)->whereIn('signal', ['traces', 'metrics'])->middleware('throttle:otel-ingest')->name('otel.ingest');
 Route::get('metrics', MetricsController::class)->middleware('throttle:120,1')->name('metrics');
 
 // The ServerOS app's home screen widgets, with the key on that phone.

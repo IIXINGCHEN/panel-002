@@ -306,6 +306,8 @@ const focusRing =
             icon="monitors-fill"
             class="settings-lead"
             :title="$t('Fleet status page')"
+            guide="/guides/status-pages#the-fleet-page"
+            :guide-label="$t('What’s a status page?')"
             :padded="false"
         >
             <fieldset

@@ -9,6 +9,7 @@ use App\Models\WorkspaceDomain;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\Auth\GoogleTeamAccess;
+use App\Support\ClassicDashboard;
 use App\Support\Docs\DocsUrl;
 use App\Support\Domains\Cloudflare;
 use App\Support\Domains\CustomDomains;
@@ -71,8 +72,9 @@ class WorkspaceDomainController extends Controller
                     ]))
                 ->filter()->values(),
             'goUrl' => route('workspace.domains.go', ['workspace' => $workspace->slug]),
-            'docsUrl' => DocsUrl::page('guides', 'custom-domains'),
             'billingUrl' => app(Extensions::class)->upgradeUrl($workspace),
+            // The frozen Classic page's link to the guide. The new dashboard's pages read where the docs are from the shared prop with this name.
+            ...(ClassicDashboard::chosenBy($request->user()) ? ['docsUrl' => DocsUrl::page('guides', 'custom-domains')] : []),
             ...(CustomDomains::direct() ? ['direct' => true] : []),
         ]);
     }

@@ -52,6 +52,8 @@ const props = defineProps<{
     workspace: Workspace;
     machine: Machine;
     canManage: boolean;
+    /** On a server rented here: removing the machine deletes that too. */
+    rented: boolean;
     moveTargets: { id: number; name: string }[];
     move: Move | null;
     movesEnabled: boolean;
@@ -331,6 +333,7 @@ onBeforeUnmount(() => {
                     :plan-allows="planAllows"
                     :collected-data="collectedData"
                     :can-manage="canManage"
+                    :rented="rented"
                     @status="show('status')"
                     @cleared="loadCollected"
                 />

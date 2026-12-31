@@ -477,13 +477,78 @@ SERVEROS_TELEMETRY=false
 
 On a plain server, add the same line to the panel's `.env` (and run `php artisan config:cache` again if you cache the config). With it off, nothing is sent, and `install:ping` won't send it either. If you activate a license key, serveros.com's license server still knows that key is in use, since activating and the daily license check-in go there too.
 
-Other requests aren't part of the ping, and `SERVEROS_TELEMETRY=false` doesn't stop them, since updates depend on them. None sends anything about your install:
+### Crash reports from your machines
+
+These are separate from the ping, and `SERVEROS_TELEMETRY=false` doesn't stop them. When the daemon on a machine crashes or logs an error, it sends a short report to our Sentry project, which is hosted in the EU. A report has the error, the daemon's version and the machine's id in your panel. Hostnames, IP addresses and users are left out, and anything that looks like a token, key or password is replaced before it leaves the machine.
+
+They're on unless you turn them off, and new installs ask about them during setup. Any one of these stops them:
+
+- **Error reports** in the machine's policy, in the panel.
+- `enabled = false` under `[error_reports]` in `/etc/serveros/daemon.toml` on the machine.
+- `SERVEROS_ERROR_REPORTS=0` in the daemon's environment. This one always wins.
+
+To get the reports yourself instead, set `SERVEROS_SENTRY_DSN` in the daemon's environment to your own Sentry project's address.
+
+The panel doesn't send us its own errors. They're in its log, on your server.
+
+### Security checks
+
+The panel looks for known vulnerabilities in what your machines run. To do that it sends the names and versions of their packages to `https://api.osv.dev`, which is run by Google: the ones with an update waiting, and the ones inside your container images. No machine name, address or workspace goes with them. It also downloads the public lists at `cisa.gov`, `nvd.nist.gov` and `first.org`, which are told nothing about you except the CVE numbers it asks for.
+
+`CVE_WATCH=false` in `.env` stops all of it, and the panel then can't tell you about vulnerabilities.
+
+### Other requests
+
+These carry on with `SERVEROS_TELEMETRY=false` too, since updates depend on them:
 
 - Every hour the panel asks `https://api.github.com/repos/serveroshq/panel/releases` for recent ServerOS releases, so Settings › General can say when there's one to update to. `SERVEROS_UPDATE_FEED_URL` points it somewhere else; set it empty to stop it.
 - Every hour the panel connects to its own address over HTTPS to read when its certificate expires, for Settings › General. With fewer than 14 days left it adds a warning to Activity once a day. Behind a Cloudflare Tunnel it skips this, since Cloudflare serves the certificate.
 - When machine enrollment is enabled, the panel also checks the gateway every hour, even behind a tunnel. Activity warns once a day if the gateway is unreachable, its certificate covers another name or it has fewer than 14 days left. Compose connects to `host.docker.internal` by default. For a remote gateway, set `DAEMON_GATEWAY_PROBE_HOST=` in `.env` to use the advertised host, or set it to a different address. The panel always checks the certificate against the advertised name.
 - Every hour the panel asks `https://serveros.com/api/daemon/releases/latest` for the newest daemon release, so it can offer your machines updates. It's a plain GET with the channel and CPU type in the query. `DAEMON_RELEASE_FEED_URL` points it somewhere else; set it empty to stop it. Releases already copied stay until removed (see [Connecting machines](#connecting-machines)).
 - Your machines download the daemon from `https://releases.serveros.com` when they connect and when they update. `DAEMON_RELEASES_URL` changes where from (see [Connecting machines](#connecting-machines) for the hosts a machine will update from).
+- The panel asks the registry each of your container images came from, like Docker Hub, whether its tag has a newer image.
+
+Services you connect yourself, like GitHub, an email provider or a backup destination, are sent what they need to work.
+
+### AI models
+
+Nothing goes to an AI model until you set one up: a key under **Settings › AI and MCP**, or `GROQ_API_KEY` in `.env`. After that, Ask AI, server fixes, machine readmes and the box in Explore where you say what you want to see each send what they need to the model's provider:
+
+- What you typed, and the page you're on.
+- The names of your machines, apps and services, and the figures the question is about.
+- Log lines and traces, when it reads them to answer. They go as your app wrote them, so a password in a log line goes too.
+
+Pressing **Explain** on a chart works out what changed on your own server. Only asking Murphy about it sends anything. With Ollama on your own network, none of this leaves it.
+
+## What your panel keeps
+
+All of this is in your panel's database, on your server:
+
+| What                   | How long                                                                                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| Your services' logs    | 30 days. `SERVEROS_SELF_HOSTED_LOG_RETENTION_DAYS` changes it.                                     |
+| CPU, memory and disk   | 30 days.                                                                                           |
+| Activity               | 365 days. `SERVEROS_SELF_HOSTED_ACTIVITY_RETENTION_DAYS` changes it.                               |
+| Your apps' traces      | 7 days, and only on machines you turn them on for. `OTEL_KEEP_DAYS` changes it.                    |
+| Request counts         | 30 days, by the hour after the first week. `OTEL_COUNT_DAYS` changes it.                           |
+| Your own metrics       | 14 days, by five minutes after the first two days. `OTEL_METRIC_DAYS` changes it.                  |
+| The panel's own errors | In its containers' logs, for as long as Docker keeps those: `serveros-panel logs web` and `queue`. |
+
+A trace is kept without headers, query strings, signed in users or the values in database queries. Error messages are kept as your app wrote them. The panel keeps every request that failed or took over a second, and 5% of the rest, up to 20,000 a day. `OTEL_SLOW_MS`, `OTEL_SAMPLE_PERCENT` and `OTEL_TRACES_PER_DAY` change those.
+
+Request counts are what the charts of your apps' requests are drawn from: how many requests, database queries and calls to other services each app made, how long they took and how many failed. The space they take grows with how many different routes and queries your apps have, not with how busy they are.
+
+Your own metrics are figures your apps or scripts send, like orders or sign-ups. A workspace can have 500 combinations of a metric and its labels, and `OTEL_METRIC_SERIES` changes that.
+
+## Sending traces, metrics and logs to your own service
+
+In **Monitoring › Traces**, on the **Telemetry** tab, you can send what ServerOS collects to anything that takes OpenTelemetry over HTTP, like Grafana, Honeycomb, SigNoz or a collector of your own. Give it the address and any headers it needs, and pick traces, metrics or logs, for one machine, a tag or all of them. ServerOS sends a test before it saves.
+
+- **Your apps.** Turn on **App traces** for a machine and ServerOS runs an OpenTelemetry Collector on it. Apps that already use OpenTelemetry send to it from their next deploy, with nothing to set. For the rest there's a tracer that watches from outside the app, which needs Linux 5.8 or newer and full access to the machine.
+- **The panel itself.** Turn on **This panel’s own traces and logs** and it sends its own requests, database queries, queued jobs, log lines and errors too. The values in queries are left out, and secrets are taken out of errors and log lines. Only an install admin can turn this on, in a workspace they own.
+- **A private address.** To send to something on your own network, like `http://10.0.0.5:4318`, set `MONITORS_ALLOW_PRIVATE=true` in `.env`.
+
+Traces of your apps go straight from their machine to your service. The panel sends the rest, once a minute.
 
 ## Upgrading
 

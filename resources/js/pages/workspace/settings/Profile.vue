@@ -72,6 +72,7 @@ const props = defineProps<{
         email: string;
         goes: string[];
         blocking: string[];
+        rented: string[];
         support: string;
     };
 }>();
@@ -451,10 +452,24 @@ function saveMarketingEmails(on: boolean): void {
                         )
                     }}
                 </p>
+                <p
+                    v-if="deleteAccount.rented.length"
+                    class="mt-1 text-[13px]/5 text-(--ds-amber)"
+                >
+                    {{
+                        $t(
+                            'You still rent servers here: :names. Delete them first.',
+                            { names: deleteAccount.rented.join(', ') },
+                        )
+                    }}
+                </p>
             </div>
             <button
                 type="button"
-                :disabled="deleteAccount.blocking.length > 0"
+                :disabled="
+                    deleteAccount.blocking.length > 0 ||
+                    deleteAccount.rented.length > 0
+                "
                 :class="
                     appButtonClasses(
                         'secondary',

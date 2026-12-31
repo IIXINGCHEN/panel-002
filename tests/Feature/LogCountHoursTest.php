@@ -2,7 +2,10 @@
 
 use App\Models\Machine;
 use App\Models\Workspace;
+use App\Support\Explore\Window;
 use App\Support\Logs\LogCounts;
+use App\Support\Logs\LogOverview;
+use App\Support\Logs\LogStore;
 use App\Support\Logs\LogVolume;
 use Illuminate\Support\Facades\DB;
 
@@ -17,7 +20,9 @@ function hourLines(Machine $machine, int $hoursAgo, int $count, string $level = 
 /** @return array<int, int> lines per bar, keyed by the bar's start */
 function weekChart(Machine $machine): array
 {
-    return collect(LogCounts::histogram([$machine->id], 7 * 1440)['buckets'])->filter(fn ($b) => $b['lines'] > 0)->mapWithKeys(fn ($b) => [$b['at'] => $b['lines']])->all();
+    $chart = (new LogOverview(LogStore::ours(), [$machine->id]))->chart(Window::last('7d'));
+
+    return collect($chart['at'])->mapWithKeys(fn (int $at, int $i) => [$at => array_sum(array_column($chart['levels'], $i))])->filter()->all();
 }
 
 beforeEach(function () {

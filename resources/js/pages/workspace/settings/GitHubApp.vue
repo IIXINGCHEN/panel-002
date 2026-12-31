@@ -201,6 +201,8 @@ const textarea =
     <template v-if="app">
         <Tile
             :title="$t('GitHub App')"
+            guide="/guides/self-hosting#connecting-github"
+            :guide-label="$t('What’s this app for?')"
             :description="
                 app.source === 'environment'
                     ? $t(
@@ -293,6 +295,8 @@ const textarea =
     <template v-else>
         <Tile
             :title="$t('Set up GitHub')"
+            guide="/guides/self-hosting#connecting-github"
+            :guide-label="$t('What’s this app for?')"
             :description="
                 $t(
                     'ServerOS needs a GitHub App of its own to deploy private repositories and to deploy when you push. You make it once for this install, and every workspace here can use it.',

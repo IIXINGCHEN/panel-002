@@ -5,6 +5,7 @@ namespace App\Support\Tags;
 use App\Models\DaemonEnrolment;
 use App\Models\Machine;
 use App\Models\MachinePolicy;
+use App\Models\OtelDestination;
 use App\Models\Project;
 use App\Models\Tag;
 use App\Models\Workspace;
@@ -389,6 +390,23 @@ final class Tags
             }
             if ($next !== $rules) {
                 $policy->forceFill(['applies_to' => $next === [] ? null : $next])->save();
+            }
+        }
+
+        // A removed tag stays in a telemetry destination's rules: with none left it would send from every machine.
+        foreach ($into === null ? [] : OtelDestination::query()->where('workspace_id', $workspaceId)->whereNotNull('applies_to')->get() as $destination) {
+            $rules = $destination->applies_to ?? [];
+            $next = [];
+            foreach ($rules as $rule) {
+                if ($rule['field'] === 'tag' && (int) $rule['value'] === $from->id) {
+                    $rule = ['field' => 'tag', 'value' => (string) $into->id];
+                }
+                if (! in_array($rule, $next, true)) {
+                    $next[] = $rule;
+                }
+            }
+            if ($next !== $rules) {
+                $destination->forceFill(['applies_to' => $next])->save();
             }
         }
 

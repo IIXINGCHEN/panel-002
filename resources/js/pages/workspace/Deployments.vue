@@ -25,6 +25,7 @@ import StatusBadge from '@/components/dash/StatusBadge.vue';
 import TablePagination from '@/components/dash/TablePagination.vue';
 import DeploymentList from '@/components/deployments/DeploymentList.vue';
 import type { Deployment } from '@/components/deployments/deployments';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import DeployServiceButton from '@/components/services/DeployServiceButton.vue';
 import type { ServiceTemplate } from '@/components/workspace/DeployServiceDialog.vue';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
@@ -228,12 +229,18 @@ onBeforeUnmount(() => {
                 )
             }}
         </p>
-        <DashButton
-            class="mt-5"
-            variant="primary"
-            :label="$t('Go to Services')"
-            :href="onWorkspace(servicesRoutes.index(workspace.slug)).url"
-        />
+        <div class="mt-5 flex flex-wrap justify-center gap-2">
+            <DashButton
+                variant="primary"
+                :label="$t('Go to Services')"
+                :href="onWorkspace(servicesRoutes.index(workspace.slug)).url"
+            />
+            <GuideButton
+                to="/guides/deploy-your-code"
+                :label="$t('How to deploy your code')"
+                size="md"
+            />
+        </div>
     </div>
 
     <template v-else-if="isNew">

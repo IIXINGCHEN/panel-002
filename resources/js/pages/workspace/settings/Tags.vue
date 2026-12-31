@@ -203,6 +203,8 @@ const labelClass = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
     <div class="flex flex-col">
         <Tile
             :title="$t('Tags')"
+            guide="/guides/tags"
+            :guide-label="$t('What are tags for?')"
             :description="
                 $t(
                     'Label machines and projects, then filter by them. Policies and status pages can follow a tag.',

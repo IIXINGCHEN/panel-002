@@ -604,6 +604,8 @@ onBeforeUnmount(() => {
                     class="scroll-mt-4"
                     icon="info-fill"
                     :title="$t('What’s risky')"
+                    guide="/guides/machines#the-readme"
+                    :guide-label="$t('Where this comes from')"
                 >
                     <template #meta>
                         <span

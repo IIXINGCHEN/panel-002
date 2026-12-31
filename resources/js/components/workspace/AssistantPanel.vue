@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import {
     ArrowUp,
     ArrowUpRight,
+    ChartLine,
     Check,
     Copy,
     Maximize2,
@@ -31,8 +32,10 @@ import { useAssistant } from '@/composables/useAssistant';
 import { useRobotSpot } from '@/composables/useRobotSpot';
 import { useFileDrop } from '@/composables/useFileDrop';
 import AssistantRobot from '@/components/assistant/AssistantRobot.vue';
+import ChatChart from '@/components/assistant/ChatChart.vue';
+import DashboardLook from '@/components/assistant/DashboardLook.vue';
+import { suggestionsFor } from '@/components/assistant/suggestions';
 import ReIcon from '@/components/icons/ReIcon.vue';
-import type { ReiconName } from '@/components/icons/reicons';
 import AssistantModelPicker from '@/components/workspace/AssistantModelPicker.vue';
 import { listenForAssistantDrops } from '@/lib/fileDrag';
 import { imageForAi } from '@/lib/imageForAi';
@@ -54,8 +57,10 @@ const {
     decide,
     stop,
     clear,
+    asking,
     composer: draft,
 } = useAssistant();
+const page = usePage();
 
 const input = useTemplateRef<HTMLTextAreaElement>('input');
 const filePicker = useTemplateRef<HTMLInputElement>('filePicker');
@@ -65,21 +70,7 @@ const attachNote = ref<string | null>(null);
 const scroller = useTemplateRef<HTMLElement>('scroller');
 const copied = ref<number | null>(null);
 
-const suggestions: { icon: ReiconName; text: string }[] = [
-    {
-        icon: 'rocket',
-        text: trans('Deploy a web app with Postgres and Redis'),
-    },
-    {
-        icon: 'hierarchy',
-        text: trans('Set up deploys on every push to GitHub'),
-    },
-    {
-        icon: 'search-outline',
-        text: trans('Something on my server looks broken, can you look?'),
-    },
-    { icon: 'global', text: trans('How do I point my domain at an app?') },
-];
+const suggestions = computed(() => suggestionsFor(page.url.split('?')[0]));
 
 const empty = computed(() => items.value.length === 0);
 
@@ -313,7 +304,9 @@ watch(
             .map((item) =>
                 item.kind === 'step'
                     ? `${item.state}${item.summary ?? ''}`
-                    : item.text.length,
+                    : item.kind === 'chart'
+                      ? item.id
+                      : item.text.length,
             )
             .join(),
     async () => {
@@ -489,7 +482,7 @@ const focusRing =
                     >
                         <li
                             v-for="(suggestion, n) in suggestions"
-                            :key="suggestion.icon"
+                            :key="suggestion.text"
                             class="assistant-rise"
                             :style="{ animationDelay: `${60 + n * 30}ms` }"
                         >
@@ -518,7 +511,11 @@ const focusRing =
             >
                 <li
                     v-for="(item, index) in items"
-                    :key="item.kind === 'step' ? item.id : `i${index}`"
+                    :key="
+                        item.kind === 'step' || item.kind === 'chart'
+                            ? item.id
+                            : `i${index}`
+                    "
                     class="flex flex-col"
                     :class="{
                         'items-end': item.kind === 'user',
@@ -543,6 +540,19 @@ const focusRing =
                             />
                         </div>
                         <p
+                            v-if="item.about"
+                            class="mb-1 flex max-w-[85%] items-center gap-1.5 text-[12px]/4 text-(--ds-text-muted)"
+                        >
+                            <ChartLine
+                                class="size-3.5 shrink-0"
+                                :stroke-width="1.8"
+                                aria-hidden="true"
+                            />
+                            <span class="truncate" :title="item.about">{{
+                                item.about
+                            }}</span>
+                        </p>
+                        <p
                             v-if="item.text"
                             class="assistant-bubble max-w-[85%] rounded-[16px] rounded-br-[5px] px-3.5 py-2 text-[13px]/5 break-words whitespace-pre-wrap"
                         >
@@ -556,6 +566,11 @@ const focusRing =
                     >
                         {{ item.text }}
                     </p>
+
+                    <ChatChart
+                        v-else-if="item.kind === 'chart'"
+                        :chart="item.chart"
+                    />
 
                     <div
                         v-else-if="
@@ -592,6 +607,11 @@ const focusRing =
                                 </p>
                             </div>
                         </div>
+                        <DashboardLook
+                            v-if="item.approval.preview"
+                            :look="item.approval.preview"
+                            class="mx-3.5 mt-3 rounded-[9px] bg-(--ds-panel) p-3"
+                        />
                         <dl
                             v-if="item.approval.fields.length"
                             class="mx-3.5 mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-[7px] bg-(--ds-panel) px-3 py-2 text-[12px]/4"
@@ -699,7 +719,7 @@ const focusRing =
                                 >
                                 <span
                                     v-if="item.detail"
-                                    class="shrink-[2] truncate text-(--ds-text-muted)"
+                                    class="shrink-[99] truncate text-(--ds-text-muted)"
                                     :title="item.detail"
                                     >{{ item.detail }}</span
                                 >
@@ -827,6 +847,28 @@ const focusRing =
                         </button>
                     </div>
                 </div>
+                <div
+                    v-if="asking"
+                    class="mb-2 flex w-fit max-w-full items-center gap-1.5 rounded-[8px] bg-(--ds-active) py-1 pr-1 pl-2 text-[12px]/4 text-(--ds-text-secondary)"
+                >
+                    <ChartLine
+                        class="size-3.5 shrink-0"
+                        :stroke-width="1.8"
+                        aria-hidden="true"
+                    />
+                    <span class="truncate" :title="asking.title">{{
+                        $t('About :chart', { chart: asking.title })
+                    }}</span>
+                    <button
+                        type="button"
+                        class="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-[5px] text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text)"
+                        :class="focusRing"
+                        :aria-label="$t('Not about this chart')"
+                        @click="asking = null"
+                    >
+                        <X class="size-3" :stroke-width="2.2" />
+                    </button>
+                </div>
                 <p
                     v-if="attachNote"
                     class="mb-2 text-[12px]/4 text-(--ds-text-muted)"
@@ -862,7 +904,9 @@ const focusRing =
                                 ? $t(
                                       'Approve above, or say what to do instead…',
                                   )
-                                : $t('Ask, or tell me what to do…')
+                                : asking
+                                  ? $t('What do you want to know about it?')
+                                  : $t('Ask, or tell me what to do…')
                         "
                         class="block max-h-37 min-h-7 w-full resize-none bg-transparent py-1 text-[13px]/5 text-(--ds-text) outline-none placeholder:text-(--ds-text-muted) max-lg:text-[16px]/6"
                         @input="resize"

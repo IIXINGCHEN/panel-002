@@ -263,6 +263,8 @@ async function copyIp(): Promise<void> {
 
         <Tile
             :title="$t('Log storage')"
+            guide="/guides/own-log-database"
+            :guide-label="$t('Do I need this?')"
             :description="
                 selfHosted
                     ? $t(

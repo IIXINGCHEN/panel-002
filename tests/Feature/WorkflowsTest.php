@@ -430,7 +430,7 @@ test('workflows is its own sidebar item, not a tab on monitors', function () {
     $tabs = (string) file_get_contents(resource_path('js/components/monitors/MonitorTabs.vue'));
     $page = (string) file_get_contents(resource_path('js/pages/workspace/Workflows.vue'));
 
-    expect($nav)->toMatch("/key: 'monitors',.*?current: is\(\s*component,\s*'workspace\/Monitors',\s*'workspace\/MonitorShow',\s*'workspace\/Logs',\s*\),/s")
+    expect($nav)->toMatch("/key: 'monitors',.*?current: is\(\s*component,\s*'workspace\/Monitors',\s*'workspace\/MonitorShow',\s*'workspace\/Dashboards',\s*'workspace\/DashboardShow',\s*'workspace\/Explore',\s*'workspace\/ChartAlerts',\s*'workspace\/ChartAlertShow',\s*'workspace\/Traces',\s*'workspace\/TraceShow',\s*'workspace\/Telemetry',\s*'workspace\/Logs',\s*\),/s")
         ->and($nav)->toMatch("/key: 'workflows',\s+label: trans\('Workflows'\),\s+icon: 'branch-fill',\s+href: url\(onWorkspace\(workflows\.index\(slug\)\)\),\s+section: 'menu',\s+current: is\(\s*component,\s*'workspace\/Workflows',\s*'workspace\/WorkflowEditor',\s*\),/s")
         ->and($tabs)->not->toContain('Workflows')
         ->and($page)->not->toContain('MonitorTabs');

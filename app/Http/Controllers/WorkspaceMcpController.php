@@ -51,6 +51,7 @@ class WorkspaceMcpController extends Controller
         return Inertia::render('workspace/settings/Mcp', [
             'workspace' => $workspace->toPageProps(),
             'mcpUrl' => OAuth::resource($workspace),
+            // For the frozen Classic build; the new dashboard has its own Guide button.
             'guideUrl' => DocsUrl::page('guides', 'ai-apps-setup'),
             'termsAccepted' => $user->mcp_terms_accepted_at !== null,
             'twoFactor' => $user->hasEnabledTwoFactorAuthentication(),

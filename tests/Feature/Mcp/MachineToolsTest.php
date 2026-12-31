@@ -17,6 +17,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceStatusPage;
+use App\Support\Extensions\Extensions;
 use App\Support\Machines\MachinePolicies;
 use App\Support\Machines\PackageUpdates;
 use App\Support\Monitors\HostResolver;
@@ -767,6 +768,17 @@ test('remove_machine says what goes with a machine that receives backups', funct
         ->and($result['data']['machinesWithoutBackupDestination'])->toBe([['id' => $sender->id, 'name' => 'db-1']])
         ->and(BackupDestination::query()->find($destination->id))->toBeNull()
         ->and($sender->fresh()->backup_destination_id)->toBeNull();
+});
+
+test('remove_machine says a rented server goes with its machine', function () {
+    [$workspace, $machine, $key] = machineToolsSetup();
+    app(Extensions::class)->addRentedCheck(fn (Machine $asked): bool => $asked->is($machine), fn (): array => []);
+
+    expect(mcpCall($workspace, $key, 'remove_machine', ['machine' => 'web-1'])['text'])->toContain('cancels the server and deletes everything on it')
+        ->and($machine->fresh())->not->toBeNull();
+
+    expect(mcpCall($workspace, $key, 'remove_machine', ['machine' => 'web-1', 'confirm' => 'web-1'])['data']['note'])->toBe('Removed web-1 and cancelled its server.')
+        ->and($machine->fresh())->toBeNull();
 });
 
 test('a disk scan says what\'s using the disk and what\'s safe to clear', function () {

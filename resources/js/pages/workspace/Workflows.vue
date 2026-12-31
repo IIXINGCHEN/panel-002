@@ -15,6 +15,7 @@ import FilterPills from '@/components/dash/FilterPills.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
 import type { DashStatus } from '@/components/dash/StatusBadge.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import {
@@ -300,6 +301,12 @@ const runLook: Record<string, { status: DashStatus; label: string }> = {
                         )
                     }}
                 </p>
+                <GuideButton
+                    class="mt-4"
+                    to="/guides/workflows"
+                    :label="$t('What’s a workflow?')"
+                    size="md"
+                />
             </div>
             <TemplatePicker
                 :templates="templates"

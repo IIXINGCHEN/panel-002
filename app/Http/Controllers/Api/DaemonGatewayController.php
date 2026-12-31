@@ -46,6 +46,7 @@ use App\Support\Machines\PackageUpdates;
 use App\Support\Machines\Readme\MachineReadmes;
 use App\Support\Machines\SshAccess;
 use App\Support\Machines\StaleServices;
+use App\Support\Otel\Collectors;
 use App\Support\Projects\ProjectData;
 use App\Support\Projects\ProjectIcons;
 use App\Support\Projects\ProjectLinks;
@@ -377,6 +378,7 @@ class DaemonGatewayController extends Controller
                         }
                         StaleServices::ingest($job);
                         JobOutcomes::record($job);
+                        Collectors::jobFinished($job);
                     }
 
                     if ($job->kind === 'backup_to') {

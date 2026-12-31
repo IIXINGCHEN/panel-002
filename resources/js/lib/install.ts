@@ -2,7 +2,7 @@ import { responseError, statusMessage } from '@/lib/errors';
 
 export type Check = { status: 'ok' | 'warn' | 'fail'; text: string };
 
-function headers(): Record<string, string> {
+export function headers(): Record<string, string> {
     const xsrf = document.cookie
         .split('; ')
         .find((cookie) => cookie.startsWith('XSRF-TOKEN='))

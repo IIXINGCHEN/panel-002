@@ -23,6 +23,7 @@ use Illuminate\Support\Arr;
  * @property string|null $phase
  * @property int|null $progress
  * @property array<int, string>|null $log
+ * @property list<array{0: string, 1: int}>|null $phases each step it went through, with when it started (unix ms)
  * @property array<string, mixed>|null $result
  * @property array<string, mixed>|null $error
  * @property CarbonImmutable|null $finished_at
@@ -86,12 +87,23 @@ class DaemonJob extends Model
             'log' => 'array',
             'result' => 'array',
             'error' => 'array',
+            'phases' => 'array',
             'then' => 'array',
             'finished_at' => 'datetime',
             'acknowledged_at' => 'datetime',
             'dismissed_at' => 'datetime',
             'held' => 'boolean',
         ];
+    }
+
+    // Notes when each step started, so a deploy can be sent on as a trace.
+    protected static function booted(): void
+    {
+        static::saving(function (DaemonJob $job): void {
+            if ($job->isDirty('phase') && $job->phase !== null && count($job->phases ?? []) < 40) {
+                $job->phases = [...($job->phases ?? []), [$job->phase, (int) now()->valueOf()]];
+            }
+        });
     }
 
     public function isActive(): bool

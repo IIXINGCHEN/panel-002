@@ -220,6 +220,8 @@ const lan = computed(() => privateAddress(props.machine));
         panel-class="gap-1 px-[18px] pt-3 pb-1"
         icon="settings-fill"
         :title="$t('General')"
+        guide="/guides/tags"
+        :guide-label="$t('What are tags and environments for?')"
     >
         <SettingsRow
             :label="$t('Name')"
@@ -323,6 +325,8 @@ const lan = computed(() => privateAddress(props.machine));
         panel-class="gap-1 px-[18px] pt-3 pb-1"
         icon="globe-fill"
         :title="$t('Where it runs')"
+        guide="/guides/machines#tags-and-details"
+        :guide-label="$t('What’s a tier?')"
     >
         <SettingsRow :label="$t('Provider')" :error="form.errors.provider">
             <div v-if="typingProvider" class="dash-field w-[232px] max-w-full">

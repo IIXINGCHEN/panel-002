@@ -206,6 +206,8 @@ async function copy(text: string): Promise<void> {
         panel-class="gap-1 px-[18px] pt-3 pb-1"
         icon="lock-fill"
         :title="$t('Cloudflare Tunnel')"
+        guide="/guides/domains-and-https#your-own-proxy-or-a-tunnel"
+        :guide-label="$t('What’s a tunnel?')"
     >
         <template v-if="connected" #actions>
             <span

@@ -18,6 +18,7 @@ use App\Support\DaemonFacts;
 use App\Support\DaemonGatewayClient;
 use App\Support\DaemonJobQueue;
 use App\Support\DaemonUpdates;
+use App\Support\Extensions\Extensions;
 use App\Support\Integrations\Servers\CloudServers;
 use App\Support\Integrations\Tailscale\TailscaleDevices;
 use App\Support\Logs\LogSkipRules;
@@ -56,6 +57,7 @@ class MachineSettingsController extends Controller
             'workspace' => $workspace->toPageProps(),
             'machine' => (new MachineResource($machine))->resolve(),
             'canManage' => Gate::allows('manageMachines', $workspace),
+            'rented' => app(Extensions::class)->isRented($machine),
             'moveTargets' => Gate::allows('manageMachines', $workspace)
                 ? $workspace->machines()->whereKeyNot($machine->id)->orderBy('name')->get(['id', 'name'])
                     ->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name])->values()

@@ -417,6 +417,8 @@ const rowValue =
             panel-class="gap-1 px-[18px] pt-3 pb-1"
             icon="monitors-fill"
             :title="$t('Status page')"
+            guide="/guides/status-pages"
+            :guide-label="$t('What’s a status page?')"
         >
             <SettingsRow
                 :label="$t('Turned on')"

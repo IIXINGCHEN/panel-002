@@ -6,6 +6,7 @@ import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
 import DashRobot from '@/components/dash/DashRobot.vue';
 import DashTray from '@/components/dash/DashTray.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import ActivityTabs from '@/components/workspace/ActivityTabs.vue';
 import EvidenceCards from '@/components/evidence/EvidenceCards.vue';
 import EvidenceControls from '@/components/evidence/EvidenceControls.vue';
@@ -426,18 +427,24 @@ function since(item: AccessItem): string {
                         )
                     }}
                 </p>
-                <DashButton
-                    v-if="selfHosted"
-                    variant="primary"
-                    :label="$t('Add a license')"
-                    :href="licenseSettingsPath()"
-                />
-                <DashButton
-                    v-else-if="upgrade"
-                    variant="primary"
-                    :label="upgrade.label"
-                    :href="upgrade.href"
-                />
+                <div class="flex flex-wrap items-center gap-2">
+                    <DashButton
+                        v-if="selfHosted"
+                        variant="primary"
+                        :label="$t('Add a license')"
+                        :href="licenseSettingsPath()"
+                    />
+                    <DashButton
+                        v-else-if="upgrade"
+                        variant="primary"
+                        :label="upgrade.label"
+                        :href="upgrade.href"
+                    />
+                    <GuideButton
+                        to="/guides/evidence"
+                        :label="$t('What’s a pack?')"
+                    />
+                </div>
             </div>
         </DashTray>
 
@@ -465,6 +472,8 @@ function since(item: AccessItem): string {
                 v-if="summary.patches.severities.length"
                 icon="update-fill"
                 :title="$t('How fast security fixes went on')"
+                guide="/guides/evidence#see-how-fast-security-fixes-went-on"
+                :guide-label="$t('What do these mean?')"
                 wrap
             >
                 <template #actions>
@@ -566,6 +575,8 @@ function since(item: AccessItem): string {
                 v-if="reviews.length"
                 icon="user-fill"
                 :title="$t('Access reviews')"
+                guide="/guides/evidence#review-who-has-access"
+                :guide-label="$t('What’s a review?')"
             >
                 <template #actions>
                     <DashButton
@@ -603,6 +614,8 @@ function since(item: AccessItem): string {
             <DashTray
                 icon="zip-fill"
                 :title="$t('In the pack')"
+                guide="/guides/evidence#whats-in-the-pack"
+                :guide-label="$t('What’s in each file?')"
                 :meta="
                     $t(':count files', {
                         count: String(Object.keys(FILES).length),

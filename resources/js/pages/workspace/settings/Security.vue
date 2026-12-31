@@ -188,6 +188,8 @@ function onPassword(event: Event): void {
             id="workspace-security"
             v-if="canManageSettings"
             :title="$t('Workspace security')"
+            guide="/guides/how-your-team-signs-in"
+            :guide-label="$t('Which one do I need?')"
             :description="
                 $t('Rules for everyone in :name.', {
                     name: String(workspace.name),

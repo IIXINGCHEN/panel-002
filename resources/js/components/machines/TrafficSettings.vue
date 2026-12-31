@@ -293,6 +293,8 @@ onMounted(() => {
         panel-class="gap-1 px-[18px] pt-3 pb-1"
         icon="activity-fill"
         :title="$t('Traffic')"
+        guide="/guides/machines#counting-traffic"
+        :guide-label="$t('What gets counted?')"
     >
         <SettingsRow
             :label="$t('Count traffic')"

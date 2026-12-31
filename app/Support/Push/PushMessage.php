@@ -35,6 +35,8 @@ final readonly class PushMessage
         'backup.off' => 'Backups are off',
         'monitor.down' => 'Monitor down',
         'monitor.up' => 'Monitor back up',
+        'chart.over' => 'Chart past its limit',
+        'chart.ok' => 'Chart back within its limit',
         'certificate.expiring' => 'Certificate expiring',
         'workflow.failed' => 'Workflow failed',
         'daemon.update_waiting' => 'Update waiting',

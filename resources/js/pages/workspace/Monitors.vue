@@ -20,6 +20,7 @@ import SearchWell from '@/components/dash/SearchWell.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
 import type { DashStatus } from '@/components/dash/StatusBadge.vue';
 import ToolbarButton from '@/components/dash/ToolbarButton.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import AlertsDialog from '@/components/monitors/AlertsDialog.vue';
 import MonitorDialog from '@/components/monitors/MonitorDialog.vue';
@@ -521,10 +522,17 @@ onBeforeUnmount(() => {
 <template>
     <Head :title="$t('Monitors')" />
 
-    <DashHeader :crumbs="[{ label: $t('Monitors') }]">
+    <DashHeader
+        :crumbs="[{ label: $t('Monitors') }]"
+        :guide="
+            tab === 'incidents'
+                ? '/guides/monitors#incidents-and-uptime'
+                : undefined
+        "
+    >
         <template v-if="canManage" #actions>
             <DashButton
-                :label="$t('Alerts')"
+                :label="$t('Alert settings')"
                 :title="
                     alertChannels
                         ? $t('Alerts go to :channels', {
@@ -567,18 +575,21 @@ onBeforeUnmount(() => {
                         )
                     }}
                 </p>
-                <DashButton
-                    v-if="canManage && limit > 0"
-                    class="mt-5"
-                    variant="primary"
-                    :icon="Plus"
-                    :label="$t('New monitor')"
-                    @click="creating = true"
-                />
-                <p
-                    v-else-if="limit === 0"
-                    class="mt-4 text-[13px]/5 text-fg-muted"
-                >
+                <div class="mt-5 flex flex-wrap justify-center gap-2">
+                    <DashButton
+                        v-if="canManage && limit > 0"
+                        variant="primary"
+                        :icon="Plus"
+                        :label="$t('New monitor')"
+                        @click="creating = true"
+                    />
+                    <GuideButton
+                        to="/guides/monitors#kinds-of-monitor"
+                        :label="$t('What can I watch?')"
+                        size="md"
+                    />
+                </div>
+                <p v-if="limit === 0" class="mt-4 text-[13px]/5 text-fg-muted">
                     {{ $t('Set up billing to add monitors.') }}
                 </p>
             </div>
@@ -697,6 +708,8 @@ onBeforeUnmount(() => {
                     <DashTray
                         icon="monitors-fill"
                         :title="$t('Status page')"
+                        guide="/guides/status-pages#the-fleet-page"
+                        :guide-label="$t('What’s this?')"
                         panel-class="gap-2.5 px-[18px] py-3"
                     >
                         <template

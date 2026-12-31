@@ -110,6 +110,8 @@ const focusRing =
         class="scroll-mt-6"
         icon="globe-fill"
         :title="$t('Verified domains')"
+        guide="/guides/verified-domains"
+        :guide-label="$t('How to verify one')"
         :description="
             $t(
                 'Prove your company’s email domain is yours. Google sign-in, single sign-on and SCIM only work for emails on a verified domain.',

@@ -3,6 +3,7 @@ import { trans } from 'laravel-vue-i18n';
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import DashButton from '@/components/dash/DashButton.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import type { ImportPlatform, ImportSetup } from '@/components/imports/types';
 import {
     Dialog,
@@ -165,6 +166,15 @@ const statusLabel: Record<string, string> = {
                             )
                         }}
                     </DialogDescription>
+                    <GuideButton
+                        class="mt-1.5 self-start"
+                        :to="
+                            platformName === 'Coolify'
+                                ? '/guides/moving-from-coolify#what-moves'
+                                : '/guides/moving-from-dokploy#what-moves'
+                        "
+                        :label="$t('What moves over?')"
+                    />
                 </div>
 
                 <div

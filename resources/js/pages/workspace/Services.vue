@@ -20,6 +20,7 @@ import EmptyArt from '@/components/dash/EmptyArt.vue';
 import EmptyNote from '@/components/dash/EmptyNote.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import ToolbarButton from '@/components/dash/ToolbarButton.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import { buildingServices } from '@/components/machines/buildingServices';
 import type { DeployJob } from '@/components/machines/buildingServices';
@@ -573,6 +574,19 @@ type Item =
           services: WorkspaceService[];
       }
     | { type: 'closed'; id: string; machineId: number };
+
+/** There's an Adopt button on the page, so say what it does. */
+const adoptable = computed(
+    () =>
+        canManage.value &&
+        visible.value.some(
+            (service) =>
+                !isManaged(service) &&
+                !isBackground(service) &&
+                machineById.value.get(service.machine.id)?.connection !==
+                    'offline',
+        ),
+);
 
 const rowMachine = (row: Row): number =>
     row.type === 'group' ? row.machineId : row.service.machine.id;
@@ -1370,6 +1384,11 @@ onBeforeUnmount(() => {
             </ToolbarButton>
 
             <span class="grow" />
+            <GuideButton
+                v-if="adoptable"
+                to="/guides/services#found-vs-managed"
+                :label="$t('What does Adopt do?')"
+            />
             <span
                 class="flex items-center gap-2 text-[12px]/4 whitespace-nowrap text-fg-muted max-md:hidden"
             >

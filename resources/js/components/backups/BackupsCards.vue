@@ -157,6 +157,8 @@ const dayNote = computed(() => {
         <DashTray
             icon="upload-fill"
             :title="$t('Backups')"
+            guide="/guides/backups"
+            :guide-label="$t('How backups work')"
             class="shrink-0 md:col-span-2 xl:w-[480px]"
             panel-class="justify-center px-[18px] py-3"
         >
@@ -210,10 +212,12 @@ const dayNote = computed(() => {
             v-if="destinations.length"
             icon="database-fill"
             :title="$t('Destinations')"
+            guide="/guides/backups#destinations"
+            :guide-label="$t('What’s this?')"
             class="min-w-0 flex-1"
             panel-class="gap-2.5 px-[18px] py-3"
         >
-            <template #meta>
+            <template v-if="destinations.length > 1" #meta>
                 <span class="text-fg-tertiary">{{ destinationNote }}</span>
             </template>
             <div

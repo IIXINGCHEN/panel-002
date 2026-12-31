@@ -5,6 +5,7 @@ import { ChevronRight } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import { every, intervals } from '@/components/monitors/monitors';
 import { workspacePath } from '@/lib/workspaceRoute';
 import type { MachineOption, Monitor } from '@/components/monitors/monitors';
@@ -150,6 +151,11 @@ const focusRing =
                             ' '
                         }}
                     </DialogDescription>
+                    <GuideButton
+                        class="mt-1.5 self-start"
+                        to="/guides/monitors#kinds-of-monitor"
+                        :label="$t('Which kind do I pick?')"
+                    />
                 </div>
 
                 <div class="flex flex-col gap-4 p-5">

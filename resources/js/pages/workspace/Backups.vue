@@ -3,6 +3,7 @@ import { trans } from 'laravel-vue-i18n';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { Check, Plus } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import BackupDestinationDialog from '@/components/workspace/BackupDestinationDialog.vue';
 import BackupMachinesTable from '@/components/backups/BackupMachinesTable.vue';
 import BackupsCards from '@/components/backups/BackupsCards.vue';
@@ -54,6 +55,7 @@ import { Input } from '@/components/ui/input';
 import ConnectMachineButton from '@/components/workspace/ConnectMachineButton.vue';
 import { usePathTab } from '@/composables/usePathTab';
 import { useWhenVisible } from '@/composables/useWhenVisible';
+import type { Guide } from '@/lib/guides';
 import { toast } from '@/lib/toast';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import backupsRoutes from '@/routes/workspace/backups';
@@ -85,6 +87,10 @@ const tab = usePathTab(
     ['machines', 'destinations', 'history'] as const,
     'machines',
 );
+const tabGuides: Partial<Record<typeof tab.value, Guide>> = {
+    destinations: '/guides/backups#1-add-a-destination',
+    history: '/guides/backups#history',
+};
 
 const tabs = computed(() => [
     {
@@ -514,7 +520,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
     <Head :title="$t('Backups')" />
 
-    <DashHeader :crumbs="[{ label: $t('Backups') }]">
+    <DashHeader :crumbs="[{ label: $t('Backups') }]" :guide="tabGuides[tab]">
         <template v-if="machines.length && canManage" #actions>
             <DashButton
                 :icon="Plus"
@@ -692,6 +698,11 @@ onBeforeUnmount(() => clearTimeout(timer));
                         )
                     }}
                 </p>
+                <GuideButton
+                    to="/guides/backups#1-add-a-destination"
+                    :label="$t('How to add one')"
+                    folds
+                />
             </div>
             <DestinationsTable
                 v-if="destinations.length"
@@ -709,6 +720,11 @@ onBeforeUnmount(() => clearTimeout(timer));
                     :label="$t('Add destination')"
                     @click="addDestination()"
                 />
+                <GuideButton
+                    to="/guides/backups#1-add-a-destination"
+                    :label="$t('What’s a destination?')"
+                    size="md"
+                />
             </EmptyNote>
         </template>
 
@@ -717,6 +733,11 @@ onBeforeUnmount(() => clearTimeout(timer));
                 <p class="text-[13px]/5 text-fg-tertiary">
                     {{ $t('The last 100 backups and restores.') }}
                 </p>
+                <GuideButton
+                    to="/guides/backups#restoring-a-backup"
+                    :label="$t('How restoring works')"
+                    folds
+                />
             </div>
             <HistoryTable
                 v-if="history.length"

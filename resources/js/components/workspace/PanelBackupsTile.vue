@@ -89,6 +89,8 @@ const select =
         id="backups"
         icon="zip-fill"
         :title="$t('Backups')"
+        guide="/guides/self-hosting#backups"
+        :guide-label="$t('What does this back up?')"
         :description="
             $t('When the server backs up ServerOS, and how many it keeps.')
         "

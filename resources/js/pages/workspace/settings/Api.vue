@@ -57,7 +57,6 @@ const props = defineProps<{
     workspace: Workspace;
     baseUrl: string;
     openapiUrl: string;
-    guideUrl: string;
     referenceUrl: string;
     rateLimit: number | null;
     twoFactor: boolean;
@@ -236,6 +235,8 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
     <div class="flex flex-col">
         <Tile
             :title="$t('REST API')"
+            guide="/guides/api"
+            :guide-label="$t('How to use the API')"
             :description="
                 $t(
                     'Everything in :name, from your own scripts and CI: machines, services, deploys, monitors, workflows, backups, logs and the team.',
@@ -299,12 +300,6 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
                     <template v-else>
                         {{ $t('The API needs a plan.') + ' ' }}
                     </template>
-                    <a
-                        :href="guideUrl"
-                        class="text-(--ds-text) underline underline-offset-2"
-                        >{{ $t('Guide') }}</a
-                    >
-                    ·
                     <a
                         :href="referenceUrl"
                         class="text-(--ds-text) underline underline-offset-2"

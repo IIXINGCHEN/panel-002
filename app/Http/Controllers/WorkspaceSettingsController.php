@@ -55,6 +55,7 @@ class WorkspaceSettingsController extends Controller
             'logoIcon' => AvatarIcons::picked($workspace->logo_path),
             'canManageSettings' => $request->user()->can('manageSettings', $workspace),
             'canDelete' => $request->user()->can('delete', $workspace),
+            'rentedServers' => app(Extensions::class)->rentedServers($workspace),
             'canManageAlerts' => $canAlerts,
             'alerts' => AlertKinds::props($workspace, $canAlerts),
             'registries' => $canAlerts ? WorkspaceRegistryController::props($workspace) : null,
@@ -260,6 +261,7 @@ class WorkspaceSettingsController extends Controller
                     ->whereDoesntHave('members', fn ($q) => $q->whereKeyNot($request->user()->id))
                     ->orderBy('name')->pluck('name')->all(),
                 'blocking' => ProfileDeleteRequest::sharedWorkspaces($request->user()),
+                'rented' => ProfileDeleteRequest::rentedServers($request->user()),
                 'support' => (string) config('mail.support.address'),
             ],
             ...app(Extensions::class)->pagePropsFor('workspace/settings/Profile', $request, $workspace),

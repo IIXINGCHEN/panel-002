@@ -1,0 +1,87 @@
+.log-row {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 62px minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 2px 14px 2px 12px;
+    border-left: 2px solid transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.log-row:hover {
+    background: var(--dash-bg-hover);
+}
+
+.log-row:focus-visible {
+    outline: 2px solid var(--ds-ring);
+    outline-offset: -2px;
+}
+
+.log-row--error {
+    border-left-color: var(--dash-down);
+}
+
+.log-row--warn {
+    border-left-color: var(--dash-pending);
+}
+
+.log-row--open {
+    background: var(--dash-bg-hover);
+}
+
+.log-row--picked {
+    border-left-color: var(--dash-down);
+    background: color-mix(in srgb, var(--dash-down) 12%, transparent);
+}
+
+.log-row--anchor {
+    border-left-color: var(--dash-blue);
+    background: color-mix(in srgb, var(--dash-blue) 14%, transparent);
+}
+
+.log-still {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 24px;
+}
+
+@media (width >= 48rem) {
+    .log-row {
+        grid-template-columns: 94px 46px var(--log-service, 148px) minmax(
+                0,
+                1fr
+            );
+    }
+
+    .log-row--one {
+        grid-template-columns: 94px 46px minmax(0, 1fr);
+    }
+}
+
+.log-name {
+    color: var(--dash-fg-tertiary);
+}
+
+.log-text {
+    color: #0b7f69;
+}
+
+.log-number {
+    color: #b0531b;
+}
+
+.dark .log-text {
+    color: #7fcdb9;
+}
+
+.dark .log-number {
+    color: #e0a987;
+}
+
+.log-match {
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--dash-pending) 34%, transparent);
+    box-shadow: 0 0 0 1px
+        color-mix(in srgb, var(--dash-pending) 34%, transparent);
+    color: var(--dash-fg-primary);
+}

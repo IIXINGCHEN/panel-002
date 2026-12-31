@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import DashTray from '@/components/dash/DashTray.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
+import type { Guide } from '@/lib/guides';
 
 defineOptions({ inheritAttrs: false });
 
@@ -14,6 +16,8 @@ const {
     meta = null,
     stacked = false,
     plain = false,
+    guide = undefined,
+    guideLabel = undefined,
     panelClass = '',
     classicClass = 'dash-card flex flex-col overflow-hidden',
     classicHead = 'flex flex-wrap items-center gap-3 px-[18px] py-3',
@@ -26,6 +30,9 @@ const {
     stacked?: boolean;
     /** For one that already sits in a box: no frame of its own. */
     plain?: boolean;
+    /** The guide that explains this box, and what its button asks. */
+    guide?: Guide;
+    guideLabel?: string;
     panelClass?: string;
     classicClass?: string;
     classicHead?: string;
@@ -46,6 +53,8 @@ const { isNew } = useDashboardDesign();
         :title="title"
         :meta="meta"
         :stacked="stacked"
+        :guide="guide"
+        :guide-label="guideLabel"
         :panel-class="['dash-tray-rows', panelClass].join(' ')"
     >
         <template v-if="$slots.actions" #actions>
@@ -61,6 +70,7 @@ const { isNew } = useDashboardDesign();
                     {{ meta }}
                 </p>
             </div>
+            <GuideButton v-if="guide" :to="guide" :label="guideLabel" />
             <slot name="actions" />
         </div>
         <slot />

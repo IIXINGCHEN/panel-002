@@ -490,6 +490,8 @@ const figures = computed<Figure[]>(() => {
             <DashTray
                 icon="lock-fill"
                 :title="$t('Listening ports')"
+                guide="/guides/firewall"
+                :guide-label="$t('What do these mean?')"
                 :meta="
                     ports.length && !isNew
                         ? $t(':open of :total open to the internet', {
@@ -637,6 +639,8 @@ const figures = computed<Figure[]>(() => {
                 v-if="rules.length"
                 icon="table-fill"
                 :title="$t('Rules')"
+                guide="/guides/firewall#rules"
+                :guide-label="$t('How rules work')"
                 :meta="
                     $t('In the order :backend checks them', {
                         backend: String(firewall?.backend ?? ''),

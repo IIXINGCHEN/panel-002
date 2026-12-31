@@ -13,6 +13,7 @@ import EmptyNote from '@/components/dash/EmptyNote.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import ToolbarButton from '@/components/dash/ToolbarButton.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import UpdatesDialog from '@/components/machines/UpdatesDialog.vue';
 import {
     DropdownMenu,
@@ -50,6 +51,7 @@ import type {
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { useWhenVisible } from '@/composables/useWhenVisible';
 import { errorMessage, jobReason } from '@/lib/errors';
+import type { Guide } from '@/lib/guides';
 import { toast } from '@/lib/toast';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
 import machinesRoutes from '@/routes/workspace/machines';
@@ -183,6 +185,32 @@ const pills = computed(() => {
             pill.value === filter.value ||
             pill.count > 0,
     );
+});
+
+const viewGuides: Partial<Record<typeof view.value, Guide>> = {
+    containers: '/guides/os-updates#containers',
+    rollouts: '/guides/os-updates#rolling-out-updates',
+};
+const filterGuide = computed<{ to: Guide; label: string } | null>(() => {
+    if (filter.value === 'held') {
+        return {
+            to: '/guides/os-updates#holding-packages',
+            label: trans('What does held mean?'),
+        };
+    }
+    if (filter.value === 'restart') {
+        return {
+            to: '/guides/os-updates#which-services-an-update-restarts',
+            label: trans('What gets restarted?'),
+        };
+    }
+
+    return filter.value === 'security'
+        ? {
+              to: '/guides/os-watch',
+              label: trans('How are these found?'),
+          }
+        : null;
 });
 
 const visiblePackages = computed(() => {
@@ -500,7 +528,7 @@ const nothingWaiting = computed(
 <template>
     <Head :title="$t('Updates')" />
 
-    <DashHeader :crumbs="[{ label: $t('Updates') }]">
+    <DashHeader :crumbs="[{ label: $t('Updates') }]" :guide="viewGuides[view]">
         <template
             v-if="
                 isNew &&
@@ -607,6 +635,11 @@ const nothingWaiting = computed(
                         )
                     }}
                 </p>
+                <GuideButton
+                    to="/guides/os-updates#rolling-out-updates"
+                    :label="$t('What’s a rollout?')"
+                    folds
+                />
             </div>
             <RolloutsTable
                 v-if="rollouts.length"
@@ -627,7 +660,14 @@ const nothingWaiting = computed(
                             )
                           : $t('No rollouts yet.')
                 "
-            />
+            >
+                <GuideButton
+                    v-if="isNew"
+                    to="/guides/os-updates#rolling-out-updates"
+                    :label="$t('What’s a rollout?')"
+                    size="md"
+                />
+            </EmptyNote>
         </template>
 
         <template v-else>
@@ -650,6 +690,7 @@ const nothingWaiting = computed(
                     :label="$t('Show')"
                     :options="pills"
                 />
+                <GuideButton v-if="filterGuide" v-bind="filterGuide" />
                 <DropdownMenu
                     v-if="
                         view === 'packages' && (!isNew || machines.length > 1)

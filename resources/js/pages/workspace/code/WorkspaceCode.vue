@@ -15,6 +15,7 @@ import RailSection from '@/components/code/RailSection.vue';
 import RepositoryForm from '@/components/code/RepositoryForm.vue';
 import type { CodeRepository } from '@/components/code/RepositoryForm.vue';
 import { copyText } from '@/components/code/yaml';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import {
@@ -286,10 +287,15 @@ function lookAt(path: string): void {
             <p class="max-w-[720px] text-[13px]/5 text-fg-tertiary">
                 {{
                     $t(
-                        'ServerOS writes down what runs on your machines as YAML files. Keep them in a GitHub repository and every change to your setup becomes a pull request you can read, review and roll back. Nothing on your servers changes.',
+                        'ServerOS writes down what runs on your machines as YAML files, a plain text format. Keep them in a GitHub repository to see what changed and when. Changing a file doesn’t change your servers.',
                     )
                 }}
             </p>
+            <GuideButton
+                class="mt-2 self-start"
+                to="/guides/config-as-code"
+                :label="$t('What are these files for?')"
+            />
             <ol class="mt-4 grid gap-3 sm:grid-cols-3">
                 <li
                     v-for="(stepItem, index) in steps"

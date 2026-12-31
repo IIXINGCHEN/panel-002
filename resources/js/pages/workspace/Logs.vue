@@ -1,46 +1,62 @@
 <script setup lang="ts">
-import { useSelfHosted } from '@/composables/useSelfHosted';
-import { trans } from 'laravel-vue-i18n';
 import { Head, router, usePage } from '@inertiajs/vue3';
-import {
-    ArrowDown,
-    ArrowLeft,
-    Check,
-    ChevronDown,
-    Copy,
-    Search,
-    WrapText,
-} from '@lucide/vue';
-import {
-    SolarScrollText as ScrollText,
-    SolarTextSearch as TextSearch,
-    SolarTrash2 as Trash2,
-} from '@/lib/solarIcons';
+import { ArrowLeft, Bell, Ellipsis } from '@lucide/vue';
+import { trans } from 'laravel-vue-i18n';
 import {
     computed,
-    nextTick,
     onBeforeUnmount,
     onMounted,
     ref,
     useTemplateRef,
     watch,
 } from 'vue';
-import AppButton from '@/components/workspace/AppButton.vue';
+import DashButton from '@/components/dash/DashButton.vue';
+import DashHeader from '@/components/dash/DashHeader.vue';
 import EmptyArt from '@/components/dash/EmptyArt.vue';
-import { useDashboardDesign } from '@/composables/useDashboardDesign';
-import { toast } from '@/lib/toast';
-import ConnectMachineButton from '@/components/workspace/ConnectMachineButton.vue';
-import DangerButton from '@/components/workspace/DangerButton.vue';
-import LogHistogram from '@/components/workspace/LogHistogram.vue';
-import type { Histogram } from '@/components/workspace/LogHistogram.vue';
-import WorkspacePage from '@/components/workspace/WorkspacePage.vue';
+import EmptyNote from '@/components/dash/EmptyNote.vue';
+import FilterPills from '@/components/dash/FilterPills.vue';
+import SearchWell from '@/components/dash/SearchWell.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
+import type { AlertDraft } from '@/components/explore/AlertDialog.vue';
+import AlertDialog from '@/components/explore/AlertDialog.vue';
+import ConfirmDialog from '@/components/explore/ConfirmDialog.vue';
+import type {
+    Condition,
+    SourceInfo,
+    Tile,
+    When,
+} from '@/components/explore/explore';
+import { show } from '@/components/explore/explore';
+import TileGrid from '@/components/explore/TileGrid.vue';
+import { useAnswer } from '@/components/explore/useAnswer';
+import { useDark } from '@/components/explore/useDark';
+import type {
+    Chart,
+    Counted,
+    Filters,
+    Groups,
+    LogGroup,
+    LogLine,
+    Named,
+    Overview,
+} from '@/components/logs/lines';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    appColors,
+    asQuery,
+    clockOf,
+    COLORS,
+    counted,
+    EVERYTHING,
+    whenOf,
+} from '@/components/logs/lines';
+import LogGroups from '@/components/logs/LogGroups.vue';
+import LogList from '@/components/logs/LogList.vue';
+import LogOverview from '@/components/logs/LogOverview.vue';
+import type { LogSource } from '@/components/logs/LogSources.vue';
+import LogSources from '@/components/logs/LogSources.vue';
+import { useLogDeletion } from '@/components/logs/useLogDeletion';
+import { useLogLines } from '@/components/logs/useLogLines';
+import MonitorTabs from '@/components/monitors/MonitorTabs.vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -48,52 +64,39 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { Workspace } from '@/types';
-import { describe, errorMessage } from '@/lib/errors';
+import { SelectMenu } from '@/components/ui/select';
+import ConnectMachineButton from '@/components/workspace/ConnectMachineButton.vue';
+import { useSelfHosted } from '@/composables/useSelfHosted';
+import { showChosen } from '@/lib/showChosen';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import agentsRoutes from '@/routes/workspace/agents';
 import logsRoutes from '@/routes/workspace/logs';
+import monitorsRoutes from '@/routes/workspace/monitors';
+import type { Workspace } from '@/types';
 
-type Level = 'error' | 'warn' | 'info' | 'debug';
+type View = 'lines' | 'groups' | 'charts';
 
-type LogLine = {
-    id: number;
-    machineId: number;
-    service: string;
-    serviceKey: string;
-    at: number;
-    level: Level;
-    stream: 'stdout' | 'stderr' | 'journal';
-    message: string;
-};
-
-type Filters = {
-    machine: number | null;
-    service: string | null;
-    level: 'error' | 'warn' | null;
-    q: string | null;
-    range: string | null;
-};
-
-const selfHosted = useSelfHosted();
-
-// With a machine picked, an agent can start from its recent logs.
-const agentsPage = usePage<{ agentsPreview?: boolean }>();
-const agentsPreview = computed(() => agentsPage.props.agentsPreview === true);
 const props = defineProps<{
     workspace: Workspace;
     machines: { id: number; name: string }[];
-    services: { machineId: number; name: string; label: string }[];
+    services: { machineId: number; name: string; label: string; app: string }[];
     filters: Filters;
+    view: View;
     lines: LogLine[];
     hasOlder: boolean;
     /** Where a text or level search stopped, when it did before the oldest line: older lines go on from here. */
     searchedTo?: number | null;
     retentionDays: number;
     canDelete: boolean;
+    canManage: boolean;
+    ai: boolean;
     shipping: boolean;
-    /** Loaded after the page: undefined until it arrives. */
-    histogram?: Histogram;
+    /** After the page: undefined until it's here, and null when it can't be had. */
+    overview?: Overview | null;
+    groups?: Groups | null;
+    charts: Tile[];
+    sources: SourceInfo[];
+    dashboards: { id: number; name: string }[];
     quota: {
         limit: number;
         kept: number;
@@ -108,6 +111,51 @@ const props = defineProps<{
     };
 }>();
 
+const USUAL = '24h';
+const CHART_EVERY = 30_000;
+/** The furthest back a search inside the lines can be counted for the chart. */
+const INSIDE = 25 * 3600;
+
+const selfHosted = useSelfHosted();
+const dark = useDark();
+const agentsPage = usePage<{ agentsPreview?: boolean }>();
+
+const search = ref(props.filters.q ?? '');
+const live = ref(true);
+const loading = ref(false);
+const tick = ref(0);
+/** What to go back to from a stretch of a chart. */
+const zoomedFrom = ref<When[]>([]);
+/** The lines picked for deleting, while they're being picked. */
+const picked = ref<Set<number> | null>(null);
+
+function kept(key: string): boolean {
+    try {
+        return window.localStorage.getItem(key) === 'on';
+    } catch {
+        return false;
+    }
+}
+function keep(key: string, on: boolean): void {
+    try {
+        window.localStorage.setItem(key, on ? 'on' : 'off');
+    } catch {
+        // Private mode: it resets next time.
+    }
+}
+const wrap = ref(kept('logs-wrap'));
+const folded = ref(kept('logs-chart-folded'));
+watch(wrap, (on) => keep('logs-wrap', on));
+watch(folded, (on) => keep('logs-chart-folded', on));
+
+const list = useTemplateRef<InstanceType<typeof LogList>>('list');
+const searchWell =
+    useTemplateRef<InstanceType<typeof SearchWell>>('searchWell');
+const viewRow = useTemplateRef('viewRow');
+
+const monitorsHref = computed(
+    () => onWorkspace(monitorsRoutes.index(props.workspace.slug)).url,
+);
 const fixWithAgentHref = computed(
     () =>
         onWorkspace(
@@ -119,8 +167,507 @@ const fixWithAgentHref = computed(
         ).url,
 );
 
-const quotaParams = computed(() => {
-    const time = (iso: string) =>
+const when = computed(() => whenOf(props.filters));
+const past = computed(() => props.filters.from !== null);
+const everything = computed(() => props.filters.range === null && !past.value);
+/** The same time as the charts take it: they only know lengths of time. */
+const chartWhen = computed<When>(() =>
+    everything.value
+        ? { range: `${Math.min(90, props.retentionDays)}d` }
+        : when.value,
+);
+const following = computed(
+    () =>
+        live.value &&
+        !past.value &&
+        props.view === 'lines' &&
+        picked.value === null,
+);
+
+const known = computed(() => {
+    const apps = props.services.map((one) => one.app);
+    // With too many for a colour each, the busiest get one, and until that's known none do.
+    const colors = appColors(
+        new Set(apps).size <= COLORS
+            ? apps
+            : props.overview === undefined
+              ? []
+              : [
+                    ...(props.overview?.services ?? []).map((one) => one.app),
+                    ...apps,
+                ],
+        dark.value,
+    );
+
+    return new Map<string, Named>(
+        props.services.map((one) => [
+            one.name,
+            {
+                label: one.label,
+                app: one.app,
+                color: colors.get(one.app) ?? 'var(--dash-fg-faint)',
+            },
+        ]),
+    );
+});
+// Before a chart is drawn, so it's in the same colours whichever view comes first.
+watch(known, () => {}, { immediate: true });
+const machineNames = computed(
+    () => new Map(props.machines.map((one) => [one.id, one.name])),
+);
+const serviceLabel = (name: string): string =>
+    known.value.get(name)?.label ?? name;
+
+const title = computed(() => {
+    const service =
+        props.filters.service === null
+            ? null
+            : serviceLabel(props.filters.service);
+    const machine =
+        props.filters.machine === null
+            ? null
+            : (machineNames.value.get(props.filters.machine) ?? null);
+    if (service && machine) {
+        return trans(':service on :machine', { service, machine });
+    }
+
+    return service ?? machine ?? trans('Every service');
+});
+
+const conditions = computed<Condition[]>(() => [
+    ...(props.filters.service === null
+        ? []
+        : [
+              {
+                  field: 'app',
+                  op: '==' as const,
+                  value:
+                      known.value.get(props.filters.service)?.app ??
+                      props.filters.service,
+              },
+          ]),
+    ...(props.filters.machine === null
+        ? []
+        : [
+              {
+                  field: 'machine',
+                  op: '==' as const,
+                  value: machineNames.value.get(props.filters.machine) ?? '',
+              },
+          ]),
+]);
+const levels = computed<Condition[]>(() =>
+    props.filters.level === null
+        ? []
+        : [
+              {
+                  field: 'level',
+                  op: '==',
+                  value:
+                      props.filters.level === 'error'
+                          ? 'error'
+                          : ['error', 'warn'],
+              },
+          ],
+);
+
+const log = useLogLines(
+    () => ({
+        lines: props.lines,
+        hasOlder: props.hasOlder,
+        searchedTo: props.searchedTo,
+    }),
+    () => asQuery(props.filters),
+    following,
+    computed(() =>
+        list.value
+            ? {
+                  scroller: list.value.scroller,
+                  stuck: list.value.stuck,
+                  toBottom: list.value.toBottom,
+              }
+            : null,
+    ),
+);
+
+/** What the counts and the groups that are here were asked for. */
+const overviewKey = (filters: Filters): string =>
+    JSON.stringify([filters.machine, filters.service, whenOf(filters)]);
+const groupsKey = (filters: Filters): string => JSON.stringify(filters);
+const overviewFor = ref(overviewKey(props.filters));
+const groupsFor = ref(
+    props.view === 'groups' ? groupsKey(props.filters) : null,
+);
+const groups = computed(() =>
+    groupsFor.value === groupsKey(props.filters) ? props.groups : undefined,
+);
+
+/** Whether a search can be counted over time: it reads every line, so not over days. */
+const countable = computed(() => {
+    const { from, to, range } = props.filters;
+
+    return from !== null && to !== null
+        ? to - from <= INSIDE
+        : ['15m', '1h', '6h', '24h'].includes(range ?? '');
+});
+const found = useAnswer(() =>
+    props.filters.q === null || !countable.value
+        ? null
+        : {
+              query: {
+                  source: 'logs',
+                  show: ['count()'],
+                  where: [
+                      ...conditions.value,
+                      {
+                          field: 'message',
+                          op: 'contains',
+                          value: props.filters.q,
+                      },
+                  ],
+                  by: ['level'],
+                  order: 'desc',
+                  limit: 8,
+              },
+              ...chartWhen.value,
+              compare: true,
+          },
+);
+const searched = computed<Chart | null>(() => {
+    const answer = found.said.value?.answer;
+    if (!answer || props.filters.q === null || !countable.value) return null;
+    const of = (level: string): number[] => {
+        const group = answer.groups.find((one) => one.names[0] === level);
+
+        return answer.at.map((_, i) => group?.points[0]?.[i] ?? 0);
+    };
+
+    return {
+        at: answer.at,
+        step: answer.step,
+        to: answer.to,
+        levels: {
+            error: of('error'),
+            warn: of('warn'),
+            info: of('info'),
+            debug: of('debug'),
+        },
+    };
+});
+const chart = computed<Chart | null>(
+    () => searched.value ?? props.overview ?? null,
+);
+const before = computed<Counted | null>(() => {
+    if (searched.value) {
+        const lines = found.said.value?.answer.before?.[0];
+
+        return lines == null ? null : { lines, warn: 0, error: 0 };
+    }
+
+    return props.filters.q === null ? (props.overview?.before ?? null) : null;
+});
+const waiting = computed(
+    () =>
+        overviewFor.value !== overviewKey(props.filters) || found.loading.value,
+);
+const chartNote = computed(() =>
+    props.filters.q !== null && !searched.value && !found.loading.value
+        ? trans(
+              'These are all the lines, not only the ones with “:text”. Over 24 hours or less, the chart follows the search.',
+              { text: props.filters.q },
+          )
+        : null,
+);
+const busiest = computed(() => {
+    const overview = props.overview;
+    if (!overview || searched.value) return null;
+    const share = (all: Counted[]): number =>
+        all[0].lines /
+        Math.max(
+            1,
+            all.reduce((sum, one) => sum + one.lines, 0),
+        );
+    if (props.filters.service === null && overview.services.length > 1) {
+        return {
+            label: trans('Busiest service'),
+            name: overview.services[0].label,
+            share: share(overview.services),
+        };
+    }
+    if (props.filters.machine === null && overview.machines.length > 1) {
+        return {
+            label: trans('Busiest machine'),
+            name: machineNames.value.get(overview.machines[0].id) ?? '',
+            share: share(overview.machines),
+        };
+    }
+
+    return null;
+});
+
+const serviceRows = computed<LogSource[]>(() =>
+    (props.overview?.services ?? []).map((one) => ({
+        ...one,
+        key: one.name,
+        title: one.name,
+        color: known.value.get(one.name)?.color,
+    })),
+);
+const machineRows = computed<LogSource[]>(() =>
+    (props.overview?.machines ?? []).map((one) => ({
+        ...one,
+        key: one.id,
+        label: machineNames.value.get(one.id) ?? '',
+    })),
+);
+const EVERY = '';
+const serviceOptions = computed(() => {
+    const options = serviceRows.value.map((one) => ({
+        value: String(one.key),
+        label: one.label,
+    }));
+    const now = props.filters.service;
+    if (now !== null && !options.some((one) => one.value === now)) {
+        options.push({ value: now, label: serviceLabel(now) });
+    }
+
+    return [{ value: EVERY, label: trans('Every service') }, ...options];
+});
+const machineOptions = computed(() => [
+    { value: EVERY, label: trans('Every machine') },
+    ...props.machines.map((one) => ({
+        value: String(one.id),
+        label: one.name,
+    })),
+]);
+
+const views = computed<{ value: View; label: string }[]>(() => [
+    { value: 'lines', label: trans('Lines') },
+    { value: 'groups', label: trans('Grouped') },
+    { value: 'charts', label: trans('Charts') },
+]);
+const levelPills = computed(() => {
+    const all = chart.value ? counted(chart.value) : null;
+    const count = (n: number | undefined): string | undefined =>
+        n ? show(n, 'count') : undefined;
+
+    return [
+        { value: '', label: trans('All') },
+        {
+            value: 'warn',
+            label: trans('Warnings and errors'),
+            count: count(all ? all.warn + all.error : undefined),
+        },
+        { value: 'error', label: trans('Errors'), count: count(all?.error) },
+    ];
+});
+
+const filtered = computed(
+    () =>
+        props.filters.machine !== null ||
+        props.filters.service !== null ||
+        props.filters.level !== null ||
+        props.filters.q !== null,
+);
+
+let later: { cancel: () => void } | undefined;
+
+/** The lines first, then what's counted, so a busy workspace isn't waiting for sums. */
+function look(next: Partial<Filters & { view: View }>): void {
+    const { view = props.view, ...changes } = next;
+    const filters: Filters = { ...props.filters, ...changes };
+    later?.cancel();
+    picked.value = null;
+    router.get(
+        onWorkspace(logsRoutes.index(props.workspace.slug)).url,
+        { ...asQuery(filters), ...(view === 'lines' ? {} : { view }) },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            only: [
+                'filters',
+                'view',
+                'lines',
+                'hasOlder',
+                'searchedTo',
+                'charts',
+            ],
+            onStart: () => (loading.value = true),
+            onFinish: () => (loading.value = false),
+            onSuccess: () => count(),
+        },
+    );
+}
+
+function count(again = false): void {
+    const only = [
+        ...(again || overviewFor.value !== overviewKey(props.filters)
+            ? ['overview']
+            : []),
+        ...(props.view === 'groups' &&
+        groupsFor.value !== groupsKey(props.filters)
+            ? ['groups']
+            : []),
+    ];
+    if (only.length === 0) return;
+    const [overview, group] = [
+        overviewKey(props.filters),
+        groupsKey(props.filters),
+    ];
+    router.reload({
+        only,
+        onCancelToken: (token) => (later = token),
+        onSuccess: () => {
+            if (only.includes('overview')) overviewFor.value = overview;
+            if (only.includes('groups')) groupsFor.value = group;
+        },
+    });
+}
+
+function setWhen(next: When): void {
+    look(
+        'from' in next
+            ? { range: null, from: next.from, to: next.to }
+            : {
+                  range: next.range === EVERYTHING ? null : next.range,
+                  from: null,
+                  to: null,
+              },
+    );
+}
+
+function pickWhen(next: When): void {
+    zoomedFrom.value = [];
+    setWhen(next);
+}
+
+function zoom(from: number, to: number): void {
+    zoomedFrom.value.push(when.value);
+    setWhen({ from, to });
+}
+
+function back(): void {
+    setWhen(zoomedFrom.value.pop() ?? { range: USUAL });
+}
+
+function clear(): void {
+    search.value = '';
+    look({ machine: null, service: null, level: null, q: null });
+}
+
+/** The lines behind a group: its service, its level and the longest thing they all say. */
+function open(group: LogGroup): void {
+    search.value = group.find ?? '';
+    look({
+        view: 'lines',
+        service: group.service,
+        level:
+            group.level === 'error' || group.level === 'warn'
+                ? group.level
+                : props.filters.level,
+        q: group.find,
+    });
+}
+
+/** A click on something in a chart shows just that. */
+function pick(tile: Tile, names: (string | null)[]): void {
+    const of = (field: string): string | null =>
+        names[tile.query?.by.indexOf(field) ?? -1] ?? null;
+    const app = of('app');
+    const service =
+        app === null
+            ? undefined
+            : props.services.find((one) => one.app === app)?.name;
+    const machine = props.machines.find(
+        (one) => one.name === of('machine'),
+    )?.id;
+    const level = of('level');
+    look({
+        ...(service === undefined ? {} : { service }),
+        ...(machine === undefined ? {} : { machine }),
+        ...(level === 'error' || level === 'warn' ? { level } : {}),
+    });
+}
+
+let typing: ReturnType<typeof setTimeout> | undefined;
+watch(search, (value) => {
+    clearTimeout(typing);
+    const q = value.trim() === '' ? null : value.trim();
+    if (q === props.filters.q) return;
+    typing = setTimeout(() => look({ q }), 300);
+});
+
+const deletion = useLogDeletion(
+    () => asQuery(props.filters),
+    (ids) => {
+        if (ids.length) log.drop(new Set(ids));
+        picked.value = null;
+        router.reload({
+            only: ['lines', 'hasOlder', 'searchedTo', 'overview'],
+        });
+    },
+);
+const deletable = computed(
+    () => !everything.value || props.filters.service !== null,
+);
+
+function startPicking(): void {
+    if (log.around.value) void log.back();
+    picked.value = new Set();
+}
+
+const draft = ref<AlertDraft | null>(null);
+const alerting = ref(false);
+
+function addAlert(): void {
+    draft.value = {
+        name: trans(
+            props.filters.q !== null
+                ? ':name: “:text”'
+                : props.filters.level === 'warn'
+                  ? ':name: warnings and errors'
+                  : ':name: errors',
+            { name: title.value, text: props.filters.q ?? '' },
+        ).slice(0, 80),
+        query: {
+            source: 'logs',
+            show: ['count()'],
+            where: [
+                ...conditions.value,
+                ...(levels.value.length || props.filters.q !== null
+                    ? levels.value
+                    : [
+                          {
+                              field: 'level',
+                              op: '==' as const,
+                              value: 'error',
+                          },
+                      ]),
+                ...(props.filters.q === null
+                    ? []
+                    : [
+                          {
+                              field: 'message',
+                              op: 'contains' as const,
+                              value: props.filters.q,
+                          },
+                      ]),
+            ],
+            by: [],
+            order: 'desc',
+            limit: 10,
+        },
+        looksBack: '15m',
+        side: 'above',
+        limit: null,
+        every: 300,
+    };
+    alerting.value = true;
+}
+
+const quotaWords = computed(() => {
+    const time = (iso: string): string =>
         new Date(iso).toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit',
@@ -133,1576 +680,529 @@ const quotaParams = computed(() => {
         reset: time(props.quota.resetsAt),
     };
 });
-
-const KEEP = 2000;
-const FOLLOW_EVERY = 2000;
-const CHART_EVERY = 30_000;
-
-const focusRing =
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)';
-
-const search = ref(props.filters.q ?? '');
-
-const levels = [
-    { value: null, label: trans('All levels'), title: undefined },
-    {
-        value: 'warn',
-        label: trans('Warnings'),
-        title: trans('Warnings and errors'),
-    },
-    { value: 'error', label: trans('Errors'), title: undefined },
-] as const;
-
-const { isNew } = useDashboardDesign();
-
-// Each line on one line (cut off, whole on hover), or wrapped in full; remembered on this device.
-const wrap = ref(
-    typeof window !== 'undefined' &&
-        window.localStorage.getItem('logs-wrap') === 'on',
-);
-watch(wrap, (on) => {
-    try {
-        window.localStorage.setItem('logs-wrap', on ? 'on' : 'off');
-    } catch {
-        // Private mode: it resets next time.
-    }
-});
-
-// How many of each the chart counted, beside the level filter.
-const levelCounts = computed(() => {
-    const sum = (props.histogram?.buckets ?? []).reduce(
-        (t, b) => ({ warn: t.warn + b.warn, error: t.error + b.error }),
-        { warn: 0, error: 0 },
-    );
-
-    return { warn: sum.warn + sum.error, error: sum.error };
-});
-
-// What the chart covers, after its total: the same window as the lines.
-const chartWindow = computed(() => {
-    const range = props.filters.range;
-    if (range === '15m') return trans('in the last 15 minutes');
-    if (range === '1h') return trans('in the last hour');
-    if (range === '6h') return trans('in the last 6 hours');
-    if (range === '24h') return trans('in the last 24 hours');
-    if (range === '7d') return trans('in the last 7 days');
-
-    return trans(
-        props.retentionDays === 1
-            ? 'in the last day'
-            : 'in the last :count days',
-        { count: String(props.retentionDays) },
-    );
-});
-
-// A colour for each service, the same every time, so a busy list is easy to scan.
-const SERVICE_COLORS = [
-    '#6b8cff',
-    '#3fbf8f',
-    '#e0a43a',
-    '#c46bff',
-    '#ff7a6b',
-    '#3fb6d8',
-    '#d9d24a',
-    '#ff6bb5',
-];
-function serviceColor(line: { machineId: number; service: string }): string {
-    let hash = 0;
-    for (const ch of `${line.machineId}|${line.service}`) {
-        hash = (hash * 31 + ch.charCodeAt(0)) | 0;
-    }
-
-    return SERVICE_COLORS[Math.abs(hash) % SERVICE_COLORS.length];
-}
-
-async function copyLine(line: LogLine): Promise<void> {
-    try {
-        await navigator.clipboard.writeText(
-            `${fullTime(line.at)} ${line.level.toUpperCase()} ${serviceLabel(line)}: ${line.message}`,
-        );
-        toast.success(trans('Copied the line'));
-    } catch {
-        toast.error(trans('Couldn’t copy it'));
-    }
-}
-
-const ranges = [
-    { value: '15m', label: trans('Last 15 minutes') },
-    { value: '1h', label: trans('Last hour') },
-    { value: '6h', label: trans('Last 6 hours') },
-    { value: '24h', label: trans('Last 24 hours') },
-    { value: '7d', label: trans('Last 7 days') },
-] as const;
-
-const rangeLabel = computed(
-    () =>
-        ranges.find((r) => r.value === props.filters.range)?.label ??
-        trans(
-            props.retentionDays === 1 ? 'All :count day' : 'All :count days',
-            { count: String(props.retentionDays) },
-        ),
-);
-
-const machineName = computed(
-    () =>
-        props.machines.find((m) => m.id === props.filters.machine)?.name ??
-        trans('All'),
-);
-
-const serviceOptions = computed(() => {
-    const seen = new Set<string>();
-
-    return props.services.filter((service) => {
-        if (
-            props.filters.machine !== null &&
-            service.machineId !== props.filters.machine
-        )
-            return false;
-        if (seen.has(service.name)) return false;
-        seen.add(service.name);
-
-        return true;
-    });
-});
-
-const labels = computed(() => {
-    const map = new Map<string, string>();
-    for (const service of props.services) {
-        map.set(`${service.machineId}|${service.name}`, service.label);
-    }
-
-    return map;
-});
-
-function serviceLabel(line: { machineId: number; service: string }): string {
-    return (
-        labels.value.get(`${line.machineId}|${line.service}`) ?? line.service
-    );
-}
-
-const serviceName = computed(
-    () =>
-        serviceOptions.value.find((s) => s.name === props.filters.service)
-            ?.label ??
-        props.filters.service ??
-        trans('All'),
-);
-
-const machineNames = computed(
-    () => new Map(props.machines.map((m) => [m.id, m.name])),
-);
-
-const filtered = computed(
-    () =>
-        props.filters.machine !== null ||
-        props.filters.service !== null ||
-        props.filters.level !== null ||
-        props.filters.q !== null ||
-        props.filters.range !== null,
-);
-
-function apply(changes: Partial<Filters>): void {
-    const next = { ...props.filters, ...changes };
-    if (changes.machine !== undefined && changes.service === undefined) {
-        next.service = null;
-    }
-
-    const query: Record<string, string | number> = {};
-    for (const [key, value] of Object.entries(next)) {
-        if (value !== null && value !== '') query[key] = value;
-    }
-
-    context.value = null;
-    router.get(onWorkspace(logsRoutes.index(props.workspace.slug)).url, query, {
-        preserveState: true,
-        preserveScroll: true,
-        replace: true,
-        only: ['lines', 'hasOlder', 'searchedTo', 'filters', 'histogram'],
-    });
-}
-
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch(search, (value) => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(
-        () => apply({ q: value.trim() === '' ? null : value.trim() }),
-        300,
-    );
-});
-
-const lines = ref<LogLine[]>([...props.lines]);
-const older = ref(props.hasOlder);
-const searchFrom = ref<number | null>(props.searchedTo ?? null);
-const live = ref(true);
-const unseen = ref(0);
-const skipped = ref(false);
-
-const scroller = useTemplateRef<HTMLElement>('scroller');
-const atBottom = ref(true);
-
-watch(
-    () => props.lines,
-    async (fresh) => {
-        lines.value = [...fresh];
-        older.value = props.hasOlder;
-        searchFrom.value = props.searchedTo ?? null;
-        unseen.value = 0;
-        skipped.value = false;
-        await nextTick();
-        toBottom();
-    },
-);
-
-function onScroll(): void {
-    const el = scroller.value;
-    if (!el) return;
-    atBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-    if (atBottom.value) unseen.value = 0;
-}
-
-function toBottom(): void {
-    const el = scroller.value;
-    if (!el) return;
-    el.scrollTop = el.scrollHeight;
-    atBottom.value = true;
-    unseen.value = 0;
-}
-
-function feedQuery(extra: Record<string, number>): string {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries({
-        ...props.filters,
-        ...extra,
-    })) {
-        if (value !== null && value !== '') params.set(key, String(value));
-    }
-
-    return `${onWorkspace(logsRoutes.feed(props.workspace.slug)).url}?${params}`;
-}
-
-async function getJson<T>(url: string): Promise<T | null> {
-    try {
-        const response = await fetch(url, {
-            headers: { Accept: 'application/json' },
-            credentials: 'same-origin',
-        });
-
-        return response.ok ? ((await response.json()) as T) : null;
-    } catch {
-        return null;
-    }
-}
-
-let following = false;
-
-async function follow(): Promise<void> {
-    if (following || !live.value || context.value !== null) return;
-    if (document.visibilityState !== 'visible') return;
-    following = true;
-
-    const after = lines.value.at(-1)?.id ?? 0;
-    const result = await getJson<{ lines: LogLine[]; skipped: boolean }>(
-        feedQuery({ after }),
-    );
-    following = false;
-
-    if (!result || result.lines.length === 0 || context.value !== null) return;
-
-    const stick = atBottom.value;
-    if (result.skipped) {
-        lines.value = result.lines;
-        older.value = true;
-        skipped.value = true;
-    } else {
-        lines.value = [...lines.value, ...result.lines];
-        if (lines.value.length > KEEP) {
-            lines.value = lines.value.slice(-KEEP);
-            older.value = true;
-        }
-    }
-
-    await nextTick();
-    if (stick) toBottom();
-    else unseen.value += result.lines.length;
-}
-
-const loadingOlder = ref(false);
-
-async function loadOlder(): Promise<void> {
-    const first = searchFrom.value ?? lines.value[0]?.id;
-    if (!first || loadingOlder.value) return;
-    loadingOlder.value = true;
-
-    const result = await getJson<{
-        lines: LogLine[];
-        hasOlder: boolean;
-        searchedTo?: number | null;
-    }>(feedQuery({ before: first }));
-    loadingOlder.value = false;
-    if (!result) return;
-
-    const el = scroller.value;
-    const from = el ? el.scrollHeight - el.scrollTop : 0;
-    lines.value = [...result.lines, ...lines.value];
-    older.value = result.hasOlder;
-    searchFrom.value = result.searchedTo ?? null;
-    await nextTick();
-    if (el) el.scrollTop = el.scrollHeight - from;
-}
-
-const context = ref<{ anchor: LogLine; lines: LogLine[] } | null>(null);
-
-async function showContext(line: LogLine): Promise<void> {
-    const result = await getJson<{ lines: LogLine[] }>(
-        onWorkspace(
-            logsRoutes.feed(props.workspace.slug, {
-                query: { around: line.id },
-            }),
-        ).url,
-    );
-    if (!result) return;
-
-    context.value = { anchor: line, lines: result.lines };
-    await nextTick();
-    scroller.value
-        ?.querySelector('[data-anchor]')
-        ?.scrollIntoView({ block: 'center' });
-}
-
-async function leaveContext(): Promise<void> {
-    context.value = null;
-    await nextTick();
-    toBottom();
-}
-
-const shown = computed(() => context.value?.lines ?? lines.value);
-
-const levelTag: Record<Level, { text: string; class: string }> = {
-    error: { text: trans('ERR'), class: 'bg-(--ds-red)/14 text-(--ds-red)' },
-    warn: { text: trans('WRN'), class: 'bg-(--ds-amber)/14 text-(--ds-amber)' },
-    info: { text: trans('INF'), class: 'text-(--ds-text-faint)' },
-    debug: { text: trans('DBG'), class: 'text-(--ds-text-faint)' },
-};
-
-const rowTone: Record<Level, string> = {
-    error: 'bg-(--ds-red)/6 shadow-[inset_2px_0_0_var(--ds-red)]',
-    warn: 'bg-(--ds-amber)/6 shadow-[inset_2px_0_0_var(--ds-amber)]',
-    info: '',
-    debug: 'text-(--ds-text-muted)',
-};
-
-function clock(at: number): string {
-    const d = new Date(at);
-    const pad = (n: number, w = 2) => String(n).padStart(w, '0');
-
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
-}
-
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-});
-const fullFormat = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'medium',
-});
-
-function day(at: number): string {
-    return dayFormat.format(at);
-}
-
-function fullTime(at: number): string {
-    return fullFormat.format(at);
-}
-
-// Picking lines to delete: declared here because the rows read it.
-const picking = ref(false);
-
-const rows = computed(() => {
-    const out: (
-        | { type: 'day'; key: string; label: string }
-        | {
-              type: 'line';
-              key: number;
-              line: LogLine;
-              repeats: number;
-              lastAt: number;
-          }
-    )[] = [];
-    let previous = '';
-    // The same line again and again (a retry loop, a health check) folds into one row with a count,
-    // except while picking lines or reading around one, where every line has to be its own.
-    const fold = !picking.value && !context.value;
-
-    for (const line of shown.value) {
-        const label = day(line.at);
-        if (label !== previous) {
-            out.push({ type: 'day', key: `day-${line.id}`, label });
-            previous = label;
-        }
-        const last = out[out.length - 1];
-        if (
-            fold &&
-            last?.type === 'line' &&
-            last.line.machineId === line.machineId &&
-            last.line.service === line.service &&
-            last.line.level === line.level &&
-            last.line.message === line.message
-        ) {
-            last.repeats++;
-            last.lastAt = line.at;
-            continue;
-        }
-        out.push({
-            type: 'line',
-            key: line.id,
-            line,
-            repeats: 1,
-            lastAt: line.at,
-        });
-    }
-
-    return out;
-});
-
-function parts(message: string): { text: string; match: boolean }[] {
-    const q = context.value ? null : props.filters.q;
-    if (!q) return [{ text: message, match: false }];
-
-    const out: { text: string; match: boolean }[] = [];
-    const lower = message.toLowerCase();
-    const needle = q.toLowerCase();
-    let from = 0;
-    let at = lower.indexOf(needle);
-
-    while (at !== -1) {
-        if (at > from)
-            out.push({ text: message.slice(from, at), match: false });
-        out.push({ text: message.slice(at, at + q.length), match: true });
-        from = at + q.length;
-        at = lower.indexOf(needle, from);
-    }
-    if (from < message.length)
-        out.push({ text: message.slice(from), match: false });
-
-    return out;
-}
-
-type Structured = {
-    message: string;
-    logger: string | null;
-    fields: string;
-    pretty: string;
-};
-
-const QUIET_KEYS = new Set([
-    'level',
-    'lvl',
-    'severity',
-    'ts',
-    'time',
-    'timestamp',
-    '@timestamp',
-    'msg',
-    'message',
-    'logger',
-    'name',
+const notices = computed(() => [
+    ...(props.logStore.external && props.logStore.status === 'unreachable'
+        ? [
+              {
+                  title: trans('Can’t reach your log database.'),
+                  detail: [
+                      props.logStore.error,
+                      trans(
+                          'New lines are held for a while and stored once it answers.',
+                      ),
+                  ]
+                      .filter(Boolean)
+                      .join(' '),
+              },
+          ]
+        : []),
+    ...(!props.logStore.external && props.quota.dropped > 0
+        ? [
+              {
+                  title: trans(
+                      "Today's log limit is reached, so new lines aren't kept.",
+                  ),
+                  detail: trans(
+                      selfHosted.value
+                          ? 'This install keeps :limit lines a day. :dropped more came in since :time and were left out. It starts again at :reset. To make room, stop keeping logs from a chatty service on its page.'
+                          : 'Your plan keeps :limit lines a day. :dropped more came in since :time and were left out. It starts again at :reset. To make room, stop keeping logs from a chatty service on its page.',
+                      quotaWords.value,
+                  ),
+              },
+          ]
+        : []),
 ]);
-
-const structuredCache = new Map<number, Structured | null>();
-
-function structured(line: LogLine): Structured | null {
-    if (structuredCache.has(line.id)) return structuredCache.get(line.id)!;
-
-    let result: Structured | null = null;
-    const text = line.message.trim();
-    if (text.startsWith('{') && text.endsWith('}')) {
-        try {
-            const data = JSON.parse(text) as Record<string, unknown>;
-            const message = data.msg ?? data.message;
-            if (typeof message === 'string') {
-                const logger = data.logger ?? data.name;
-                result = {
-                    message,
-                    logger: typeof logger === 'string' ? logger : null,
-                    fields: Object.entries(data)
-                        .filter(([key]) => !QUIET_KEYS.has(key))
-                        .map(
-                            ([key, value]) =>
-                                `${key}=${typeof value === 'string' ? value : JSON.stringify(value)}`,
-                        )
-                        .join('  '),
-                    pretty: JSON.stringify(data, null, 2),
-                };
-            }
-        } catch {}
-    }
-
-    structuredCache.set(line.id, result);
-    return result;
-}
-
-const opened = ref(new Set<number>());
-
-function toggleOpen(id: number): void {
-    const next = new Set(opened.value);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    opened.value = next;
-}
-
-const picked = ref(new Set<number>());
-
-const canDeleteMatching = computed(
-    () => props.filters.range !== null || props.filters.service !== null,
-);
-
-function startPicking(): void {
-    context.value = null;
-    live.value = false;
-    picked.value = new Set();
-    picking.value = true;
-}
-
-function stopPicking(): void {
-    picking.value = false;
-    picked.value = new Set();
-}
-
-function togglePicked(id: number): void {
-    const next = new Set(picked.value);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    picked.value = next;
-}
-
-const deleting = ref<{
-    mode: 'matching' | 'picked';
-    count: number;
-    upTo: number;
-    since: number | null;
-    ids: number[];
-} | null>(null);
-const confirmOpen = ref(false);
-const deleteBusy = ref(false);
-const deleteError = ref<string | null>(null);
-const deleteNote = ref<string | null>(null);
-
-function deleteParams(ids: number[]): URLSearchParams {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(props.filters)) {
-        if (value !== null && value !== '') params.set(key, String(value));
-    }
-    for (const id of ids) params.append('ids[]', String(id));
-
-    return params;
-}
-
-function csrf(): string {
-    return (
-        document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
-            ?.content ?? ''
-    );
-}
-
-async function askToDelete(mode: 'matching' | 'picked'): Promise<void> {
-    const ids = mode === 'picked' ? [...picked.value] : [];
-    deleteError.value = null;
-    deleteNote.value = null;
-    const result = await getJson<{
-        count: number;
-        upTo: number;
-        since: number | null;
-    }>(
-        `${onWorkspace(logsRoutes.deletion(props.workspace.slug)).url}?${deleteParams(ids)}`,
-    );
-    if (!result) {
-        deleteNote.value = trans('Couldn’t count the lines. Try again.');
-        return;
-    }
-
-    deleting.value = { mode, ids, ...result };
-    confirmOpen.value = true;
-}
-
-async function confirmDelete(): Promise<void> {
-    const pending = deleting.value;
-    if (!pending || deleteBusy.value) return;
-    deleteBusy.value = true;
-    deleteError.value = null;
-
-    const body: Record<string, unknown> = {
-        up_to: pending.upTo,
-        since: pending.since,
-        ids: pending.ids,
-    };
-    for (const [key, value] of Object.entries(props.filters)) {
-        if (value !== null && value !== '') body[key] = value;
-    }
-
-    try {
-        const response = await fetch(
-            onWorkspace(logsRoutes.destroy(props.workspace.slug)).url,
-            {
-                method: 'DELETE',
-                credentials: 'same-origin',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrf(),
-                },
-                body: JSON.stringify(body),
-            },
-        );
-        const data = (await response.json().catch(() => null)) as {
-            deleted?: number;
-            queued?: boolean;
-            message?: string;
-        } | null;
-        if (!response.ok) {
-            deleteError.value = describe(response.status, data);
-            return;
-        }
-
-        confirmOpen.value = false;
-        const gone = new Set(pending.ids);
-        if (pending.mode === 'picked') {
-            lines.value = lines.value.filter((line) => !gone.has(line.id));
-            stopPicking();
-        }
-        if (data?.queued) {
-            deleteNote.value = trans(
-                'Deleting :count lines in the background. They’ll be gone in a few minutes.',
-                { count: (data.deleted ?? 0).toLocaleString() },
-            );
-        }
-        router.reload({
-            only: ['lines', 'hasOlder', 'searchedTo', 'histogram'],
-        });
-    } catch (cause) {
-        deleteError.value = errorMessage(cause);
-    } finally {
-        deleteBusy.value = false;
-    }
-}
-
-const searchInput = useTemplateRef<HTMLInputElement>('searchInput');
-let timer: ReturnType<typeof setInterval> | undefined;
-let chartTimer: ReturnType<typeof setInterval> | undefined;
-
-function refreshChart(): void {
-    if (live.value && !context.value && !document.hidden) {
-        router.reload({ only: ['histogram'] });
-    }
-}
 
 function onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
-    if (
-        event.key === '/' &&
-        !['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '') &&
-        !target?.isContentEditable
-    ) {
+    const typed =
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '') ||
+        target?.isContentEditable;
+    if (event.key === '/' && !typed) {
         event.preventDefault();
-        searchInput.value?.focus();
+        searchWell.value?.focus();
     }
-    if (event.key === 'Escape' && context.value) leaveContext();
-    else if (event.key === 'Escape' && picking.value && !confirmOpen.value)
-        stopPicking();
+    if (event.key !== 'Escape' || deletion.open.value || alerting.value) return;
+    if (log.around.value) void log.back();
+    else picked.value = null;
 }
 
+let timer: ReturnType<typeof setInterval> | undefined;
+
 onMounted(() => {
-    toBottom();
-    timer = setInterval(follow, FOLLOW_EVERY);
-    chartTimer = setInterval(refreshChart, CHART_EVERY);
+    showChosen(viewRow.value);
+    timer = setInterval(() => {
+        // A stretch in the past doesn't change, and neither does what's being read.
+        if (
+            document.visibilityState !== 'visible' ||
+            past.value ||
+            loading.value ||
+            !live.value ||
+            log.around.value ||
+            picked.value
+        ) {
+            return;
+        }
+        tick.value++;
+        found.refresh();
+        count(true);
+    }, CHART_EVERY);
     window.addEventListener('keydown', onKey);
 });
 
 onBeforeUnmount(() => {
     clearInterval(timer);
-    clearInterval(chartTimer);
-    clearTimeout(searchTimer);
+    clearTimeout(typing);
     window.removeEventListener('keydown', onKey);
-});
-
-watch(live, (on) => {
-    if (on) follow();
 });
 </script>
 
 <template>
     <Head :title="$t('Logs')" />
 
-    <WorkspacePage :title="$t('Logs')" toolbar :quiet="isNew">
-        <template #description>
-            {{
-                ' ' +
-                $t(
-                    'Every line your services write, kept for :retentionDays :value. Search all of them at once, or follow one as it runs.',
-                    {
-                        retentionDays: String(retentionDays ?? ''),
-                        value: retentionDays === 1 ? $t('day') : $t('days'),
-                    },
-                ) +
-                ' '
-            }}
-        </template>
+    <DashHeader
+        :crumbs="[
+            { label: $t('Monitors'), href: monitorsHref },
+            { label: $t('Logs') },
+        ]"
+    />
 
-        <template v-if="machines.length > 0" #tabs>
-            <div class="max-w-full overflow-x-auto">
-                <div class="ds-segments" role="group" :aria-label="$t('Level')">
-                    <button
-                        v-for="level in levels"
-                        :key="level.label"
-                        :title="level.title"
-                        type="button"
-                        class="cursor-pointer"
-                        :class="focusRing"
-                        :aria-pressed="filters.level === level.value"
-                        @click="apply({ level: level.value })"
-                    >
-                        {{ level.label }}
-                        <span
-                            v-if="level.value && levelCounts[level.value] > 0"
-                            class="ml-1 font-ui-mono text-[11px] tabular-nums"
-                            :class="
-                                level.value === 'error'
-                                    ? 'text-(--ds-red)'
-                                    : 'text-(--ds-amber)'
-                            "
-                            >{{
-                                levelCounts[level.value].toLocaleString()
-                            }}</span
-                        >
-                    </button>
-                </div>
-            </div>
-        </template>
-
-        <template v-if="machines.length > 0" #actions>
-            <a
-                v-if="agentsPreview && filters.machine !== null"
-                :href="fixWithAgentHref"
-                class="ds-raised-button cursor-pointer text-[13px]!"
-            >
-                {{ $t('Fix with an agent') }}
-            </a>
-            <label
-                class="ds-raised-button w-full cursor-text focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--ds-ring) sm:w-72"
-            >
-                <Search
-                    class="size-3.5 shrink-0 text-(--ds-text-muted)"
-                    :stroke-width="1.6"
-                />
-                <span class="sr-only">{{ $t('Search lines') }}</span>
-                <input
-                    ref="searchInput"
-                    v-model="search"
-                    type="search"
-                    :placeholder="$t('Search lines')"
-                    class="h-full min-w-0 grow bg-transparent text-[13px]/4 text-(--ds-text) outline-none placeholder:text-(--ds-text-faint) [&::-webkit-search-cancel-button]:hidden"
-                />
-                <kbd
-                    class="rounded-[5px] border border-(--ds-border-hover) px-1.25 py-px font-ui text-[11px]/3.5 text-(--ds-text-muted)"
-                    aria-hidden="true"
-                >
-                    /
-                </kbd>
-            </label>
-
-            <DropdownMenu v-if="machines.length > 1">
-                <DropdownMenuTrigger as-child>
-                    <button
-                        type="button"
-                        class="ds-raised-button cursor-pointer text-[13px]!"
-                        :class="focusRing"
-                    >
-                        <span class="text-(--ds-text-muted)">{{
-                            $t('Machine')
-                        }}</span>
-                        <span class="max-w-32 truncate font-medium">
-                            {{ machineName }}
-                        </span>
-                        <ChevronDown
-                            class="size-2.5 text-(--ds-text-muted)"
-                            :stroke-width="2"
-                        />
-                    </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    class="ds-modal min-w-40 font-ui"
-                    align="end"
-                >
-                    <DropdownMenuItem @select="apply({ machine: null })">
-                        {{ ' ' + $t('All') }}
-                        <Check
-                            v-if="filters.machine === null"
-                            class="ml-auto size-3.5"
-                        />
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                        v-for="machine in machines"
-                        :key="machine.id"
-                        @select="apply({ machine: machine.id })"
-                    >
-                        {{ machine.name }}
-                        <Check
-                            v-if="filters.machine === machine.id"
-                            class="ml-auto size-3.5"
-                        />
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-
-            <DropdownMenu>
-                <DropdownMenuTrigger as-child>
-                    <button
-                        type="button"
-                        class="ds-raised-button cursor-pointer text-[13px]!"
-                        :class="focusRing"
-                    >
-                        <span class="text-(--ds-text-muted)">{{
-                            $t('Service')
-                        }}</span>
-                        <span class="max-w-36 truncate font-medium">
-                            {{ serviceName }}
-                        </span>
-                        <ChevronDown
-                            class="size-2.5 text-(--ds-text-muted)"
-                            :stroke-width="2"
-                        />
-                    </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    class="ds-modal max-h-80 min-w-48 overflow-y-auto font-ui"
-                    align="end"
-                >
-                    <DropdownMenuItem @select="apply({ service: null })">
-                        {{ ' ' + $t('All') }}
-                        <Check
-                            v-if="filters.service === null"
-                            class="ml-auto size-3.5"
-                        />
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator v-if="serviceOptions.length" />
-                    <DropdownMenuItem
-                        v-for="service in serviceOptions"
-                        :key="`${service.machineId}|${service.name}`"
-                        :title="service.name"
-                        @select="apply({ service: service.name })"
-                    >
-                        <span class="truncate">{{ service.label }}</span>
-                        <span
-                            v-if="
-                                filters.machine === null && machines.length > 1
-                            "
-                            class="truncate text-xs text-(--ds-text-muted)"
-                        >
-                            {{ machineNames.get(service.machineId) }}
-                        </span>
-                        <Check
-                            v-if="filters.service === service.name"
-                            class="ml-auto size-3.5 shrink-0"
-                        />
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-
-            <DropdownMenu>
-                <DropdownMenuTrigger as-child>
-                    <button
-                        type="button"
-                        class="ds-raised-button cursor-pointer text-[13px]!"
-                        :class="focusRing"
-                    >
-                        <span class="font-medium">{{ rangeLabel }}</span>
-                        <ChevronDown
-                            class="size-2.5 text-(--ds-text-muted)"
-                            :stroke-width="2"
-                        />
-                    </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    class="ds-modal min-w-44 font-ui"
-                    align="end"
-                >
-                    <DropdownMenuItem
-                        v-for="range in ranges"
-                        :key="range.value"
-                        @select="apply({ range: range.value })"
-                    >
-                        {{ range.label }}
-                        <Check
-                            v-if="filters.range === range.value"
-                            class="ml-auto size-3.5"
-                        />
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem @select="apply({ range: null })">
-                        {{ ' ' + $t('Everything kept') }}
-                        <Check
-                            v-if="filters.range === null"
-                            class="ml-auto size-3.5"
-                        />
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-
-            <DropdownMenu v-if="canDelete && shipping">
-                <DropdownMenuTrigger as-child>
-                    <button
-                        type="button"
-                        class="ds-raised-button cursor-pointer text-[13px]!"
-                        :class="focusRing"
-                        :title="$t('Delete lines')"
-                    >
-                        <Trash2 class="size-3.5" :stroke-width="1.75" />
-                        <span class="sr-only">{{ $t('Delete lines') }}</span>
-                    </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    class="ds-modal min-w-56 font-ui"
-                    align="end"
-                >
-                    <DropdownMenuItem @select="startPicking">
-                        {{ ' ' + $t('Pick lines to delete') }}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                        :disabled="!canDeleteMatching"
-                        @select="askToDelete('matching')"
-                    >
-                        <span class="flex flex-col">
-                            <span>{{
-                                $t('Delete what these filters match')
-                            }}</span>
-                            <span
-                                v-if="!canDeleteMatching"
-                                class="text-xs text-(--ds-text-muted)"
-                            >
-                                {{ $t('Pick a time range or a service first') }}
-                            </span>
-                        </span>
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-
-            <button
-                type="button"
-                class="ds-raised-button cursor-pointer text-[13px]! max-md:hidden"
-                :class="[focusRing, wrap ? '' : 'text-(--ds-text-muted)!']"
-                :aria-pressed="wrap"
-                :title="
-                    wrap
-                        ? $t('Keep each line on one line')
-                        : $t('Wrap long lines')
-                "
-                @click="wrap = !wrap"
-            >
-                <WrapText class="size-3.5" :stroke-width="1.75" />
-                {{ $t('Wrap') }}
-            </button>
-            <button
-                type="button"
-                class="ds-raised-button cursor-pointer text-[13px]!"
-                :class="focusRing"
-                :aria-pressed="live"
-                :title="
-                    live
-                        ? $t('Pause following new lines')
-                        : $t('Follow new lines')
-                "
-                @click="live = !live"
-            >
-                <span class="relative flex size-2" aria-hidden="true">
-                    <span
-                        v-if="live"
-                        class="absolute inline-flex size-full animate-ping rounded-full bg-(--ds-green) opacity-60 motion-reduce:hidden"
-                    />
-                    <span
-                        class="relative inline-flex size-2 rounded-full"
-                        :class="
-                            live ? 'bg-(--ds-green)' : 'bg-(--ds-text-faint)'
-                        "
-                    />
-                </span>
-                <span class="font-medium">{{
-                    live ? $t('Live') : $t('Paused')
-                }}</span>
-            </button>
-        </template>
+    <div
+        class="flex min-h-full flex-col"
+        :class="{
+            'lg:h-full lg:min-h-[760px]': shipping && view === 'lines',
+        }"
+    >
+        <MonitorTabs active="logs" />
 
         <div
-            v-if="logStore.external && logStore.status === 'unreachable'"
-            class="mb-4 rounded-xl bg-(--ds-amber)/8 px-4 py-3 text-[13px]/5 shadow-[inset_2px_0_0_var(--ds-amber)]"
+            v-for="notice in notices"
+            :key="notice.title"
+            class="mx-5 mt-3.5 rounded-[10px] border-[0.5px] border-status-pending/30 bg-status-pending/8 px-3.5 py-3 text-[13px]/5"
             role="status"
         >
-            <p class="font-medium">
-                {{ $t('Can’t reach your log database.') }}
-            </p>
-            <p class="mt-0.5 text-pretty text-(--ds-text-muted)">
-                <span v-if="logStore.error" class="break-words">{{
-                    logStore.error + ' '
-                }}</span>
-                {{
-                    $t(
-                        'New lines are held for a while and stored once it answers.',
-                    )
-                }}
+            <p class="font-medium text-fg-primary">{{ notice.title }}</p>
+            <p class="mt-0.5 text-pretty break-words text-fg-secondary">
+                {{ notice.detail }}
             </p>
         </div>
 
         <div
-            v-if="!logStore.external && quota.dropped > 0"
-            class="mb-4 rounded-xl bg-(--ds-amber)/8 px-4 py-3 text-[13px]/5 shadow-[inset_2px_0_0_var(--ds-amber)]"
-            role="status"
+            v-if="machines.length === 0 || !shipping"
+            class="flex flex-1 flex-col items-center justify-center px-6 py-20 text-center"
         >
-            <p class="font-medium">
+            <EmptyArt chip="file-fill" />
+            <h2
+                class="mt-4 text-[15px]/6 font-medium tracking-[-0.01em] text-fg-primary"
+            >
                 {{
-                    $t(
-                        "Today's log limit is reached, so new lines aren't kept.",
-                    )
+                    machines.length === 0
+                        ? $t('No logs yet')
+                        : $t('Waiting for lines')
                 }}
-            </p>
-            <p class="mt-0.5 text-pretty text-(--ds-text-muted)">
+            </h2>
+            <p class="mt-1 max-w-md text-[13px]/5 text-pretty text-fg-tertiary">
                 {{
-                    ' ' +
-                    (selfHosted
+                    machines.length === 0
                         ? $t(
-                              'This install keeps :limit lines a day. :dropped more came in since :time and were left out. It starts again at :reset. To make room, stop keeping logs from a chatty service on its page.',
-                              quotaParams,
+                              'Connect a machine and every service on it sends its logs here, with secrets taken out before they leave the machine.',
                           )
                         : $t(
-                              'Your plan keeps :limit lines a day. :dropped more came in since :time and were left out. It starts again at :reset. To make room, stop keeping logs from a chatty service on its page.',
-                              quotaParams,
-                          )) +
-                    ' '
+                              'Containers and systemd services send what they write as they write it. Lines show up here within a few seconds of the daemon updating; nothing to install or configure.',
+                          )
                 }}
             </p>
-        </div>
-
-        <p
-            v-if="deleteNote"
-            class="mb-4 rounded-xl bg-(--ds-hover) px-4 py-3 text-[13px]/5 text-(--ds-text-secondary)"
-            role="status"
-        >
-            {{ deleteNote }}
-        </p>
-
-        <div
-            v-if="machines.length === 0"
-            class="flex flex-col items-center px-6 py-20 text-center"
-            :class="!isNew && 'ds-tile'"
-        >
-            <EmptyArt v-if="isNew" />
-            <div v-else class="ds-icon-chip" aria-hidden="true">
-                <ScrollText class="size-4.5" :stroke-width="2" />
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+                <ConnectMachineButton v-if="machines.length === 0" />
+                <GuideButton
+                    v-else
+                    to="/guides/logs#no-lines-yet"
+                    :label="$t('Nothing showing up?')"
+                    size="md"
+                />
             </div>
-            <h2 class="mt-5 text-base/6 font-semibold">
-                {{ $t('No logs yet') }}
-            </h2>
-            <p
-                class="mt-1.5 max-w-sm text-[13px]/5 text-pretty text-(--ds-text-muted)"
-            >
-                {{
-                    ' ' +
-                    $t(
-                        'Connect a machine and every service on it sends its logs here, with secrets taken out before they leave the machine.',
-                    ) +
-                    ' '
-                }}
-            </p>
-            <ConnectMachineButton class="mt-6" />
         </div>
 
-        <div
-            v-else-if="!shipping"
-            class="flex flex-col items-center px-6 py-20 text-center"
-            :class="!isNew && 'ds-tile'"
-        >
-            <EmptyArt v-if="isNew" />
-            <div v-else class="ds-icon-chip" aria-hidden="true">
-                <ScrollText class="size-4.5" :stroke-width="2" />
+        <template v-else>
+            <div class="px-5 pt-3.5 pb-1">
+                <LogOverview
+                    v-model:folded="folded"
+                    :title="title"
+                    :picked="
+                        filters.service !== null || filters.machine !== null
+                    "
+                    :chart="chart"
+                    :before="before"
+                    :busiest="busiest"
+                    :level="filters.level"
+                    :when="when"
+                    :days="retentionDays"
+                    :waiting="waiting"
+                    :note="chartNote"
+                    @when="pickWhen"
+                    @back="back"
+                    @zoom="zoom"
+                    @everything="look({ service: null, machine: null })"
+                />
             </div>
-            <h2 class="mt-5 text-base/6 font-semibold">
-                {{ $t('Waiting for lines') }}
-            </h2>
-            <p
-                class="mt-1.5 max-w-md text-[13px]/5 text-pretty text-(--ds-text-muted)"
-            >
-                {{
-                    ' ' +
-                    $t(
-                        'Containers and systemd services send what they write as they write it. Lines show up here within a few seconds of the daemon updating; nothing to install or configure.',
-                    ) +
-                    ' '
-                }}
-            </p>
-        </div>
 
-        <div v-else class="ds-tile relative overflow-hidden">
-            <div
-                v-if="context"
-                class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-(--ds-divider) px-4 py-2.5 text-[13px]/5"
-            >
-                <span class="min-w-0 text-(--ds-text-secondary)">
-                    {{ ' ' + $t('Lines around') }}
-                    <span class="font-medium text-(--ds-text)">{{
-                        clock(context.anchor.at)
-                    }}</span>
-                    {{ $t('from') }}
-                    <span class="font-medium text-(--ds-text)">{{
-                        serviceLabel(context.anchor)
-                    }}</span>
-                    <template v-if="machines.length > 1">
-                        {{
-                            ' ' +
-                            $t('on :value', {
-                                value: String(
-                                    machineNames.get(
-                                        context.anchor.machineId,
-                                    ) ?? '',
-                                ),
+            <div class="flex flex-wrap items-center gap-2 px-5 pt-3 pb-3">
+                <FilterPills
+                    :model-value="view"
+                    :options="views"
+                    :label="$t('What to look at')"
+                    @update:model-value="look({ view: $event })"
+                />
+                <SearchWell
+                    v-if="view !== 'charts'"
+                    ref="searchWell"
+                    v-model="search"
+                    :placeholder="$t('Search lines')"
+                    :width="260"
+                    shortcut="/"
+                    class="max-sm:w-full!"
+                />
+                <div
+                    ref="viewRow"
+                    class="-mx-5 max-w-[calc(100%+2.5rem)] [scrollbar-width:none] overflow-x-auto px-5 sm:mx-0 sm:max-w-full sm:px-0"
+                >
+                    <FilterPills
+                        :model-value="filters.level ?? ''"
+                        :options="levelPills"
+                        :label="$t('Level')"
+                        class="w-max"
+                        @update:model-value="
+                            look({
+                                level: ($event || null) as Filters['level'],
                             })
-                        }}
-                    </template>
-                </span>
+                        "
+                    />
+                </div>
+                <SelectMenu
+                    :model-value="filters.service ?? EVERY"
+                    :options="serviceOptions"
+                    :aria-label="$t('Service')"
+                    class="ds-raised-button h-[31px] max-w-44 text-[13px]"
+                    :class="{ 'lg:hidden!': view === 'lines' }"
+                    @update:model-value="
+                        look({ service: String($event) || null })
+                    "
+                />
+                <SelectMenu
+                    v-if="machines.length > 1"
+                    :model-value="
+                        filters.machine === null
+                            ? EVERY
+                            : String(filters.machine)
+                    "
+                    :options="machineOptions"
+                    :aria-label="$t('Machine')"
+                    class="ds-raised-button h-[31px] max-w-44 text-[13px]"
+                    :class="{ 'lg:hidden!': view === 'lines' }"
+                    @update:model-value="
+                        look({ machine: Number($event) || null })
+                    "
+                />
+                <span class="min-w-0 flex-1 max-sm:hidden" />
+                <DashButton
+                    v-if="
+                        agentsPage.props.agentsPreview &&
+                        filters.machine !== null
+                    "
+                    :label="$t('Fix with an agent')"
+                    :href="fixWithAgentHref"
+                />
+                <DashButton
+                    v-if="canManage && view === 'lines'"
+                    :icon="Bell"
+                    :label="$t('Add an alert')"
+                    @click="addAlert"
+                />
                 <button
+                    v-if="view === 'lines' && !past"
                     type="button"
-                    class="inline-flex cursor-pointer items-center gap-1.5 font-medium text-(--ds-blue) hover:underline hover:underline-offset-4"
-                    :class="focusRing"
-                    @click="leaveContext"
+                    class="dash-button dash-button--secondary"
+                    :aria-pressed="live"
+                    :title="
+                        live
+                            ? $t('Pause following new lines')
+                            : $t('Follow new lines')
+                    "
+                    @click="live = !live"
                 >
-                    <ArrowLeft class="size-3.5" />
-                    {{ $t('Back to results') + ' ' }}
-                </button>
-            </div>
-
-            <div
-                v-if="picking"
-                class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-(--ds-divider) px-4 py-2.5 text-[13px]/5"
-            >
-                <span class="text-(--ds-text-secondary)">
-                    {{
-                        picked.size === 0
-                            ? $t('Click lines to pick them for deleting.')
-                            : $t(
-                                  picked.size === 1
-                                      ? ':count line picked'
-                                      : ':count lines picked',
-                                  { count: String(picked.size) },
-                              )
-                    }}
-                </span>
-                <span class="flex items-center gap-2">
-                    <AppButton size="sm" @click="stopPicking">
-                        {{ ' ' + $t('Cancel') + ' ' }}
-                    </AppButton>
-                    <AppButton
-                        size="sm"
-                        :disabled="picked.size === 0"
-                        @click="askToDelete('picked')"
-                    >
-                        {{ ' ' + $t('Delete') + ' ' }}
-                    </AppButton>
-                </span>
-            </div>
-
-            <LogHistogram
-                v-if="!context"
-                :histogram="histogram"
-                :searching="filters.q !== null"
-                :window="chartWindow"
-            />
-
-            <div
-                ref="scroller"
-                class="h-[calc(100dvh-25rem)] min-h-96 overflow-y-auto overscroll-contain font-ui-mono text-[12px]/5"
-                role="log"
-                :aria-label="$t('Log lines')"
-                :aria-live="live && !context ? 'polite' : 'off'"
-                @scroll.passive="onScroll"
-            >
-                <div
-                    v-if="!context && older && shown.length > 0"
-                    class="flex justify-center border-b border-(--ds-divider) py-2"
-                >
-                    <button
-                        type="button"
-                        class="cursor-pointer rounded-md px-2 py-1 font-ui text-xs font-medium text-(--ds-text-secondary) hover:bg-(--ds-hover) hover:text-(--ds-text) disabled:opacity-60"
-                        :class="focusRing"
-                        :disabled="loadingOlder"
-                        @click="loadOlder"
-                    >
-                        {{
-                            loadingOlder
-                                ? $t('Loading…')
-                                : $t('Load older lines')
-                        }}
-                    </button>
-                </div>
-
-                <div
-                    v-if="!context && skipped"
-                    class="border-b border-(--ds-divider) px-4 py-1.5 font-ui text-xs text-(--ds-text-muted)"
-                >
-                    {{
-                        ' ' +
-                        $t(
-                            'Lines came in faster than the page shows them, so it jumped to the newest. Pause to read, or narrow the filters.',
-                        ) +
-                        ' '
-                    }}
-                </div>
-
-                <div
-                    v-if="shown.length === 0"
-                    class="flex h-full flex-col items-center justify-center px-6 text-center font-ui"
-                >
-                    <h2 class="text-sm/6 font-semibold">
-                        {{
-                            filtered && searchFrom !== null
-                                ? $t('No matches so far')
-                                : filtered
-                                  ? $t('No lines match')
-                                  : $t('Quiet so far')
-                        }}
-                    </h2>
-                    <p
-                        class="mt-1 max-w-sm text-[13px]/5 text-pretty text-(--ds-text-muted)"
-                    >
-                        {{
-                            filtered && searchFrom !== null
-                                ? $t(
-                                      'The search looks through the newest lines first. Keep going to search older ones.',
-                                  )
-                                : filtered
-                                  ? $t('Nothing kept matches these filters.')
-                                  : $t(
-                                        'New lines appear here as your services write them.',
-                                    )
-                        }}
-                        <template
-                            v-if="filtered && live && searchFrom === null"
-                        >
-                            {{
-                                ' ' +
-                                $t('New ones that do will appear here.') +
-                                ' '
-                            }}
-                        </template>
-                    </p>
-                    <button
-                        v-if="filtered && searchFrom !== null"
-                        type="button"
-                        class="mt-4 cursor-pointer text-[13px] font-medium text-(--ds-blue) hover:underline hover:underline-offset-4 disabled:opacity-60"
-                        :class="focusRing"
-                        :disabled="loadingOlder"
-                        @click="loadOlder"
-                    >
-                        {{
-                            ' ' +
-                            (loadingOlder
-                                ? $t('Loading…')
-                                : $t('Search older lines')) +
-                            ' '
-                        }}
-                    </button>
-                    <button
-                        v-else-if="filtered"
-                        type="button"
-                        class="mt-4 cursor-pointer text-[13px] font-medium text-(--ds-blue) hover:underline hover:underline-offset-4"
-                        :class="focusRing"
-                        @click="
-                            search = '';
-                            apply({
-                                machine: null,
-                                service: null,
-                                level: null,
-                                q: null,
-                                range: null,
-                            });
-                        "
-                    >
-                        {{ ' ' + $t('Clear filters') + ' ' }}
-                    </button>
-                </div>
-
-                <template v-for="row in rows" :key="row.key">
-                    <div
-                        v-if="row.type === 'day'"
-                        class="sticky top-0 z-10 border-b border-(--ds-divider) bg-(--ds-card) px-4 py-1 font-ui text-[11px]/4 font-medium text-(--ds-text-muted)"
-                    >
-                        {{ row.label }}
-                    </div>
-                    <div
-                        v-else
-                        class="group relative grid grid-cols-[5.75rem_2.25rem_minmax(0,1fr)] items-start gap-x-3 px-4 py-1 hover:bg-(--ds-row-hover) md:grid-cols-[5.75rem_2.25rem_8.5rem_minmax(0,1fr)_1.25rem]"
-                        :class="[
-                            rowTone[row.line.level],
-                            picking
-                                ? 'cursor-pointer *:pointer-events-none'
-                                : '',
-                            picked.has(row.line.id)
-                                ? 'bg-(--ds-red)/10! shadow-[inset_2px_0_0_var(--ds-red)]!'
-                                : '',
-                            context?.anchor.id === row.line.id
-                                ? 'bg-(--ds-blue)/10! shadow-[inset_2px_0_0_var(--ds-blue)]!'
-                                : '',
-                        ]"
-                        :data-anchor="
-                            context?.anchor.id === row.line.id ? '' : undefined
-                        "
-                        :role="picking ? 'checkbox' : undefined"
-                        :aria-checked="
-                            picking ? picked.has(row.line.id) : undefined
-                        "
-                        :tabindex="picking ? 0 : undefined"
-                        @click="picking && togglePicked(row.line.id)"
-                        @keydown.space.prevent="
-                            picking && togglePicked(row.line.id)
-                        "
-                    >
-                        <time
-                            class="text-(--ds-text-muted) tabular-nums select-none"
-                            :datetime="new Date(row.line.at).toISOString()"
-                            :title="fullTime(row.line.at)"
-                        >
-                            {{ clock(row.line.at).slice(0, 8)
-                            }}<span class="text-(--ds-text-faint)">{{
-                                clock(row.line.at).slice(8)
-                            }}</span>
-                        </time>
+                    <span class="relative flex size-2" aria-hidden="true">
                         <span
-                            class="w-fit rounded-[4px] px-1 text-[11px]/5 font-medium select-none"
-                            :class="levelTag[row.line.level].class"
-                            :title="row.line.stream"
-                        >
-                            {{ levelTag[row.line.level].text }}
-                        </span>
+                            v-if="live"
+                            class="absolute inline-flex size-full animate-ping rounded-full bg-status-live opacity-60 motion-reduce:hidden"
+                        />
+                        <span
+                            class="relative inline-flex size-2 rounded-full"
+                            :class="live ? 'bg-status-live' : 'bg-fg-faint'"
+                        />
+                    </span>
+                    {{ live ? $t('Live') : $t('Paused') }}
+                </button>
+                <DropdownMenu v-if="view === 'lines'">
+                    <DropdownMenuTrigger as-child>
                         <button
                             type="button"
-                            class="cursor-pointer truncate text-left font-ui text-[12px]/5 font-medium text-(--ds-text-secondary) hover:text-(--ds-text) hover:underline"
-                            :title="
-                                machines.length > 1
-                                    ? $t('Only :service on :machine', {
-                                          service: serviceLabel(row.line),
-                                          machine: String(
-                                              machineNames.get(
-                                                  row.line.machineId,
-                                              ) ?? '',
-                                          ),
-                                      })
-                                    : $t('Only :service', {
-                                          service: serviceLabel(row.line),
-                                      })
-                            "
-                            @click="
-                                apply({
-                                    machine: row.line.machineId,
-                                    service: row.line.service,
-                                })
-                            "
+                            class="dash-button dash-button--secondary dash-button--icon"
+                            :aria-label="$t('More')"
                         >
-                            <span
-                                class="mr-1.5 inline-block size-1.5 rounded-full align-[2px]"
-                                :style="{ background: serviceColor(row.line) }"
-                                aria-hidden="true"
-                            />{{ serviceLabel(row.line) }}
+                            <Ellipsis class="size-4" :stroke-width="1.8" />
                         </button>
-
-                        <div
-                            v-if="structured(row.line)"
-                            class="col-span-3 min-w-0 md:col-span-1"
-                        >
-                            <button
-                                type="button"
-                                class="block w-full cursor-pointer text-left"
-                                :aria-expanded="opened.has(row.line.id)"
-                                @click="toggleOpen(row.line.id)"
-                            >
-                                <span
-                                    v-if="structured(row.line)!.logger"
-                                    class="mr-2 text-(--ds-text-faint)"
-                                    >{{ structured(row.line)!.logger }}</span
-                                ><span class="text-(--ds-text)"
-                                    ><template
-                                        v-for="(part, i) in parts(
-                                            structured(row.line)!.message,
-                                        )"
-                                        :key="i"
-                                        ><mark
-                                            v-if="part.match"
-                                            class="rounded-[2px] bg-(--ds-amber)/30 text-inherit"
-                                            >{{ part.text }}</mark
-                                        ><template v-else>{{
-                                            part.text
-                                        }}</template></template
-                                    ></span
-                                >
-                                <span
-                                    v-if="
-                                        structured(row.line)!.fields &&
-                                        !opened.has(row.line.id)
-                                    "
-                                    class="block truncate text-[11px]/4.5 text-(--ds-text-faint)"
-                                    >{{ structured(row.line)!.fields }}</span
-                                >
-                            </button>
-                            <pre
-                                v-if="opened.has(row.line.id)"
-                                class="mt-1.5 mb-1 overflow-x-auto rounded-md bg-(--ds-code) px-3 py-2 text-[11px]/4.5 text-(--ds-text-secondary)"
-                                >{{ structured(row.line)!.pretty }}</pre>
-                        </div>
-                        <span
-                            v-else
-                            class="col-span-3 min-w-0 md:col-span-1"
-                            :class="
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" class="min-w-56">
+                        <DropdownMenuItem @select="wrap = !wrap">
+                            {{
                                 wrap
-                                    ? 'break-words whitespace-pre-wrap'
-                                    : 'truncate whitespace-pre'
-                            "
-                            :title="wrap ? undefined : row.line.message"
-                            ><template
-                                v-for="(part, i) in parts(row.line.message)"
-                                :key="i"
-                                ><mark
-                                    v-if="part.match"
-                                    class="rounded-[2px] bg-(--ds-amber)/30 text-inherit"
-                                    >{{ part.text }}</mark
-                                ><template v-else>{{
-                                    part.text
-                                }}</template></template
-                            ></span
-                        >
-                        <span
-                            class="hidden h-5 items-center justify-end md:flex"
-                        >
-                            <span
-                                v-if="row.repeats > 1"
-                                class="rounded-[4px] bg-(--ds-hover) px-1 font-ui text-[10.5px]/4 font-medium whitespace-nowrap text-(--ds-text-muted) tabular-nums"
-                                :title="
-                                    $t(':count times, until :time', {
-                                        count: String(row.repeats),
-                                        time: fullTime(row.lastAt),
-                                    })
-                                "
-                                >×{{ row.repeats }}</span
+                                    ? $t('Keep each line on one line')
+                                    : $t('Wrap long lines')
+                            }}
+                        </DropdownMenuItem>
+                        <template v-if="canDelete">
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem @select="startPicking">
+                                {{ $t('Pick lines to delete') }}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                variant="destructive"
+                                :disabled="!deletable"
+                                @select="deletion.ask([])"
                             >
-                        </span>
-                        <!-- Copy and look around: over the line on hover, so they take no room from it. -->
-                        <div
-                            class="absolute top-0.5 right-2 hidden items-center gap-0.5 rounded-md bg-(--ds-card) p-0.5 shadow-[0_0_0_0.5px_var(--ds-border),0_2px_6px_rgb(0_0_0/0.25)] group-focus-within:md:flex group-hover:md:flex"
-                        >
-                            <button
-                                type="button"
-                                class="flex size-5 cursor-pointer items-center justify-center rounded text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text)"
-                                :class="focusRing"
-                                :title="$t('Copy the line')"
-                                :aria-label="$t('Copy the line')"
-                                @click="copyLine(row.line)"
-                            >
-                                <Copy class="size-3" :stroke-width="1.75" />
-                            </button>
-                            <button
-                                v-if="!context"
-                                type="button"
-                                class="flex size-5 cursor-pointer items-center justify-center rounded text-(--ds-text-muted) hover:bg-(--ds-hover) hover:text-(--ds-text)"
-                                :class="focusRing"
-                                :title="$t('Show the lines around this one')"
-                                :aria-label="
-                                    $t('Show the lines around this one')
-                                "
-                                @click="showContext(row.line)"
-                            >
-                                <TextSearch
-                                    class="size-3.5"
-                                    :stroke-width="1.75"
-                                />
-                            </button>
-                        </div>
-                    </div>
-                </template>
+                                <span class="flex flex-col">
+                                    <span>{{
+                                        $t('Delete what these filters match')
+                                    }}</span>
+                                    <span
+                                        v-if="!deletable"
+                                        class="text-[12px]/4 text-fg-muted"
+                                        >{{
+                                            $t(
+                                                'Pick a time range or a service first',
+                                            )
+                                        }}</span
+                                    >
+                                </span>
+                            </DropdownMenuItem>
+                        </template>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
 
-            <button
-                v-if="!context && unseen > 0 && !atBottom"
-                type="button"
-                class="ds-raised-button absolute bottom-4 left-1/2 -translate-x-1/2 cursor-pointer text-[13px]! shadow-md"
-                :class="focusRing"
-                @click="toBottom"
+            <p
+                v-if="deletion.note.value"
+                class="mx-5 mb-3 rounded-[10px] bg-surface-well px-3.5 py-2.5 text-[13px]/5 text-fg-secondary"
+                role="status"
             >
-                <ArrowDown class="size-3.5" />
-                {{
-                    $t(':unseen new :value', {
-                        unseen: String(unseen ?? ''),
-                        value: unseen === 1 ? $t('line') : $t('lines'),
-                    })
-                }}
-            </button>
-        </div>
-        <Dialog v-model:open="confirmOpen">
-            <DialogContent
-                class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
+                {{ deletion.note.value }}
+            </p>
+
+            <div
+                v-if="view === 'lines'"
+                class="mx-5 mb-5 flex min-h-0 flex-1 overflow-hidden rounded-[12px] border-[0.5px] border-edge-tray bg-surface-tray-panel shadow-card"
             >
-                <DialogHeader>
-                    <DialogTitle>
-                        {{
-                            deleting?.count
-                                ? $t(
-                                      deleting.count === 1
-                                          ? 'Delete :count line?'
-                                          : 'Delete :count lines?',
-                                      {
-                                          count: deleting.count.toLocaleString(),
-                                      },
-                                  )
-                                : $t('Nothing to delete')
-                        }}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {{
-                            deleting?.count
-                                ? $t(
-                                      'They’re gone for good, from search, the live view and the chart. Lines that come in after now are kept.',
-                                  )
-                                : $t('No lines match these filters any more.')
-                        }}
-                    </DialogDescription>
-                </DialogHeader>
-                <p
-                    v-if="deleteError"
-                    class="text-[13px]/5 text-(--ds-red)"
-                    role="alert"
+                <aside
+                    v-if="overview && serviceRows.length"
+                    class="flex w-[232px] shrink-0 flex-col gap-1 overflow-y-auto border-r-[0.5px] border-edge-row pb-3 max-lg:hidden"
+                    :aria-label="$t('Services and machines')"
                 >
-                    {{ deleteError }}
-                </p>
-                <form
-                    class="flex justify-end gap-2"
-                    @submit.prevent="confirmDelete"
-                >
-                    <AppButton size="sm" @click="confirmOpen = false">
-                        {{
-                            ' ' +
-                            (deleting?.count ? $t('Cancel') : $t('Close')) +
-                            ' '
-                        }}
-                    </AppButton>
-                    <DangerButton
-                        v-if="deleting?.count"
-                        :label="
-                            $t(
-                                deleting.count === 1
-                                    ? 'Delete :count line'
-                                    : 'Delete :count lines',
-                                { count: deleting.count.toLocaleString() },
-                            )
-                        "
-                        :processing="deleteBusy"
-                        :error="deleteError"
+                    <LogSources
+                        :title="$t('Services')"
+                        :sources="serviceRows"
+                        :picked="filters.service"
+                        :counts="filters.q === null"
+                        @pick="look({ service: $event as string | null })"
                     />
-                </form>
-            </DialogContent>
-        </Dialog>
-    </WorkspacePage>
+                    <LogSources
+                        v-if="machines.length > 1"
+                        :title="$t('Machines')"
+                        :sources="machineRows"
+                        :picked="filters.machine"
+                        :counts="filters.q === null"
+                        @pick="look({ machine: $event as number | null })"
+                    />
+                </aside>
+                <div
+                    v-else-if="overview === undefined"
+                    class="flex w-[232px] shrink-0 flex-col gap-3 border-r-[0.5px] border-edge-row px-4 pt-4 max-lg:hidden"
+                    aria-hidden="true"
+                >
+                    <span
+                        v-for="i in 7"
+                        :key="i"
+                        class="explore-ghost h-5 animate-pulse rounded-[5px] opacity-60 motion-reduce:animate-none"
+                    />
+                </div>
+                <div
+                    class="flex min-w-0 flex-1 flex-col transition-opacity duration-150"
+                    :class="{ 'opacity-55': loading }"
+                    :aria-busy="loading"
+                >
+                    <div
+                        v-if="log.around.value"
+                        class="flex flex-wrap items-center gap-2 border-b-[0.5px] border-edge-row py-2 pr-2 pl-3.5 text-[13px]/5 text-fg-secondary"
+                    >
+                        <span class="min-w-0 flex-1">{{
+                            $t('Lines around :time from :service', {
+                                time: clockOf(log.around.value.line.at),
+                                service: serviceLabel(
+                                    log.around.value.line.service,
+                                ),
+                            })
+                        }}</span>
+                        <DashButton
+                            size="sm"
+                            :icon="ArrowLeft"
+                            :label="$t('Back to all lines')"
+                            @click="log.back()"
+                        />
+                    </div>
+                    <div
+                        v-if="picked"
+                        class="flex flex-wrap items-center gap-2 border-b-[0.5px] border-edge-row py-2 pr-2 pl-3.5 text-[13px]/5 text-fg-secondary"
+                    >
+                        <span class="min-w-0 flex-1">{{
+                            picked.size === 0
+                                ? $t('Click lines to pick them for deleting.')
+                                : picked.size === 1
+                                  ? $t('1 line picked')
+                                  : $t(':count lines picked', {
+                                        count: String(picked.size),
+                                    })
+                        }}</span>
+                        <DashButton
+                            size="sm"
+                            :label="$t('Cancel')"
+                            @click="picked = null"
+                        />
+                        <DashButton
+                            size="sm"
+                            variant="danger"
+                            :label="$t('Delete')"
+                            :disabled="picked.size === 0"
+                            @click="deletion.ask([...picked])"
+                        />
+                    </div>
+                    <LogList
+                        ref="list"
+                        v-model:picked="picked"
+                        :lines="log.shown.value"
+                        :services="known"
+                        :machines="machineNames"
+                        :one="filters.service !== null"
+                        :search="log.around.value ? null : filters.q"
+                        :wrap="wrap"
+                        :older="log.older.value && !log.around.value"
+                        :loading-older="log.loadingOlder.value"
+                        :jumped="log.jumped.value && !log.around.value"
+                        :unseen="log.unseen.value"
+                        :anchor="log.around.value?.line.id ?? null"
+                        :live="following"
+                        :ai="ai"
+                        @older="log.loadOlder()"
+                        @bottom="log.unseen.value = 0"
+                        @around="log.lookAround($event)"
+                        @only="look({ service: $event.service })"
+                    >
+                        <template #empty>
+                            <EmptyNote
+                                v-if="log.searchedTo.value !== null"
+                                :title="
+                                    $t(
+                                        'No matches so far. The search looks through the newest lines first.',
+                                    )
+                                "
+                                class="font-ui"
+                            >
+                                <DashButton
+                                    :label="
+                                        log.loadingOlder.value
+                                            ? $t('Loading…')
+                                            : $t('Search older lines')
+                                    "
+                                    :disabled="log.loadingOlder.value"
+                                    @click="log.loadOlder()"
+                                />
+                            </EmptyNote>
+                            <EmptyNote
+                                v-else
+                                class="font-ui"
+                                :title="
+                                    filtered
+                                        ? $t('No lines match these filters.')
+                                        : $t(
+                                              'No lines in this range. New ones appear here as your services write them.',
+                                          )
+                                "
+                                :clearable="filtered"
+                                @clear="clear"
+                            >
+                                <DashButton
+                                    v-if="!everything"
+                                    :label="$t('Look through everything kept')"
+                                    @click="pickWhen({ range: EVERYTHING })"
+                                />
+                            </EmptyNote>
+                        </template>
+                    </LogList>
+                </div>
+            </div>
+
+            <LogGroups
+                v-else-if="view === 'groups'"
+                :groups="groups"
+                :services="known"
+                :one="filters.service !== null"
+                :clearable="filtered"
+                @open="open"
+                @clear="clear"
+            />
+
+            <div v-else class="px-5 pb-6">
+                <TileGrid
+                    :tiles="charts"
+                    :when="chartWhen"
+                    :filters="[...conditions, ...levels]"
+                    :sources="sources"
+                    :dashboards="dashboards"
+                    :tick="tick"
+                    :manage="canManage"
+                    :ai="ai"
+                    @zoom="zoom"
+                    @pick="pick"
+                />
+            </div>
+        </template>
+    </div>
+
+    <ConfirmDialog
+        v-model:open="deletion.open.value"
+        :title="
+            !deletion.deleting.value?.count
+                ? $t('Nothing to delete')
+                : deletion.deleting.value.count === 1
+                  ? $t('Delete 1 line?')
+                  : $t('Delete :count lines?', {
+                        count: deletion.deleting.value.count.toLocaleString(),
+                    })
+        "
+        :detail="
+            deletion.deleting.value?.count
+                ? $t(
+                      'What’s deleted is gone for good, from search, the live view and the chart. Lines that come in after now are kept.',
+                  )
+                : $t('No lines match these filters any more.')
+        "
+        :action="$t('Delete')"
+        :busy="deletion.busy.value || !deletion.deleting.value?.count"
+        :error="deletion.error.value"
+        @confirm="deletion.confirm()"
+    />
+    <AlertDialog
+        v-if="draft"
+        v-model:open="alerting"
+        :sources="sources"
+        :draft="draft"
+    />
 </template>

@@ -7,6 +7,7 @@ import type { Component } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import ExtensionSlot from '@/components/ExtensionSlot.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import TagPicker from '@/components/tags/TagPicker.vue';
 import type { Tag } from '@/components/tags/tags';
@@ -491,6 +492,11 @@ const fieldClass =
                         $t('Any Linux server you manage, from any provider.')
                     }}</DialogDescription>
                 </span>
+                <GuideButton
+                    to="/guides/installing-the-daemon#what-the-installer-does"
+                    :label="$t('What does it install?')"
+                    folds
+                />
                 <DialogClose
                     class="-mt-1 -mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
                     :aria-label="$t('Close')"

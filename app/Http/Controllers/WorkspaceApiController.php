@@ -50,6 +50,7 @@ class WorkspaceApiController extends Controller
             'workspace' => $workspace->toPageProps(),
             'baseUrl' => rtrim((string) config('app.url'), '/').'/api/v1',
             'openapiUrl' => route('api.v1.openapi'),
+            // For the frozen Classic build; the new dashboard has its own Guide button.
             'guideUrl' => DocsUrl::page('guides', 'api'),
             'referenceUrl' => DocsUrl::page('reference', 'api-reference'),
             'rateLimit' => $workspace->isActive() ? $workspace->limitOf(Limit::ApiRequestsPerMinute) : null,

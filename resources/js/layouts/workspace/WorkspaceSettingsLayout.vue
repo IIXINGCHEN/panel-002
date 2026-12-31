@@ -173,6 +173,15 @@ onBeforeUnmount(() => stopNavigate?.());
     display: none;
 }
 
+.settings-plain .dash-tray-head [data-guide] {
+    margin-block: 0;
+}
+
+/* With no icon to line up with, what's under the title on a phone starts where the title does. */
+.settings-plain .dash-tray-side {
+    padding-left: 0;
+}
+
 .settings-plain .dash-tray-head > div:has(> h2) {
     flex: 1 1 0%;
     flex-direction: column;

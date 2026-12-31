@@ -1,6 +1,7 @@
 import { computed, getCurrentInstance, onBeforeUnmount, shallowRef } from 'vue';
 import type { ComputedRef } from 'vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
+import type { Guide } from '@/lib/guides';
 
 export type DashCrumb = {
     label: string;
@@ -16,6 +17,8 @@ export type DashSidebarMode = 'app' | 'none' | 'custom';
 export type DashShellEntry = {
     crumbs?: DashCrumb[] | null;
     sidebar?: DashSidebarMode;
+    /** The guide to what's open, where it isn't the page's usual one: a tab, mostly. */
+    guide?: Guide | null;
 };
 
 type Registration = { id: number; read: () => DashShellEntry };
@@ -40,6 +43,7 @@ export function registerDashShell(read: () => DashShellEntry): void {
 export function useDashShell(): {
     crumbs: ComputedRef<DashCrumb[] | null>;
     sidebar: ComputedRef<DashSidebarMode | null>;
+    guide: ComputedRef<Guide | null>;
 } {
     const entries = computed(() =>
         registrations.value.map((entry) => entry.read()),
@@ -55,6 +59,11 @@ export function useDashShell(): {
             () =>
                 entries.value.findLast((entry) => entry.sidebar != null)
                     ?.sidebar ?? null,
+        ),
+        guide: computed(
+            () =>
+                entries.value.findLast((entry) => entry.guide != null)?.guide ??
+                null,
         ),
     };
 }

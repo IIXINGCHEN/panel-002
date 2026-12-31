@@ -281,6 +281,8 @@ const editable = computed(() => props.canManage && props.logSkip.available);
         panel-class="gap-1 px-[18px] pt-3 pb-1"
         icon="file-fill"
         :title="$t('Logs that stay on :name', { name: machineName })"
+        guide="/guides/log-privacy#logs-that-never-leave-the-machine"
+        :guide-label="$t('What is this for?')"
     >
         <SettingsRow
             v-if="!logSkip.available"

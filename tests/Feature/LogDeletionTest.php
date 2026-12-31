@@ -78,6 +78,27 @@ test('the count matches what the filters show, and the delete takes exactly thos
         ->and(ActivityLine::sentence($activity))->toContain('deleted log lines from Web One');
 });
 
+test('deleting between two times takes only the lines between them, and says so in the activity', function () {
+    [$workspace, $machine] = delMachine();
+    $hour = now()->subHours(5)->startOfHour();
+    delShip($machine, [
+        delLine('before', ['ts' => $hour->copy()->subMinute()->getTimestampMs()]),
+        delLine('between', ['ts' => $hour->copy()->addMinute()->getTimestampMs()]),
+        delLine('after', ['ts' => $hour->copy()->addHour()->getTimestampMs()]),
+    ]);
+    $filters = ['from' => $hour->getTimestamp(), 'to' => $hour->copy()->addHour()->getTimestamp()];
+
+    $count = $this->actingAs($workspace->owner)->getJson(delUrl($workspace, '/logs/deletion?'.http_build_query($filters)))
+        ->assertOk()->assertJsonPath('count', 1)->json();
+    $this->actingAs($workspace->owner)->deleteJson(delUrl($workspace), [...$filters, 'up_to' => $count['upTo'], 'since' => $count['since']])
+        ->assertOk()->assertJson(['deleted' => 1]);
+
+    $activity = Activity::query()->where('action', 'service.logs_delete')->sole();
+    expect(LogEntry::query()->orderBy('id')->pluck('message')->all())->toBe(['before', 'after'])
+        ->and($activity->meta)->toBe(['count' => 1, ...$filters])
+        ->and(ActivityLine::sentence($activity))->toContain('from '.$hour->copy()->utc()->isoFormat('D MMM HH:mm').' to ');
+});
+
 test('picked lines go, and a minute left empty leaves the chart', function () {
     [$workspace, $machine] = delMachine();
     $minute = now()->subMinutes(5)->startOfMinute()->getTimestampMs();

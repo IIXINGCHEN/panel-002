@@ -30,6 +30,7 @@ use App\Support\Integrations\OpenBao\SecretRotation;
 use App\Support\Integrations\Sentry\SentryReleases;
 use App\Support\Machines\MachineMoves;
 use App\Support\Machines\MachinePolicies;
+use App\Support\Otel\AppVariables;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -1125,6 +1126,10 @@ class DaemonJobQueue
         }
         if ($secretEnv !== []) {
             $command['job']['env'] = [...(array) ($command['job']['env'] ?? []), ...$secretEnv];
+        }
+
+        if ($record->kind === 'deploy' && is_array($command['job'] ?? null) && ($otel = AppVariables::for($machine, $command['job'])) !== []) {
+            $command['job']['env'] = [...(array) ($command['job']['env'] ?? []), ...$otel];
         }
 
         if (is_array($command['job'] ?? null)) {

@@ -29,6 +29,28 @@ abstract class Tool
         return $this->title();
     }
 
+    /**
+     * What a call that changes something would do, shown to whoever is asked
+     * to approve it. A call that can't work throws a ToolError here, so it's
+     * put right before anyone is asked. A `check` is a list of doubts about it,
+     * which go back to whoever wrote it once each: one with a name counts as
+     * the same doubt however it's put. With an `instead`, those are the
+     * arguments to ask the person about if whoever wrote it says no more.
+     *
+     * @param  array<string, mixed>  $arguments
+     * @return array<string, mixed>|null
+     */
+    public function preview(McpContext $context, array $arguments): ?array
+    {
+        return null;
+    }
+
+    /** How much of its answer Ask AI's model reads, in characters. */
+    public function readable(): int
+    {
+        return 6_000;
+    }
+
     /** @return array<string, mixed> */
     public function inputSchema(): array
     {

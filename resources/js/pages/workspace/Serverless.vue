@@ -13,6 +13,7 @@ import DashTr from '@/components/dash/DashTr.vue';
 import FilterPills from '@/components/dash/FilterPills.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import NewAppDialog from '@/components/serverless/NewAppDialog.vue';
 import {
@@ -269,14 +270,20 @@ onBeforeUnmount(() => {
                     )
                 }}
             </p>
-            <DashButton
-                v-if="canManage"
-                class="mt-5"
-                variant="primary"
-                :icon="Plus"
-                :label="$t('New app')"
-                @click="creating = true"
-            />
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+                <DashButton
+                    v-if="canManage"
+                    variant="primary"
+                    :icon="Plus"
+                    :label="$t('New app')"
+                    @click="creating = true"
+                />
+                <GuideButton
+                    to="/guides/serverless-apps"
+                    :label="$t('What’s serverless?')"
+                    size="md"
+                />
+            </div>
             <p
                 v-if="canManage && accounts.length === 0"
                 class="mt-4 text-[12.5px]/5 text-fg-muted"

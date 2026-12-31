@@ -1,6 +1,7 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { computed, effectScope, nextTick, ref, watch } from 'vue';
+import type { ChartKind, Condition, Query } from '@/components/explore/explore';
 import { chatKey, forgetChats } from '@/lib/assistantChats';
 import { errorMessage, reasonIn, statusMessage } from '@/lib/errors';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -28,13 +29,55 @@ export type AssistantStep = {
         fields: { label: string; value: string }[];
         destructive: boolean;
         alwaysAsk: boolean;
+        preview: DashboardLook | null;
     };
 };
 
+/** What a dashboard will look like, to approve before it's made. */
+export type DashboardLook = {
+    kind: 'dashboard';
+    name: string;
+    charts: {
+        title: string;
+        kind: 'chart' | 'note';
+        chart?: ChartKind;
+        w: number;
+        h: number;
+        /** What it shows now, in a few words. */
+        shows?: string;
+        mark?: 'new' | 'changed';
+    }[];
+    /** Titles of the charts that go. */
+    gone?: string[];
+};
+
+/** A chart Murphy drew in the chat. Only the question is kept: the figures are asked for again. */
+export type DrawnChart = {
+    title: string;
+    text: string;
+    query: Query;
+    chart: ChartKind;
+} & ({ range: string } | { from: number; to: number });
+
+/** The chart someone is asking about, sent along with the message. */
+export type AskedChart = {
+    title: string;
+    /** As text. */
+    query: string;
+    filters?: Condition[];
+} & ({ range: string } | { from: number; to: number });
+
 export type AssistantItem =
-    | { kind: 'user'; text: string; images?: string[] }
+    | {
+          kind: 'user';
+          text: string;
+          images?: string[];
+          /** The chart it was asked about. */
+          about?: string;
+      }
     | { kind: 'text'; text: string }
     | { kind: 'error'; text: string }
+    | { kind: 'chart'; id: string; chart: DrawnChart }
     | AssistantStep;
 
 export type ModelOption = {
@@ -79,8 +122,10 @@ type AgentEvent =
           fields: { label: string; value: string }[];
           destructive: boolean;
           alwaysAsk?: boolean;
+          preview?: DashboardLook | null;
           url: string | null;
       }
+    | { type: 'chart'; id: string; chart: DrawnChart }
     | { type: 'navigate'; url: string; target: string }
     | { type: 'error'; message: string }
     | { type: 'ping' }
@@ -264,6 +309,8 @@ const THEME_TOOLS = ['update_dashboard_theme', 'publish_dashboard_theme'];
 
 /** What's typed in the chat box, so other pages can start a message. */
 const composer = ref('');
+/** The chart the next message is about. */
+const asking = ref<AskedChart | null>(null);
 
 function samePage(url: string): string | null {
     try {
@@ -275,8 +322,22 @@ function samePage(url: string): string | null {
     }
 }
 
+/** A dashboard or an alert Murphy changed while someone has it open. */
+function refreshed(url: string | null | undefined): boolean {
+    const path = url ? samePage(url) : null;
+    if (
+        path !== window.location.pathname ||
+        !/\/monitors\/(dashboards|alerts)\/\d+$/.test(path)
+    ) {
+        return false;
+    }
+    router.reload({ only: ['dashboard', 'alert', 'events'] });
+
+    return true;
+}
+
 function go(url: string): void {
-    if (!follow.value) return;
+    if (refreshed(url) || !follow.value) return;
     const path = samePage(url);
     if (!path) return;
     if (busyOnPage()) return;
@@ -346,9 +407,17 @@ function handle(event: AgentEvent): void {
                     fields: event.fields,
                     destructive: event.destructive,
                     alwaysAsk: event.alwaysAsk ?? event.destructive,
+                    preview: event.preview ?? null,
                 },
             });
             if (event.url) go(event.url);
+            break;
+        case 'chart':
+            items.value.push({
+                kind: 'chart',
+                id: event.id,
+                chart: event.chart,
+            });
             break;
         case 'navigate':
             go(event.url);
@@ -485,12 +554,22 @@ async function send(text: string, images: string[] = []): Promise<void> {
             item.summary = trans('Skipped');
         }
     }
-    items.value.push({ kind: 'user', text: message, images });
+    const chart = asking.value;
+    asking.value = null;
+    items.value.push({
+        kind: 'user',
+        text: message,
+        images,
+        ...(chart ? { about: chart.title } : {}),
+    });
     await post(onWorkspace(assistant(workspaceSlug())).url, {
         chat: chatId.value,
         message,
         images,
         path: window.location.pathname,
+        search: window.location.search.slice(0, 6000),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        chart,
         model: chosenModel(),
     });
 }
@@ -544,11 +623,22 @@ function loadModels(force = false): Promise<void> {
     return modelsLoading;
 }
 
-async function askAbout(text: string): Promise<void> {
+/** Asks straight away, about a chart when there is one. */
+async function askAbout(
+    text: string,
+    chart: AskedChart | null = null,
+): Promise<void> {
     open.value = true;
     if (streaming.value) return;
     await nextTick();
+    asking.value = chart;
     await send(text);
+}
+
+/** Opens the chat with a chart ready to ask about, for them to say what. */
+function attach(chart: AskedChart): void {
+    asking.value = chart;
+    open.value = true;
 }
 
 function stop(): void {
@@ -560,6 +650,7 @@ function clear(): void {
     stop();
     chatId.value = null;
     items.value = [];
+    asking.value = null;
 }
 
 export function useAssistant() {
@@ -575,6 +666,8 @@ export function useAssistant() {
         allowance,
         send,
         askAbout,
+        attach,
+        asking,
         composer,
         model,
         modelOptions,

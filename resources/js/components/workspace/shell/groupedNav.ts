@@ -8,10 +8,12 @@ import { useSettingsNav } from '@/components/workspace/settingsNav';
 import { useWorkspaceNav } from '@/components/workspace/workspaceNav';
 import type { WorkspaceNavItem } from '@/components/workspace/workspaceNav';
 import { onWorkspace } from '@/lib/workspaceRoute';
+import dashboards from '@/routes/workspace/dashboards';
 import deployments from '@/routes/workspace/deployments';
 import fixes from '@/routes/workspace/fixes';
 import evidence from '@/routes/workspace/evidence';
 import logs from '@/routes/workspace/logs';
+import traces from '@/routes/workspace/traces';
 
 // The new dashboard's sidebar: one short list with the most used pages first. The phone layout and the command palette read the
 // same pages in groups. Under them Workflows, Integrations and one Settings row (members,
@@ -86,7 +88,9 @@ const REICONS: Record<string, ReiconName> = {
     agents: 'magic-star',
     monitoring: 'chart',
     monitors: 'activity',
+    dashboards: 'grid',
     logs: 'document-text',
+    traces: 'descending-sorting',
     activity: 'history',
     evidence: 'shield-check',
     marketplace: 'element',
@@ -187,6 +191,8 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
                 component,
                 'workspace/Monitors',
                 'workspace/MonitorShow',
+                'workspace/ChartAlerts',
+                'workspace/ChartAlertShow',
             );
         }
         const activity = own('activity');
@@ -218,6 +224,30 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
             icon: 'file-fill',
             href: onWorkspace(logs.index(slug)).url,
             current: is(component, 'workspace/Logs'),
+        };
+        const dashboardsLeaf: NavLeaf = {
+            key: 'dashboards',
+            label: trans('Dashboards'),
+            icon: 'layout-grid',
+            href: onWorkspace(dashboards.index(slug)).url,
+            current: is(
+                component,
+                'workspace/Dashboards',
+                'workspace/DashboardShow',
+                'workspace/Explore',
+            ),
+        };
+        const tracesLeaf: NavLeaf = {
+            key: 'traces',
+            label: trans('Traces'),
+            icon: 'layers-fill',
+            href: onWorkspace(traces.index(slug)).url,
+            current: is(
+                component,
+                'workspace/Traces',
+                'workspace/TraceShow',
+                'workspace/Telemetry',
+            ),
         };
         const fixesLeaf: NavLeaf = {
             key: 'fixes',
@@ -330,7 +360,14 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
             {
                 key: 'monitoring',
                 label: trans('Monitoring'),
-                items: present([monitors, logsLeaf, activity, evidenceLeaf]),
+                items: present([
+                    monitors,
+                    dashboardsLeaf,
+                    logsLeaf,
+                    tracesLeaf,
+                    activity,
+                    evidenceLeaf,
+                ]),
                 current: false,
             },
         ];
@@ -384,7 +421,14 @@ export function useGroupedNav(): ComputedRef<GroupedNav> {
         const pages = groups.flatMap((group) => group.items);
         const pick = (...keys: string[]): NavLeaf[] =>
             present(keys.map((key) => pages.find((leaf) => leaf.key === key)));
-        const watching = pick('monitors', 'logs', 'activity', 'evidence');
+        const watching = pick(
+            'monitors',
+            'dashboards',
+            'logs',
+            'traces',
+            'activity',
+            'evidence',
+        );
         const rows: NavRow[][] = [
             top.map((leaf) => row(leaf)),
             [

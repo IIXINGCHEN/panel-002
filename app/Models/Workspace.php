@@ -304,6 +304,30 @@ class Workspace extends Model
         return $this->hasMany(Monitor::class);
     }
 
+    /** @return HasMany<OtelDestination, $this> */
+    public function otelDestinations(): HasMany
+    {
+        return $this->hasMany(OtelDestination::class);
+    }
+
+    /** @return HasMany<ChartDashboard, $this> */
+    public function chartDashboards(): HasMany
+    {
+        return $this->hasMany(ChartDashboard::class);
+    }
+
+    /** @return HasMany<ChartAlert, $this> */
+    public function chartAlerts(): HasMany
+    {
+        return $this->hasMany(ChartAlert::class);
+    }
+
+    /** @return HasMany<OtelCollector, $this> */
+    public function otelCollectors(): HasMany
+    {
+        return $this->hasMany(OtelCollector::class);
+    }
+
     /** @return HasMany<StatusIncident, $this> */
     public function statusIncidents(): HasMany
     {

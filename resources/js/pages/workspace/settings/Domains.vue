@@ -62,7 +62,6 @@ const props = defineProps<{
         settingsUrl: string;
     }[];
     goUrl: string;
-    docsUrl: string;
     billingUrl: string | null;
     direct?: boolean;
 }>();
@@ -223,6 +222,8 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
         wide
         class="settings-lead"
         :title="$t('Your own domains')"
+        guide="/guides/custom-domains"
+        :guide-label="$t('How to connect one')"
         :description="
             $t(
                 'Your own domain for the dashboard and the status page, instead of :subdomain. MCP and the API stay where they are.',
@@ -484,7 +485,7 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
             class="border-t border-(--ds-divider) px-5 py-3 text-[12.5px]/5 text-(--ds-text-muted)"
         >
             {{
-                (direct
+                direct
                     ? $t(
                           'Use a subdomain you own, pointed at :target with a CNAME record, or an A record to the same address. This panel gets its certificate the first time someone visits. Root domains like example.com can’t be used.',
                           { target: cnameTarget },
@@ -492,13 +493,8 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
                     : $t(
                           'Use a subdomain you own, pointed at :target with a CNAME record. Root domains like example.com can’t be used.',
                           { target: cnameTarget },
-                      )) + ' '
+                      )
             }}
-            <a
-                :href="docsUrl"
-                class="text-(--ds-text) underline underline-offset-2"
-                >{{ $t('How it works') }}</a
-            >
         </p>
     </Tile>
 

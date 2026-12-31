@@ -17,6 +17,14 @@ class AgentChat
 
     public function __construct(private readonly AiProviders $providers) {}
 
+    /** Text with ordinary spaces and hyphens: some models write thin ones, which fonts draw as nothing and Markdown doesn't take for a list. */
+    public static function plain(string $text): string
+    {
+        $text = preg_replace(['/[\x{00A0}\x{2000}-\x{200A}\x{202F}\x{205F}]/u', '/[\x{200B}\x{2060}\x{FEFF}]/u', '/\x{2011}/u'], [' ', '', '-'], $text) ?? $text;
+
+        return trim($text);
+    }
+
     /**
      * @param  Ai  $ai
      * @param  list<array<string, mixed>>  $messages
@@ -233,7 +241,7 @@ class AgentChat
             }
         }
 
-        return ['text' => trim($text), 'calls' => $calls, 'model' => (string) ($response->json('model') ?: $model), 'openai_output' => array_values($output)];
+        return ['text' => self::plain($text), 'calls' => $calls, 'model' => (string) ($response->json('model') ?: $model), 'openai_output' => array_values($output)];
     }
 
     /**
@@ -296,7 +304,7 @@ class AgentChat
             $calls[] = ['id' => (string) ($call['id'] ?? 'call_'.$i), 'name' => $name, 'arguments' => is_array($arguments) ? $arguments : []];
         }
 
-        return ['text' => trim((string) ($message['content'] ?? '')), 'calls' => $calls, 'model' => (string) ($response->json('model') ?: $model)];
+        return ['text' => self::plain((string) ($message['content'] ?? '')), 'calls' => $calls, 'model' => (string) ($response->json('model') ?: $model)];
     }
 
     /** @return array{text: string, calls: list<array{id: string, name: string, arguments: array<string, mixed>}>, model: string} */
@@ -312,6 +320,6 @@ class AgentChat
             }
         }
 
-        return ['text' => trim($text), 'calls' => $calls, 'model' => (string) ($response->json('model') ?: $model)];
+        return ['text' => self::plain($text), 'calls' => $calls, 'model' => (string) ($response->json('model') ?: $model)];
     }
 }

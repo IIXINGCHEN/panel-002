@@ -6,6 +6,7 @@ import { Check, Plus, X } from '@lucide/vue';
 import { SolarCopy as Copy, SolarKeyRound as KeyRound } from '@/lib/solarIcons';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import { Input } from '@/components/ui/input';
 import AppButton from '@/components/workspace/AppButton.vue';
 import PickerMenu from '@/components/workspace/PickerMenu.vue';
@@ -180,21 +181,24 @@ const muted = 'text-[13px]/5 text-(--ds-text-muted)';
         class="flex scroll-mt-6 flex-col gap-3"
         aria-labelledby="single-sign-on-heading"
     >
-        <div class="flex flex-col gap-0.5">
-            <h2
-                id="single-sign-on-heading"
-                class="text-[15px]/6 font-semibold tracking-[-0.01em]"
-            >
-                {{ $t('Single sign-on') }}
-            </h2>
-            <p :class="muted">
-                {{
-                    $t(
-                        'Let your team sign in to :name through your identity provider, like Okta or Microsoft Entra ID, over SAML or OpenID Connect.',
-                        { name: workspaceName },
-                    )
-                }}
-            </p>
+        <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+            <div class="flex min-w-0 grow basis-56 flex-col gap-0.5">
+                <h2
+                    id="single-sign-on-heading"
+                    class="text-[15px]/6 font-semibold tracking-[-0.01em]"
+                >
+                    {{ $t('Single sign-on') }}
+                </h2>
+                <p :class="muted">
+                    {{
+                        $t(
+                            'Let your team sign in to :name through your identity provider, like Okta or Microsoft Entra ID, over SAML or OpenID Connect.',
+                            { name: workspaceName },
+                        )
+                    }}
+                </p>
+            </div>
+            <GuideButton to="/guides/sso" :label="$t('How to set up SSO')" />
         </div>
 
         <div class="flex flex-col gap-3">

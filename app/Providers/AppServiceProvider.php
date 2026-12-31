@@ -40,6 +40,8 @@ use App\Support\Mail\BrandMail;
 use App\Support\Mail\MailHealth;
 use App\Support\Mail\MarketingEmails;
 use App\Support\Mcp\McpAnalytics;
+use App\Support\Otel\PanelEvents;
+use App\Support\Otel\PanelRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\CurrentDeviceLogout;
 use Illuminate\Auth\Events\Login;
@@ -110,6 +112,11 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(MessageSent::class, fn () => MailHealth::sent());
 
+        // The panel's own traces and logs, for Monitoring › Telemetry on a self-hosted install.
+        if (PanelEvents::allowed()) {
+            (new PanelRecorder)->listen();
+        }
+
         // Unsubscribing from every email ends a yes to ServerOS's updates and offers too.
         Event::listen(EmailUnsubscribed::class, fn (EmailUnsubscribed $event) => User::query()
             ->whereRaw('lower(email) = ?', [$event->email])->whereNotNull('marketing_emails_at')
@@ -166,6 +173,7 @@ class AppServiceProvider extends ServiceProvider
         // throttle shares one counter across the whole fleet. Count per machine.
         RateLimiter::for('gateway-hello', fn (Request $request) => Limit::perMinute(30)->by('gateway-hello|'.$request->input('hello.machine_id', $request->ip())));
         RateLimiter::for('gateway-ingest', fn (Request $request) => Limit::perMinute(600)->by('gateway-ingest|'.$request->route('uid')));
+        RateLimiter::for('otel-ingest', fn (Request $request) => Limit::perMinute(120)->by('otel-ingest|'.hash('sha256', (string) ($request->bearerToken() ?? $request->ip()))));
         RateLimiter::for('gateway-closed', fn (Request $request) => Limit::perMinute(60)->by('gateway-closed|'.$request->route('uid')));
     }
 

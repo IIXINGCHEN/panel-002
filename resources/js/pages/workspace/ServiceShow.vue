@@ -33,6 +33,7 @@ import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTab from '@/components/dash/DashTab.vue';
 import DashTabs from '@/components/dash/DashTabs.vue';
 import StatusBadge from '@/components/dash/StatusBadge.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import HomeNotice from '@/components/home/HomeNotice.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
@@ -105,6 +106,7 @@ import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { usePathTab } from '@/composables/usePathTab';
 import { useZipUpload } from '@/composables/useZipUpload';
 import { describe, errorMessage, jobReason, reasonIn } from '@/lib/errors';
+import type { Guide } from '@/lib/guides';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import appsRoutes from '@/routes/workspace/apps';
@@ -383,6 +385,15 @@ const tab = usePathTab(
 );
 
 type TabItem = { key: TabKey; label: string; icon: FilledIconName };
+
+const tabGuides: Partial<Record<TabKey, Guide>> = {
+    deploys: '/guides/updating-an-app',
+    settings: '/guides/updating-an-app#change-how-its-built-and-run',
+    traffic: '/guides/machines#counting-traffic',
+    logs: '/guides/logs',
+    files: '/guides/machines#files',
+    database: '/guides/services#the-database',
+};
 
 const appTabs = computed<TabItem[]>(() =>
     deployState.value
@@ -1381,6 +1392,7 @@ onBeforeUnmount(() => {
     <Head :title="displayName" />
 
     <DashHeader
+        :guide="tabGuides[tab]"
         :crumbs="[
             { label: $t('Services'), href: servicesUrl },
             isNew
@@ -1790,6 +1802,10 @@ onBeforeUnmount(() => {
                         }}
                     </p>
                 </div>
+                <GuideButton
+                    to="/guides/services#found-vs-managed"
+                    :label="$t('What does Adopt do?')"
+                />
             </div>
             <div
                 v-if="needsRepair"

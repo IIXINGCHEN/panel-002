@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
+import type { Guide } from '@/lib/guides';
 
 const {
     icon = undefined,
@@ -11,6 +13,8 @@ const {
     panelClass = '',
     stacked = false,
     wrap = false,
+    guide = undefined,
+    guideLabel = undefined,
 } = defineProps<{
     icon?: FilledIconName;
     title?: string;
@@ -21,6 +25,10 @@ const {
     stacked?: boolean;
     /** Lets the actions wrap under the title where there isn't room beside it. */
     wrap?: boolean;
+    /** The guide that explains this box, for one that needs it. */
+    guide?: Guide;
+    /** What its button asks, like "What's a destination?". */
+    guideLabel?: string;
 }>();
 
 const slots = defineSlots<{
@@ -95,10 +103,18 @@ const titled = computed(() => title !== '' || slots.title !== undefined);
                 </span>
             </div>
             <span v-if="!stacked" class="grow" />
+            <GuideButton
+                v-if="guide && !stacked"
+                :to="guide"
+                :label="guideLabel"
+                :folds="Boolean($slots.meta || meta || $slots.actions)"
+                class="-my-1"
+            />
             <div
-                v-if="stacked && $slots.actions"
-                class="flex shrink-0 items-center gap-[9px] max-sm:w-full max-sm:pl-6"
+                v-if="stacked && (guide || $slots.actions)"
+                class="dash-tray-side flex shrink-0 items-center gap-[9px] max-sm:w-full max-sm:flex-wrap max-sm:pl-6"
             >
+                <GuideButton v-if="guide" :to="guide" :label="guideLabel" />
                 <slot name="actions" />
             </div>
             <slot v-else name="actions" />

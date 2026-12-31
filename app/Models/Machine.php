@@ -266,6 +266,12 @@ class Machine extends Model
         return $this->hasOne(StatusPage::class);
     }
 
+    /** @return HasOne<OtelCollector, $this> */
+    public function otelCollector(): HasOne
+    {
+        return $this->hasOne(OtelCollector::class);
+    }
+
     /** @return HasOne<MachineReadme, $this> */
     public function readme(): HasOne
     {

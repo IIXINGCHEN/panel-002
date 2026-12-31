@@ -26,6 +26,16 @@ class AssistantController extends Controller
             'images' => ['nullable', 'array', 'max:'.AssistantAgent::IMAGES_PER_MESSAGE],
             'images.*' => ['string', 'max:'.(int) ceil(AssistantAgent::IMAGE_BYTES * 4 / 3) + 40, 'regex:/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+$/'],
             'path' => ['nullable', 'string', 'max:300'],
+            'search' => ['nullable', 'string', 'max:6000'],
+            'timezone' => ['nullable', 'string', 'max:64'],
+            // The chart they pressed Explain on.
+            'chart' => ['nullable', 'array:title,query,range,from,to,filters'],
+            'chart.title' => ['nullable', 'string', 'max:200'],
+            'chart.query' => ['required_with:chart', 'string', 'max:4000'],
+            'chart.range' => ['nullable', 'string', 'max:6'],
+            'chart.from' => ['nullable', 'integer'],
+            'chart.to' => ['nullable', 'integer'],
+            'chart.filters' => ['nullable', 'array', 'max:10'],
             'model' => ['nullable', 'string', 'max:100', 'regex:/^('.implode('|', array_keys(AiProviders::PROVIDERS)).'):[A-Za-z0-9._:\/\[\]-]{1,80}$/'],
         ]);
 
@@ -58,7 +68,15 @@ class AssistantController extends Controller
             return response()->json(['error' => 'This chat has all the images it can take. Start a new chat to send more.'], 422);
         }
 
-        return $this->stream($lock, $workspace, fn (callable $emit) => $agent->ask($chat, $workspace, $user, trim((string) ($data['message'] ?? '')), $data['path'] ?? null, $emit, $data['model'] ?? null, $images));
+        return $this->stream($lock, $workspace, fn (callable $emit) => $agent->ask($chat, $workspace, $user, trim((string) ($data['message'] ?? '')), $data['path'] ?? null, $emit, $data['model'] ?? null, $images, [
+            'search' => $data['search'] ?? null, 'timezone' => self::zone($data['timezone'] ?? null), 'chart' => $data['chart'] ?? null,
+        ]));
+    }
+
+    /** Browsers still send old names like Asia/Calcutta, and now and then one there isn't: that's no reason to refuse a message. */
+    private static function zone(?string $name): ?string
+    {
+        return $name !== null && in_array($name, timezone_identifiers_list(\DateTimeZone::ALL_WITH_BC), true) ? $name : null;
     }
 
     public function models(Workspace $workspace, AiProviders $providers): JsonResponse

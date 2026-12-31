@@ -4,6 +4,7 @@ namespace App\Support\Metrics;
 
 use App\Models\Machine;
 use App\Models\Monitor;
+use App\Models\TrafficRollup;
 use App\Models\Workspace;
 use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\ServiceLabels;
@@ -12,7 +13,7 @@ use App\Support\Deploys\ServiceLabels;
  * A workspace's machines, services and monitors as metrics, from what the
  * panel already keeps (each machine's latest reading, its services as last
  * reported, each monitor's last check). The same series go out as the
- * Prometheus text format (MetricsController) and as OTLP (GrafanaPush), with
+ * Prometheus text format (MetricsController) and as OTLP (GrafanaPush, and Monitoring › Telemetry), with
  * names that come out the same in Prometheus either way.
  *
  * A machine that stopped reporting only has serveros_machine_up 0: its
@@ -40,12 +41,20 @@ final class WorkspaceMetrics
         'serveros_machine_processes' => ['Processes running.', ''],
         'serveros_machine_uptime_seconds' => ['Seconds since the machine booted.', 's'],
         'serveros_service_up' => ['1 when the service is running, 0 when it isn’t.', ''],
+        'serveros_service_cpu_percent' => ['CPU the service uses, as a percentage of one core.', '%'],
+        'serveros_service_memory_bytes' => ['Memory the service uses.', 'By'],
+        'serveros_site_requests_per_minute' => ['Requests the site answered in its last counted minute.', ''],
+        'serveros_site_errors_per_minute' => ['Requests the site answered with a 5xx in its last counted minute.', ''],
+        'serveros_site_response_p95_seconds' => ['The time 95% of the site’s requests were answered within, in its last counted minute.', 's'],
         'serveros_monitor_up' => ['1 when the monitor’s last check passed, 0 when it failed.', ''],
         'serveros_monitor_response_seconds' => ['How long the monitor’s last check took.', 's'],
     ];
 
-    /** @return list<Series> */
-    public function collect(Workspace $workspace): array
+    /**
+     * @param  (callable(Machine): bool)|null  $covers  which machines, or null for all of them and the monitors that watch none
+     * @return list<Series>
+     */
+    public function collect(Workspace $workspace, ?callable $covers = null): array
     {
         $points = array_fill_keys(array_keys(self::SERIES), []);
         $add = function (string $name, array $labels, int|float|null $value) use (&$points): void {
@@ -55,7 +64,9 @@ final class WorkspaceMetrics
         };
         $base = ['workspace' => $workspace->slug];
 
-        $machines = $workspace->machines()->whereNotNull('uid')->orderBy('name')->get();
+        $machines = $workspace->machines()->whereNotNull('uid')->with('tags')->orderBy('name')->get()
+            ->filter(fn (Machine $machine) => $covers === null || $covers($machine));
+        $sites = self::sites(array_values($machines->filter(fn (Machine $machine) => $machine->isOnline())->modelKeys()));
         foreach ($machines as $machine) {
             /** @var Machine $machine */
             $labels = [...$base, 'machine' => $machine->name, 'machine_id' => (string) $machine->id];
@@ -92,18 +103,31 @@ final class WorkspaceMetrics
                     continue;
                 }
                 $seen[$identity] = true;
-                $add('serveros_service_up', [
+                $running = ($service['status'] ?? null) === 'running';
+                $about = [
                     ...$labels,
                     'service' => ServiceLabels::for($machine, $service) ?? AppReleases::parse($service['name'] ?? null)['app'] ?? ltrim((string) ($service['name'] ?? $service['key']), '/'),
                     'service_id' => $identity,
                     'kind' => str_starts_with($service['key'], 'docker:') ? 'container' : 'systemd',
-                ], ($service['status'] ?? null) === 'running' ? 1 : 0);
+                ];
+                $add('serveros_service_up', $about, $running ? 1 : 0);
+                $stats = $running ? ($machine->service_stats[$service['key']] ?? null) : null;
+                if (is_array($stats)) {
+                    $add('serveros_service_cpu_percent', $about, is_numeric($stats['cpu'] ?? null) ? round((float) $stats['cpu'], 2) : null);
+                    $add('serveros_service_memory_bytes', $about, is_numeric($stats['memUsed'] ?? null) ? (int) $stats['memUsed'] : null);
+                }
+            }
+            foreach ($sites[$machine->id] ?? [] as $site) {
+                $about = [...$labels, 'site' => $site->site];
+                $add('serveros_site_requests_per_minute', $about, $site->requests);
+                $add('serveros_site_errors_per_minute', $about, $site->status_5xx);
+                $add('serveros_site_response_p95_seconds', $about, $site->p95_ms === null ? null : round($site->p95_ms / 1000, 4));
             }
         }
 
         foreach ($workspace->monitors()->where('paused', false)->orderBy('name')->get() as $monitor) {
             /** @var Monitor $monitor */
-            if (! in_array($monitor->status, ['up', 'down'], true)) {
+            if (! in_array($monitor->status, ['up', 'down'], true) || ($covers !== null && ! $machines->contains('id', $monitor->machine_id))) {
                 continue;
             }
             $labels = [...$base, 'monitor' => $monitor->name, 'monitor_id' => (string) $monitor->id, 'type' => $monitor->type, 'target' => $monitor->target()];
@@ -119,6 +143,25 @@ final class WorkspaceMetrics
         }
 
         return $series;
+    }
+
+    /**
+     * Each site's last counted minute. The daemon sends a minute once it's
+     * over, so it's read a few minutes back.
+     *
+     * @param  list<int|string>  $machines
+     * @return array<int, list<TrafficRollup>>
+     */
+    private static function sites(array $machines): array
+    {
+        $found = [];
+        foreach (TrafficRollup::query()->whereIn('machine_id', $machines)->where('seconds', TrafficRollup::MINUTE)
+            ->where('bucket', '>=', now()->getTimestamp() - 300)->orderByDesc('bucket')
+            ->get(['machine_id', 'site', 'bucket', 'requests', 'status_5xx', 'p95_ms']) as $row) {
+            $found[$row->machine_id][$row->site] ??= $row;
+        }
+
+        return array_map(array_values(...), $found);
     }
 
     /** @return list<string> every series name, for docs and the dashboard */

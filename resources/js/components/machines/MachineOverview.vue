@@ -551,6 +551,8 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                 <DashTray
                     icon="monitors-fill"
                     :title="$t('Live')"
+                    guide="/guides/machines#what-the-numbers-mean"
+                    :guide-label="$t('What do these mean?')"
                     class="flex-[1_1_440px]"
                     panel-class="justify-center px-[18px] py-3"
                 >
@@ -915,6 +917,8 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                 v-if="storage || (machine.id && canManage)"
                 icon="database-fill"
                 :title="$t('Storage')"
+                guide="/guides/machines#whats-using-the-disk"
+                :guide-label="$t('How to free up space')"
                 panel-class="gap-3.5 px-[18px] pt-3 pb-3.5"
             >
                 <template

@@ -14,6 +14,7 @@ final class AlertKinds
         'deploys' => ['deploy.failed', 'deploy.recovered'],
         'backups' => ['backup.failed', 'backup.recovered', 'backup.late', 'backup.caught_up', 'backup.off'],
         'monitors' => ['monitor.down', 'monitor.up', 'certificate.expiring'],
+        'charts' => ['chart.over', 'chart.ok'],
         'workflows' => ['workflow.failed'],
         'updates' => ['daemon.update_waiting'],
         'security' => ['security.vulnerability'],

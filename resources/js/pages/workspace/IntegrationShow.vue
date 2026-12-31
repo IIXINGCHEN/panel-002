@@ -62,6 +62,7 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { integrationGuide } from '@/lib/guides';
 import { timeAgo } from '@/lib/timeAgo';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
@@ -320,6 +321,7 @@ const fieldClass =
             { label: $t('Integrations'), href: integrationsUrl },
             { label: integration.label, logo: integration.logo },
         ]"
+        :guide="integrationGuide(integration.provider)"
     >
         <template v-if="isNew" #meta>
             <StatusBadge

@@ -5,6 +5,7 @@ namespace App\Http\Requests\Settings;
 use App\Concerns\PasswordValidationRules;
 use App\Models\User;
 use App\Support\Edition;
+use App\Support\Extensions\Extensions;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -50,6 +51,10 @@ class ProfileDeleteRequest extends FormRequest
             if ($shared !== []) {
                 $validator->errors()->add('account', 'You own '.implode(', ', $shared).', which other people are in. Delete it, or ask us to hand it over, before you delete your account.');
             }
+            $rented = self::rentedServers($user);
+            if ($rented !== []) {
+                $validator->errors()->add('account', __('You still rent servers here: :names. Delete them first.', ['names' => implode(', ', $rented)]));
+            }
             if (self::onlyAdmin($user)) {
                 $validator->errors()->add('account', 'You’re the only admin of this install, and nobody could update it or change its backups after you. Make someone else an admin first: run “serveros-panel artisan admin:grant their@email.com” on the server.');
             }
@@ -65,6 +70,18 @@ class ProfileDeleteRequest extends FormRequest
             && ($user->is_admin || $user->id === Edition::installer())
             && $others()->exists()
             && $others()->where(fn ($q) => $q->where('is_admin', true)->orWhere('id', Edition::installer()))->doesntExist();
+    }
+
+    /** @return list<string> */
+    public static function rentedServers(User $user): array
+    {
+        $extensions = app(Extensions::class);
+        $names = [];
+        foreach ($user->ownedWorkspaces()->orderBy('name')->get() as $workspace) {
+            $names = [...$names, ...$extensions->rentedServers($workspace)];
+        }
+
+        return $names;
     }
 
     /** @return list<string> */

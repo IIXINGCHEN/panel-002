@@ -356,6 +356,11 @@ function discard(): void {
             { label: $t('Services'), href: servicesUrl },
             { label: $t('Import from :platform', { platform: platformName }) },
         ]"
+        :guide="
+            summary.platform === 'coolify'
+                ? '/guides/moving-from-coolify'
+                : '/guides/moving-from-dokploy'
+        "
     >
         <template #actions>
             <DashButton

@@ -104,6 +104,8 @@ async function runNow(): Promise<void> {
         <BoxSection
             icon="database-fill"
             :title="$t('Backups')"
+            guide="/guides/backups#whats-included"
+            :guide-label="$t('What gets backed up?')"
             :meta="scheduleLabel"
         >
             <template #actions>

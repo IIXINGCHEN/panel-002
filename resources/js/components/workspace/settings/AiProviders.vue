@@ -204,6 +204,8 @@ const field =
 <template>
     <Tile
         :title="$t('Your AI providers')"
+        guide="/guides/ai-providers"
+        :guide-label="$t('Do I need a key?')"
         :description="
             $t(
                 'Run the agents on your own account. Your logs and code go to your provider, and the usage is yours.',

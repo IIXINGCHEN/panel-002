@@ -4,6 +4,7 @@ namespace App\Support\Extensions;
 
 use App\Mcp\McpContext;
 use App\Mcp\Tool;
+use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Deploys\LoadBalancing\LoadBalancerDriver;
@@ -62,6 +63,9 @@ final class Extensions
 
     /** @var array<string, string> */
     private array $browserOnly = [];
+
+    /** @var list<array{Closure(Machine): bool, Closure(Workspace): list<string>}> */
+    private array $rentedChecks = [];
 
     /** @var array<string, list<class-string>> */
     private array $middleware = [];
@@ -623,6 +627,29 @@ final class Extensions
     public function loadBalancerDrivers(): array
     {
         return $this->loadBalancerDrivers;
+    }
+
+    /**
+     * Says which machines run on a server the package rents out. Removing one of those also
+     * cancels its server, with everything on it, so the panel warns before it does.
+     *
+     * @param  Closure(Machine): bool  $rented
+     * @param  Closure(Workspace): list<string>  $names  the servers a workspace rents. It can't be deleted before they are.
+     */
+    public function addRentedCheck(Closure $rented, Closure $names): void
+    {
+        $this->rentedChecks[] = [$rented, $names];
+    }
+
+    public function isRented(Machine $machine): bool
+    {
+        return array_any($this->rentedChecks, fn (array $check): bool => $check[0]($machine));
+    }
+
+    /** @return list<string> */
+    public function rentedServers(Workspace $workspace): array
+    {
+        return array_merge(...array_map(fn (array $check): array => $check[1]($workspace), $this->rentedChecks));
     }
 
     public function addSetupProfile(SetupProfile $profile): void

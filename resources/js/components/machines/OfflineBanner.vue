@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { trans } from 'laravel-vue-i18n';
 import DashButton from '@/components/dash/DashButton.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import MachineRobot from '@/components/machines/MachineRobot.vue';
 import type { Machine } from '@/components/machines/machines';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
@@ -47,6 +48,10 @@ async function copy(): Promise<void> {
                 {{ $t('If the server is up, restart the daemon on it.') }}
             </p>
         </div>
+        <GuideButton
+            to="/guides/machines#daemon-offline"
+            :label="$t('How to get it back')"
+        />
         <DashButton
             icon="copy"
             :label="$t('Copy restart command')"

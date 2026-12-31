@@ -278,6 +278,8 @@ async function copy(text: string): Promise<void> {
         id="tailscale"
         panel-class="gap-1 px-[18px] pt-3 pb-1"
         :title="$t('Tailscale')"
+        guide="/guides/integrations#tailscale"
+        :guide-label="$t('What’s Tailscale?')"
         :meta="device?.integration.label ?? account?.label ?? null"
     >
         <template #icon>

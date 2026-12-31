@@ -236,7 +236,7 @@ test('backups stay in the pack after their machine is removed, for a year', func
     $workspace = Workspace::factory()->onPlan(Plan::Pro)->create();
     $machine = Machine::factory()->for($workspace)->create(['name' => 'old-db']);
     foreach (['2026-12-01' => 'succeeded', '2026-12-02' => 'failed', '2025-06-01' => 'succeeded'] as $at => $state) {
-        $backup = new Backup(['service' => 'docker:db', 'service_name' => 'postgres', 'trigger' => 'schedule', 'state' => $state]);
+        $backup = new Backup(['service' => 'docker:db', 'service_name' => 'postgres', 'trigger' => $at === '2026-12-02' ? 'workflow' : 'scheduled', 'state' => $state]);
         $backup->forceFill(['machine_id' => $machine->id, 'created_at' => $at, 'finished_at' => $at, 'bytes' => 1234])->save();
     }
     $before = EvidencePack::lastDays($workspace, 90)->summary()['backups'];
@@ -246,7 +246,7 @@ test('backups stay in the pack after their machine is removed, for a year', func
         ->and(PastBackup::query()->count())->toBe(2)
         ->and(EvidencePack::lastDays($workspace, 90)->summary()['backups'])->toMatchArray(['runs' => $before['runs'], 'failed' => $before['failed'], 'covered' => 0, 'machines' => 0]);
     $response = $this->actingAs($workspace->owner)->get($workspace->url('/evidence/download'));
-    expect(packFile($response, 'backups.csv'))->toContain('"2026-12-01 00:00:00",old-db,postgres,Backup,Schedule,succeeded')->toContain('failed');
+    expect(packFile($response, 'backups.csv'))->toContain('"2026-12-01 00:00:00",old-db,postgres,Backup,Schedule,succeeded')->toContain('Backup,"A workflow",failed');
 
     $this->travelTo('2027-12-15 12:00:00');
     $this->artisan('model:prune', ['--model' => [PastBackup::class]]);

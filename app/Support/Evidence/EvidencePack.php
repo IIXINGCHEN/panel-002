@@ -414,7 +414,7 @@ final class EvidencePack
         $rows = $backups->map(fn (Backup|PastBackup $b) => [
             $b->created_at?->utc()->format('Y-m-d H:i:s'), $b instanceof PastBackup ? $b->machine_name : $b->machine->name, $b->service_name, 'Backup',
             match ($b->trigger) {
-                'schedule' => 'Schedule', 'pre-deploy' => 'Before a deploy', 'pre-restore' => 'Before a restore', default => 'A person'
+                'schedule', 'scheduled' => 'Schedule', 'pre-deploy' => 'Before a deploy', 'pre-restore' => 'Before a restore', 'workflow' => 'A workflow', default => 'A person'
             },
             $b->state, $b->finished_at?->utc()->format('Y-m-d H:i:s'), $b->bytes, $b->error,
         ])->all();

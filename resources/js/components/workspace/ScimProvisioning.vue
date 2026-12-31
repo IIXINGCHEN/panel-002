@@ -6,6 +6,7 @@ import { Check } from '@lucide/vue';
 import { SolarCopy as Copy } from '@/lib/solarIcons';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import GuideButton from '@/components/docs/GuideButton.vue';
 import { Input } from '@/components/ui/input';
 import {
     Dialog,
@@ -181,21 +182,24 @@ const code =
         class="flex flex-col gap-3"
         aria-labelledby="scim-heading"
     >
-        <div class="flex flex-col gap-0.5">
-            <h2
-                id="scim-heading"
-                class="text-[15px]/6 font-semibold tracking-[-0.01em]"
-            >
-                {{ $t('Provisioning (SCIM)') }}
-            </h2>
-            <p class="text-[13px]/5 text-(--ds-text-muted)">
-                {{
-                    $t(
-                        'Let your identity provider add, update and remove people in :name. Works with Okta, Microsoft Entra ID, OneLogin, JumpCloud and others that speak SCIM 2.0.',
-                        { name: workspaceName },
-                    )
-                }}
-            </p>
+        <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+            <div class="flex min-w-0 grow basis-56 flex-col gap-0.5">
+                <h2
+                    id="scim-heading"
+                    class="text-[15px]/6 font-semibold tracking-[-0.01em]"
+                >
+                    {{ $t('Provisioning (SCIM)') }}
+                </h2>
+                <p class="text-[13px]/5 text-(--ds-text-muted)">
+                    {{
+                        $t(
+                            'Let your identity provider add, update and remove people in :name. Works with Okta, Microsoft Entra ID, OneLogin, JumpCloud and others that speak SCIM 2.0.',
+                            { name: workspaceName },
+                        )
+                    }}
+                </p>
+            </div>
+            <GuideButton to="/guides/scim" :label="$t('What’s SCIM?')" />
         </div>
 
         <div class="flex flex-col gap-3">
