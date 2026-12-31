@@ -108,3 +108,14 @@ test('the sign-in page asks for passkey sign-ins to be remembered, and they are'
     $this->assertAuthenticatedAs($user);
     expect(rememberCookie($response))->not->toBeNull();
 });
+
+test('the sign-in page shows the Remember me checkbox ticked', function () {
+    $login = file_get_contents(resource_path('js/pages/auth/Login.vue'));
+
+    expect($login)
+        ->toContain('type="checkbox"')
+        ->toContain('name="remember"')
+        ->toContain('value="1"')
+        ->toContain('checked')
+        ->toContain('Remember me');
+});
