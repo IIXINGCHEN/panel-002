@@ -6,6 +6,7 @@ use App\Models\OtelCall;
 use App\Models\OtelCollector;
 use App\Models\OtelRequest;
 use App\Models\OtelTrace;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,12 @@ use Illuminate\Support\Facades\DB;
 final class TraceIngest
 {
     private const int SPANS = 300;
+
+    /** How many traces are read and written at once. */
+    private const int TOGETHER = 200;
+
+    /** Two sends with the same traces can still stop each other, and then one of them goes again. */
+    private const int TRIES = 5;
 
     private const string REST = 'everything else';
 
@@ -53,56 +60,101 @@ final class TraceIngest
             }
         }
 
+        // Always in the same order, so two sends with the same traces in them wait for each other instead of locking each other out.
+        ksort($traces, SORT_STRING);
         $kept = 0;
-        foreach ($traces as $trace => $spans) {
-            $kept += self::keep($collector, (string) $trace, $spans) ? 1 : 0;
+        foreach (array_chunk($traces, self::TOGETHER, true) as $some) {
+            $kept += self::keep($collector, $some);
         }
 
         return $kept;
     }
 
-    /** @param  array<string, Span>  $spans */
-    private static function keep(OtelCollector $collector, string $trace, array $spans): bool
+    /**
+     * Adds the traces, and joins what's new of the ones already here to them.
+     *
+     * New ones go in without a lock: MySQL locks the gaps round rows that
+     * aren't there, and two sends at once would stop each other.
+     *
+     * @param  array<string, array<string, Span>>  $traces  their spans, by trace
+     * @return int how many were kept
+     */
+    private static function keep(OtelCollector $collector, array $traces): int
     {
-        return DB::transaction(function () use ($collector, $trace, $spans): bool {
-            $row = OtelTrace::query()->where('workspace_id', $collector->workspace_id)->where('trace_id', $trace)->where('machine_id', $collector->machine_id)->lockForUpdate()->first();
-            if ($row === null && ! self::room($collector->workspace_id)) {
-                return false;
-            }
-            foreach ($row->spans ?? [] as $span) {
-                $spans[$span['id']] ??= $span;
-            }
-            $spans = self::unwrap($spans);
-            if ($spans === []) {
-                return false;
-            }
-            usort($spans, fn (array $a, array $b) => [$a['at'], -$a['us']] <=> [$b['at'], -$b['us']]);
-            $spans = array_slice($spans, 0, self::SPANS);
-            $ids = array_column($spans, null, 'id');
-            // Where it came in: the span nothing here called, a request rather than a call out of one.
-            $tops = array_values(array_filter($spans, fn (array $span) => $span['parent'] === null || ! isset($ids[$span['parent']])));
-            $top = $tops[0];
-            $asked = array_values(array_filter($spans, fn (array $span) => in_array($span['kind'], ['server', 'consumer'], true)));
-            $main = $top['kind'] === 'client' && $asked !== [] ? $asked[0] : $top;
-            $start = $spans[0]['at'];
+        $here = $traces === [] ? [] : self::rows($collector, array_keys($traces))->pluck('trace_id')->flip()->all();
+        $new = array_filter(array_map(fn (array $spans) => self::row($collector, $spans), array_diff_key($traces, $here)));
+        $new = $new === [] ? [] : array_slice($new, 0, self::room($collector->workspace_id, count($new)), true);
+        $add = array_map(fn (string|int $trace) => [...$new[$trace], 'trace_id' => (string) $trace], array_keys($new));
+        $added = $add === [] ? 0 : DB::transaction(fn () => OtelTrace::query()->insertOrIgnore($add), self::TRIES);
+        // Fewer went in than were sent: another send had part of one of these at the same moment and got there first.
+        $grow = array_intersect_key($traces, $added < count($new) ? $here + $new : $here);
+        if ($grow !== []) {
+            DB::transaction(fn () => self::grow($collector, $grow), self::TRIES);
+        }
 
-            ($row ?? new OtelTrace)->forceFill([
-                'workspace_id' => $collector->workspace_id,
-                'machine_id' => $collector->machine_id,
-                'trace_id' => $trace,
-                'service' => $main['service'],
-                'name' => $main['name'],
-                'started_at' => intdiv($start, 1000),
-                'duration_us' => max(array_map(fn (array $span) => $span['at'] + $span['us'], $spans)) - $start,
-                'error' => array_filter($spans, fn (array $span) => $span['error']) !== [],
-                'failure' => self::failure($spans),
-                'entry' => $top['parent'] === null,
-                'span_count' => count($spans),
-                'spans' => $spans,
-            ])->save();
+        return count($new + $grow);
+    }
 
-            return true;
-        });
+    /** @param  array<string, array<string, Span>>  $traces  what's new of traces that are here already */
+    private static function grow(OtelCollector $collector, array $traces): void
+    {
+        $save = [];
+        foreach (self::rows($collector, array_keys($traces))->orderBy('trace_id')->lockForUpdate()->get(['trace_id', 'spans']) as $was) {
+            $row = self::row($collector, $traces[$was->trace_id] + array_column($was->spans, null, 'id'));
+            if ($row !== null) {
+                $save[] = [...$row, 'trace_id' => $was->trace_id];
+            }
+        }
+        if ($save !== []) {
+            OtelTrace::query()->upsert($save, ['workspace_id', 'trace_id', 'machine_id'], ['service', 'name', 'started_at', 'duration_us', 'error', 'failure', 'entry', 'span_count', 'spans']);
+        }
+    }
+
+    /**
+     * @param  list<string|int>  $traces
+     * @return Builder<OtelTrace>
+     */
+    private static function rows(OtelCollector $collector, array $traces): Builder
+    {
+        return OtelTrace::query()->where('workspace_id', $collector->workspace_id)->where('machine_id', $collector->machine_id)->whereIn('trace_id', array_map(strval(...), $traces));
+    }
+
+    /**
+     * A trace as its row, all but its id, or null when there's nothing in it to keep.
+     *
+     * @param  array<string, Span>  $spans
+     * @return array<string, mixed>|null
+     */
+    private static function row(OtelCollector $collector, array $spans): ?array
+    {
+        $spans = self::unwrap($spans);
+        if ($spans === []) {
+            return null;
+        }
+        usort($spans, fn (array $a, array $b) => [$a['at'], -$a['us']] <=> [$b['at'], -$b['us']]);
+        $spans = array_slice($spans, 0, self::SPANS);
+        $ids = array_column($spans, null, 'id');
+        // Where it came in: the span nothing here called, a request rather than a call out of one.
+        $tops = array_values(array_filter($spans, fn (array $span) => $span['parent'] === null || ! isset($ids[$span['parent']])));
+        // Spans that only point at each other have no top, so the first will do.
+        $top = $tops[0] ?? $spans[0];
+        $asked = array_values(array_filter($spans, fn (array $span) => in_array($span['kind'], ['server', 'consumer'], true)));
+        $main = $top['kind'] === 'client' && $asked !== [] ? $asked[0] : $top;
+        $start = $spans[0]['at'];
+
+        return (new OtelTrace)->forceFill([
+            'workspace_id' => $collector->workspace_id,
+            'machine_id' => $collector->machine_id,
+            'service' => $main['service'],
+            'name' => $main['name'],
+            'started_at' => intdiv($start, 1000),
+            'duration_us' => max(array_map(fn (array $span) => $span['at'] + $span['us'], $spans)) - $start,
+            'error' => array_filter($spans, fn (array $span) => $span['error']) !== [],
+            'failure' => self::failure($spans),
+            'entry' => $top['parent'] === null,
+            'span_count' => count($spans),
+            'spans' => $spans,
+        ])->getAttributes();
     }
 
     /**
@@ -135,13 +187,14 @@ final class TraceIngest
         return mb_substr($said, 0, 160);
     }
 
-    /** Whether the workspace has kept fewer than a day's worth today. */
-    private static function room(int $workspaceId): bool
+    /** How many of these new traces fit in what a workspace keeps in a day. */
+    private static function room(int $workspaceId, int $new): int
     {
         $key = 'otel-traces:'.$workspaceId.':'.now()->format('Ymd');
         Cache::add($key, 0, 90000);
+        $before = (int) Cache::increment($key, $new) - $new;
 
-        return (int) Cache::increment($key) <= (int) config('otel.traces_per_day');
+        return max(0, min($new, (int) config('otel.traces_per_day') - $before));
     }
 
     /**

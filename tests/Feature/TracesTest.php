@@ -20,6 +20,7 @@ use App\Support\Otel\PanelEvents;
 use App\Support\Otel\PanelRecorder;
 use App\Support\Otel\Sender;
 use App\Support\Otel\TraceCharts;
+use App\Support\Otel\TraceIngest;
 use App\Support\Otel\TraceReport;
 use Illuminate\Http\Client\Request as Sent;
 use Illuminate\Support\Facades\DB;
@@ -165,6 +166,56 @@ test('a workspace keeps so many new traces a day, and a kept one still grows', f
     $this->travel(1)->days();
     tracesPost($collector, 'shop', $other);
     expect(OtelTrace::query()->count())->toBe(2);
+});
+
+test('a send with many traces in it asks the database as little as one with a single trace', function () {
+    $collector = tracesCollector();
+    $other = tracesCollector($collector->workspace, 'web-2');
+    $many = fn (string $id, ?string $parent, string $name) => array_map(fn (int $i) => [...tracesSpan($id, $parent, $name.$i, 2, $i, 5), 'traceId' => str_pad((string) $i, 32, 'a', STR_PAD_LEFT)], range(1, 60));
+    $asked = function (array $spans) use ($collector): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        tracesPost($collector, 'shop', $spans)->assertOk();
+        DB::disableQueryLog();
+
+        return count(array_filter(DB::getQueryLog(), fn (array $query) => str_contains($query['query'], 'otel_traces')));
+    };
+    // The same trace on another machine is its own row, and stays as it was.
+    tracesPost($other, 'api', $many('7', null, 'GET /api/'))->assertOk();
+
+    expect($asked([tracesSpan('1', null, 'GET /', 2, 0, 5)]))->toBe(2)
+        ->and($asked($many('1', null, 'GET /')))->toBe(2)
+        // Half of these are here already, half are new.
+        ->and($asked([...array_slice($many('2', '1', 'SELECT '), 0, 30), ...array_map(fn (array $span) => [...$span, 'traceId' => strrev($span['traceId'])], array_slice($many('3', null, 'POST /'), 0, 30))]))->toBe(4);
+
+    $rows = OtelTrace::query()->where('machine_id', $collector->machine_id);
+    expect($rows->clone()->count())->toBe(91)
+        ->and($rows->clone()->where('span_count', 2)->pluck('name')->sort(SORT_NATURAL)->values()->all())->toBe(array_map(fn (int $i) => 'GET /'.$i, range(1, 30)))
+        ->and(OtelTrace::query()->where('machine_id', $other->machine_id)->where('span_count', 1)->where('service', 'api')->count())->toBe(60);
+});
+
+test('two sends with parts of the same trace at the same moment both count', function () {
+    $collector = tracesCollector();
+    $sent = false;
+    // The other send saves its part just after this one has looked and found nothing.
+    DB::listen(function ($query) use ($collector, &$sent): void {
+        if (! $sent && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'otel_traces')) {
+            $sent = true;
+            TraceIngest::traces($collector, ['resourceSpans' => [['scopeSpans' => [['spans' => [tracesSpan('1', null, 'GET /cart', 2, 0, 40)]]]]]]);
+        }
+    });
+
+    tracesPost($collector, 'shop', [tracesSpan('2', '1', 'SELECT carts', 3, 5, 10), [...tracesSpan('5', null, 'GET /b', 2, 0, 5), 'traceId' => str_repeat('b', 32)]])->assertOk();
+
+    expect(OtelTrace::query()->where('trace_id', TRACE)->sole())->name->toBe('GET /cart')->span_count->toBe(2)
+        ->and(OtelTrace::query()->where('trace_id', str_repeat('b', 32))->sole()->name)->toBe('GET /b');
+});
+
+test('a trace whose spans only point at each other doesn’t lose the others in its send', function () {
+    $collector = tracesCollector();
+    tracesPost($collector, 'shop', [tracesSpan('1', '2', 'GET /a', 2, 0, 5), tracesSpan('2', '1', 'GET /b', 2, 1, 5), [...tracesSpan('5', null, 'GET /c', 2, 0, 5), 'traceId' => str_repeat('b', 32)]])->assertOk();
+
+    expect(OtelTrace::query()->pluck('name')->sort()->values()->all())->toBe(['GET /a', 'GET /c']);
 });
 
 test('the page adds every request up by app and by route, across machines', function () {
