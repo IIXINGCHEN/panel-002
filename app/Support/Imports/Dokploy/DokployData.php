@@ -322,9 +322,10 @@ final class DokployData
      */
     private static function live(ImportItem $item, Machine $machine, array $snapshot): array
     {
-        return array_values(self::users($item, $snapshot)
-            ->filter(fn (ImportItem $app) => array_filter((array) (Placement::latestDeploy($machine, (string) $app->service)?->command['job']['domains'] ?? [])) !== [])
-            ->map(fn (ImportItem $app) => (string) $app->service)->all());
+        $apps = array_values(self::users($item, $snapshot)->map(fn (ImportItem $app) => (string) $app->service)->all());
+        $deploys = Placement::latestDeploys($machine, $apps);
+
+        return array_values(array_filter($apps, fn (string $app) => array_filter((array) (($deploys[$app] ?? null)?->command['job']['domains'] ?? [])) !== []));
     }
 
     /**

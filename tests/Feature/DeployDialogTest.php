@@ -1,9 +1,12 @@
 <?php
 
+use App\Models\DaemonJob;
 use App\Models\DeploySource;
 use App\Models\Machine;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Projects\Placement;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -32,6 +35,60 @@ test('the deploy dialog can offer every machine in the workspace to run on', fun
             ['id' => $db->id, 'name' => 'db-1', 'provider' => 'DigitalOcean', 'online' => false, 'canDeployBuild' => false],
             ['id' => $web->id, 'name' => 'web-1', 'provider' => 'Hetzner', 'online' => true, 'canDeployBuild' => false],
         ]);
+});
+
+test('the addresses the apps on a machine have are read in one query, however many apps there are', function () {
+    $workspace = Workspace::factory()->create();
+    $machine = Machine::factory()->for($workspace)->create();
+    $minute = 0;
+    $deploy = function (string $service, array $job, string $state = 'succeeded', ?Machine $on = null) use ($machine, &$minute) {
+        DaemonJob::query()->forceCreate([
+            'id' => (string) Str::uuid(), 'machine_id' => ($on ?? $machine)->id, 'kind' => 'deploy', 'service' => $service, 'state' => $state,
+            'command' => ['job' => ['type' => 'deploy', 'service' => $service, ...$job]], 'created_at' => now()->subDay()->addMinutes($minute++),
+        ]);
+    };
+    $app = fn (string ...$domains) => ['repo' => 'https://github.com/acme/app', 'domains' => $domains];
+    $runs = fn (string ...$apps) => $machine->forceFill(['inventory' => ['listeners' => [], 'services' => array_map(
+        fn (string $name) => ['key' => 'docker:'.substr(md5($name), 0, 12), 'name' => $name, 'details' => ['compose_project' => "serveros-{$name}"]], $apps,
+    )]])->save();
+    $asked = function () use ($machine) {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $domains = Placement::domains($machine);
+        DB::disableQueryLog();
+
+        return [$domains, count(DB::getQueryLog())];
+    };
+
+    // The newest one that wasn't turned down counts, and an app's own before a ready-made service's under its name.
+    $deploy('shop', $app('old.acme.io'));
+    $deploy('shop', $app('Shop.acme.io', '*.shop.acme.io', 'www.acme.io'));
+    $deploy('shop', $app('broken.acme.io'), 'failed');
+    $deploy('blog', $app('blog.acme.io'));
+    $deploy('blog', ['compose_file' => 'services: {}', 'domains' => ['stack.acme.io']]);
+    $deploy('blog', $app('elsewhere.acme.io'), on: Machine::factory()->for($workspace)->create());
+    $runs('shop', 'blog');
+    [$domains, $queries] = $asked();
+    expect($domains)->toBe([
+        ['domain' => 'blog.acme.io', 'app' => 'blog'], ['domain' => 'shop.acme.io', 'app' => 'shop'], ['domain' => 'www.acme.io', 'app' => 'shop'],
+    ]);
+
+    // One with a number for a name, one never deployed from here, and a lot more.
+    $more = array_map(fn (int $n) => "app-{$n}", range(1, 40));
+    foreach (['404', ...$more] as $name) {
+        $deploy($name, $app("old-{$name}.acme.io"));
+        $deploy($name, $app("{$name}.acme.io"));
+    }
+    $runs('shop', 'blog', '404', 'by-hand', ...$more);
+    [$domains, $now] = $asked();
+    expect($now)->toBe($queries)->and($domains)->toHaveCount(44)
+        ->and($domains)->toContain(['domain' => '404.acme.io', 'app' => '404'], ['domain' => 'app-40.acme.io', 'app' => 'app-40']);
+
+    $names = ['shop', 'blog', '404', 'by-hand', ...$more];
+    $deploys = Placement::latestDeploys($machine, $names);
+    foreach ($names as $name) {
+        expect(($deploys[$name] ?? null)?->id)->toBe(Placement::latestDeploy($machine, $name)?->id);
+    }
 });
 
 test('the repository picker names the connected GitHub accounts, who connected them, and each repository’s language', function () {

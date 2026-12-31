@@ -7,6 +7,8 @@ use App\Models\Machine;
 use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\AppReleases;
 use App\Support\Deploys\ServiceLabels;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 final class Placement
 {
@@ -123,9 +125,10 @@ final class Placement
     public static function domains(Machine $machine): array
     {
         $taken = [];
-        foreach (self::taken($machine)['services'] as $app) {
-            $deploy = self::latestDeploy($machine, $app);
-            foreach ((array) ($deploy?->command['job']['domains'] ?? []) as $domain) {
+        $apps = self::taken($machine)['services'];
+        $deploys = self::latestDeploys($machine, $apps);
+        foreach ($apps as $app) {
+            foreach ((array) (($deploys[$app] ?? null)?->command['job']['domains'] ?? []) as $domain) {
                 if (is_string($domain) && ! str_starts_with($domain, '*.')) {
                     $taken[] = ['domain' => strtolower($domain), 'app' => $app];
                 }
@@ -137,15 +140,48 @@ final class Placement
 
     public static function latestDeploy(Machine $machine, string $name): ?DaemonJob
     {
-        $jobs = DaemonJob::query()
+        return self::newest(self::deploys($machine, $name)->get());
+    }
+
+    /**
+     * The same for many names at once, in one query. Only what they were sent with is read.
+     *
+     * @param  list<string>  $names
+     * @return array<array-key, DaemonJob> by name
+     */
+    public static function latestDeploys(Machine $machine, array $names): array
+    {
+        $found = [];
+        // SQLite joins at most 500 at a time.
+        foreach (array_chunk(array_unique($names), 100) as $some) {
+            $each = array_map(fn (string $name) => self::deploys($machine, $name)->select(['id', 'service', 'command', 'created_at']), $some);
+            $all = array_shift($each);
+            foreach ($each as $one) {
+                $all->unionAll($one);
+            }
+            foreach ($all->latest()->get()->groupBy('service') as $name => $jobs) {
+                $found[$name] = self::newest($jobs);
+            }
+        }
+
+        return array_filter($found);
+    }
+
+    /** @return Builder<DaemonJob> */
+    private static function deploys(Machine $machine, string $name): Builder
+    {
+        return DaemonJob::query()
             ->where('machine_id', $machine->id)
             ->where('kind', 'deploy')
             ->where('service', $name)
             ->whereIn('state', ['queued', 'running', 'succeeded'])
             ->latest()
-            ->limit(20)
-            ->get();
+            ->limit(20);
+    }
 
+    /** @param  Collection<int, DaemonJob>  $jobs  newest first */
+    private static function newest(Collection $jobs): ?DaemonJob
+    {
         return $jobs->first(fn (DaemonJob $job) => AppDeploys::isApp($job->command['job'] ?? null)) ?? $jobs->first();
     }
 }
