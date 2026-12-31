@@ -51,16 +51,36 @@ await test('columns size to their content and hide before the table scrolls', ()
         /\.monitors-table th\.fit-head \{[^}]*width: 1px;[^}]*min-width: 0;/,
     );
 
-    const order = ['checked-col', 'machine-col', 'response-col'].map((name) => {
-        const hidden = new RegExp(
-            `\\.monitors-table \\.${name} \\{[^}]*display: none;`,
-        );
-        assert.match(style, hidden, `${name} hides when the table is narrow`);
-        return style.search(hidden);
-    });
+    const order = ['checked-part', 'machine-col', 'response-col'].map(
+        (name) => {
+            const hidden = new RegExp(
+                `\\.monitors-table \\.${name} \\{[^}]*display: none;`,
+            );
+            assert.match(
+                style,
+                hidden,
+                `${name} hides when the table is narrow`,
+            );
+            return style.search(hidden);
+        },
+    );
     assert.deepEqual(
         order,
         [...order].sort((a, b) => a - b),
         'Checked goes first, then Machine, then Response',
     );
+});
+
+await test("a row's menu stays when the Checked column gives way", () => {
+    const last = source.match(
+        /<DashTd[^>]*>(?:(?!<DashTd)[\s\S])*?<DropdownMenu v-if="canManage">/,
+    )?.[0];
+
+    assert.ok(last, 'the menu sits in a cell of the row');
+    assert.match(
+        last.match(/<DashTd[^>]*>/)[0],
+        /:class="\{ 'checked-part': !canManage \}"/,
+        'the cell itself only goes when there is no menu in it',
+    );
+    assert.doesNotMatch(source, /\bchecked-col\b/);
 });

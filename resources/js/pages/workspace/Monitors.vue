@@ -888,9 +888,13 @@ onBeforeUnmount(() => {
                             class="fit-head machine-col"
                             >{{ $t('Machine') }}</DashTh
                         >
-                        <DashTh icon="activity-fill" class="checked-col">{{
-                            $t('Checked')
-                        }}</DashTh>
+                        <DashTh
+                            icon="activity-fill"
+                            :class="{ 'checked-part': !canManage }"
+                            ><span class="checked-part">{{
+                                $t('Checked')
+                            }}</span></DashTh
+                        >
                     </template>
 
                     <DashTr
@@ -1014,9 +1018,9 @@ onBeforeUnmount(() => {
                                 >–</span
                             >
                         </DashTd>
-                        <DashTd class="checked-col">
+                        <DashTd :class="{ 'checked-part': !canManage }">
                             <span
-                                class="text-[12px]/4 tracking-[-0.005em] text-fg-tertiary"
+                                class="checked-part text-[12px]/4 tracking-[-0.005em] text-fg-tertiary"
                             >
                                 {{
                                     $t('every :value', {
@@ -1026,7 +1030,7 @@ onBeforeUnmount(() => {
                             </span>
                             <span
                                 v-if="monitor.mutedUntil"
-                                class="text-[12px]/4 text-fg-faint"
+                                class="checked-part text-[12px]/4 text-fg-faint"
                                 >{{ $t('muted') }}</span
                             >
                             <span class="min-w-0 flex-1" />
@@ -1260,24 +1264,25 @@ onBeforeUnmount(() => {
     }
 
     @container (width < 1210px) {
-        .monitors-table .checked-col {
+        /* Only the words: this cell also holds the row's menu. */
+        .monitors-table .checked-part {
             display: none;
         }
     }
 
-    @container (width < 1000px) {
+    @container (width < 1050px) {
         .monitors-table .machine-col {
             display: none;
         }
     }
 
-    @container (width < 940px) {
+    @container (width < 990px) {
         .monitors-table .response-col {
             display: none;
         }
     }
 
-    @container (width < 900px) {
+    @container (width < 950px) {
         .monitors-table .uptime-col {
             display: none;
         }
