@@ -855,9 +855,11 @@ onBeforeUnmount(() => {
                     }}</span>
                 </div>
 
-                <DashTable class="border-t-[0.5px] border-edge-tabs">
+                <DashTable
+                    class="monitors-table border-t-[0.5px] border-edge-tabs"
+                >
                     <template #head>
-                        <DashTh icon="monitors-fill" :width="262" first>
+                        <DashTh icon="monitors-fill" first class="monitor-head">
                             <template v-if="canManage" #lead>
                                 <DashCheckbox
                                     v-model="allPicked"
@@ -867,22 +869,26 @@ onBeforeUnmount(() => {
                             </template>
                             {{ $t('Monitor') }}
                         </DashTh>
-                        <DashTh icon="activity-fill" :width="176">{{
+                        <DashTh icon="activity-fill" class="fit-head">{{
                             $t('Status')
                         }}</DashTh>
-                        <DashTh icon="table-fill" :width="212">{{
+                        <DashTh icon="table-fill" class="fit-head">{{
                             $t('Last 30 days')
                         }}</DashTh>
-                        <DashTh icon="setup-fill" :width="94">{{
+                        <DashTh icon="setup-fill" class="fit-head uptime-col">{{
                             $t('Uptime')
                         }}</DashTh>
-                        <DashTh icon="sort-fill" :width="110">{{
-                            $t('Response')
-                        }}</DashTh>
-                        <DashTh icon="machines-fill" :width="128">{{
-                            $t('Machine')
-                        }}</DashTh>
-                        <DashTh icon="activity-fill" fill>{{
+                        <DashTh
+                            icon="sort-fill"
+                            class="fit-head response-col"
+                            >{{ $t('Response') }}</DashTh
+                        >
+                        <DashTh
+                            icon="machines-fill"
+                            class="fit-head machine-col"
+                            >{{ $t('Machine') }}</DashTh
+                        >
+                        <DashTh icon="activity-fill" class="checked-col">{{
                             $t('Checked')
                         }}</DashTh>
                     </template>
@@ -908,7 +914,7 @@ onBeforeUnmount(() => {
                                 </span>
                             </template>
                             <span
-                                class="flex max-w-[200px] min-w-0 items-center gap-2"
+                                class="flex min-w-0 flex-1 items-center gap-2 [contain:inline-size]"
                             >
                                 <BrandLogo
                                     v-if="hasLogo(monitor)"
@@ -920,16 +926,22 @@ onBeforeUnmount(() => {
                                     name="globe-fill"
                                     class="text-fg-muted"
                                 />
-                                <a
-                                    :href="showHref(monitor)"
-                                    class="shrink-0 font-medium tracking-[-0.01em] text-fg-primary"
-                                    @click.prevent
-                                    >{{ monitor.name }}</a
-                                >
                                 <span
-                                    class="truncate font-ui-mono text-[11.5px]/4 text-fg-faint"
-                                    >{{ address(monitor) }}</span
+                                    class="flex max-h-5 min-w-0 flex-1 flex-wrap items-center gap-x-2 overflow-hidden"
                                 >
+                                    <a
+                                        :href="showHref(monitor)"
+                                        class="min-w-0 truncate font-medium tracking-[-0.01em] text-fg-primary"
+                                        :title="monitor.name"
+                                        @click.prevent
+                                        >{{ monitor.name }}</a
+                                    >
+                                    <span
+                                        v-if="address(monitor)"
+                                        class="min-w-0 flex-[1_1_6ch] truncate font-ui-mono text-[11.5px]/4 text-fg-faint"
+                                        >{{ address(monitor) }}</span
+                                    >
+                                </span>
                             </span>
                         </DashTd>
                         <DashTd>
@@ -962,14 +974,14 @@ onBeforeUnmount(() => {
                                 />
                             </span>
                         </DashTd>
-                        <DashTd>
+                        <DashTd class="uptime-col">
                             <span
                                 class="font-ui-mono text-[12px]/4"
                                 :class="uptimeTone(monitor.uptime30)"
                                 >{{ percent(monitor.uptime30) }}</span
                             >
                         </DashTd>
-                        <DashTd>
+                        <DashTd class="response-col">
                             <span
                                 v-if="
                                     monitor.status === 'up' &&
@@ -984,7 +996,7 @@ onBeforeUnmount(() => {
                                 >–</span
                             >
                         </DashTd>
-                        <DashTd>
+                        <DashTd class="machine-col">
                             <template v-if="monitor.machine">
                                 <BrandLogo :name="monitor.machine.provider" />
                                 <Link
@@ -1002,7 +1014,7 @@ onBeforeUnmount(() => {
                                 >–</span
                             >
                         </DashTd>
-                        <DashTd>
+                        <DashTd class="checked-col">
                             <span
                                 class="text-[12px]/4 tracking-[-0.005em] text-fg-tertiary"
                             >
@@ -1226,3 +1238,49 @@ onBeforeUnmount(() => {
         </DialogContent>
     </Dialog>
 </template>
+
+<style>
+@media (width >= 40rem) {
+    .monitors-table {
+        container-type: inline-size;
+    }
+
+    .monitors-table > table {
+        min-width: 0;
+    }
+
+    .monitors-table th.monitor-head {
+        width: 420px;
+        min-width: 262px;
+    }
+
+    .monitors-table th.fit-head {
+        width: 1px;
+        min-width: 0;
+    }
+
+    @container (width < 1210px) {
+        .monitors-table .checked-col {
+            display: none;
+        }
+    }
+
+    @container (width < 1000px) {
+        .monitors-table .machine-col {
+            display: none;
+        }
+    }
+
+    @container (width < 940px) {
+        .monitors-table .response-col {
+            display: none;
+        }
+    }
+
+    @container (width < 900px) {
+        .monitors-table .uptime-col {
+            display: none;
+        }
+    }
+}
+</style>
