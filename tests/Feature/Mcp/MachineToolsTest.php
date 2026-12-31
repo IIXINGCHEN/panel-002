@@ -818,3 +818,29 @@ test('a disk scan says what\'s using the disk and what\'s safe to clear', functi
     $machine->forceFill(['daemon_version' => 'v0.1.1-pre.18'])->save();
     expect(mcpCall($workspace, $key, 'get_disk_usage', ['machine' => 'web-1'])['text'])->toContain('too old');
 });
+
+test('a newer daemon\'s disk scan also says what each type and app takes', function () {
+    machineToolsGateway();
+    [$workspace, , $key] = machineToolsSetup();
+    $scan = mcpCall($workspace, $key, 'get_disk_usage', ['machine' => 'web-1'])['data']['jobId'];
+    $finish = fn (array $result) => DaemonJob::query()->whereKey($scan)->update(['state' => 'succeeded', 'finished_at' => now(), 'result' => json_encode($result)]);
+    $read = fn () => mcpCall($workspace, $key, 'get_disk_usage', ['machine' => 'web-1', 'job' => $scan])['data'];
+
+    $result = json_decode((string) file_get_contents(__DIR__.'/../../Fixtures/disks/scan.json'), true);
+    $finish($result);
+    $data = $read();
+    expect(array_sum(array_column($data['space']['parts'], 'bytes')))->toBe($data['used'])
+        ->and(array_column($data['space']['apps'], 'name'))->toContain('shop', 'blog')
+        ->and(array_column($data['space']['clear'], 'key'))->toContain('build_cache', 'images')
+        // The hundreds of folders and image ids behind it are the page's, not an assistant's.
+        ->and($data['space'])->not->toHaveKey('tree')
+        ->and(json_encode($data['space']))->not->toContain('sha256:');
+
+    // One folder isn't the disk, so there's nothing to split up.
+    $finish([...$result, 'path' => '/var/lib']);
+    expect($read()['space'])->toBeNull();
+
+    // An older daemon can't tell.
+    $finish(array_diff_key($result, ['tree' => true]));
+    expect($read()['space'])->toBeNull();
+});

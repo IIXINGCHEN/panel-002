@@ -7,6 +7,7 @@ export const MACHINE_TABS = [
     'overview',
     'readme',
     'services',
+    'storage',
     'system-updates',
     'backups',
     'firewall',
@@ -36,6 +37,7 @@ export function machineTabs(services: number, updates: number): MachineTab[] {
             icon: 'layers-fill',
             count: services,
         },
+        { key: 'storage', label: trans('Storage'), icon: 'database-fill' },
         {
             key: 'system-updates',
             label: trans('Updates'),

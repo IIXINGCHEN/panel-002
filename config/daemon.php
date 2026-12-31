@@ -27,6 +27,10 @@ return [
 
     'log_skip_since' => env('DAEMON_LOG_SKIP_SINCE', '0.1.1-pre.22'),
     'disk_usage_since' => env('DAEMON_DISK_USAGE_SINCE', '0.1.1-pre.19'),
+    // A scan that says what each app and folder takes, and the disk_clean
+    // job that clears what's safe to clear (serveroshq/daemon#105). An older
+    // daemon keeps the short scan with commands to copy.
+    'disk_clean_since' => env('DAEMON_DISK_CLEAN_SINCE', '0.1.1-pre.72'),
     // Lists, cleans up and updates container images, and reads their packages.
     'images_since' => env('DAEMON_IMAGES_SINCE', '0.1.1-pre.49'),
     'clone_since' => env('DAEMON_CLONE_SINCE', '0.1.1-pre.23'),

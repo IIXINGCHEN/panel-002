@@ -10,7 +10,9 @@ use App\Support\Health\WorkspaceHealth;
 
 final class DiskUsage
 {
-    public const TIMEOUT = 120;
+    public const TIMEOUT = 180;
+
+    public const CLEAN_TIMEOUT = 900;
 
     public static function unavailable(Machine $machine): ?string
     {
@@ -21,9 +23,70 @@ final class DiskUsage
         return app(DaemonJobQueue::class)->unavailable($machine);
     }
 
-    public static function latest(Machine $machine): ?DaemonJob
+    /** The last scan of that disk that worked. A folder an assistant looked into isn't one. */
+    public static function latest(Machine $machine, string $path = '/'): ?DaemonJob
     {
-        return DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'disk_usage')->latest()->first();
+        return DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'disk_usage')
+            ->where('state', 'succeeded')->where('result->path', $path)->latest()->first();
+    }
+
+    /** One still going, of that disk or a clean-up. */
+    public static function running(Machine $machine, string $kind, ?string $path = null): ?DaemonJob
+    {
+        return DaemonJob::query()->where('machine_id', $machine->id)->where('kind', $kind)
+            ->whereIn('state', ['queued', 'accepted', 'running'])->latest()->limit(5)->get()
+            ->first(fn (DaemonJob $job) => ! $job->isStale() && ($path === null || ($job->command['job']['path'] ?? '/') === $path));
+    }
+
+    /**
+     * The scan with everything the Storage tab shows. An assistant gets
+     * present(), without the hundreds of folders.
+     *
+     * @return array<string, mixed>
+     */
+    public static function report(DaemonJob $job): array
+    {
+        return [...self::present($job), 'report' => is_array($job->result) ? DiskReport::from($job->machine, $job->result) : null];
+    }
+
+    /**
+     * The report without its hundreds of folders, for an assistant: the space
+     * by type and by app, and what's safe to clear. Null for one folder's
+     * scan, and for a daemon that can't tell yet.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function space(DaemonJob $job): ?array
+    {
+        $result = is_array($job->result) ? $job->result : [];
+        if (! in_array($result['path'] ?? null, ['/', ...array_column($job->machine->volumes(), 'mount')], true)
+            || ($report = DiskReport::from($job->machine, $result)) === null) {
+            return null;
+        }
+
+        return [
+            'parts' => $report['parts'],
+            'apps' => array_map(fn (array $app) => array_intersect_key($app, array_flip(['name', 'kind', 'path', 'running', 'bytes', 'data', 'images', 'written', 'logs'])), array_slice($report['apps'], 0, 20)),
+            'clear' => array_map(fn (array $row) => array_diff_key($row, ['ids' => true]), $report['clear']),
+            'held' => $report['held'],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function presentClean(DaemonJob $job): array
+    {
+        $result = is_array($job->result) ? $job->result : [];
+        $list = fn (string $key) => array_values(array_filter(is_array($result[$key] ?? null) ? $result[$key] : [], 'is_array'));
+
+        return [
+            'jobId' => $job->id,
+            'state' => $job->isStale() ? 'stale' : $job->state,
+            'finished' => in_array($job->state, McpContext::FINISHED, true),
+            'error' => $job->error,
+            'freed' => is_int($result['freed'] ?? null) ? $result['freed'] : null,
+            'done' => array_map(fn (array $row) => ['what' => (string) ($row['what'] ?? ''), 'bytes' => (int) ($row['bytes'] ?? 0)], $list('done')),
+            'skipped' => array_map(fn (array $row) => ['what' => (string) ($row['what'] ?? ''), 'reason' => (string) ($row['reason'] ?? '')], $list('skipped')),
+        ];
     }
 
     /** @return array<string, mixed> */

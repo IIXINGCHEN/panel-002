@@ -106,8 +106,8 @@ class MachineWatcher
                 Activity::system($machine->workspace_id, 'machine.disk_full', $machine->name, $machine, ['percent' => $machine->disk_percent, 'mount' => $disk['mount'] ?? null]);
                 $this->alerts->notify($machine->workspace, 'machine.disk', "{$machine->name}’s disk is {$machine->disk_percent}% full", [
                     ($disk ? ($disk['mount'] === '/' ? 'The main disk' : "The disk at {$disk['mount']}")." has {$free} left." : 'It’s nearly out of space.'),
-                    'When it fills, databases stop writing and apps usually crash. “See what’s using it” on the machine’s page shows what’s filling it and what’s safe to clear, or resize the disk.',
-                ], $url, true, 'Open the machine', ['machine' => ['id' => $machine->id, 'name' => $machine->name, 'disk_percent' => $machine->disk_percent]]);
+                    'When it fills, databases stop writing and apps usually crash. The machine’s Storage tab shows what’s filling it and what’s safe to clear, or resize the disk.',
+                ], "{$url}/storage", true, 'Free up space', ['machine' => ['id' => $machine->id, 'name' => $machine->name, 'disk_percent' => $machine->disk_percent]]);
                 $sent++;
             } elseif ($machine->disk_percent < self::DISK_CLEAR && isset($state['disk'])) {
                 unset($state['disk']);

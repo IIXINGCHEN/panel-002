@@ -182,8 +182,8 @@ class WorkspaceHealth
             $mount = $disk['mount'] === '/' ? 'Its main disk' : "The disk at {$disk['mount']}";
             $issues[] = $this->issue("machine-{$machine->id}-disk", $machine->disk_percent >= self::DISK_CRITICAL ? self::CRITICAL : self::WARNING,
                 "{$machine->name} is {$machine->disk_percent}% full",
-                "{$mount} has {$free} left. When it fills, databases stop writing and apps usually crash. “See what’s using it” on the machine’s page shows the biggest folders and what’s safe to clear".($machine->hasDocker() ? ', like Docker images nobody runs' : '').'. If it’s data you need, resize the disk with your provider.',
-                $href, 'Open machine', null, $machine,
+                "{$mount} has {$free} left. When it fills, databases stop writing and apps usually crash. The machine’s Storage tab shows what’s using it and what’s safe to clear".($machine->hasDocker() ? ', like Docker images nobody runs' : '').'. If it’s data you need, resize the disk with your provider.',
+                "{$href}/storage", 'Free up space', null, $machine,
                 "{$machine->name}’s disk is {$machine->disk_percent}% full. Find what’s using the space and free some safely. Ask me before deleting anything that isn’t clearly safe to remove.");
         }
 

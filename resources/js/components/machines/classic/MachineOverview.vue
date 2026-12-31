@@ -11,12 +11,11 @@ import type {
     UpdateService,
 } from '@/lib/updateRestarts';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
+import DashButton from '@/components/dash/DashButton.vue';
 import DashTray from '@/components/dash/DashTray.vue';
 import GaugeDial from '@/components/dash/GaugeDial.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
-import DiskUsagePanel from '@/components/machines/DiskUsagePanel.vue';
-import DockerPanel from '@/components/machines/DockerPanel.vue';
 import DotRidge from '@/components/machines/DotRidge.vue';
 import TailnetSummary from '@/components/machines/classic/TailnetSummary.vue';
 import MachineGlobe from '@/components/machines/MachineGlobe.vue';
@@ -130,7 +129,6 @@ const props = defineProps<{
     canManage: boolean;
     online: boolean;
     cloudServer?: MachineCloudServer | null;
-    dockerCleanup: boolean;
     tailnet?: MachineTailnet | null;
     settingsUrl?: string | null;
 }>();
@@ -138,7 +136,7 @@ const props = defineProps<{
 const metric = defineModel<Metric>('metric', { default: 'cpu' });
 
 const emit = defineEmits<{
-    tab: [tab: 'services' | 'updates' | 'backups'];
+    tab: [tab: 'services' | 'updates' | 'backups' | 'storage'];
     range: [range: string];
     server: [action: ServerAction];
 }>();
@@ -810,6 +808,12 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                     >
                 </template>
                 <template #actions>
+                    <DashButton
+                        v-if="machine.id && canManage"
+                        size="sm"
+                        :label="$t('See what’s using it')"
+                        @click="emit('tab', 'storage')"
+                    />
                     <span class="flex shrink-0 items-center gap-2">
                         <span
                             class="text-[12.5px]/4 font-medium text-fg-secondary tabular-nums"
@@ -1005,38 +1009,6 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                         }}</span>
                     </span>
                 </div>
-            </DashTray>
-
-            <DashTray
-                v-if="machine.id && canManage"
-                icon="folder-fill"
-                :title="$t('Disk space')"
-                panel-class="px-[18px] pt-3 pb-3.5"
-            >
-                <DiskUsagePanel
-                    :machine-id="machine.id"
-                    :can-manage="canManage"
-                    :online="online"
-                />
-            </DashTray>
-            <DashTray
-                v-if="
-                    machine.id &&
-                    canManage &&
-                    (machine.inventory?.services ?? []).some((service) =>
-                        service.key.startsWith('docker:'),
-                    )
-                "
-                icon="package-fill"
-                :title="$t('Docker images and volumes')"
-                panel-class="px-[18px] pt-3 pb-3.5"
-            >
-                <DockerPanel
-                    :machine-id="machine.id"
-                    :can-manage="canManage"
-                    :online="online"
-                    :cleanup="dockerCleanup"
-                />
             </DashTray>
         </div>
 

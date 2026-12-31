@@ -16,6 +16,7 @@ use App\Support\Admin\Impersonation;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\ConsoleLock;
+use App\Support\DaemonJobQueue;
 use App\Support\Extensions\Extensions;
 use App\Support\Files\FileJobs;
 use App\Support\Firewall;
@@ -110,6 +111,10 @@ class MachineController extends Controller
             'access' => fn () => SshAccess::view($workspace, $machine, $request->user()),
             'cloudServer' => fn () => $seesConsole ? CloudServers::machineProps($machine) : null,
             'dockerCleanup' => fn () => MachinePolicies::for($machine)->docker_cleanup,
+            'diskReport' => fn () => [
+                'ready' => $ready = DaemonJobQueue::canCleanDisk($machine),
+                'update' => ! $ready && DaemonJobQueue::cleanDiskReleased(),
+            ],
             'tailnet' => fn () => $seesConsole ? TailscaleDevices::machineProps($machine) : null,
             'importPlatform' => fn () => Gate::allows('manageSettings', $workspace) ? Installs::on($machine) : null,
             'serviceGroups' => fn () => $machine->serviceGroups()->orderBy('name')->get()

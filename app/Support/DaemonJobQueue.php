@@ -214,7 +214,7 @@ class DaemonJobQueue
         if (($reason = self::needsPlan($machine, $kind, $job)) !== null) {
             throw new RuntimeException($reason);
         }
-        if (in_array('docker_prune', [$kind, $then['kind'] ?? null], true) && ! MachinePolicies::for($machine)->docker_cleanup) {
+        if ((self::cleansDocker($kind, $job) || ($then !== null && self::cleansDocker($then['kind'], $then['job']))) && ! MachinePolicies::for($machine)->docker_cleanup) {
             throw new RuntimeException(MachinePolicies::KEEPS_DOCKER);
         }
         // Copies of another machine's app change only with that app.
@@ -1091,6 +1091,31 @@ class DaemonJobQueue
     public static function canScanDisk(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.disk_usage_since'));
+    }
+
+    /** Whether the daemon says what each app, folder and type of thing takes, and clears what's safe to clear. */
+    public static function canCleanDisk(Machine $machine): bool
+    {
+        return self::atLeast($machine, (string) config('daemon.disk_clean_since'));
+    }
+
+    /** Whether there's a daemon release to update to for that. */
+    public static function cleanDiskReleased(): bool
+    {
+        $latest = DaemonRelease::latest('stable', 'amd64')?->version;
+
+        return $latest !== null && DaemonRelease::compare($latest, (string) config('daemon.disk_clean_since')) >= 0;
+    }
+
+    /**
+     * Whether the job removes images or build cache a machine's policy may keep.
+     *
+     * @param  array<string, mixed>  $job
+     */
+    private static function cleansDocker(string $kind, array $job): bool
+    {
+        return $kind === 'docker_prune'
+            || ($kind === 'disk_clean' && (($job['images'] ?? []) !== [] || ($job['build_cache'] ?? false)));
     }
 
     /** Whether the daemon lists, cleans up and updates container images, and reads their packages. */

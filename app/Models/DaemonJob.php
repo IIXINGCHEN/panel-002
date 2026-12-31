@@ -71,7 +71,7 @@ class DaemonJob extends Model
     public const array CONSOLE_KINDS = ['service_exec', 'agent_run'];
 
     /** Jobs whose output only people who manage machines see: a console's, and what the deploy, Docker and disk pages read for them. */
-    public const array MANAGE_KINDS = [...self::CONSOLE_KINDS, 'repo_inspect', 'deploy_key', 'resolve_ref', 'docker_resources', 'docker_prune', 'docker_install', 'disk_usage'];
+    public const array MANAGE_KINDS = [...self::CONSOLE_KINDS, 'repo_inspect', 'deploy_key', 'resolve_ref', 'docker_resources', 'docker_prune', 'docker_install', 'disk_usage', 'disk_clean'];
 
     /** Jobs only the person who started them sees the output of, on the page that started them: never in a list of jobs. */
     public const array PRIVATE_KINDS = ['database_query', ...FileJobs::KINDS];

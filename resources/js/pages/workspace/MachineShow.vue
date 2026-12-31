@@ -44,6 +44,7 @@ import type {
 } from '@/components/machines/MachineOverview.vue';
 import type { OtherProcesses } from '@/components/machines/serviceFormat';
 import MachineServicesTab from '@/components/machines/MachineServicesTab.vue';
+import MachineStorageTab from '@/components/machines/MachineStorageTab.vue';
 import type { ScheduledTask } from '@/components/machines/MachineServicesTab.vue';
 import MachineUpdatesTab from '@/components/machines/MachineUpdatesTab.vue';
 import MachineReadme from '@/components/machines/readme/MachineReadme.vue';
@@ -143,6 +144,7 @@ const props = defineProps<{
     readme?: MachineReadmeData;
     cloudServer?: MachineCloudServer | null;
     dockerCleanup: boolean;
+    diskReport: { ready: boolean; update: boolean };
     tailnet?: MachineTailnet | null;
     importPlatform?: ImportPlatform | null;
 }>();
@@ -221,6 +223,7 @@ const tab = usePathTab(
         'overview',
         'readme',
         'services',
+        'storage',
         'system-updates',
         'backups',
         'firewall',
@@ -243,6 +246,7 @@ const current = computed<TabKey>(
 const tabGuides: Partial<Record<TabKey, Guide>> = {
     readme: '/guides/machines#the-readme',
     services: '/guides/services',
+    storage: '/guides/machines#whats-using-the-disk',
     'system-updates': '/guides/os-updates#one-machine-at-a-time',
     backups: '/guides/backups',
     firewall: '/guides/firewall',
@@ -354,6 +358,12 @@ const buildingServices = computed<BuildingService[]>(() =>
 );
 const visibleServiceCount = computed(
     () => listedServices.value.filter((service) => !service.hidden).length,
+);
+
+const hasDocker = computed(() =>
+    (props.machine.inventory?.services ?? []).some((service) =>
+        service.key.startsWith('docker:'),
+    ),
 );
 
 const tabs = computed(() =>
@@ -854,7 +864,6 @@ onBeforeUnmount(() => {
             :online="online"
             @tab="go"
             :cloud-server="canManage ? cloudServer : null"
-            :docker-cleanup="dockerCleanup"
             :tailnet="canManage ? tailnet : null"
             :settings-url="settingsUrl"
             @range="loadHistory"
@@ -943,6 +952,20 @@ onBeforeUnmount(() => {
             :refreshing="refreshing"
             @refresh="refreshNow"
             @open-log="openLog"
+        />
+
+        <MachineStorageTab
+            v-else-if="current === 'storage' && machine.id"
+            :machine-id="machine.id"
+            :machine-name="machine.name"
+            :workspace-slug="workspace.slug"
+            :settings-url="settingsUrl"
+            :disks="machine.disks ?? []"
+            :disk-report="diskReport"
+            :has-docker="hasDocker"
+            :docker-cleanup="dockerCleanup"
+            :can-manage="canManage"
+            :online="online"
         />
 
         <MachineUpdatesTab

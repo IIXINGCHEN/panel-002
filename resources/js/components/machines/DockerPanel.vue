@@ -5,6 +5,8 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { SolarBox as Box } from '@/lib/solarIcons';
 import AppButton from '@/components/workspace/AppButton.vue';
 import TickBox from '@/components/workspace/TickBox.vue';
+import { bytesLabel } from '@/components/machines/machineFormat';
+import type { DockerListing } from '@/components/machines/storage/storage';
 import { errorMessage, failIfBad } from '@/lib/errors';
 import { timeAgo } from '@/lib/timeAgo';
 import { toast } from '@/lib/toast';
@@ -15,33 +17,21 @@ const props = defineProps<{
     canManage: boolean;
     online: boolean;
     cleanup: boolean;
+    /** What a disk scan already found, so it's here without asking again. */
+    found?: DockerListing | null;
 }>();
 
-type DockerImage = {
-    id: string;
-    tags: string[];
-    size: number;
-    created: string | null;
-    containers: string[];
-};
-type DockerVolume = {
-    name: string;
-    size: number | null;
-    created: string | null;
-    project: string | null;
-    anonymous: boolean;
-    containers: string[];
-};
+const emit = defineEmits<{ removed: [] }>();
+
+type DockerImage = DockerListing['images'][number];
+type DockerVolume = DockerListing['volumes'][number];
 type Listing = {
     jobId: string;
     kind: 'docker_resources';
     state: string;
     finished: boolean;
     error: string | null;
-    images: DockerImage[];
-    volumes: DockerVolume[];
-    buildCache: { size: number; reclaimable: number };
-};
+} & DockerListing;
 type Pruned = {
     jobId: string;
     kind: 'docker_prune';
@@ -54,12 +44,17 @@ type Pruned = {
     skipped: { name: string; reason: string }[];
 };
 
-const listing = ref<Listing | null>(null);
+const listing = ref<DockerListing | null>(props.found ?? null);
 const loading = ref(false);
 const removing = ref(false);
 const confirming = ref(false);
 const problem = ref<string | null>(null);
-const kind = ref<'images' | 'volumes'>('images');
+// The Storage tab offers the unused images by itself, so here the volumes come first.
+const kind = ref<'images' | 'volumes'>(
+    props.found?.volumes.some((volume) => !volume.containers.length)
+        ? 'volumes'
+        : 'images',
+);
 const filter = ref<'unused' | 'all'>('unused');
 const pickedImages = ref<string[]>([]);
 const pickedVolumes = ref<string[]>([]);
@@ -139,7 +134,7 @@ const summary = computed(() => {
             count: String(l.volumes.length),
             unused: String(unusedVolumes.value.length),
         }),
-        l.buildCache.reclaimable > 0
+        l.buildCache.reclaimable > 0 && !props.found
             ? trans('The build cache can give back :size.', {
                   size: bytes(l.buildCache.reclaimable),
               })
@@ -150,15 +145,7 @@ const summary = computed(() => {
 });
 
 function bytes(value: number | null): string {
-    if (value === null) return '–';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let n = value;
-    let i = 0;
-    while (n >= 1000 && i < units.length - 1) {
-        n /= 1000;
-        i++;
-    }
-    return `${n.toFixed(i >= 3 ? 1 : 0)} ${units[i]}`;
+    return value === null ? '–' : bytesLabel(value);
 }
 
 function imageName(image: DockerImage): string {
@@ -287,7 +274,9 @@ async function remove(): Promise<void> {
                         .map((s) => trans(':name was kept: :reason', s))
                         .join(' ');
                 }
-                void load();
+                // Whoever scanned the disk scans it again, and this with it.
+                if (props.found) emit('removed');
+                else void load();
             },
             (message) => {
                 removing.value = false;
@@ -340,6 +329,7 @@ const focusRing =
                 }}
             </p>
             <AppButton
+                v-if="!found"
                 size="sm"
                 :disabled="loading || removing || !online"
                 :title="online ? undefined : $t('The machine is offline.')"
@@ -430,7 +420,9 @@ const focusRing =
                     </button>
                 </div>
                 <label
-                    v-if="cleanup && listing.buildCache.reclaimable > 0"
+                    v-if="
+                        cleanup && !found && listing.buildCache.reclaimable > 0
+                    "
                     class="ml-auto flex cursor-pointer items-center gap-2 text-[13px]/5"
                 >
                     <TickBox v-model="clearCache" />
@@ -443,7 +435,7 @@ const focusRing =
             </div>
 
             <div class="ds-tile overflow-x-auto text-[13px]/5">
-                <table class="w-full min-w-[34rem]">
+                <table class="w-full sm:min-w-[34rem]">
                     <thead class="text-left text-xs/4 text-(--ds-text-muted)">
                         <tr
                             class="border-b-2 border-black/5 dark:border-black/30"
@@ -461,7 +453,7 @@ const focusRing =
                                     @update:model-value="toggleAll"
                                 />
                             </th>
-                            <th class="py-2 pr-3 font-medium">
+                            <th class="w-2/5 py-2 pr-3 font-medium">
                                 {{ $t('Name') }}
                             </th>
                             <th class="py-2 pr-3 text-right font-medium">
@@ -470,7 +462,7 @@ const focusRing =
                             <th class="py-2 pr-3 font-medium">
                                 {{ $t('Used by') }}
                             </th>
-                            <th class="py-2 pr-4 font-medium">
+                            <th class="py-2 pr-4 font-medium max-sm:hidden">
                                 {{ $t('Created') }}
                             </th>
                         </tr>
@@ -532,7 +524,7 @@ const focusRing =
                                 </span>
                             </td>
                             <td
-                                class="py-2 pr-4 whitespace-nowrap text-(--ds-text-muted)"
+                                class="py-2 pr-4 whitespace-nowrap text-(--ds-text-muted) max-sm:hidden"
                             >
                                 {{
                                     image.created ? timeAgo(image.created) : '–'
@@ -611,7 +603,7 @@ const focusRing =
                                 </span>
                             </td>
                             <td
-                                class="py-2 pr-4 whitespace-nowrap text-(--ds-text-muted)"
+                                class="py-2 pr-4 whitespace-nowrap text-(--ds-text-muted) max-sm:hidden"
                             >
                                 {{
                                     volume.created

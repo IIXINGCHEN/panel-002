@@ -315,7 +315,7 @@ Route::domain(Dashboard::host())
         Route::delete('machines/{machine}/service-groups/{group}/icon', [ServiceGroupController::class, 'destroyIcon'])->withoutScopedBindings()->name('workspace.service-groups.icon.destroy');
         Route::get('machines/{machine}', [MachineController::class, 'show'])->name('workspace.machines.show');
         Route::get('machines/{machine}/history/entries', [MachineHistoryController::class, 'index'])->middleware('throttle:120,1')->name('workspace.machines.history');
-        Route::get('machines/{machine}/{tab}', [MachineController::class, 'show'])->whereIn('tab', ['overview', 'readme', 'services', 'system-updates', 'backups', 'firewall', 'access', 'history', 'terminal', 'scheduled', 'usage', 'ports', 'files', 'specs', 'deployments']);
+        Route::get('machines/{machine}/{tab}', [MachineController::class, 'show'])->whereIn('tab', ['overview', 'readme', 'services', 'storage', 'system-updates', 'backups', 'firewall', 'access', 'history', 'terminal', 'scheduled', 'usage', 'ports', 'files', 'specs', 'deployments']);
         Route::delete('machines/{machine}', [MachineController::class, 'destroy'])->name('workspace.machines.destroy');
         Route::post('machines/{machine}/readme', [MachineReadmeController::class, 'write'])->middleware('throttle:10,1')->name('workspace.machines.readme.write');
         Route::post('machines/{machine}/readme/github', [MachineReadmeController::class, 'commit'])->middleware('throttle:10,1')->name('workspace.machines.readme.github');
@@ -636,6 +636,8 @@ Route::domain(Dashboard::host())
             Route::post("machines/{machine}/moves/{move}/{$step}", [MachineMoveController::class, $action])->whereNumber('move')->middleware('throttle:10,1')->name("workspace.machines.moves.{$step}");
         }
         Route::post('machines/{machine}/disk-usage', [MachineDiskUsageController::class, 'store'])->middleware('throttle:10,1')->name('workspace.machines.disk-usage.store');
+        Route::get('machines/{machine}/disk-usage', [MachineDiskUsageController::class, 'latest'])->name('workspace.machines.disk-usage.latest');
+        Route::post('machines/{machine}/disk-usage/clean', [MachineDiskUsageController::class, 'clean'])->middleware('throttle:10,1')->name('workspace.machines.disk-usage.clean');
         Route::get('machines/{machine}/disk-usage/{job}', [MachineDiskUsageController::class, 'show'])->name('workspace.machines.disk-usage.show');
         Route::post('machines/{machine}/updates/check', [MachineUpdatesController::class, 'check'])->middleware('throttle:10,1')->name('workspace.machines.updates.check');
         Route::post('machines/{machine}/updates', [MachineUpdatesController::class, 'install'])->middleware('throttle:5,1')->name('workspace.machines.updates.install');

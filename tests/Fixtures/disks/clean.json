@@ -1,0 +1,43 @@
+{
+    "available": 7445438464,
+    "done": [
+        {
+            "bytes": 13922304,
+            "what": "packages"
+        },
+        {
+            "bytes": 0,
+            "what": "journal"
+        },
+        {
+            "bytes": 50000000,
+            "what": "old_logs"
+        },
+        {
+            "bytes": 25000000,
+            "what": "crash_dumps"
+        },
+        {
+            "bytes": 120004608,
+            "what": "container_logs"
+        },
+        {
+            "bytes": 464026527,
+            "count": 2,
+            "what": "images"
+        },
+        {
+            "bytes": 150000084,
+            "what": "build_cache"
+        }
+    ],
+    "freed": 833126400,
+    "skipped": [
+        {
+            "reason": "used by shop-web",
+            "what": "images"
+        }
+    ],
+    "total": 9407123456,
+    "used": 1461727232
+}

@@ -13,8 +13,6 @@ import DashTray from '@/components/dash/DashTray.vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import GaugeDial from '@/components/dash/GaugeDial.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
-import DiskUsagePanel from '@/components/machines/DiskUsagePanel.vue';
-import DockerPanel from '@/components/machines/DockerPanel.vue';
 import DotRidge from '@/components/machines/DotRidge.vue';
 import TailnetSummary from '@/components/machines/TailnetSummary.vue';
 import MachineGlobe from '@/components/machines/MachineGlobe.vue';
@@ -124,7 +122,6 @@ const props = defineProps<{
     canManage: boolean;
     online: boolean;
     cloudServer?: MachineCloudServer | null;
-    dockerCleanup: boolean;
     tailnet?: MachineTailnet | null;
     settingsUrl?: string | null;
 }>();
@@ -132,7 +129,7 @@ const props = defineProps<{
 const metric = defineModel<Metric>('metric', { default: 'cpu' });
 
 const emit = defineEmits<{
-    tab: [tab: 'backups'];
+    tab: [tab: 'backups' | 'storage'];
     range: [range: string];
     server: [action: ServerAction];
 }>();
@@ -914,7 +911,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
             </div>
 
             <DashTray
-                v-if="storage || (machine.id && canManage)"
+                v-if="storage"
                 icon="database-fill"
                 :title="$t('Storage')"
                 guide="/guides/machines#whats-using-the-disk"
@@ -931,6 +928,13 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                             · {{ storage.asOf }}</template
                         ></span
                     >
+                </template>
+                <template v-if="machine.id && canManage" #actions>
+                    <DashButton
+                        size="sm"
+                        :label="$t('See what’s using it')"
+                        @click="emit('tab', 'storage')"
+                    />
                 </template>
                 <div v-if="volumes.length" class="grid gap-y-4 sm:grid-cols-3">
                     <div
@@ -975,36 +979,6 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                         />
                     </div>
                 </div>
-                <DiskUsagePanel
-                    v-if="machine.id && canManage"
-                    :class="
-                        volumes.length &&
-                        'border-t-[0.5px] border-edge-row pt-3.5'
-                    "
-                    :machine-id="machine.id"
-                    :can-manage="canManage"
-                    :online="online"
-                />
-            </DashTray>
-
-            <DashTray
-                v-if="
-                    machine.id &&
-                    canManage &&
-                    (machine.inventory?.services ?? []).some((service) =>
-                        service.key.startsWith('docker:'),
-                    )
-                "
-                icon="package-fill"
-                :title="$t('Docker images and volumes')"
-                panel-class="px-[18px] pt-3 pb-3.5"
-            >
-                <DockerPanel
-                    :machine-id="machine.id"
-                    :can-manage="canManage"
-                    :online="online"
-                    :cleanup="dockerCleanup"
-                />
             </DashTray>
         </div>
     </div>

@@ -1,0 +1,523 @@
+{
+    "available": 6612312064,
+    "clean": {
+        "container_logs": [
+            {
+                "bytes": 120004608,
+                "container": "shop-web"
+            }
+        ],
+        "crash_dumps": {
+            "bytes": 25000000,
+            "count": 1
+        },
+        "journal": 0,
+        "journal_size": 0,
+        "old_logs": {
+            "bytes": 50000000,
+            "count": 2
+        },
+        "packages": 13922304
+    },
+    "dirs": [
+        {
+            "bytes": 1380134912,
+            "path": "/var"
+        },
+        {
+            "bytes": 1274384384,
+            "path": "/var/lib"
+        },
+        {
+            "bytes": 1247047680,
+            "path": "/var/lib/docker"
+        },
+        {
+            "bytes": 617504768,
+            "path": "/usr"
+        },
+        {
+            "bytes": 260014080,
+            "path": "/home"
+        },
+        {
+            "bytes": 260009984,
+            "path": "/home/app"
+        },
+        {
+            "bytes": 260005888,
+            "path": "/home/app/uploads"
+        },
+        {
+            "bytes": 227688448,
+            "path": "/usr/bin"
+        },
+        {
+            "bytes": 188305408,
+            "path": "/usr/lib"
+        },
+        {
+            "bytes": 124952576,
+            "path": "/usr/lib/aarch64-linux-gnu"
+        },
+        {
+            "bytes": 111194112,
+            "path": "/usr/share"
+        },
+        {
+            "bytes": 90144768,
+            "path": "/usr/sbin"
+        },
+        {
+            "bytes": 65130496,
+            "path": "/var/log"
+        },
+        {
+            "bytes": 47017984,
+            "path": "/usr/share/locale"
+        },
+        {
+            "bytes": 29495296,
+            "path": "/usr/lib/python3.11"
+        },
+        {
+            "bytes": 25006080,
+            "path": "/var/crash"
+        },
+        {
+            "bytes": 24137728,
+            "path": "/usr/lib/git-core"
+        },
+        {
+            "bytes": 21409792,
+            "path": "/usr/share/doc"
+        },
+        {
+            "bytes": 21245952,
+            "path": "/usr/share/perl"
+        },
+        {
+            "bytes": 20004864,
+            "path": "/var/log/nginx"
+        },
+        {
+            "bytes": 19730432,
+            "path": "/var/lib/apt"
+        },
+        {
+            "bytes": 15585280,
+            "path": "/var/cache"
+        },
+        {
+            "bytes": 15007744,
+            "path": "/var/log/mysql"
+        },
+        {
+            "bytes": 13934592,
+            "path": "/var/cache/apt"
+        },
+        {
+            "bytes": 12185600,
+            "path": "/usr/share/man"
+        }
+    ],
+    "docker": [
+        {
+            "active": "3",
+            "count": "5",
+            "kind": "Images",
+            "reclaimable": "446.7MB",
+            "size": "608.3MB"
+        },
+        {
+            "active": "1",
+            "count": "2",
+            "kind": "Local Volumes",
+            "reclaimable": "94.4MB",
+            "size": "283.1MB"
+        },
+        {
+            "active": "0",
+            "count": "0",
+            "kind": "Build Cache",
+            "reclaimable": "150MB",
+            "size": "150MB"
+        }
+    ],
+    "held": [
+        {
+            "bytes": 35000320,
+            "pid": 1681,
+            "process": "sleep"
+        }
+    ],
+    "journal": null,
+    "partial": false,
+    "path": "/",
+    "seconds": 0.088,
+    "store": {
+        "build_cache": {
+            "reclaimable": 150000084,
+            "size": 150000084
+        },
+        "bytes": 843780096,
+        "container_list": [
+            {
+                "app": "shop",
+                "id": "031dc47000b5f279f99bc15bf2e8c3506e12714da0768d63235b7d42dd632259",
+                "image": "sha256:4a40660ba99cf34ecfa103ce132f70c5b240c60c1254a94276b3ec3cb58d4c91",
+                "name": "shop-old",
+                "project": null,
+                "running": false,
+                "volumes": [],
+                "written": 0
+            },
+            {
+                "app": null,
+                "id": "a42dbdaac061185dee4347af3fa91265cf705bcb219511011c7093942829a88f",
+                "image": "sha256:eab78b9649d5ca8b91192621c91136c9c1465a81338fb686fbc02bac4dd851ae",
+                "name": "blog-db-1",
+                "project": "blog",
+                "running": true,
+                "volumes": ["blog_db"],
+                "written": 0
+            },
+            {
+                "app": "shop",
+                "id": "75e31e85ae4fb2e788e9230ddace9ba04cb8ff0f3a54c708fe23cab451dad534",
+                "image": "sha256:b7c9a0f7fce23a61a64f2a9b1934547a9aa5226ab7e00fc9f2382a245b3ed007",
+                "name": "shop-web",
+                "project": null,
+                "running": true,
+                "volumes": [],
+                "written": 41944135
+            }
+        ],
+        "containers": 3,
+        "folder": "/var/lib/docker/overlay2",
+        "here": true,
+        "images": [
+            {
+                "containers": [],
+                "created": 1797391078,
+                "digests": [
+                    "node@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400"
+                ],
+                "id": "sha256:82defebbd51850281a381aa11722f2afb10d101950974d6db6ec91fa67e010b8",
+                "shared": 8657386,
+                "size": 163689410,
+                "tags": ["node:22-alpine"]
+            },
+            {
+                "containers": ["shop-old"],
+                "created": 1797390177,
+                "digests": [
+                    "python@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc"
+                ],
+                "id": "sha256:4a40660ba99cf34ecfa103ce132f70c5b240c60c1254a94276b3ec3cb58d4c91",
+                "shared": 8657386,
+                "size": 53281052,
+                "tags": ["python:3.12-alpine"]
+            },
+            {
+                "containers": [],
+                "created": 1797387910,
+                "digests": [
+                    "postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93"
+                ],
+                "id": "sha256:24fe5bafb6d4221d3e1f3cbce9e5f8059c401219a5b02eb2ac84307a1b2be967",
+                "shared": 8657386,
+                "size": 300337117,
+                "tags": ["postgres:16-alpine"]
+            },
+            {
+                "containers": ["shop-web"],
+                "created": 1796851769,
+                "digests": [
+                    "nginx@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8"
+                ],
+                "id": "sha256:b7c9a0f7fce23a61a64f2a9b1934547a9aa5226ab7e00fc9f2382a245b3ed007",
+                "shared": 0,
+                "size": 68425741,
+                "tags": ["nginx:alpine"]
+            },
+            {
+                "containers": ["blog-db-1"],
+                "created": 1794254966,
+                "digests": [
+                    "redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+                ],
+                "id": "sha256:eab78b9649d5ca8b91192621c91136c9c1465a81338fb686fbc02bac4dd851ae",
+                "shared": 0,
+                "size": 39876923,
+                "tags": ["redis:7-alpine"]
+            }
+        ],
+        "layers": 608295471,
+        "root": "/var/lib/docker",
+        "volumes": [
+            {
+                "anonymous": false,
+                "containers": [],
+                "created": "2026-12-31T16:16:31Z",
+                "driver": "local",
+                "name": "leftover_data",
+                "project": null,
+                "size": 94371840
+            },
+            {
+                "anonymous": false,
+                "containers": ["blog-db-1"],
+                "created": "2026-12-31T16:16:30Z",
+                "driver": "local",
+                "name": "blog_db",
+                "project": null,
+                "size": 188743680
+            }
+        ]
+    },
+    "total": 9407123456,
+    "tree": [
+        {
+            "bytes": 1380134912,
+            "path": "/var"
+        },
+        {
+            "bytes": 1274384384,
+            "path": "/var/lib"
+        },
+        {
+            "bytes": 1247047680,
+            "path": "/var/lib/docker"
+        },
+        {
+            "bytes": 843780096,
+            "path": "/var/lib/docker/overlay2"
+        },
+        {
+            "bytes": 617504768,
+            "path": "/usr"
+        },
+        {
+            "bytes": 283160576,
+            "path": "/var/lib/docker/volumes"
+        },
+        {
+            "bytes": 260014080,
+            "path": "/home"
+        },
+        {
+            "bytes": 260009984,
+            "path": "/home/app"
+        },
+        {
+            "bytes": 260005888,
+            "path": "/home/app/uploads"
+        },
+        {
+            "bytes": 260001792,
+            "file": true,
+            "path": "/home/app/uploads/video.mp4"
+        },
+        {
+            "bytes": 227688448,
+            "path": "/usr/bin"
+        },
+        {
+            "bytes": 188751872,
+            "path": "/var/lib/docker/volumes/blog_db"
+        },
+        {
+            "bytes": 188747776,
+            "path": "/var/lib/docker/volumes/blog_db/_data"
+        },
+        {
+            "bytes": 188743680,
+            "file": true,
+            "path": "/var/lib/docker/volumes/blog_db/_data/dump.rdb"
+        },
+        {
+            "bytes": 188305408,
+            "path": "/usr/lib"
+        },
+        {
+            "bytes": 124952576,
+            "path": "/usr/lib/aarch64-linux-gnu"
+        },
+        {
+            "bytes": 120102912,
+            "path": "/var/lib/docker/containers"
+        },
+        {
+            "bytes": 120041472,
+            "path": "/var/lib/docker/containers/75e31e85ae4fb2e788e9230ddace9ba04cb8ff0f3a54c708fe23cab451dad534"
+        },
+        {
+            "bytes": 120004608,
+            "file": true,
+            "path": "/var/lib/docker/containers/75e31e85ae4fb2e788e9230ddace9ba04cb8ff0f3a54c708fe23cab451dad534/75e31e85ae4fb2e788e9230ddace9ba04cb8ff0f3a54c708fe23cab451dad534-json.log"
+        },
+        {
+            "bytes": 111194112,
+            "path": "/usr/share"
+        },
+        {
+            "bytes": 94380032,
+            "path": "/var/lib/docker/volumes/leftover_data"
+        },
+        {
+            "bytes": 94375936,
+            "path": "/var/lib/docker/volumes/leftover_data/_data"
+        },
+        {
+            "bytes": 94371840,
+            "file": true,
+            "path": "/var/lib/docker/volumes/leftover_data/_data/x"
+        },
+        {
+            "bytes": 90144768,
+            "path": "/usr/sbin"
+        },
+        {
+            "bytes": 65130496,
+            "path": "/var/log"
+        },
+        {
+            "bytes": 56868864,
+            "file": true,
+            "path": "/usr/sbin/dockerd"
+        },
+        {
+            "bytes": 47017984,
+            "path": "/usr/share/locale"
+        },
+        {
+            "bytes": 43732992,
+            "file": true,
+            "path": "/usr/bin/docker"
+        },
+        {
+            "bytes": 35475456,
+            "file": true,
+            "path": "/usr/bin/containerd"
+        },
+        {
+            "bytes": 35360768,
+            "file": true,
+            "path": "/usr/bin/caddy"
+        },
+        {
+            "bytes": 30003200,
+            "file": true,
+            "path": "/var/log/syslog.2.gz"
+        },
+        {
+            "bytes": 29495296,
+            "path": "/usr/lib/python3.11"
+        },
+        {
+            "bytes": 28471296,
+            "path": "/usr/lib/aarch64-linux-gnu/perl"
+        },
+        {
+            "bytes": 28405760,
+            "path": "/usr/lib/aarch64-linux-gnu/perl/5.36.0"
+        },
+        {
+            "bytes": 25006080,
+            "path": "/var/crash"
+        },
+        {
+            "bytes": 25001984,
+            "file": true,
+            "path": "/var/crash/core.123"
+        },
+        {
+            "bytes": 24137728,
+            "path": "/usr/lib/git-core"
+        },
+        {
+            "bytes": 21409792,
+            "path": "/usr/share/doc"
+        },
+        {
+            "bytes": 21245952,
+            "path": "/usr/share/perl"
+        },
+        {
+            "bytes": 21241856,
+            "path": "/usr/share/perl/5.36.0"
+        },
+        {
+            "bytes": 20148224,
+            "path": "/usr/lib/aarch64-linux-gnu/gconv"
+        },
+        {
+            "bytes": 20004864,
+            "path": "/var/log/nginx"
+        },
+        {
+            "bytes": 20000768,
+            "file": true,
+            "path": "/var/log/nginx/access.log.1"
+        },
+        {
+            "bytes": 19730432,
+            "path": "/var/lib/apt"
+        },
+        {
+            "bytes": 19701760,
+            "path": "/var/lib/apt/lists"
+        },
+        {
+            "bytes": 18632704,
+            "file": true,
+            "path": "/var/lib/apt/lists/deb.debian.org_debian_dists_bookworm_main_binary-arm64_Packages.lz4"
+        },
+        {
+            "bytes": 16719872,
+            "file": true,
+            "path": "/usr/bin/ctr"
+        },
+        {
+            "bytes": 16437248,
+            "path": "/usr/lib/aarch64-linux-gnu/perl/5.36.0/auto"
+        },
+        {
+            "bytes": 15798272,
+            "file": true,
+            "path": "/usr/bin/dnet"
+        },
+        {
+            "bytes": 15585280,
+            "path": "/var/cache"
+        },
+        {
+            "bytes": 15007744,
+            "path": "/var/log/mysql"
+        },
+        {
+            "bytes": 15003648,
+            "file": true,
+            "path": "/var/log/mysql/mysql-bin.000004"
+        },
+        {
+            "bytes": 13934592,
+            "path": "/var/cache/apt"
+        },
+        {
+            "bytes": 13930496,
+            "path": "/var/cache/apt/archives"
+        },
+        {
+            "bytes": 12185600,
+            "path": "/usr/share/man"
+        },
+        {
+            "bytes": 10850304,
+            "file": true,
+            "path": "/usr/sbin/ovrouter"
+        }
+    ],
+    "used": 2294853632
+}
