@@ -10,6 +10,7 @@ struct ServerOSApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(model)
+                .onOpenURL { model.open(link: $0) }
                 .onChange(of: scenePhase) { _, phase in
                     model.scenePhaseChanged(phase)
                 }

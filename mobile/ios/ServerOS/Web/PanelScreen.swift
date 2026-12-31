@@ -23,6 +23,7 @@ struct PanelScreen: View {
             // pages scroll themselves out of its way.
             PanelWebView(state: web) { url in
                 model.pageChanged(url)
+                web.pageChanged(url)
             }
             .ignoresSafeArea(web.edges.full ? .container : .keyboard)
             .opacity(web.loaded ? 1 : 0)

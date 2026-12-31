@@ -38,6 +38,7 @@ import AvatarIconPicker from '@/components/workspace/settings/AvatarIconPicker.v
 import SupportReportCard from '@/components/workspace/settings/SupportReportCard.vue';
 import PhoneAlerts from '@/components/workspace/settings/PhoneAlerts.vue';
 import PhoneNotificationTest from '@/components/workspace/settings/PhoneNotificationTest.vue';
+import PhoneWidgets from '@/components/workspace/settings/PhoneWidgets.vue';
 import type { PhoneNotification } from '@/native/bridge';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import ToggleSwitch from '@/components/workspace/ToggleSwitch.vue';
@@ -406,6 +407,7 @@ function saveMarketingEmails(on: boolean): void {
         "
     />
     <PhoneNotificationTest v-if="pushTests?.length" :tests="pushTests" />
+    <PhoneWidgets />
 
     <Tile
         id="delete-account"

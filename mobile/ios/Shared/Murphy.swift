@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 
 /// Murphy, the robot from Ask AI (AssistantRobot.vue in the panel): the same picture and the same
 /// eyes, drawn on his screen. He blinks, looks about, smiles when you tap him and sleeps while the
@@ -29,22 +30,16 @@ struct Murphy: View {
     var body: some View {
         let at = glance ?? look
 
-        ZStack {
-            Image("Murphy")
-                .resizable()
-            Image("MurphyHalo")
-                .resizable()
-                .opacity(shown == .asleep || shown == .searching ? 0 : 1)
-                .animation(.easeOut(duration: 0.5), value: shown)
-            Face(
+        MurphyPicture(
+            eyes: Eyes(
                 open: blinking ? 0.08 : 1,
                 x: at.x,
                 y: at.y,
                 smile: shown == .happy ? 1 : 0,
                 sleep: shown == .asleep ? 1 : 0
-            )
-        }
-        .aspectRatio(Face.size.width / Face.size.height, contentMode: .fit)
+            ),
+            lit: shown == .calm || shown == .happy
+        )
         .phaseAnimator(still ? [0] : [-5, 5]) { robot, y in
             robot.offset(y: y)
         } animation: { _ in
@@ -98,8 +93,52 @@ struct Murphy: View {
     }
 }
 
+/// Murphy standing still, as he is in a widget: iOS draws those once, and nothing in them moves.
+struct MurphyPicture: View {
+    var eyes: Eyes
+    var lit = true
+
+    init(_ mood: Murphy.Mood, look: CGPoint = CGPoint(x: 4, y: 2)) {
+        eyes = Eyes(open: 1, x: look.x, y: look.y, smile: mood == .happy ? 1 : 0, sleep: mood == .asleep ? 1 : 0)
+        lit = mood != .asleep
+    }
+
+    init(eyes: Eyes, lit: Bool) {
+        self.eyes = eyes
+        self.lit = lit
+    }
+
+    var body: some View {
+        ZStack {
+            Image("Murphy")
+                .resizable()
+                .keepsItsColours()
+            Image("MurphyHalo")
+                .resizable()
+                .keepsItsColours()
+                .opacity(lit ? 1 : 0)
+                .animation(.easeOut(duration: 0.5), value: lit)
+            eyes
+        }
+        .aspectRatio(Eyes.size.width / Eyes.size.height, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+}
+
+private extension Image {
+    /// In a tinted or clear widget iOS would make him a white shape.
+    @ViewBuilder
+    func keepsItsColours() -> some View {
+        if #available(iOS 18.0, *) {
+            widgetAccentedRenderingMode(.fullColor)
+        } else {
+            self
+        }
+    }
+}
+
 /// The eyes. They're drawn flat, then turned to sit on the screen he looks out of.
-private struct Face: View, Animatable {
+struct Eyes: View, Animatable {
     /// The picture's size, and where it was cut from the 960 px original.
     static let size = CGSize(width: 696, height: 632)
     private static let cut = CGPoint(x: 128, y: 132)

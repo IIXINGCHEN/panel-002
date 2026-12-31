@@ -13,6 +13,7 @@ use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\PushDeviceController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SessionController;
+use App\Http\Controllers\Settings\WidgetDeviceController;
 use App\Http\Middleware\RequirePasswordIfSet;
 use App\Models\SocialAccount;
 use Illuminate\Support\Facades\Route;
@@ -53,6 +54,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('settings/phone-alerts', [PushDeviceController::class, 'destroy'])
         ->middleware('throttle:20,1')
         ->name('phone-alerts.destroy');
+    Route::post('settings/widgets', [WidgetDeviceController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('widgets.store');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')

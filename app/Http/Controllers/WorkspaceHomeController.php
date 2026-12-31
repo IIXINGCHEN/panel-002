@@ -7,7 +7,6 @@ use App\Models\Activity;
 use App\Models\AgentFix;
 use App\Models\Backup;
 use App\Models\BackupDestination;
-use App\Models\DaemonJob;
 use App\Models\IntegrationIncident;
 use App\Models\Machine;
 use App\Models\MachinePackageUpdate;
@@ -20,15 +19,14 @@ use App\Models\WorkflowRun;
 use App\Models\Workspace;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
-use App\Support\Deploys\AppDeploys;
 use App\Support\Deploys\AppReleases;
+use App\Support\Deploys\RecentDeploys;
 use App\Support\Deploys\ServiceLabels;
 use App\Support\Edition;
 use App\Support\Extensions\Extensions;
 use App\Support\Health\WorkspaceHealth;
 use App\Support\Licensing\SupportAsk;
 use App\Support\Mobile\NativeApp;
-use App\Support\Projects\Placement;
 use App\Support\Projects\ProjectFacts;
 use App\Support\Projects\ProjectIcons;
 use App\Support\Updates\PanelUpdates;
@@ -141,7 +139,7 @@ class WorkspaceHomeController extends Controller
             'workspace' => $workspace->toPageProps($machines->count()),
             'overview' => fn () => $this->overview($machines, $monitorsOf(), $issuesOf()),
             'issues' => $issuesOf,
-            'recentDeploys' => fn () => $this->recentDeploys($machines),
+            'recentDeploys' => fn () => RecentDeploys::of($machines),
             'busiest' => fn () => $this->busiest($machines),
             // The new dashboard opens on everything you run: the projects, then each machine and the services on it.
             'projects' => fn () => $request->user()->dashboard_design !== null ? $this->projects($workspace) : null,
@@ -152,69 +150,6 @@ class WorkspaceHomeController extends Controller
             'supportAsk' => SupportAsk::for($workspace, $request->user(), $machines->count()),
             ...app(Extensions::class)->pagePropsFor('workspace/Home', $request, $workspace),
         ]);
-    }
-
-    /**
-     * @param  Collection<int, Machine>  $machines
-     * @return list<array<string, mixed>>
-     */
-    private function recentDeploys(Collection $machines): array
-    {
-        if ($machines->isEmpty()) {
-            return [];
-        }
-
-        $byId = $machines->keyBy('id');
-
-        $jobs = DaemonJob::query()
-            ->whereIn('machine_id', $machines->modelKeys())
-            ->whereIn('kind', DaemonJob::LONG_KINDS)
-            ->whereNotNull('service')
-            ->with('user:id,name')
-            ->latest()
-            ->orderByDesc('id')
-            ->limit(5)
-            ->get(['id', 'machine_id', 'user_id', 'impersonation_session_id', 'kind', 'service', 'state', 'held', 'phase', 'progress', 'trigger', 'command', 'created_at', 'updated_at']);
-
-        // Check the same specs as the Deploys tab, in one query for up to five apps.
-        $candidates = null;
-        foreach ($jobs->unique(fn (DaemonJob $job) => [$job->machine_id, $job->service]) as $job) {
-            $query = AppDeploys::currentCandidates($byId[$job->machine_id], (string) $job->service)
-                ->select(['machine_id', 'service', 'command']);
-            $candidates = $candidates === null ? $query : $candidates->unionAll($query);
-        }
-
-        $apps = [];
-        foreach ($candidates?->get() ?? [] as $candidate) {
-            if (AppDeploys::isApp($candidate->command['job'] ?? null)) {
-                $apps[$candidate->machine_id][$candidate->service] = true;
-            }
-        }
-
-        return array_values($jobs->map(function (DaemonJob $job) use ($byId, $apps): array {
-            $machine = $byId[$job->machine_id];
-            $app = (string) $job->service;
-            $serviceKey = null;
-            if (isset($apps[$machine->id][$app])) {
-                $container = AppReleases::find($machine, $app) ?? Placement::containers($machine, $app)[0] ?? null;
-                $serviceKey = $container === null ? "app:{$app}" : AppReleases::routeKey($machine, $container);
-            }
-
-            return [
-                'id' => $job->id,
-                'name' => $machine->service_labels['app:'.$job->service] ?? $job->service,
-                'machine' => $machine->name,
-                'kind' => $job->kind,
-                'state' => $job->isStale() ? 'stale' : $job->state,
-                'trigger' => AppDeploys::trigger($job),
-                'by' => $job->startedByName(),
-                'createdAt' => $job->created_at?->toIso8601String(),
-                'machineId' => $machine->id,
-                'serviceKey' => $serviceKey,
-                'phase' => $job->phase,
-                'progress' => $job->progress,
-            ];
-        })->all());
     }
 
     /**

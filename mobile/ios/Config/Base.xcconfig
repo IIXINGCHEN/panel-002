@@ -4,5 +4,7 @@
 
 SERVEROS_BUNDLE_ID = com.serveros.app
 SERVEROS_TEAM =
-SERVEROS_ENTITLEMENTS =
+SERVEROS_ENTITLEMENTS = Config/App.entitlements
+// The keychain the app and its widgets share. Unlike an app group, it needs nothing set up at Apple.
+SERVEROS_SHARED = $(SERVEROS_BUNDLE_ID).shared
 SERVEROS_DEFAULT_PANEL = https:/$()/cloud.serveros.com

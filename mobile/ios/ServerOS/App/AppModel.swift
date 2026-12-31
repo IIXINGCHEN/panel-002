@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import WidgetKit
 
 /// Which panel the app opens, whether it's locked, and when to lock it again.
 @MainActor
@@ -24,6 +25,7 @@ final class AppModel: ObservableObject {
         Preferences.registerDefaults()
         if Preferences.takeResetRequest() {
             Preferences.panelURL = nil
+            WidgetSignIn.forget()
         }
 
         let panel = Preferences.panelURL
@@ -41,6 +43,7 @@ final class AppModel: ObservableObject {
     /// Back to the first-run screen, signed out of the panel on this phone.
     func forgetPanel() {
         Preferences.panelURL = nil
+        WidgetSignIn.forget()
         signedIn = false
         WKWebsiteDataStore.default().removeData(
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
@@ -75,6 +78,17 @@ final class AppModel: ObservableObject {
             return
         }
         pendingPage = page
+    }
+
+    /// A tapped widget. They link to serveros://open; nothing else can send the app one, as the phone
+    /// doesn't know that kind of link as ours.
+    func open(link: URL) {
+        guard link.scheme == "serveros", link.host == "open",
+              let path = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value
+        else {
+            return
+        }
+        open(path: path)
     }
 
     func unlock() {
@@ -117,6 +131,8 @@ final class AppModel: ObservableObject {
             if backgroundedAt == nil {
                 backgroundedAt = Date()
             }
+            // Back on the home screen, the widgets show what you just saw.
+            WidgetCenter.shared.reloadAllTimelines()
         @unknown default:
             break
         }

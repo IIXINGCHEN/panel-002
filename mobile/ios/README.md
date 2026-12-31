@@ -11,6 +11,8 @@ the phone's browser, which hands the sign-in back (`BrowserSignIn.swift` here,
 `AppSignInController` on the panel). The app sells nothing: pages about paying are a browser's
 (`Extensions::browserOnly` on the panel).
 
+The home screen and lock screen widgets are native too; see [Widgets](#widgets).
+
 Not in it yet: connecting GitHub or another service to a workspace from the app. That opens outside
 and can't come back, so do it on a computer.
 
@@ -62,6 +64,8 @@ Once, with the paid Apple Developer Program:
 1. In Xcode > Settings > Accounts, sign in with the Apple ID that's on the team.
 2. In App Store Connect > Apps, add a new app: iOS, bundle id `com.serveros.app`. If the id isn't in
    the list, register it first at developer.apple.com under Identifiers, with Push Notifications on.
+   The widgets have an id of their own, `com.serveros.app.widgets`. Xcode registers it the first time
+   it signs a build.
 
 Then for every build:
 
@@ -74,6 +78,21 @@ It builds for the store, signs and uploads. App Store Connect picks the next bui
 
 Testers on your team (up to 100) get it straight away. The first build for anyone else goes through
 Apple's review, which needs an account to sign in with.
+
+## Widgets
+
+There are five: Murphy (is anything wrong), Your own (up to eight numbers from any machine, monitor or
+workspace, with a name), Machine, Monitor and Deploys. Each takes a colour, and most also go on the lock
+screen. What people pick is an App Intent (`Widgets/Choosing.swift`), so iOS draws the settings.
+
+- iOS draws widgets without opening the app, so they can't use the page's sign-in. Once someone is signed
+  in, the app asks the panel for a key for this phone (`WidgetSignIn.swift`, `POST /settings/widgets`), and
+  keeps it in the keychain the app and the widgets share. It only reads what widgets show
+  (`App\Support\Widgets`), and stops working when the phone is signed out.
+- They read `GET /api/app/widgets`. The panel does the sums, so a change there needs no new build.
+- iOS decides how often a widget may update, about every 15 minutes at best. Pressing the time on one
+  updates it, and so does leaving the app.
+- `Shared/` is built into both the app and the widgets: colours, type, Murphy and the key.
 
 ## Alerts
 

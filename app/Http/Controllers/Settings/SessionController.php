@@ -10,6 +10,7 @@ use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\Audit\Device;
 use App\Support\Push\PushDevices;
+use App\Support\Widgets\WidgetDevices;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,6 +55,7 @@ class SessionController extends Controller
 
         DB::table(config('session.table', 'sessions'))->where('id', $session->id)->delete();
         PushDevices::forgetSession((string) $session->payload);
+        WidgetDevices::forgetSession((string) $session->payload);
         self::forgetRememberedBrowsers($request, $user);
         AccountEvent::record($user, 'sessions.signed_out', ['scope' => 'one', 'device' => Device::label($session->user_agent) ?? $session->ip_address]);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Signed out.')]);
@@ -79,6 +81,7 @@ class SessionController extends Controller
             ->where('id', '!=', $request->session()->getId())
             ->delete();
         PushDevices::forgetAll($user, $request);
+        WidgetDevices::forgetAll($user, $request);
         self::forgetRememberedBrowsers($request, $user);
 
         return $count;

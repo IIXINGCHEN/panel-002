@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\DeployHookController;
 use App\Http\Controllers\Api\GitSourceController;
 use App\Http\Controllers\Api\SlackController;
 use App\Http\Controllers\Api\V1\ApiController;
+use App\Http\Controllers\Api\WidgetController;
 use App\Http\Controllers\DiscordInteractionController;
 use App\Http\Controllers\DockerHubWebhookController;
 use App\Http\Controllers\GitHubWebhookController;
@@ -43,6 +44,13 @@ Route::post('hooks/workflows/{token}', [WorkflowController::class, 'hook'])->mid
 Route::post('hooks/deploy/{token}', DeployHookController::class)->middleware('throttle:60,1')->where('token', DeployHooks::TOKEN_PATTERN)->name('deploy-hooks.receive');
 Route::post('n8n/callback/{run}/{node}/{token}', N8nCallbackController::class)->whereNumber('run')->where(['node' => '[A-Za-z0-9_-]{1,64}', 'token' => '[a-f0-9]{64}'])->middleware('throttle:60,1')->name('n8n.callback');
 Route::get('metrics', MetricsController::class)->middleware('throttle:120,1')->name('metrics');
+
+// The ServerOS app's home screen widgets, with the key on that phone.
+Route::middleware('throttle:120,1')->group(function () {
+    Route::get('app/widgets', [WidgetController::class, 'show'])->name('app-widgets.show');
+    Route::get('app/widgets/choices', [WidgetController::class, 'choices'])->name('app-widgets.choices');
+    Route::delete('app/widgets', [WidgetController::class, 'destroy'])->name('app-widgets.destroy');
+});
 
 Route::match(['get', 'post'], 'deploy-sources/{token}.git/{path}', GitSourceController::class)
     ->where(['token' => '[A-Za-z0-9]{48}', 'path' => 'info/refs|git-upload-pack'])

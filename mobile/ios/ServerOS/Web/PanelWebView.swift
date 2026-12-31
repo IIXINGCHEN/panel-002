@@ -16,6 +16,22 @@ final class PanelWebState: ObservableObject {
         self.panel = panel
     }
 
+    /// Whether the widgets' key was asked for since someone last signed in.
+    private var widgetsAsked = false
+
+    /// Each sign-in, and each start of the app that's signed in already, sees to the widgets' key.
+    func pageChanged(_ url: URL) {
+        guard PanelAddress.sameOrigin(url, panel) else {
+            return
+        }
+        if AppModel.isSignInPage(url) {
+            widgetsAsked = false
+        } else if !widgetsAsked {
+            widgetsAsked = true
+            Task { await WidgetSignIn.start(webView, panel: panel) }
+        }
+    }
+
     /// Google, GitHub, a passkey or SSO: signs in with the phone's browser, then carries on here.
     func signIn(from start: URL) {
         Task {

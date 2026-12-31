@@ -11,7 +11,7 @@ configFiles:
 settings:
   base:
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "6"
+    CURRENT_PROJECT_VERSION: "7"
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
 targets:
@@ -20,13 +20,16 @@ targets:
     platform: iOS
     sources:
       - path: ServerOS
+      - path: Shared
+    dependencies:
+      - target: Widgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(SERVEROS_BUNDLE_ID)
         PRODUCT_NAME: ServerOS
         DEVELOPMENT_TEAM: $(SERVEROS_TEAM)
         CODE_SIGN_STYLE: Automatic
-        # Empty without a paid Apple Developer account, which alerts need (Config/Local.xcconfig).
+        # Alerts need a paid Apple Developer account: with one, it's Config/Push.entitlements.
         CODE_SIGN_ENTITLEMENTS: $(SERVEROS_ENTITLEMENTS)
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -61,5 +64,42 @@ targets:
             10.0.0.0/8: { NSExceptionAllowsInsecureHTTPLoads: true }
             172.16.0.0/12: { NSExceptionAllowsInsecureHTTPLoads: true }
             192.168.0.0/16: { NSExceptionAllowsInsecureHTTPLoads: true }
+        # The keychain the app and its widgets share (Shared/WidgetKey.swift).
+        ServerOSShared: $(AppIdentifierPrefix)$(SERVEROS_SHARED)
         # The panel the first-run screen suggests, from Config/Local.xcconfig.
         ServerOSDefaultPanel: $(SERVEROS_DEFAULT_PANEL)
+  # The home screen and lock screen widgets. They read the panel themselves, with a key the app gets them.
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SERVEROS_BUNDLE_ID).widgets
+        PRODUCT_NAME: ServerOSWidgets
+        DEVELOPMENT_TEAM: $(SERVEROS_TEAM)
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Config/Widgets.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
+    info:
+      path: Widgets/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: ServerOS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [ServerOS-Heading.ttf, ServerOS-Text.ttf, ServerOS-Strong.ttf]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        # The same panels as the app.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            10.0.0.0/8: { NSExceptionAllowsInsecureHTTPLoads: true }
+            172.16.0.0/12: { NSExceptionAllowsInsecureHTTPLoads: true }
+            192.168.0.0/16: { NSExceptionAllowsInsecureHTTPLoads: true }
+        ServerOSShared: $(AppIdentifierPrefix)$(SERVEROS_SHARED)
