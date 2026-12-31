@@ -8,6 +8,11 @@ final class PanelWebState: ObservableObject {
     @Published var loaded = false
     @Published var failure: String?
     @Published var edges = PageEdges()
+    @Published private var guest = false
+    /// Nobody is signed in on this page, or it isn't a panel, so it gets a way back (SignInBar).
+    var needsBack: Bool { guest || (!edges.panel && isNew) }
+    /// Nobody has signed in to it on this phone, so it may not be a panel at all.
+    var isNew: Bool { WidgetKey.load()?.panel != panel }
     weak var webView: WKWebView?
     /// The page that signs the app in, once the browser has handed the sign-in over.
     private(set) var signingIn: URL?
@@ -24,6 +29,7 @@ final class PanelWebState: ObservableObject {
         guard PanelAddress.sameOrigin(url, panel) else {
             return
         }
+        guest = AppModel.isGuestPage(url)
         if AppModel.isSignInPage(url) {
             widgetsAsked = false
         } else if !widgetsAsked {
@@ -45,6 +51,17 @@ final class PanelWebState: ObservableObject {
 
     func open(_ page: URL) {
         webView?.load(URLRequest(url: page))
+    }
+
+    /// From the sign-in page to the first screen, where you pick a panel; from the pages after it, one page back.
+    func back() {
+        if let web = webView, web.url?.path != "/login", web.canGoBack {
+            web.goBack()
+        } else if webView?.url?.path == "/login" {
+            AppModel.shared.leavePanel()
+        } else {
+            AppModel.shared.forgetPanel()
+        }
     }
 
     func retry() {
@@ -207,6 +224,12 @@ final class PanelWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, W
             return .cancel
         }
 
+        // The address someone typed only forwards to another site. There's nothing to go back to, so say so.
+        if !state.loaded, state.isNew {
+            state.failure = "\(PanelAddress.label(state.panel)) sends you to \(PanelAddress.label(url)). If that’s your panel, use that address."
+            return .cancel
+        }
+
         // Anywhere else opens outside the panel, without the bridge.
         Outside.open(url)
         return .cancel
@@ -252,7 +275,7 @@ final class PanelWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, W
         if error.domain == "WebKitErrorDomain" && error.code == 102 {
             return
         }
-        state.failure = error.localizedDescription
+        state.failure = "\(PanelAddress.label(state.panel)) didn’t answer. \(error.localizedDescription)"
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

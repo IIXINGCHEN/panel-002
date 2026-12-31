@@ -26,7 +26,13 @@ struct PanelScreen: View {
                 web.pageChanged(url)
             }
             .ignoresSafeArea(web.edges.full ? .container : .keyboard)
+            .padding(.top, web.needsBack ? SignInBar.height : 0)
             .opacity(web.loaded ? 1 : 0)
+            .overlay(alignment: .top) {
+                if web.needsBack && web.loaded {
+                    SignInBar(colour: web.edges.topText, back: web.back)
+                }
+            }
 
             if !web.loaded && web.failure == nil {
                 LoadingView()
@@ -34,7 +40,7 @@ struct PanelScreen: View {
             }
 
             if let failure = web.failure {
-                OfflineView(panel: web.panel, detail: failure, retry: web.retry) {
+                OfflineView(detail: failure, retry: web.retry) {
                     model.forgetPanel()
                 }
                 .transition(.opacity)
@@ -54,6 +60,35 @@ struct PanelScreen: View {
         }
         model.pendingPage = nil
         web.open(page)
+    }
+}
+
+/// Over the pages for signing in. Without it, someone who signed out could only sign in to the same panel again.
+struct SignInBar: View {
+    static let height: CGFloat = 44
+
+    let colour: Color
+    let back: () -> Void
+
+    var body: some View {
+        Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            back()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                Text("Back")
+                    .font(.text(17))
+            }
+            .padding(.horizontal, 14)
+            .frame(height: Self.height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(colour)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
@@ -79,7 +114,6 @@ struct LoadingView: View {
 }
 
 struct OfflineView: View {
-    let panel: URL
     let detail: String
     let retry: () -> Void
     let choose: () -> Void
@@ -94,7 +128,7 @@ struct OfflineView: View {
                 Text("Can’t reach your panel")
                     .heading(28)
                     .padding(.top, 20)
-                Text("\(PanelAddress.label(panel)) didn’t answer. \(detail)")
+                Text(detail)
                     .font(.text(16))
                     .foregroundStyle(Brand.periwinkle)
                     .multilineTextAlignment(.center)

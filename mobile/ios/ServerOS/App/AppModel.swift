@@ -42,13 +42,18 @@ final class AppModel: ObservableObject {
 
     /// Back to the first-run screen, signed out of the panel on this phone.
     func forgetPanel() {
-        Preferences.panelURL = nil
-        WidgetSignIn.forget()
-        signedIn = false
         WKWebsiteDataStore.default().removeData(
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
             modifiedSince: .distantPast
         ) {}
+        leavePanel()
+    }
+
+    /// Back to the first-run screen from the sign-in page, where nobody is signed in to sign out.
+    func leavePanel() {
+        Preferences.panelURL = nil
+        WidgetSignIn.forget()
+        signedIn = false
         withAnimation(.smooth(duration: 0.4)) {
             panel = nil
             locked = false
@@ -163,6 +168,13 @@ final class AppModel: ObservableObject {
         "/login", "/register", "/forgot-password", "/reset-password", "/two-factor-challenge",
         "/user/confirm-password", "/email/verify", "/install", "/sso", "/auth", "/app", "/invitations", "/__dev",
     ]
+
+    private static let guestPaths = ["/login", "/register", "/forgot-password", "/reset-password", "/two-factor-challenge", "/sso"]
+
+    /// A page only someone who isn't signed in sees. The app puts its Back button over these.
+    static func isGuestPage(_ url: URL) -> Bool {
+        guestPaths.contains { url.path == $0 || url.path.hasPrefix($0 + "/") }
+    }
 
     static func isSignInPage(_ url: URL) -> Bool {
         let path = url.path.isEmpty ? "/" : url.path

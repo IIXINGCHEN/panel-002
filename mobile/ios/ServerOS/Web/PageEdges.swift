@@ -7,8 +7,12 @@ import WebKit
 /// strips take the page's own colours.
 struct PageEdges: Equatable {
     var full = false
+    /// Whether it's a ServerOS page at all, rather than whatever else is at the address someone typed.
+    var panel = true
     var top = Brand.ink
     var bottom = Brand.ink
+    /// What can be read on the colour at the top.
+    var topText = Color.white
 
     static let name = "edges"
 
@@ -43,7 +47,8 @@ struct PageEdges: Equatable {
         const look = () => {
             const cover = document.querySelector('meta[name=viewport]')?.content.includes('viewport-fit=cover');
             const full = !!cover && document.documentElement.classList.contains('mobile-ui');
-            const next = JSON.stringify({ full, top: colour(1), bottom: colour(innerHeight - 2) });
+            const panel = !!document.querySelector('[data-page]');
+            const next = JSON.stringify({ full, panel, top: colour(1), bottom: colour(innerHeight - 2) });
             if (next !== last) handler.postMessage(last = next);
         };
 
@@ -70,6 +75,7 @@ struct PageEdges: Equatable {
     init?(message: String) {
         struct Report: Decodable {
             let full: Bool
+            let panel: Bool
             let top: [Double]
             let bottom: [Double]
         }
@@ -84,7 +90,10 @@ struct PageEdges: Equatable {
             Color(.sRGB, red: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255)
         }
         full = report.full
+        panel = report.panel
         top = colour(report.top)
         bottom = colour(report.bottom)
+        let light = 0.299 * report.top[0] + 0.587 * report.top[1] + 0.114 * report.top[2]
+        topText = light > 150 ? Brand.ink : .white
     }
 }
