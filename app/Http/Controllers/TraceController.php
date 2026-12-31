@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\OtelCollector;
 use App\Models\Workspace;
 use App\Support\Explore\ExploreError;
 use App\Support\Explore\Scope;
@@ -9,9 +10,11 @@ use App\Support\Explore\Sources;
 use App\Support\Explore\Window;
 use App\Support\Explore\Words;
 use App\Support\Otel\AppMap;
+use App\Support\Otel\Collectors;
 use App\Support\Otel\OldReadings;
 use App\Support\Otel\TraceCharts;
 use App\Support\Otel\TraceReport;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -52,6 +55,7 @@ class TraceController extends Controller
             $when = ['range' => self::USUAL_RANGE];
         }
         $report = new TraceReport($workspace, $window);
+        $collectors = $workspace->otelCollectors()->with('machine')->get();
 
         return Inertia::render('workspace/Traces', [
             'workspace' => $workspace->toPageProps(),
@@ -61,7 +65,8 @@ class TraceController extends Controller
             'show' => $show,
             'app' => $app,
             'search' => $search,
-            'collectors' => $workspace->otelCollectors()->count(),
+            'collectors' => count($collectors),
+            'waiting' => $this->waiting($collectors),
             'totals' => fn () => $report->totals($app),
             'chart' => fn () => $report->chart($app),
             'services' => fn () => $report->services(),
@@ -74,6 +79,21 @@ class TraceController extends Controller
             'canManage' => Gate::allows('manageMachines', $workspace),
             'keeps' => ['days' => (int) config('otel.keep_days'), 'counts' => (int) config('otel.count_days'), 'percent' => (int) config('otel.sample_percent'), 'slowMs' => (int) config('otel.slow_ms')],
         ]);
+    }
+
+    /**
+     * Why nothing may ever come, when that's already clear from what's on the machines.
+     *
+     * @param  Collection<int, OtelCollector>  $collectors
+     */
+    private function waiting(Collection $collectors): ?string
+    {
+        return match (true) {
+            $collectors->isEmpty() => null,
+            $collectors->every(fn (OtelCollector $collector) => ! $collector->tracer) => 'opentelemetry',
+            $collectors->every(fn (OtelCollector $collector) => ! Collectors::hasApps($collector->machine)) => 'apps',
+            default => null,
+        };
     }
 
     public function show(Workspace $workspace, string $trace): Response

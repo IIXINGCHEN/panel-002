@@ -9,6 +9,7 @@ use App\Models\OtelDestination;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Monitors\HostResolver;
+use App\Support\Otel\CollectorConfig;
 use App\Support\Otel\Collectors;
 use App\Support\Otel\Sender;
 use Illuminate\Http\Client\Request as Sent;
@@ -355,6 +356,34 @@ test('turning app traces on sends the collector out, and its keys go only in its
     // Saving the same again does nothing.
     $this->post($workspace->url('/monitors/telemetry/machines'), ['machines' => [$machine->id], 'tracer' => true]);
     expect(DaemonJob::query()->count())->toBe(1);
+});
+
+test('the tracer looks at every app on the machine, whoever deployed it, and not at the collector', function () {
+    $workspace = Workspace::factory()->create();
+    $collector = (new OtelCollector)->forceFill(['tracer' => true, 'token' => 'x']);
+    $collector->setRelation('workspace', $workspace);
+    $files = (array) CollectorConfig::job($collector, telemetryMachine($workspace), OtelDestination::query()->get())['files'];
+    $tracer = Yaml::parse($files['tracer.yaml']);
+
+    expect($tracer['discovery']['instrument'])->toContain(['container_name' => '*'], ['exe_path' => '*/php-fpm*'])
+        ->and($tracer['discovery']['exclude_instrument'])->toContain(['container_name' => 'serveros-serveros-telemetry*'])
+        ->and($tracer['ebpf']['buffer_sizes']['tcp'])->toBe(8192)
+        ->and(implode(Yaml::parse($files['collector.yaml'])['processors']['filter/exports']['traces']['span']))->toContain('== 9229');
+});
+
+test('nothing is watched from outside unless that was turned on', function () {
+    Http::fake(['127.0.0.1:8090/*' => Http::response(['queued' => true], 202)]);
+    $workspace = Workspace::factory()->create();
+    [$picked, $left] = [telemetryMachine($workspace), telemetryMachine($workspace, ['name' => 'left-alone'])];
+
+    $this->actingAs($workspace->owner)->post($workspace->url('/monitors/telemetry/machines'), ['machines' => [$picked->id], 'tracer' => false])->assertSessionHasNoErrors();
+    $this->artisan('telemetry:send', ['--collectors' => true])->assertSuccessful();
+
+    $files = (array) DaemonJob::query()->sole()->command['job']['files'];
+    expect(OtelCollector::query()->sole()->machine_id)->toBe($picked->id)
+        ->and($files)->not->toHaveKey('tracer.yaml')
+        ->and(array_keys(Yaml::parse($files['compose.yaml'])['services']))->toBe(['collector'])
+        ->and($left->fresh()->otelCollector)->toBeNull();
 });
 
 test('a machine without Docker, or too old for the tracer, says so', function () {

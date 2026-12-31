@@ -117,7 +117,7 @@ export const guides = [
     '/guides/traces',
     '/guides/traces#reading-them',
     '/guides/traces#sending-to-your-own-service',
-    '/guides/traces#turning-traces-on',
+    '/guides/traces#nothing-showing-up',
     '/guides/updating-an-app',
     '/guides/updating-an-app#change-how-its-built-and-run',
     '/guides/verified-domains',

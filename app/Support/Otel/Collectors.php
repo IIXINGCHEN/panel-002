@@ -88,6 +88,26 @@ final class Collectors
         return is_string($kernel) && preg_match('/^\d+\.\d+/', $kernel, $m) === 1 && version_compare($m[0], self::TRACER_KERNEL, '>=');
     }
 
+    /** Whether the machine has anything the tracer looks at: a container of an app's, or an app server outside Docker. */
+    public static function hasApps(Machine $machine): bool
+    {
+        if ($machine->inventory === null) {
+            return true;
+        }
+        foreach ($machine->inventory['services'] ?? [] as $service) {
+            $name = is_array($service) && is_string($service['name'] ?? null) ? $service['name'] : '';
+            if (str_starts_with($name, 'serveros-'.self::SERVICE)) {
+                continue;
+            }
+            $key = is_array($service) && is_string($service['key'] ?? null) ? $service['key'] : '';
+            if (str_starts_with($key, 'docker:') || preg_match('/^(php|node|bun|deno|python|ruby|java|dotnet)/i', $name) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Sends out every collector of the workspace whose settings changed. */
     public function sync(Workspace $workspace): int
     {

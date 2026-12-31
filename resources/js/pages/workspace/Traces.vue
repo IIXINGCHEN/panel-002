@@ -69,6 +69,8 @@ const props = defineProps<{
     search: string;
     /** How many machines have a collector. */
     collectors: number;
+    /** Why nothing may ever come: only OpenTelemetry apps are traced, or there are no apps to trace. */
+    waiting: 'opentelemetry' | 'apps' | null;
     totals: TraceFigures;
     chart: {
         at: number;
@@ -116,6 +118,34 @@ const nothing = computed(
         'range' in props.when &&
         props.when.range === USUAL,
 );
+const waitingTitle = computed(() => {
+    if (!props.collectors) return trans('No traces yet');
+
+    return props.waiting === 'apps'
+        ? trans('No apps to trace yet')
+        : trans('Waiting for the first request');
+});
+const waitingText = computed(() => {
+    if (!props.collectors) {
+        return trans(
+            'A trace follows one request through your apps: each query it ran, each app it called, how long each took and what failed. Turn traces on for a machine to start.',
+        );
+    }
+    if (props.waiting === 'apps') {
+        return trans(
+            'Traces cover apps in Docker, and PHP, Node, Python, Ruby, Java and .NET apps running on the machine itself. ServerOS found none of those on the machines you turned traces on for.',
+        );
+    }
+    if (props.waiting === 'opentelemetry') {
+        return trans(
+            'Traces are on, but only for apps that use OpenTelemetry. Deploy one again to start. For the rest, turn on “Trace apps without OpenTelemetry too” under Telemetry.',
+        );
+    }
+
+    return trans(
+        'Traces are on. Open one of your apps, or deploy it again if it uses OpenTelemetry, and its requests show up here within a minute.',
+    );
+});
 const figures = computed(() => [
     {
         label: trans('Requests'),
@@ -377,22 +407,10 @@ onBeforeUnmount(() => {
             <h2
                 class="mt-4 text-[15px]/6 font-medium tracking-[-0.01em] text-fg-primary"
             >
-                {{
-                    collectors
-                        ? $t('Waiting for the first request')
-                        : $t('No traces yet')
-                }}
+                {{ waitingTitle }}
             </h2>
             <p class="mt-1 max-w-md text-[13px]/5 text-pretty text-fg-tertiary">
-                {{
-                    collectors
-                        ? $t(
-                              'Traces are on. Open one of your apps, or deploy it again if it uses OpenTelemetry, and its requests show up here within a minute.',
-                          )
-                        : $t(
-                              'A trace follows one request through your apps: each query it ran, each app it called, how long each took and what failed. Turn traces on for a machine to start.',
-                          )
-                }}
+                {{ waitingText }}
             </p>
             <div class="mt-5 flex flex-wrap justify-center gap-2">
                 <DashButton
@@ -403,7 +421,7 @@ onBeforeUnmount(() => {
                 <GuideButton
                     :to="
                         collectors
-                            ? '/guides/traces#turning-traces-on'
+                            ? '/guides/traces#nothing-showing-up'
                             : '/guides/traces'
                     "
                     :label="

@@ -21,7 +21,8 @@ use Symfony\Component\Yaml\Yaml;
  * the apps, so changing where traces go needs no redeploy of anything else.
  *
  * The tracer is a second container that watches the machine's containers
- * from the kernel (eBPF), for apps with no OpenTelemetry in them. It needs
+ * and app servers from the kernel (eBPF), for apps with no OpenTelemetry in
+ * them. It needs
  * full access to the machine, so it's only there when it was asked for.
  */
 final class CollectorConfig
@@ -31,8 +32,11 @@ final class CollectorConfig
 
     public const string CALLS = 'serveros.calls';
 
-    /** Containers ServerOS deploys; the collector itself is left out. */
-    private const string APPS = 'serveros-*';
+    /** Programs that answer requests on the machine itself, outside Docker. PHP-FPM is on its own below: it often listens on a socket, not a port. */
+    private const string PROGRAMS = '{*/node,*/bun,*/deno,*/python3*,*/ruby*,*/java,*/dotnet}';
+
+    /** Where Node's debugger listens. The tracer talks to it as it attaches, which isn't a request to the app. */
+    private const int NODE_DEBUGGER = 9229;
 
     /**
      * The deploy job for a machine's collector.
@@ -143,15 +147,26 @@ final class CollectorConfig
     {
         return [
             'discovery' => [
-                'instrument' => [['container_name' => self::APPS]],
-                'exclude_instrument' => [['container_name' => 'serveros-'.Collectors::SERVICE.'*']],
+                // Every container, whoever deployed it, and the usual app servers outside Docker. Not Caddy or nginx there: the app behind them is what's asked, and counting both would count each request twice.
+                'instrument' => [
+                    ['container_name' => '*'],
+                    ['exe_path' => '*/php-fpm*'],
+                    ['exe_path' => self::PROGRAMS, 'open_ports' => '1-65535'],
+                ],
+                'exclude_instrument' => [
+                    ['container_name' => 'serveros-'.Collectors::SERVICE.'*'],
+                    // The proxies Coolify and Dokploy put in front of every app.
+                    ['exe_path' => '*/traefik'],
+                    ['container_name' => 'coolify-proxy'],
+                ],
                 // An app with OpenTelemetry in it sends its own, so it isn't counted twice.
                 'exclude_otel_instrumented_services' => true,
             ],
             // Makes one name of /products/1 and /products/2.
             'routes' => ['unmatched' => 'heuristic'],
             // Passes the trace on in each request's headers, so a call to another app is part of the same trace.
-            'ebpf' => ['context_propagation' => 'headers'],
+            // PHP-FPM's requests come with Caddy's variables in any order, and the path can be past the 256 bytes it reads otherwise.
+            'ebpf' => ['context_propagation' => 'headers', 'buffer_sizes' => ['tcp' => 8192]],
         ];
     }
 
@@ -228,6 +243,7 @@ final class CollectorConfig
                 // An app sending its telemetry here is a call the tracer sees too, and nobody asked about.
                 'filter/exports' => ['error_mode' => 'ignore', 'traces' => ['span' => [
                     'span.kind == SPAN_KIND_CLIENT and (span.attributes["server.port"] == '.(int) config('otel.http_port').' or span.attributes["server.port"] == '.(int) config('otel.grpc_port').')',
+                    'span.kind == SPAN_KIND_SERVER and span.attributes["server.port"] == '.self::NODE_DEBUGGER,
                 ]]],
                 'filter/answered' => ['error_mode' => 'ignore', 'traces' => ['span' => [
                     'span.kind != SPAN_KIND_SERVER and span.kind != SPAN_KIND_CONSUMER',

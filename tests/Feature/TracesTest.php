@@ -194,6 +194,23 @@ test('the page adds every request up by app and by route, across machines', func
     $this->get($url.'?range=1h')->assertInertia(fn (Assert $page) => $page->where('totals.requests', 0)->where('totals.p95', null));
 });
 
+test('a page with nothing on it says why, when the machine has nothing to trace', function () {
+    $collector = tracesCollector();
+    $url = $collector->workspace->url('/monitors/traces');
+    $says = function (?string $why, array $services, bool $tracer = true) use ($collector, $url) {
+        $collector->forceFill(['tracer' => $tracer])->save();
+        $collector->machine->forceFill(['inventory' => ['services' => $services]])->save();
+        $this->actingAs($collector->workspace->owner)->get($url)->assertInertia(fn (Assert $page) => $page->where('collectors', 1)->where('waiting', $why));
+    };
+    $own = ['key' => 'docker:serveros-serveros-telemetry-collector-1', 'name' => 'serveros-serveros-telemetry-collector-1'];
+    $caddy = ['key' => 'systemd:caddy.service', 'name' => 'caddy'];
+
+    $says('apps', [$own, $caddy]);
+    $says(null, [$own, ['key' => 'docker:shop-web-1', 'name' => 'shop-web-1']]);
+    $says(null, [$own, $caddy, ['key' => 'systemd:php8.4-fpm.service', 'name' => 'php']]);
+    $says('opentelemetry', [['key' => 'docker:shop-web-1', 'name' => 'shop-web-1']], tracer: false);
+});
+
 test('every part of the page has charts that can be drawn, for one app and for all of them', function (string $view, bool $one) {
     $collector = tracesCollector();
     tracesCount($collector, 'shop', 'GET /', [0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);

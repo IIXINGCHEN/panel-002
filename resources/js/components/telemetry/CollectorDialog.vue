@@ -76,7 +76,7 @@ function turnOn(): void {
                             class="text-xs/4 text-pretty text-(--ds-text-muted)"
                             >{{
                                 $t(
-                                    'Sees each app’s requests and queries from outside it, with no code changes and no redeploy. It takes about 300 MB of memory and runs with full access to the machine.',
+                                    'Sees requests and queries from outside each app, whether it’s in Docker or running on the machine itself, with no code changes and no redeploy. It takes about 300 MB of memory and runs with full access to the machine.',
                                 )
                             }}</span
                         >
