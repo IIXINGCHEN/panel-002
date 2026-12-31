@@ -66,6 +66,8 @@ Once, with the paid Apple Developer Program:
    the list, register it first at developer.apple.com under Identifiers, with Push Notifications on.
    The widgets have an id of their own, `com.serveros.app.widgets`. Xcode registers it the first time
    it signs a build.
+3. Apple won't sign for a team that has no devices. If yours has none, connect an iPhone and build for it
+   once with `-allowProvisioningUpdates -allowProvisioningDeviceRegistration`.
 
 Then for every build:
 
