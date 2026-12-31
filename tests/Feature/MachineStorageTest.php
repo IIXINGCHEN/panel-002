@@ -57,7 +57,7 @@ function byKey(array $rows): array
 
 test('the storage tab opens with the last scan, split by type, app and folder', function () {
     [$workspace, $machine, $url] = storageMachine();
-    $this->actingAs($workspace->owner)->getJson($url)->assertOk()->assertExactJson(['scan' => null, 'scanning' => null, 'cleaning' => null, 'growth' => null]);
+    $this->actingAs($workspace->owner)->getJson($url)->assertOk()->assertExactJson(['scan' => null, 'outdated' => false, 'scanning' => null, 'cleaning' => null, 'growth' => null, 'auto' => ['when' => 'off', 'ranAt' => null, 'freed' => null]]);
 
     scanned($machine);
     $report = $this->getJson($url)->assertOk()->assertJsonPath('scan.path', '/')->json('scan.report');

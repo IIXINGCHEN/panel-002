@@ -30,6 +30,12 @@ final class DiskUsage
             ->where('state', 'succeeded')->where('result->path', $path)->latest()->first();
     }
 
+    public static function cleanedSince(Machine $machine, DaemonJob $scan): bool
+    {
+        return DaemonJob::query()->where('machine_id', $machine->id)->where('kind', 'disk_clean')
+            ->where('state', 'succeeded')->where('finished_at', '>=', $scan->finished_at)->exists();
+    }
+
     /** One still going, of that disk or a clean-up. */
     public static function running(Machine $machine, string $kind, ?string $path = null): ?DaemonJob
     {

@@ -10,6 +10,7 @@ use App\Support\Audit\AuditContext;
 use App\Support\Audit\Audited;
 use App\Support\Audit\NotAudited;
 use App\Support\DaemonJobQueue;
+use App\Support\Machines\AutoClean;
 use App\Support\Machines\DiskGrowth;
 use App\Support\Machines\DiskUsage;
 use App\Support\Machines\MachinePolicies;
@@ -37,9 +38,12 @@ class MachineDiskUsageController extends Controller
 
         return response()->json([
             'scan' => $scan === null ? null : DiskUsage::report($scan),
+            // Something was cleared since, by itself or with the tab closed.
+            'outdated' => $scan !== null && DiskUsage::cleanedSince($machine, $scan),
             'scanning' => DiskUsage::running($machine, 'disk_usage', $path)?->id,
             'cleaning' => DiskUsage::running($machine, 'disk_clean')?->id,
             'growth' => DiskGrowth::for($machine, $path),
+            'auto' => AutoClean::present($machine),
         ]);
     }
 
@@ -109,6 +113,27 @@ class MachineDiskUsageController extends Controller
         ]);
 
         return response()->json(DiskUsage::presentClean($job), 202);
+    }
+
+    /** Whether it's cleared by itself, and when. */
+    #[Audited]
+    public function schedule(Request $request, Workspace $workspace, Machine $machine): JsonResponse
+    {
+        abort_unless($machine->workspace_id === $workspace->id, 404);
+        Gate::authorize('manageMachines', $workspace);
+        $when = $request->validate(['when' => ['required', 'string', Rule::in(AutoClean::SCHEDULES)]])['when'];
+
+        if ($when !== 'off' && ! DaemonJobQueue::canCleanDisk($machine)) {
+            return response()->json(['error' => __('Its ServerOS daemon is too old to free up space for you. Update it from the machine’s page first.')], 409);
+        }
+        if ($when === $machine->disk_clean_schedule) {
+            AuditContext::nothingChanged();
+        } else {
+            $machine->forceFill(['disk_clean_schedule' => $when])->save();
+            Activity::record($workspace, 'machine.disk_clean_schedule', $machine->name, $machine, $request->user(), ['when' => $when]);
+        }
+
+        return response()->json(AutoClean::present($machine));
     }
 
     public function show(Workspace $workspace, Machine $machine, DaemonJob $job): JsonResponse

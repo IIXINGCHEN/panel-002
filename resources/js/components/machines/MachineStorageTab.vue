@@ -7,6 +7,7 @@ import FilterPills from '@/components/dash/FilterPills.vue';
 import DiskUsagePanel from '@/components/machines/DiskUsagePanel.vue';
 import DockerPanel from '@/components/machines/DockerPanel.vue';
 import { bytesLabel, sizePair } from '@/components/machines/machineFormat';
+import AutoCleanRow from '@/components/machines/storage/AutoCleanRow.vue';
 import DiskSummary from '@/components/machines/storage/DiskSummary.vue';
 import FreeSpace from '@/components/machines/storage/FreeSpace.vue';
 import SpaceByApp from '@/components/machines/storage/SpaceByApp.vue';
@@ -32,6 +33,7 @@ const {
     path,
     scan,
     growth,
+    auto,
     loading,
     scanning,
     cleaning,
@@ -40,6 +42,7 @@ const {
     open,
     start,
     clean,
+    schedule,
 } = useDiskScan(props.machineId, () => props.online);
 
 const by = ref<'app' | 'folder'>('app');
@@ -187,6 +190,12 @@ onMounted(() => {
                         :cleaning="cleaning"
                         :kept="kept"
                         @clean="clean"
+                    />
+                    <AutoCleanRow
+                        v-if="auto"
+                        :auto="auto"
+                        :keeps-docker="report.keepsDocker"
+                        @pick="schedule"
                     />
                 </BoxSection>
 

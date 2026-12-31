@@ -122,7 +122,9 @@ const summary = computed(() => {
     if (!l) return '';
     return [
         trans(
-            ':count images take :size, :unused of them (:unusedSize) used by no container.',
+            unusedImages.value.length > 0
+                ? ':count images take :size, :unused of them (:unusedSize) used by no container.'
+                : ':count images take :size, all used by containers.',
             {
                 count: String(l.images.length),
                 size: bytes(sum(l.images)),
@@ -130,10 +132,15 @@ const summary = computed(() => {
                 unusedSize: bytes(sum(unusedImages.value)),
             },
         ),
-        trans(':count volumes, :unused used by no container.', {
-            count: String(l.volumes.length),
-            unused: String(unusedVolumes.value.length),
-        }),
+        trans(
+            unusedVolumes.value.length > 0 || l.volumes.length === 0
+                ? ':count volumes, :unused used by no container.'
+                : ':count volumes, all used by containers.',
+            {
+                count: String(l.volumes.length),
+                unused: String(unusedVolumes.value.length),
+            },
+        ),
         l.buildCache.reclaimable > 0 && !props.found
             ? trans('The build cache can give back :size.', {
                   size: bytes(l.buildCache.reclaimable),

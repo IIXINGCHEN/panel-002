@@ -51,6 +51,9 @@ use Illuminate\Support\Facades\Storage;
  * @property bool $policy_pending its policy couldn't reach the daemon yet: sent when it next says hello
  * @property int|null $backup_destination_id
  * @property string $backup_schedule off, daily or weekly
+ * @property string $disk_clean_schedule when its disk is cleared by itself: off, weekly or full (while a disk is nearly full)
+ * @property CarbonImmutable|null $disk_clean_ran_at when that last ran
+ * @property int|null $disk_clean_freed the bytes it freed
  * @property CarbonImmutable|null $backup_scheduled_at when its backup schedule or destination last changed
  * @property CarbonImmutable|null $backup_asked_at when its people were asked to turn backups on, once
  * @property int $backup_keep how many backups of each service it keeps to restore from
@@ -185,6 +188,8 @@ class Machine extends Model
             'service_stats' => 'array',
             'other_processes' => 'array',
             'disks' => 'array',
+            'disk_clean_ran_at' => 'datetime',
+            'disk_clean_freed' => 'integer',
             'load_1' => 'float',
             'load_5' => 'float',
             'load_15' => 'float',

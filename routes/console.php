@@ -23,6 +23,7 @@ if (Edition::selfHosted() && Heartbeat::queueNeedsWorker()) {
 }
 
 Schedule::command('backups:run-due')->hourly()->withoutOverlapping();
+Schedule::command('disks:clean-due')->hourlyAt(33)->withoutOverlapping(30)->onOneServer();
 Schedule::command('projects:tick')->everyMinute()->withoutOverlapping(5);
 Schedule::command('projects:icons')->everyMinute()->withoutOverlapping(5)->onOneServer();
 Schedule::command('moves:tick')->everyMinute()->withoutOverlapping(5);

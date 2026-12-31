@@ -2,6 +2,7 @@ import { trans } from 'laravel-vue-i18n';
 import { onBeforeUnmount, ref } from 'vue';
 import { bytesLabel } from '@/components/machines/machineFormat';
 import type {
+    AutoClean,
     ClearKey,
     DiskGrowth,
     DiskScan,
@@ -12,9 +13,12 @@ import { workspacePath } from '@/lib/workspaceRoute';
 
 type Latest = {
     scan: DiskScan | null;
+    /** Something was cleared after that scan. */
+    outdated: boolean;
     scanning: string | null;
     cleaning: string | null;
     growth: DiskGrowth | null;
+    auto: AutoClean;
 };
 
 type Cleaned = {
@@ -56,6 +60,7 @@ export function useDiskScan(machineId: number, online: () => boolean) {
     const path = ref('/');
     const scan = ref<DiskScan | null>(null);
     const growth = ref<DiskGrowth | null>(null);
+    const auto = ref<AutoClean | null>(null);
     const loading = ref(true);
     const scanning = ref(false);
     const cleaning = ref(false);
@@ -80,9 +85,13 @@ export function useDiskScan(machineId: number, online: () => boolean) {
         return (await response.json()) as T;
     }
 
-    async function post<T>(url: string, body: object): Promise<T> {
+    async function send<T>(
+        url: string,
+        body: object,
+        method: 'POST' | 'PUT' = 'POST',
+    ): Promise<T> {
         const response = await fetch(url, {
-            method: 'POST',
+            method,
             credentials: 'same-origin',
             headers: {
                 Accept: 'application/json',
@@ -146,7 +155,7 @@ export function useDiskScan(machineId: number, online: () => boolean) {
         scanning.value = true;
         problem.value = null;
         try {
-            const job = await post<DiskScan>(
+            const job = await send<DiskScan>(
                 base,
                 disk === '/' ? {} : { path: disk },
             );
@@ -180,10 +189,28 @@ export function useDiskScan(machineId: number, online: () => boolean) {
         problem.value = null;
         kept.value = [];
         try {
-            const job = await post<Cleaned>(`${base}/clean`, picked);
+            const job = await send<Cleaned>(`${base}/clean`, picked);
             await finishCleaning(job.jobId);
         } catch (cause) {
             cleaning.value = false;
+            problem.value = errorMessage(cause);
+        }
+    }
+
+    /** The choice shows at once, and goes back if it can't be saved. */
+    async function schedule(when: AutoClean['when']): Promise<void> {
+        const before = auto.value;
+        if (!before || before.when === when) return;
+        auto.value = { ...before, when };
+        problem.value = null;
+        try {
+            auto.value = await send<AutoClean>(
+                `${base}/schedule`,
+                { when },
+                'PUT',
+            );
+        } catch (cause) {
+            auto.value = before;
             problem.value = errorMessage(cause);
         }
     }
@@ -202,6 +229,7 @@ export function useDiskScan(machineId: number, online: () => boolean) {
             if (path.value !== disk) return;
             scan.value = latest.scan;
             growth.value = latest.growth;
+            auto.value = latest.auto;
             loading.value = false;
             if (latest.cleaning && !cleaning.value) {
                 finishCleaning(latest.cleaning).catch((cause) => {
@@ -210,6 +238,7 @@ export function useDiskScan(machineId: number, online: () => boolean) {
             } else if (
                 online() &&
                 (latest.scanning ||
+                    latest.outdated ||
                     !latest.scan?.report ||
                     Date.now() - Date.parse(latest.scan.scannedAt ?? '') >
                         STALE_AFTER)
@@ -227,6 +256,7 @@ export function useDiskScan(machineId: number, online: () => boolean) {
         path,
         scan,
         growth,
+        auto,
         loading,
         scanning,
         cleaning,
@@ -235,5 +265,6 @@ export function useDiskScan(machineId: number, online: () => boolean) {
         open,
         start,
         clean,
+        schedule,
     };
 }

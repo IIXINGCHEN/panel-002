@@ -42,7 +42,7 @@ final class MachineIdentity
      *  reboot_required, restarts   the kernel it booted and what still runs old files
      *
      * Staying: id, workspace_id, name, environment, created_at; the role's
-     * settings (machine_policy_id, backup_*, app_settings, service_labels,
+     * settings (machine_policy_id, backup_*, disk_clean_*, app_settings, service_labels,
      * service_icons, hidden_services, icon_path, log_muted_services,
      * log_ip_masking, log_skip, maintenance_*, protected_services, hosted_by,
      * last_backup_at); what runs there, which moved with the files

@@ -45,6 +45,13 @@ export type Clearable = {
     ids?: string[];
 };
 
+/** When the disk is cleared by itself, and how the last time went. */
+export type AutoClean = {
+    when: 'off' | 'weekly' | 'full';
+    ranAt: string | null;
+    freed: number | null;
+};
+
 export type DiskNode = { path: string; bytes: number; file: boolean };
 
 export type DockerListing = {

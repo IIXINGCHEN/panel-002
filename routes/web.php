@@ -638,6 +638,7 @@ Route::domain(Dashboard::host())
         Route::post('machines/{machine}/disk-usage', [MachineDiskUsageController::class, 'store'])->middleware('throttle:10,1')->name('workspace.machines.disk-usage.store');
         Route::get('machines/{machine}/disk-usage', [MachineDiskUsageController::class, 'latest'])->name('workspace.machines.disk-usage.latest');
         Route::post('machines/{machine}/disk-usage/clean', [MachineDiskUsageController::class, 'clean'])->middleware('throttle:10,1')->name('workspace.machines.disk-usage.clean');
+        Route::put('machines/{machine}/disk-usage/schedule', [MachineDiskUsageController::class, 'schedule'])->middleware('throttle:20,1')->name('workspace.machines.disk-usage.schedule');
         Route::get('machines/{machine}/disk-usage/{job}', [MachineDiskUsageController::class, 'show'])->name('workspace.machines.disk-usage.show');
         Route::post('machines/{machine}/updates/check', [MachineUpdatesController::class, 'check'])->middleware('throttle:10,1')->name('workspace.machines.updates.check');
         Route::post('machines/{machine}/updates', [MachineUpdatesController::class, 'install'])->middleware('throttle:5,1')->name('workspace.machines.updates.install');

@@ -34,6 +34,7 @@ use App\Support\Integrations\Sentry\SentryReleases;
 use App\Support\Integrations\Slack\SlackChat;
 use App\Support\Logs\LogIngest;
 use App\Support\Logs\LogSkipRules;
+use App\Support\Machines\AutoClean;
 use App\Support\Machines\CloudflareTunnel;
 use App\Support\Machines\DaemonUpdateNotices;
 use App\Support\Machines\InventoryShape;
@@ -754,6 +755,13 @@ class DaemonGatewayController extends Controller
             }
             if ($job->kind === 'service_exec') {
                 app(ProjectData::class)->jobFinished($job);
+            }
+            if ($job->trigger === AutoClean::TRIGGER) {
+                try {
+                    app(AutoClean::class)->jobFinished($job);
+                } catch (Throwable $e) {
+                    report($e);
+                }
             }
             if ($job->kind === 'serverless_build') {
                 app(ServerlessDeploys::class)->jobFinished($job);

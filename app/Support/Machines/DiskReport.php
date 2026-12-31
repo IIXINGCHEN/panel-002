@@ -118,6 +118,42 @@ final class DiskReport
     }
 
     /**
+     * What to clear when nobody is there to pick: only what the tab ticks by
+     * itself, and Docker's wherever it keeps its images. One built in the
+     * last day may be about to run, so it stays.
+     *
+     * @param  array<string, mixed>  $result
+     * @return array{what: list<string>, images: list<string>, build_cache: bool, bytes: int}|null
+     */
+    public static function safe(Machine $machine, array $result): ?array
+    {
+        if (! is_array($result['tree'] ?? null)) {
+            return null;
+        }
+        $store = is_array($result['store'] ?? null) ? $result['store'] : null;
+        $images = self::rows($store['images'] ?? null);
+        if ($store !== null) {
+            $result['store'] = [
+                ...$store, 'here' => true,
+                // On another disk the scan didn't measure what its folder takes.
+                ...(($store['here'] ?? false) === true ? [] : ['bytes' => PHP_INT_MAX]),
+                'images' => array_values(array_filter($images, fn (array $image) => self::int($image['created'] ?? null) < now()->subDay()->getTimestamp())),
+            ];
+        }
+        $rows = array_column(array_filter(
+            (new self($machine, $result))->clearable(MachinePolicies::for($machine)->docker_cleanup),
+            fn (array $row) => $row['safe'],
+        ), null, 'key');
+
+        return [
+            'what' => array_values(array_diff(array_keys($rows), ['images', 'build_cache'])),
+            'images' => $rows['images']['ids'] ?? [],
+            'build_cache' => isset($rows['build_cache']),
+            'bytes' => (int) array_sum(array_column($rows, 'bytes')),
+        ];
+    }
+
+    /**
      * What takes the space, in a fixed order. It adds up to what's used.
      *
      * @return list<Part>

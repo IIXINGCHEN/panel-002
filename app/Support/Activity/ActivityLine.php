@@ -8,6 +8,7 @@ use App\Support\Audit\AuditContext;
 use App\Support\Deploys\AppNodes;
 use App\Support\Deploys\DeployHooks;
 use App\Support\Deploys\DeployOnPush;
+use App\Support\Health\WorkspaceHealth;
 use App\Support\Imports\Platform;
 use App\Support\Monitors\MonitorAlerts;
 use Closure;
@@ -87,7 +88,7 @@ final class ActivityLine
                 (int) ($meta['volumes'] ?? 0) > 0 ? $t((int) $meta['volumes'] === 1 ? '1 volume' : ':count volumes', ['count' => (string) $meta['volumes']]) : null,
                 ($meta['build_cache'] ?? false) ? $t('the build cache') : null,
             ]))) ?: null, 'warn'),
-            'machine.disk_clean' => $set('freed up disk space on', implode(', ', array_map($t, array_values(array_intersect_key([
+            'machine.disk_clean' => $set('freed up disk space on', implode(', ', [...array_map($t, array_values(array_intersect_key([
                 'build_cache' => 'the build cache',
                 'images' => 'unused images',
                 'packages' => 'package downloads',
@@ -95,7 +96,12 @@ final class ActivityLine
                 'old_logs' => 'rotated logs',
                 'container_logs' => 'container logs',
                 'crash_dumps' => 'crash dumps',
-            ], array_flip(array_filter((array) ($meta['what'] ?? []), 'is_string')))))) ?: null, 'warn'),
+            ], array_flip(array_filter((array) ($meta['what'] ?? []), 'is_string'))))), ...(is_int($meta['freed'] ?? null) ? [$t(':size freed', ['size' => WorkspaceHealth::bytes($meta['freed'])])] : [])]) ?: null, 'warn'),
+            'machine.disk_clean_schedule' => $set(match ($meta['when'] ?? null) {
+                'weekly' => 'turned on a weekly disk clean-up on',
+                'full' => 'turned on a clean-up for when the disk is nearly full on',
+                default => 'turned off the automatic disk clean-up on',
+            }),
             'machine.restart_services' => $set($t('restarted :services on', ['services' => implode(', ', array_slice(array_map('strval', (array) ($meta['services'] ?? [])), 0, 6))]), null, 'warn'),
             'machine.firewall' => $set($t(($meta['action'] ?? null) === 'open' ? 'opened port :port on' : 'closed port :port on', ['port' => $meta['port'] ?? '']), null, ($meta['action'] ?? null) === 'open' ? 'warn' : 'neutral'),
             'machine.traffic' => $set(($meta['enabled'] ?? null) === true ? 'started counting site traffic on' : 'stopped counting site traffic on'),

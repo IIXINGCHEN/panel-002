@@ -43,7 +43,8 @@ class DaemonJobQueue
 
     public const array NEEDS_PLAN = ['deploy', 'release', 'rollback', 'scale', 'service_exec', 'agent_run', 'service_clone', 'database_query', 'serverless_build'];
 
-    private const array READS = ['database_query', 'service_logs', 'service_inspect', 'discover', 'file_list', 'file_read', 'package_updates', 'disk_usage', 'docker_resources', 'image_packages', 'repo_inspect'];
+    /** Jobs that only read something, for a page. */
+    public const array READS = ['database_query', 'service_logs', 'service_inspect', 'discover', 'file_list', 'file_read', 'package_updates', 'disk_usage', 'docker_resources', 'image_packages', 'repo_inspect'];
 
     /** @var list<callable(): void>|null jobs recorded in afterCommit(), sent once it commits */
     private static ?array $deferred = null;

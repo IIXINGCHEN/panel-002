@@ -31,7 +31,7 @@ class MachineHistoryController extends Controller
         'updates' => ['machine.update', 'machine.update_done', 'machine.update_failed', 'machine.cves_fixed', 'machine.packages_add', 'updates.', 'machine.daemon_update', 'machine.daemon_updated', 'daemon.'],
         'changes' => [
             'machine.firewall', 'machine.environment', 'machine.rename', 'machine.metadata', 'machine.policy', 'machine.traffic', 'machine.tunnel',
-            'machine.tailnet_', 'machine.log_', 'machine.reboot', 'machine.restart_services', 'machine.docker_', 'machine.maintenance', 'machine.server_', 'machine.snapshot_',
+            'machine.tailnet_', 'machine.log_', 'machine.reboot', 'machine.restart_services', 'machine.docker_', 'machine.disk_clean', 'machine.disk_clean_schedule', 'machine.maintenance', 'machine.server_', 'machine.snapshot_',
             'service.start', 'service.stop', 'service.restart', 'service.reload', 'service.adopt', 'service.repair', 'service.image_update',
             'service.clone', 'service.hide', 'service.unhide', 'service.rename', 'service.remove', 'file.', 'console.command',
         ],
