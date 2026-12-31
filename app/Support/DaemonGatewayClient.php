@@ -30,6 +30,32 @@ class DaemonGatewayClient
         }
     }
 
+    /**
+     * Asks a machine how a job it was sent before went. A machine that gets a
+     * job's id again answers with how that one went, and doesn't look at what
+     * the job says to do. In case it has no record of the id, that's reading
+     * the logs of a service no machine has, which changes nothing and can't
+     * be taken for the job having worked.
+     */
+    public function ask(Machine $machine, string $id): bool
+    {
+        $base = config('daemon.gateway_internal_url');
+        $secret = config('daemon.gateway_secret');
+        if (! is_string($base) || $base === '' || ! is_string($secret) || $secret === '' || $machine->uid === null) {
+            throw new RuntimeException('Daemon commands are not configured on this panel.');
+        }
+
+        try {
+            return Http::timeout(5)->withoutRedirecting()->acceptJson()->withHeaders(['X-Gateway-Secret' => $secret])
+                ->post(rtrim($base, '/').'/machines/'.$machine->uid.'/commands', ['id' => $id, 'command' => [
+                    'actor' => ['kind' => 'panel', 'name' => 'ServerOS'],
+                    'job' => ['type' => 'service_logs', 'service' => 'serveros:how-did-it-go', 'lines' => 1],
+                ]])->status() === 202;
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('The daemon gateway is unreachable.', previous: $e);
+        }
+    }
+
     /** @param array<string, mixed> $command */
     public function dispatch(Machine $machine, string $id, array $command): void
     {

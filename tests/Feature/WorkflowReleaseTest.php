@@ -116,6 +116,25 @@ test('a push releases the pushed commit where the app runs', function () {
         ->and($run->steps['r']['message'])->toBe('Released aaaaaaa');
 });
 
+test('a release whose last word was lost on the way is asked about, and its run isn’t called failed', function () {
+    [, $machine] = releaseFlow();
+    push()->assertStatus(202);
+    $job = DaemonJob::query()->sole();
+    $says = fn (array $payload) => $this->postJson('/api/gateway/machines/'.$machine->uid.'/ingest', [
+        'envelopes' => [['v' => 1, 'kind' => 'job_update', 'payload' => ['job_id' => $job->id, 'log' => [], ...$payload]]],
+    ], ['X-Gateway-Secret' => 'test-gateway-secret'])->assertOk();
+    $says(['state' => 'running', 'phase' => 'reload']);
+
+    $this->travel(4)->minutes();
+    $machine->forceFill(['last_seen_at' => now()])->save();
+    $this->artisan('jobs:ask')->expectsOutput('Asked about 1 job.');
+    $says(['state' => 'succeeded', 'phase' => 'health', 'result' => ['commit' => str_repeat('a', 40)]]);
+    $this->travel(WorkflowEngine::JOB_TIMEOUT_MINUTES)->minutes();
+    app(WorkflowEngine::class)->tick();
+
+    expect(WorkflowRun::query()->sole())->state->toBe('succeeded')->steps->r->message->toBe('Released aaaaaaa');
+});
+
 test('a link limited to some repositories only hears pushes to those', function () {
     [$workspace] = releaseFlow();
     $workspace->githubInstallations()->update(['repository_ids' => json_encode([5])]);

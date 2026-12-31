@@ -404,7 +404,7 @@ final class WorkflowReference
             'trigger' => 'Exactly one per workflow; nothing can lead into it.',
             'command' => 'Saving a workflow with a command needs two-factor authentication on, and a connection allowed to run commands.',
             'agent' => 'Like a command step it needs two-factor authentication on. Leaves by “failed” when the agent can’t start (no API key, not installed), errors, runs out of time, or its pull request can’t be opened. Later steps can say {{agent.summary}} and {{agent.pr}}.',
-            'release' => 'Like a command step it needs two-factor authentication on. Leaves by “failed” when any command, the reload or the health check fails; the machine has then put the last commit back.',
+            'release' => 'Like a command step it needs two-factor authentication on. Leaves by “failed” when any command, the reload or the health check fails; the machine has then put the last commit back. Also when the machine never says how it went in time, and then the commit may be live.',
             'check_monitor' => 'Runs the monitor’s check now, then every 30 seconds until it passes (out) or the time is up (failed). A paused monitor fails it.',
             'copy_data' => 'Waits for every copy that started, up to 70 minutes; leaves by “failed” if one fails or none could start (the machines aren’t on the project’s network yet, say). Databases still waiting are copied when they’re ready.',
             'promote' => 'Waits for every deploy; leaves by “failed” if one fails its health check (the live version keeps running). With nothing to promote it leaves by “out” at once.',

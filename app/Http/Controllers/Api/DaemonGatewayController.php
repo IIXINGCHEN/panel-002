@@ -43,6 +43,7 @@ use App\Support\Machines\MachineMetadata;
 use App\Support\Machines\MachineMoves;
 use App\Support\Machines\MachineVitals;
 use App\Support\Machines\PackageUpdates;
+use App\Support\Machines\QuietJobs;
 use App\Support\Machines\Readme\MachineReadmes;
 use App\Support\Machines\SshAccess;
 use App\Support\Machines\StaleServices;
@@ -326,6 +327,11 @@ class DaemonGatewayController extends Controller
                     if ($job === null) {
                         return response()->json(['error' => 'Job not found for this machine.', 'code' => 'job_unknown'], 404);
                     }
+                    // Asked how it went, and it took the job as a new one: it has no record of it.
+                    if (($payload['state'] ?? null) === 'accepted' && ($unknown = QuietJobs::unknown($job)) !== null) {
+                        $state = 'failed';
+                        $payload = ['error' => $unknown];
+                    }
                     // Someone stopped waiting on it, but the machine kept going:
                     // its final word is how it really went, so that's kept.
                     $late = false;
@@ -356,6 +362,8 @@ class DaemonGatewayController extends Controller
                         'finished_at' => in_array($state, self::FINISHED_JOB_STATES, true) ? now() : null,
                         // Any report, even only that it was accepted: the machine has the job.
                         'acknowledged_at' => $job->acknowledged_at ?? now(),
+                        // Even when it only says it's still going, so it isn't taken for quiet.
+                        'updated_at' => now(),
                     ])->save();
 
                     if (in_array($state, self::FINISHED_JOB_STATES, true)) {

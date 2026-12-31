@@ -183,7 +183,7 @@ final class WorkflowTemplates
                     'restart' => '',
                 ], $t);
                 $b->node('alert', -220, 420, 'Tell the team it’s live', 'To the team’s alert email and webhook.', ['subject' => 'Released {{data.commit}}', 'message' => '{{data.message}}', 'tone' => 'good'], $release);
-                $b->node('alert', 220, 420, 'Release failed', 'The last commit is running again.', ['subject' => 'A release failed', 'message' => 'ServerOS put the last commit back. Open the run to see which step failed.', 'tone' => 'bad'], $release, 'failed');
+                $b->node('alert', 220, 420, 'Release failed', 'When a step fails, the last commit is put back.', ['subject' => 'A release failed', 'message' => 'Open the run to see why. When a step fails, ServerOS puts the last commit back.', 'tone' => 'bad'], $release, 'failed');
                 $name = 'Deploy a Laravel app on push';
                 break;
 
