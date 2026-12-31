@@ -108,6 +108,12 @@ return [
     // backups left both good ones on the machine. Set empty, machines keep
     // 7 and the number can't be changed.
     'backup_keep_since' => env('DAEMON_BACKUP_KEEP_SINCE', '0.1.1-pre.59'),
+    // How many backups of each service an S3 destination keeps
+    // (destination_keep on backup_to): the first daemon release with
+    // serveroshq/daemon#81, v0.1.1-pre.66. An older daemon ignores it and
+    // removes nothing there, so it isn't sent one. Set empty, no number can
+    // be chosen and nothing at a destination is removed.
+    'destination_keep_since' => env('DAEMON_DESTINATION_KEEP_SINCE', '0.1.1-pre.66'),
     // The first daemon release that says deploy_secrets in its hello
     // (serveroshq/daemon#51): v0.1.1-pre.59. A machine at or past it whose
     // hello still lacks deploy_secrets went through a gateway that drops it,

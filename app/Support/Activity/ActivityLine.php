@@ -533,7 +533,7 @@ final class ActivityLine
             'integration.storage_keys' => $set('added an access key for the bucket', isset($meta['provider']) ? $t('(:provider)', ['provider' => (string) $meta['provider']]) : null, 'good'),
             'integration.storage_retention' => $set('changed how long backups stay in', isset($meta['keep_days'])
                 ? $t('to :days days', ['days' => (int) $meta['keep_days']])
-                : $t('to keep every backup')),
+                : $t('to no time limit')),
             'integration.incident_open' => $set('opened', $t('in :provider', ['provider' => (string) ($meta['provider'] ?? '')]), 'warn'),
             'integration.incident_resolve' => $set('closed', $t('in :provider', ['provider' => (string) ($meta['provider'] ?? '')]), 'good'),
             'integration.n8n_activate' => $set('turned on', 'in n8n', 'good'),
@@ -760,12 +760,15 @@ final class ActivityLine
      */
     private static function keeping(Closure $t, array $meta, ?string $change): ?string
     {
-        if (! is_numeric($meta['keep'] ?? null)) {
-            return $change;
+        $there = $meta['destinationKeep'] ?? null;
+        foreach ([
+            is_numeric($meta['keep'] ?? null) ? $t('keeping the last :count', ['count' => (string) (int) $meta['keep']]) : null,
+            $there === null ? null : ($there === 'all' ? $t('keeping all at the destination') : $t('keeping the last :count at the destination', ['count' => (string) (int) $there])),
+        ] as $keeping) {
+            $change = $keeping === null || $change === null ? $change ?? $keeping : $t(':change, :keeping', ['change' => $change, 'keeping' => $keeping]);
         }
-        $keeping = $t('keeping the last :count', ['count' => (string) (int) $meta['keep']]);
 
-        return $change === null ? $keeping : $t(':change, :keeping', ['change' => $change, 'keeping' => $keeping]);
+        return $change;
     }
 
     /**

@@ -153,6 +153,22 @@ const serviceHref = (backup: BackupRow) =>
                     >{{ backup.error }}</span
                 >
                 <span
+                    v-else-if="backup.removedFromDestination"
+                    class="truncate text-[12px]/4 text-fg-tertiary"
+                    :title="backup.location ?? undefined"
+                    >{{ $t('Removed from the destination') }}</span
+                >
+                <span
+                    v-else-if="backup.pruneError"
+                    class="max-w-[250px] truncate text-[12px]/4 text-status-down"
+                    :title="backup.pruneError"
+                    >{{
+                        $t('Older backups not all removed: :why', {
+                            why: backup.pruneError,
+                        })
+                    }}</span
+                >
+                <span
                     v-else-if="backup.location"
                     class="max-w-[250px] truncate font-ui-mono text-[11.5px]/4 text-fg-tertiary"
                     :title="backup.location"

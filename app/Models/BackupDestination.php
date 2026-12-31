@@ -59,6 +59,26 @@ class BackupDestination extends Model
         return $this->hasMany(Machine::class);
     }
 
+    /**
+     * A fingerprint of the place backups go: this destination and its
+     * endpoint, bucket and folder. A number chosen for one place is not used
+     * for another, even when the destination row is edited in place.
+     */
+    public function keepKey(): ?string
+    {
+        if ($this->type !== 's3') {
+            return null;
+        }
+        $settings = $this->settings ?? [];
+
+        return hash('sha256', implode("\0", [
+            (string) $this->id,
+            (string) ($settings['endpoint'] ?? ''),
+            (string) ($settings['bucket'] ?? ''),
+            (string) ($settings['prefix'] ?? ''),
+        ]));
+    }
+
     public function describe(): string
     {
         return $this->type === 's3'

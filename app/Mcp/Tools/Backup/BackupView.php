@@ -46,6 +46,8 @@ final class BackupView
             'size' => $backup->bytes !== null ? WorkspaceHealth::bytes($backup->bytes) : null,
             'destination' => $backup->destination === null ? null : ['id' => $backup->destination->id, 'name' => $backup->destination->name],
             'location' => $backup->location,
+            'removedFromDestinationAt' => $backup->removed_from_destination_at?->toIso8601String(),
+            'pruneError' => $backup->prune_error,
             'error' => $backup->error,
             'startedAt' => $backup->created_at?->toIso8601String(),
             'finishedAt' => $finished?->toIso8601String(),
@@ -76,6 +78,8 @@ final class BackupView
             'keep' => BackupRunner::keeps($machine),
             'canChooseKeep' => DaemonJobQueue::canChooseBackupKeep($machine),
             'cannotKeepFewer' => DaemonJobQueue::canChooseBackupKeep($machine) ? BackupRunner::cannotKeepFewer($machine) : null,
+            'destinationKeep' => BackupRunner::destinationKeeps($machine),
+            'canKeepAtDestination' => DaemonJobQueue::canKeepAtDestination($machine),
             'destination' => $destination === null ? null : [
                 'id' => $destination->id,
                 'name' => $destination->name,

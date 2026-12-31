@@ -65,7 +65,7 @@ watch(open, (shown) => {
 });
 
 const keepOptions = computed(() => [
-    { value: '', label: trans('Keep every backup') },
+    { value: '', label: trans('No time limit') },
     ...account.keepOptions.map((days) => ({
         value: String(days),
         label: trans('Delete after :days days', { days: String(days) }),
@@ -191,7 +191,7 @@ const fieldClass =
                         <span class="text-[12px]/4 text-fg-muted">{{
                             keep === ''
                                 ? $t(
-                                      'ServerOS doesn’t delete backups there, so the bucket keeps growing.',
+                                      'All of them stay, unless you choose how many to keep for a machine on the Backups page.',
                                   )
                                 : $t(
                                       ':provider deletes each backup that many days after it was made.',

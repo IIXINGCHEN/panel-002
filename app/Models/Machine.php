@@ -54,6 +54,8 @@ use Illuminate\Support\Facades\Storage;
  * @property CarbonImmutable|null $backup_scheduled_at when its backup schedule or destination last changed
  * @property CarbonImmutable|null $backup_asked_at when its people were asked to turn backups on, once
  * @property int $backup_keep how many backups of each service it keeps to restore from
+ * @property int|null $backup_destination_keep how many backups of each service an S3 destination keeps, or null for all of them
+ * @property string|null $backup_destination_keep_for fingerprint of the destination that number was chosen for
  * @property array<string, int>|null $backup_kept_from per service, the oldest backup id still on it when backup_keep last went up
  * @property array<string, mixed>|null $facts
  * @property array<string, mixed>|null $inventory
@@ -160,6 +162,7 @@ class Machine extends Model
             'backup_scheduled_at' => 'datetime',
             'backup_asked_at' => 'datetime',
             'backup_keep' => 'integer',
+            'backup_destination_keep' => 'integer',
             'backup_kept_from' => 'array',
             'last_seen_at' => 'datetime',
             'connected_at' => 'datetime',

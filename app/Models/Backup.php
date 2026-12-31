@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $failed_after_snapshot a failed run that may have left a snapshot on the machine
  * @property int|null $bytes
  * @property string|null $location
+ * @property CarbonImmutable|null $removed_from_destination_at when its copy at the destination was removed, to keep the number chosen
+ * @property string|null $prune_error why older backups at the destination weren't all removed after this one
  * @property string|null $error
  * @property string|null $restore_job_id
  * @property string|null $restore_state
@@ -38,7 +40,7 @@ class Backup extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['finished_at' => 'datetime', 'restored_at' => 'datetime', 'keep' => 'integer', 'failed_after_snapshot' => 'boolean'];
+        return ['finished_at' => 'datetime', 'removed_from_destination_at' => 'datetime', 'restored_at' => 'datetime', 'keep' => 'integer', 'failed_after_snapshot' => 'boolean'];
     }
 
     /** @return BelongsTo<Machine, $this> */
@@ -68,6 +70,8 @@ class Backup extends Model
             'state' => $this->state,
             'bytes' => $this->bytes,
             'location' => $this->location,
+            'removedFromDestination' => $this->removed_from_destination_at !== null,
+            'pruneError' => $this->prune_error,
             'error' => $this->error,
             'restore' => $this->restore_state === null ? null : [
                 'state' => $this->restore_state,

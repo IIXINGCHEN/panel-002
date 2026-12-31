@@ -160,7 +160,7 @@ function where(bucket: StorageBucket): string {
             ? trans('deletes backups after :days days', {
                   days: String(bucket.keepDays),
               })
-            : trans('keeps every backup'),
+            : trans('no time limit on backups'),
     ]
         .filter(Boolean)
         .join(' · ');

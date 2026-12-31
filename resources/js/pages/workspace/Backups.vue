@@ -191,15 +191,67 @@ const coveredLine = computed(() =>
     }),
 );
 
-const saving = ref<number | null>(null);
+type MachineChange = {
+    destinationId?: number | null;
+    schedule?: Schedule;
+    keep?: number;
+    destinationKeep?: number | null;
+};
 
-function saveMachine(
+const saving = ref<number | null>(null);
+const pendingDestinationKeep = ref<{
+    machineId: number;
+    machineName: string;
+    destinationKey: string | null;
+    count: number;
+} | null>(null);
+const confirmingDestinationKeep = ref(false);
+const keepProcessing = ref(false);
+
+function saveMachine(machine: BackupMachine, change: MachineChange): void {
+    const next = change.destinationKeep;
+    if (
+        next !== undefined &&
+        next !== null &&
+        (machine.destinationKeep === null || next < machine.destinationKeep)
+    ) {
+        pendingDestinationKeep.value = {
+            machineId: machine.id,
+            machineName: machine.name,
+            destinationKey: machine.destinationKeepKey,
+            count: next,
+        };
+        confirmingDestinationKeep.value = true;
+
+        return;
+    }
+    putMachine(machine, change);
+}
+
+function confirmDestinationKeep(): void {
+    const pending = pendingDestinationKeep.value;
+    if (!pending) return;
+    const current = props.machines.find((m) => m.id === pending.machineId);
+    if (!current || current.destinationKeepKey !== pending.destinationKey) {
+        confirmingDestinationKeep.value = false;
+        toast.error(
+            trans(
+                'This machine’s backup destination changed. Refresh and choose again.',
+            ),
+        );
+        refresh();
+
+        return;
+    }
+    putMachine(current, { destinationKeep: pending.count }, () => {
+        confirmingDestinationKeep.value = false;
+    });
+}
+
+function putMachine(
     machine: BackupMachine,
-    change: {
-        destinationId?: number | null;
-        schedule?: Schedule;
-        keep?: number;
-    },
+    change: MachineChange,
+    onSuccess?: () => void,
 ): void {
     const destinationId =
         change.destinationId !== undefined
@@ -212,14 +264,32 @@ function saveMachine(
             : destinationId
               ? machine.schedule
               : 'off');
+    const onlyDestinationKeep =
+        change.destinationId === undefined &&
+        change.schedule === undefined &&
+        change.keep === undefined &&
+        change.destinationKeep !== undefined;
 
     router.put(
         workspacePath(`/machines/${machine.id}/backups`),
-        {
-            destination_id: destinationId,
-            schedule,
-            ...(change.keep === undefined ? {} : { keep: change.keep }),
-        },
+        onlyDestinationKeep
+            ? {
+                  destination_keep: change.destinationKeep,
+                  expected_destination_keep: machine.destinationKeep,
+                  expected_destination_key: machine.destinationKeepKey,
+              }
+            : {
+                  destination_id: destinationId,
+                  schedule,
+                  expected_destination_key: machine.destinationKeepKey,
+                  ...(change.keep === undefined ? {} : { keep: change.keep }),
+                  ...(change.destinationKeep === undefined
+                      ? {}
+                      : {
+                            destination_keep: change.destinationKeep,
+                            expected_destination_keep: machine.destinationKeep,
+                        }),
+              },
         {
             preserveScroll: true,
             preserveState: true,
@@ -230,12 +300,24 @@ function saveMachine(
                 'summary',
                 ...(change.keep === undefined ? [] : ['history']),
             ],
-            onStart: () => (saving.value = machine.id),
-            onFinish: () => (saving.value = null),
-            onError: (bag) =>
+            onStart: () => {
+                saving.value = machine.id;
+                if (onSuccess) keepProcessing.value = true;
+            },
+            onFinish: () => {
+                saving.value = null;
+                keepProcessing.value = false;
+            },
+            onSuccess,
+            onError: (bag) => {
                 toast.error(
                     `${machine.name}: ${Object.values(bag)[0] ?? trans('That didn’t save.')}`,
-                ),
+                );
+                if (onSuccess) {
+                    confirmingDestinationKeep.value = false;
+                }
+                refresh();
+            },
         },
     );
 }
@@ -865,6 +947,50 @@ onBeforeUnmount(() => clearTimeout(timer));
                     variant="danger"
                     :label="$t('Remove destination')"
                     :loading="removeProcessing"
+                />
+            </form>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog v-model:open="confirmingDestinationKeep">
+        <DialogContent
+            class="workspace-panel ds-modal font-ui text-foreground sm:max-w-md"
+        >
+            <DialogHeader>
+                <DialogTitle>{{
+                    $t('Keep fewer backups of :name?', {
+                        name: String(pendingDestinationKeep?.machineName ?? ''),
+                    })
+                }}</DialogTitle>
+                <DialogDescription>
+                    {{
+                        $t(
+                            ':name keeps the last :count backups of each service at the destination from now on. After its next backup, the oldest ones beyond that are deleted for good, and this can’t be undone.',
+                            {
+                                name: String(
+                                    pendingDestinationKeep?.machineName ?? '',
+                                ),
+                                count: String(
+                                    pendingDestinationKeep?.count ?? '',
+                                ),
+                            },
+                        )
+                    }}
+                </DialogDescription>
+            </DialogHeader>
+            <form
+                class="flex justify-end gap-2"
+                @submit.prevent="confirmDestinationKeep"
+            >
+                <DashButton
+                    :label="$t('Cancel')"
+                    @click="confirmingDestinationKeep = false"
+                />
+                <DashButton
+                    type="submit"
+                    variant="danger"
+                    :label="$t('Delete older backups')"
+                    :loading="keepProcessing"
                 />
             </form>
         </DialogContent>

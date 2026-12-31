@@ -62,6 +62,13 @@ class BackupDestinationController extends Controller
         $before = $destination->name;
         if ($destination->type === 's3') {
             $data = $destinations->s3($request->all(), $destination->settings);
+            if ($destinations->elsewhere($destination->settings ?? [], $data['settings'])) {
+                // First: a number chosen for one place never removes backups at another.
+                Machine::query()->where('backup_destination_id', $destination->id)->update([
+                    'backup_destination_keep' => null,
+                    'backup_destination_keep_for' => null,
+                ]);
+            }
             $destination->fill(['name' => $data['name'], 'settings' => $data['settings']])->save();
         } else {
             $destination->fill($request->validate(['name' => ['required', 'string', 'max:60']]))->save();

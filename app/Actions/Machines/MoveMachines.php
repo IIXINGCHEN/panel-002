@@ -92,7 +92,7 @@ class MoveMachines
                 $this->settleWork($machine);
 
                 PastBackup::keep($machine);
-                $machine->forceFill(['workspace_id' => $to->id, 'machine_policy_id' => null])->save();
+                $machine->forceFill(['workspace_id' => $to->id, 'machine_policy_id' => null, 'backup_destination_keep' => null, 'backup_destination_keep_for' => null])->save();
                 // Tags belong to the workspace it leaves.
                 $machine->tags()->detach();
 

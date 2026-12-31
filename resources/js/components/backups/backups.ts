@@ -50,6 +50,11 @@ export type BackupMachine = {
     canChooseKeep: boolean;
     // Why it can't keep fewer yet, or null.
     cannotKeepFewer: string | null;
+    // How many its S3 destination keeps, or null for all of them.
+    destinationKeep: number | null;
+    // Fingerprint of the destination and bucket or folder that number was chosen for.
+    destinationKeepKey: string | null;
+    canKeepAtDestination: boolean;
     lastBackup: string | null;
     services: number;
     serviceList: BackupService[];
@@ -90,6 +95,9 @@ export type BackupRow = {
     state: BackupState;
     bytes: number | null;
     location: string | null;
+    removedFromDestination: boolean;
+    // Why older backups there weren't all removed after this one.
+    pruneError: string | null;
     error: string | null;
     restore: {
         state: 'queued' | 'running' | 'succeeded' | 'failed';

@@ -876,6 +876,14 @@ class DaemonJobQueue
         return self::backupKeepReleased() && self::atLeast($machine, (string) config('daemon.backup_keep_since'));
     }
 
+    /** Whether the daemon can remove its oldest backups at an S3 destination (`destination_keep`). */
+    public static function canKeepAtDestination(Machine $machine): bool
+    {
+        $since = config('daemon.destination_keep_since');
+
+        return is_string($since) && $since !== '' && self::atLeast($machine, $since);
+    }
+
     public static function canLimitResources(Machine $machine): bool
     {
         return self::atLeast($machine, (string) config('daemon.resource_limits_since'));

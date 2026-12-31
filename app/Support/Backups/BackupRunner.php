@@ -182,6 +182,50 @@ class BackupRunner
         return DaemonJobQueue::canChooseBackupKeep($machine) ? ['keep' => self::keeps($machine)] : [];
     }
 
+    /**
+     * How many of each service's backups the machine's destination keeps, or
+     * null for all of them: nobody chose a number, or it can't be kept there.
+     */
+    public static function destinationKeeps(Machine $machine, ?BackupDestination $destination = null): ?int
+    {
+        $destination ??= $machine->backupDestination;
+        $keep = $machine->backup_destination_keep;
+
+        return $keep === null
+            || $machine->backup_destination_keep_for === null
+            || $destination === null
+            || $machine->backup_destination_keep_for !== $destination->keepKey()
+            || self::cannotKeepAtDestination($machine, $destination) !== null
+            ? null
+            : max(self::FEWEST_KEPT, min(self::MOST_KEPT, $keep));
+    }
+
+    /**
+     * The number to save when the machine's destination may have changed: a
+     * number chosen for one destination never removes backups at another.
+     */
+    public static function destinationKeepAfter(Machine $machine, ?BackupDestination $destination): ?int
+    {
+        if ($destination === null) {
+            return null;
+        }
+
+        return $destination->id === $machine->backup_destination_id
+            && $machine->backup_destination_keep_for === $destination->keepKey()
+            ? $machine->backup_destination_keep
+            : null;
+    }
+
+    /** Why the destination can't keep only a number of the machine's backups, or null. */
+    public static function cannotKeepAtDestination(Machine $machine, ?BackupDestination $destination): ?string
+    {
+        return match (true) {
+            $destination?->type !== 's3' => 'Only an S3 bucket can keep a set number of backups. Everywhere else keeps them all.',
+            ! DaemonJobQueue::canKeepAtDestination($machine) => "{$machine->name}’s daemon can’t remove backups at the destination yet, so all of them stay. Update its daemon to choose a number.",
+            default => null,
+        };
+    }
+
     public function unavailable(Machine $machine): ?string
     {
         $destination = $machine->backupDestination;
@@ -232,6 +276,7 @@ class BackupRunner
         /** @var BackupDestination $destination */
         $destination = $machine->backupDestination;
         $prefix = self::prefix($machine, $destination);
+        $destinationKeep = self::destinationKeeps($machine, $destination);
         $started = 0;
 
         foreach ($machine->backupableServices() as $service) {
@@ -254,6 +299,9 @@ class BackupRunner
                     'reason' => $trigger,
                     'prefix' => $prefix,
                     ...self::keepFor($machine),
+                    // Counts and removes only this machine's backups under
+                    // the prefix above, so never ones in its old folder.
+                    ...($destinationKeep === null ? [] : ['destination_keep' => $destinationKeep]),
                     'destination' => $destination->forDaemon(),
                 ], $service['key'], self::TIMEOUT_SECS);
                 $backup->forceFill(['daemon_job_id' => $job->id])->save();
@@ -304,11 +352,13 @@ class BackupRunner
             'location' => is_string($job->result['location'] ?? null) ? substr($job->result['location'], 0, 1000) : $backup->location,
             'error' => $state === 'failed' ? substr(self::withToolLine($error ?: 'The backup failed.', $job), 0, 1000) : null,
             'failed_after_snapshot' => $state === 'failed' && self::failedAfterSnapshot($job),
+            'prune_error' => is_string($job->result['destination_prune_failed'] ?? null) ? mb_substr($job->result['destination_prune_failed'], 0, 1000) : null,
             'finished_at' => in_array($state, ['succeeded', 'failed', 'skipped'], true) ? now() : null,
         ])->save();
 
         if ($state === 'succeeded') {
             $backup->machine->forceFill(['last_backup_at' => now()])->save();
+            self::recordRemoved($backup, $job->result['removed_at_destination'] ?? null);
         }
         if ($newlyFinished) {
             self::prunedBy($job, $backup->machine, $backup->service);
@@ -319,6 +369,25 @@ class BackupRunner
         if ($newlyFinished) {
             app(JobAlerts::class)->backupFinished($backup);
         }
+    }
+
+    /**
+     * Marks the backups the daemon removed at the destination after this
+     * one. They're found by where they were: beside this one, so one with
+     * the same snapshot id in another folder isn't taken for it.
+     */
+    private static function recordRemoved(Backup $backup, mixed $snapshots): void
+    {
+        $snapshots = array_filter(is_array($snapshots) ? $snapshots : [], fn (mixed $id) => is_string($id) && $id !== '' && $id !== $backup->snapshot);
+        if ($snapshots === [] || $backup->location === null || $backup->snapshot === null || ! str_ends_with($backup->location, '/'.$backup->snapshot)) {
+            return;
+        }
+        $folder = substr($backup->location, 0, -strlen($backup->snapshot));
+
+        Backup::query()->where('machine_id', $backup->machine_id)->where('backup_destination_id', $backup->backup_destination_id)
+            ->whereIn('location', array_map(fn (string $id) => $folder.$id, array_values($snapshots)))
+            ->whereNull('removed_from_destination_at')
+            ->update(['removed_from_destination_at' => now()]);
     }
 
     /**
