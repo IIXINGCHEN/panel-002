@@ -858,6 +858,7 @@
     ":package has :count :severity bugs": ":package tiene :count fallos de nivel :severity",
     ":package on :machines": ":package en :machines",
     ":page is private, so only members can open it. Visitors to this domain see that it’s private, with a link to sign in.": ":page es privada, así que solo los miembros pueden abrirla. Quien visite este dominio verá que es privada, con un enlace para iniciar sesión.",
+    ":panel is this ServerOS panel’s own address. Give the app another one.": ":panel es la dirección de este panel de ServerOS. Dale otra a la app.",
     ":passed of :count passed": ":passed de :count superadas",
     ":path goes to :app.": ":path va a :app.",
     ":path isn’t a path in the mount :mount. Write it like :mount/apps, with no . or .. and no wildcards.": ":path no es una ruta del montaje :mount. Escríbela como :mount/apps, sin . ni .. y sin comodines.",

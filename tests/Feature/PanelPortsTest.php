@@ -213,17 +213,16 @@ test('an app that’s deployed already can be given its address the same way', f
     expect(DaemonJob::query()->findOrFail($id)->only(['held', 'phase']))->toBe(['held' => true, 'phase' => 'sharing']);
 });
 
-test('an app can’t have the panel’s own address, or one under it that gets the panel’s cookies', function (string $domain) {
+test('an app can’t have an address the panel answers on', function (string $domain) {
     serverAsks($this->machine, 'shared');
-    $this->actingAs($this->workspace->owner)->postJson($this->url.'/deploy', shareDeploy(extra: ['domain' => $domain]))
-        ->assertUnprocessable()->assertJsonValidationErrors(['domain' => 'under panel.acme.io are this ServerOS panel’s own']);
-})->with(['panel.acme.io', 'blog.panel.acme.io', 'Blog.Panel.acme.io']);
+    $this->workspace->forceFill(['slug' => 'acme'])->save();
+    $this->actingAs($this->workspace->owner)->postJson(route('workspace.home', 'acme').'/machines/'.$this->machine->id.'/deploy', shareDeploy(extra: ['domain' => $domain]))
+        ->assertUnprocessable()->assertJsonValidationErrors(['domain' => strtolower($domain).' is this ServerOS panel’s own address']);
+})->with(['panel.acme.io', 'Panel.acme.io', 'its workspace’s old address' => 'acme.panel.acme.io']);
 
-test('an app that has an address under the panel’s already keeps it', function () {
-    $this->machine->forceFill(['inventory' => ['listeners' => [], 'services' => []]])->save();
-    $this->actingAs($this->workspace->owner)->postJson($this->url.'/deploy', shareDeploy(extra: ['domain' => 'status.panel.acme.io']))->assertAccepted();
+test('an app can have an address under the panel’s, which never gets the panel’s cookies', function () {
     serverAsks($this->machine, 'shared');
-    $this->postJson($this->url.'/deploy', shareDeploy(extra: ['domain' => 'status.panel.acme.io']))->assertAccepted();
+    $this->actingAs($this->workspace->owner)->postJson($this->url.'/deploy', shareDeploy(extra: ['domain' => 'blog.panel.acme.io']))->assertAccepted();
 });
 
 test('a panel on its server’s IP address gives apps a free address beside its own, not under it', function () {
@@ -234,12 +233,15 @@ test('a panel on its server’s IP address gives apps a free address beside its 
 
     config(['app.domain' => '203-0-114-7.sslip.io']);
     expect($free())->toBe('203.0.114.7.sslip.io')
-        ->and(PanelPorts::ownName($this->machine, 'blog.203-0-114-7.sslip.io'))->toBe('203-0-114-7.sslip.io')
+        ->and(PanelPorts::ownName($this->machine, '203-0-114-7.sslip.io'))->toBe('203-0-114-7.sslip.io')
         ->and(PanelPorts::ownName($this->machine, 'blog.203.0.114.7.sslip.io'))->toBeNull();
+});
 
-    // Signing in carried over from another name, so its cookies go to every name under that.
-    config(['session.domain' => '.acme.io']);
-    expect(PanelPorts::ownName($this->machine, 'blog.acme.io'))->toBe('acme.io');
+test('with workspaces on another name, apps stay clear of the one the sign-in is shared under', function () {
+    serverAsks($this->machine, 'shared');
+    config(['serveros.dashboard_domain' => 'cloud.acme.io', 'session.domain' => '.acme.io']);
+    $this->actingAs($this->workspace->owner)->postJson($this->url.'/deploy', shareDeploy(extra: ['domain' => 'blog.acme.io']))
+        ->assertUnprocessable()->assertJsonValidationErrors(['domain' => 'Addresses at and under acme.io are this ServerOS panel’s own']);
 });
 
 test('the panel’s own proxy says who a visitor is, and nobody else does', function () {

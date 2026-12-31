@@ -236,11 +236,9 @@ class InstallController extends Controller
             }
 
             $host = (string) parse_url($url, PHP_URL_HOST);
-            $local = $host === 'localhost' || filter_var($host, FILTER_VALIDATE_IP) !== false;
             $values = array_filter([
                 'APP_URL' => $url,
                 'APP_DOMAIN' => $host,
-                'SESSION_DOMAIN' => $local ? 'null' : '.'.$host,
                 'SESSION_SECURE_COOKIE' => str_starts_with($url, 'https://') ? 'true' : 'false',
             ], fn (string $value, string $key) => ! $this->env->managedElsewhere($key), ARRAY_FILTER_USE_BOTH);
             $this->save($values);

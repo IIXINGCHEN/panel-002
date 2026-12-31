@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\Admin\AdminPages;
 use App\Support\Admin\Impersonation;
+use App\Support\Auth\PanelCookies;
 use App\Support\CachedSsrGateway;
 use App\Support\Deploys\LoadBalancing\LoadBalancerProviders;
 use App\Support\Domains\CustomDomains;
@@ -74,6 +75,7 @@ class AppServiceProvider extends ServiceProvider
         if (blank($config->get('mail.support.address'))) {
             $config->set('mail.support.address', $config->get('mail.from.address'));
         }
+        PanelCookies::keepToPanel();
 
         $this->app->singleton(CachedSsrGateway::class);
         $this->app->alias(CachedSsrGateway::class, Gateway::class);

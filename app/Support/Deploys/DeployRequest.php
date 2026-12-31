@@ -159,7 +159,9 @@ final class DeployRequest
         foreach ($fields as $domain => $field) {
             $panel = PanelPorts::ownName($machine, (string) $domain);
             if ($panel !== null && self::domainOwner($machine, (string) $domain, '') !== $service) {
-                throw ValidationException::withMessages([$field => self::say('Addresses at and under :panel are this ServerOS panel’s own. Give the app another one.', ['panel' => $panel])]);
+                throw ValidationException::withMessages([$field => self::say($panel === strtolower((string) $domain)
+                    ? ':panel is this ServerOS panel’s own address. Give the app another one.'
+                    : 'Addresses at and under :panel are this ServerOS panel’s own. Give the app another one.', ['panel' => $panel])]);
             }
             $owner = $owners[strtolower((string) $domain)] ?? null;
             if ($owner !== null) {
@@ -249,7 +251,7 @@ final class DeployRequest
         $base = str_replace('.', '-', $ip).'.sslip.io';
 
         // A panel without a domain has that name itself: 203.0.113.5.sslip.io is the same server under another.
-        return Edition::selfHosted() && PanelPorts::nameAbove($base) !== null ? $ip.'.sslip.io' : $base;
+        return Edition::selfHosted() && strtolower((string) config('app.domain')) === $base ? $ip.'.sslip.io' : $base;
     }
 
     /** @return list<string> */

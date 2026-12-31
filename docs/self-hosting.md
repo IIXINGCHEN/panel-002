@@ -253,7 +253,7 @@ It changes these:
 
 Good to know:
 
-- An app on this server can't have an address under the panel's own, like `blog.panel.example.com`: browsers send the panel's sign-in cookie to those. Use another name, like `blog.example.com`.
+- An app can't have the panel's own address, or one the panel answers on itself, like a workspace's old one (`acme.panel.example.com`). Any other name is fine, under the panel's too.
 - It isn't for a panel behind a Cloudflare Tunnel (ports 80 and 443 are free there already), one bound to a single address with `bind`, or one with ports or Caddy options of its own in `.env`.
 - It won't touch an `/etc/caddy/Caddyfile` with your own sites in it.
 - It needs systemd, and apt unless Caddy is installed already.
@@ -711,7 +711,9 @@ Run `serveros-panel artisan panel:check-health` to check manually.
 
 Each workspace opens at a path on the panel's domain: `https://panel.example.com/acme`, `https://panel.example.com/acme/machines` and so on. Account pages (sign in, `/dashboard`, `/workspaces`, `/settings/profile`) are on the same domain, so workspace names can't be words the panel uses itself, like `login` or `settings`.
 
-To open workspaces on another name, set `DASHBOARD_DOMAIN` in `.env`, like `DASHBOARD_DOMAIN=cloud.example.com`, point that name at the server too, and if it's under the panel's domain set `SESSION_DOMAIN=.example.com` so signing in carries over. ServerOS on serveros.com uses `cloud.serveros.com`.
+To open workspaces on another name, set `DASHBOARD_DOMAIN` in `.env`, like `DASHBOARD_DOMAIN=cloud.example.com`, and point that name at the server too. Signing in carries over by itself to a name under the panel's. For one beside it (the panel on `panel.example.com`, workspaces on `cloud.example.com`), set `SESSION_DOMAIN=.example.com` too. ServerOS on serveros.com uses `cloud.serveros.com`.
+
+The panel's sign-in cookie stays on the panel's own address, so an app on `blog.panel.example.com` never gets it. With `DASHBOARD_DOMAIN` it has to go to every name under the one they share, so don't put apps you don't trust there.
 
 Installs from before this change opened each workspace on its own subdomain (`acme.panel.example.com`). Those addresses still work if you keep the `*.panel.example.com` DNS record: they redirect to the new address, keeping the path, and AI apps connected to `https://acme.panel.example.com/mcp` keep working there. New connections use `https://panel.example.com/acme/mcp`. Without the wildcard record, old links and old AI app connections stop working, so reconnect those apps from Settings › AI and MCP.
 

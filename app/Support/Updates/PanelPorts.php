@@ -104,24 +104,18 @@ final class PanelPorts
         return ($job['domains'] ?? []) !== [] && ($job['proxy'] ?? $machine->proxy) !== 'none';
     }
 
-    /** The name of the panel's own that this one is, or is under, on the panel's machine. */
+    /** On the panel's machine: the name an app can't have because the panel answers on it, or the one it's under that gets the panel's cookies. */
     public static function ownName(Machine $machine, string $domain): ?string
     {
-        return ! self::runsOn($machine) ? null
-            : self::nameAbove($domain) ?? (WorkspaceDomainController::serves(strtolower($domain)) ? $domain : null);
-    }
-
-    /** The panel's address this name is at or under, where browsers would send an app the panel's cookies. */
-    public static function nameAbove(string $domain): ?string
-    {
-        foreach ([config('app.domain'), config('session.domain')] as $name) {
-            $name = is_string($name) ? strtolower(ltrim($name, '.')) : '';
-            if ($name !== '' && str_ends_with('.'.strtolower($domain), '.'.$name)) {
-                return $name;
-            }
+        if (! self::runsOn($machine)) {
+            return null;
         }
+        $domain = strtolower($domain);
+        // Only set when workspaces open on another name (DASHBOARD_DOMAIN).
+        $shared = strtolower(ltrim((string) config('session.domain'), '.'));
 
-        return null;
+        return $shared !== '' && str_ends_with('.'.$domain, '.'.$shared) ? $shared
+            : (WorkspaceDomainController::serves($domain) ? $domain : null);
     }
 
     /**

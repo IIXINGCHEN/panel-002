@@ -32,7 +32,8 @@ x-panel: &panel
         APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
         APP_URL: https://${SERVEROS_DOMAIN}
         APP_DOMAIN: ${SERVEROS_DOMAIN}
-        SESSION_DOMAIN: .${SERVEROS_DOMAIN}
+        # Only with DASHBOARD_DOMAIN: sign-in is otherwise kept to the panel's own name.
+        SESSION_DOMAIN: ${SESSION_DOMAIN:-}
         SESSION_SECURE_COOKIE: 'true'
         SESSION_DRIVER: database
         DB_CONNECTION: pgsql

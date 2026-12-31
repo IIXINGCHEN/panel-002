@@ -858,6 +858,7 @@
     ":package has :count :severity bugs": ":package에 :severity 버그 :count개",
     ":package on :machines": ":machines의 :package",
     ":page is private, so only members can open it. Visitors to this domain see that it’s private, with a link to sign in.": ":page는 비공개라 멤버만 열 수 있어요. 이 도메인 방문자에게는 비공개라는 안내와 로그인 링크가 보여요.",
+    ":panel is this ServerOS panel’s own address. Give the app another one.": ":panel은 이 ServerOS 패널의 주소예요. 앱에는 다른 주소를 주세요.",
     ":passed of :count passed": ":count 중 :passed 통과",
     ":path goes to :app.": ":path → :app.",
     ":path isn’t a path in the mount :mount. Write it like :mount/apps, with no . or .. and no wildcards.": ":path는 :mount 마운트 안의 경로가 아니에요. :mount/apps처럼 .나 .., 와일드카드 없이 쓰세요.",

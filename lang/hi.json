@@ -858,6 +858,7 @@
     ":package has :count :severity bugs": ":package में :severity लेवल के :count बग हैं",
     ":package on :machines": ":machines पर :package",
     ":page is private, so only members can open it. Visitors to this domain see that it’s private, with a link to sign in.": ":page निजी है, इसलिए सिर्फ़ सदस्य इसे खोल सकते हैं। इस डोमेन पर आने वालों को दिखेगा कि यह निजी है, साथ में साइन इन करने का लिंक।",
+    ":panel is this ServerOS panel’s own address. Give the app another one.": ":panel इसी ServerOS पैनल का अपना पता है। ऐप को कोई दूसरा पता दें।",
     ":passed of :count passed": ":count में से :passed पास",
     ":path goes to :app.": ":path :app पर जाता है।",
     ":path isn’t a path in the mount :mount. Write it like :mount/apps, with no . or .. and no wildcards.": ":path, माउंट :mount में कोई पाथ नहीं है। इसे :mount/apps की तरह लिखें, बिना . या .. और बिना वाइल्डकार्ड के।",

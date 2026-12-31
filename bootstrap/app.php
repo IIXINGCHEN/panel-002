@@ -6,6 +6,7 @@ use App\Http\Middleware\AdminOnMainDomain;
 use App\Http\Middleware\AllowWorkspacePasskeys;
 use App\Http\Middleware\BindCustomDomainSession;
 use App\Http\Middleware\BrowserOnly;
+use App\Http\Middleware\DropSharedCookies;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RedirectLegacyWorkspaceHost;
@@ -73,7 +74,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ? url('/login')
             : NativeApp::signedOutUrl($request));
 
-        $middleware->web(prepend: [SecurityHeaders::class, RestoreCustomDomain::class, AdminOnMainDomain::class]);
+        $middleware->web(prepend: [SecurityHeaders::class, DropSharedCookies::class, RestoreCustomDomain::class, AdminOnMainDomain::class]);
 
         $middleware->web(append: [
             BindCustomDomainSession::class,

@@ -858,6 +858,7 @@
     ":package has :count :severity bugs": ":package 存在 :count 个 :severity 漏洞",
     ":package on :machines": ":machines 上的 :package",
     ":page is private, so only members can open it. Visitors to this domain see that it’s private, with a link to sign in.": ":page 为私有，因此只有成员可以打开。访问此域名的访客会看到它是私有的，并带有登录链接。",
+    ":panel is this ServerOS panel’s own address. Give the app another one.": ":panel 是这个 ServerOS 面板自己的地址。请给应用换一个地址。",
     ":passed of :count passed": ":passed / :count 项已通过",
     ":path goes to :app.": ":path 指向 :app。",
     ":path isn’t a path in the mount :mount. Write it like :mount/apps, with no . or .. and no wildcards.": ":path 不是挂载点 :mount 中的路径。请写成 :mount/apps 这样，不要包含 . 或 ..，也不要用通配符。",

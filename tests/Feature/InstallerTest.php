@@ -131,7 +131,7 @@ test('the whole install, on SQLite: code, server, database, address, email skipp
         expect(File::get($envPath))
             ->toContain("APP_URL=https://panel.example.test\n")
             ->toContain("APP_DOMAIN=panel.example.test\n")
-            ->toContain("SESSION_DOMAIN=.panel.example.test\n")
+            ->not->toContain('SESSION_DOMAIN=.')
             ->toContain("UNRELATED=\"keep me as I am\"\nexport OTHER=1\n");
         config(['app.url' => 'https://serveros.test', 'app.domain' => 'serveros.test']);
 
