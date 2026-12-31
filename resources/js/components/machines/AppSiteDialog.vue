@@ -388,8 +388,7 @@ async function save(): Promise<void> {
                                 {{ ' ' + $t('to') + ' ' }}
                                 <span
                                     class="font-ui-mono text-(--ds-text-muted)"
-                                    >{{ site.domain }}</span
-                                >.
+                                    >{{ site.domain }}</span>.
                                 {{
                                     ' ' +
                                     $t('Point its DNS at this machine too.')

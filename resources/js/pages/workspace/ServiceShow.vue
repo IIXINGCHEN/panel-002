@@ -2422,8 +2422,7 @@ onBeforeUnmount(() => {
                     }}
                     <span class="font-ui-mono text-fg-primary">{{
                         service.app ?? service.name
-                    }}</span
-                    >.
+                    }}</span>.
                 </DialogDescription>
             </DialogHeader>
             <form

@@ -265,8 +265,7 @@ function save(): void {
         }}<Link
             :href="onWorkspace(codeRoutes.changes(slug)).url"
             class="underline decoration-edge-strong underline-offset-2 transition-colors duration-150 hover:text-fg-secondary"
-            >{{ $t('Review changes') }}</Link
-        >.
+            >{{ $t('Review changes') }}</Link>.
     </p>
 
     <a

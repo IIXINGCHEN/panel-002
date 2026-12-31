@@ -642,8 +642,7 @@ function retry(): void {
                             target="_blank"
                             rel="noopener"
                             class="underline decoration-edge-strong underline-offset-2 transition-colors duration-150 hover:text-fg-secondary"
-                            >{{ $t('See them on GitHub') }}</a
-                        >.
+                            >{{ $t('See them on GitHub') }}</a>.
                     </p>
                     <p
                         v-else-if="!pullRequest.checks.length"

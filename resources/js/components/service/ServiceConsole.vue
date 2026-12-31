@@ -450,8 +450,7 @@ function output(job: ConsoleJob): string[] {
                                 {{ $t('or') }}
                                 <span class="text-fg-secondary">{{
                                     $t('env')
-                                }}</span
-                                >.
+                                }}</span>.
                             </p>
                             <div
                                 v-for="job in transcript"

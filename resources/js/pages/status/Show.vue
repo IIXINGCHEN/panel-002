@@ -776,9 +776,7 @@ const updated = computed(() => {
                                                 :title="
                                                     $t('Last response time')
                                                 "
-                                                >{{
-                                                    component.responseMs
-                                                }}
+                                                >{{ component.responseMs }}
                                                 ms</span
                                             >
                                             <span

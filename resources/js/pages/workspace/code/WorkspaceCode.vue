@@ -383,8 +383,7 @@ function lookAt(path: string): void {
                                         class="min-w-0 truncate font-ui-mono text-[12px]/4 text-fg-primary"
                                         ><span class="text-fg-muted">{{
                                             currentFolder
-                                        }}</span
-                                        >{{ currentName }}</span
+                                        }}</span>{{ currentName }}</span
                                     >
                                     <span class="grow" />
                                     <span

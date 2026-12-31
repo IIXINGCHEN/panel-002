@@ -929,8 +929,7 @@ const fieldClass =
                         target="_blank"
                         rel="noopener"
                         class="text-fg-secondary underline underline-offset-2 hover:text-fg-primary"
-                        >{{ $t('Read the install script') }}</a
-                    >.
+                        >{{ $t('Read the install script') }}</a>.
                 </p>
                 <ExtensionSlot
                     name="workspace/ConnectMachine/footer"
