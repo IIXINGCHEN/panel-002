@@ -92,7 +92,7 @@ function since(iso: string | null): string | null {
             <li
                 v-for="issue in shown"
                 :key="issue.id"
-                class="relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-hover"
+                class="relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-hover max-sm:flex-wrap max-sm:items-start max-sm:gap-y-2.5"
             >
                 <span
                     class="flex size-5 shrink-0 items-center justify-center"
@@ -105,10 +105,10 @@ function since(iso: string | null): string | null {
                 </span>
                 <Link
                     :href="href(issue.href)"
-                    class="flex min-w-0 grow flex-col items-start text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-(--ds-ring)"
+                    class="flex min-w-0 flex-1 flex-col items-start text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-(--ds-ring)"
                 >
                     <span
-                        class="max-w-full truncate text-[13px]/5 font-medium text-fg-primary"
+                        class="max-w-full text-[13px]/5 font-medium wrap-anywhere text-fg-primary sm:truncate"
                     >
                         {{ issue.title }}
                         <span
@@ -118,12 +118,15 @@ function since(iso: string | null): string | null {
                         >
                     </span>
                     <span
-                        class="max-w-full text-[12px]/4 text-pretty text-fg-tertiary"
+                        class="max-w-full text-[12px]/4 text-pretty wrap-anywhere text-fg-tertiary"
                     >
                         {{ issue.detail }}
                     </span>
                 </Link>
-                <div class="relative flex shrink-0 items-center gap-1.5">
+                <!-- On a phone the buttons go under the words, which need the whole row. -->
+                <div
+                    class="relative flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:pl-8"
+                >
                     <DashButton
                         v-if="issue.ask"
                         size="sm"

@@ -109,6 +109,7 @@ class HandleInertiaRequests extends Middleware
             'selfHostedEdition' => Edition::selfHosted(),
             'changelogLinks' => $this->changelogLinks(),
             'dashboardUrl' => Dashboard::root(),
+            'workspacesUrl' => NativeApp::workspacesUrl($request),
             'siteOrigin' => $this->siteOrigin($request),
             'openSource' => (bool) config('serveros.open_source'),
             'statusUrl' => filled(config('serveros.status_page')) ? 'https://status.'.config('app.domain') : null,

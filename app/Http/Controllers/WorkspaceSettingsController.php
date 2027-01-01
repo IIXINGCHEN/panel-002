@@ -25,6 +25,7 @@ use App\Support\Health\PanelHealth;
 use App\Support\Mail\MailHealth;
 use App\Support\Mail\MarketingEmails;
 use App\Support\Mobile\MobileLayout;
+use App\Support\Mobile\NativeApp;
 use App\Support\Monitors\AlertKinds;
 use App\Support\Projects\ProjectIcons;
 use App\Support\Push\Apns;
@@ -106,7 +107,7 @@ class WorkspaceSettingsController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Deleted {$name}."]);
 
-        return Inertia::location(rtrim((string) config('app.url'), '/').route('workspaces.index', absolute: false));
+        return Inertia::location(NativeApp::workspacesUrl($request));
     }
 
     #[Audited]

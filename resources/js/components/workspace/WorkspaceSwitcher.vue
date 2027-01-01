@@ -20,7 +20,6 @@ import { useWorkspaceSwitch } from '@/composables/useWorkspaceSwitch';
 import { workspaceAddress } from '@/lib/workspaceRoute';
 import { planSummary } from '@/lib/workspacePlan';
 import { workspaceInitial, workspaceTileColor } from '@/lib/workspaceTile';
-import { index as workspacesIndex } from '@/routes/workspaces';
 import type { Workspace, WorkspaceSummary } from '@/types';
 
 type Props = {
@@ -38,10 +37,6 @@ const workspaces = computed(() => page.props.workspaces);
 const summary = computed(() => planSummary(current.value.billing));
 
 const domain = computed(() => new URL(page.props.dashboardUrl).host);
-
-const allWorkspacesUrl = computed(
-    () => new URL(workspacesIndex.url(), page.props.appUrl).href,
-);
 
 const creating = ref(false);
 
@@ -247,7 +242,7 @@ function onSelect(workspace: WorkspaceSummary): void {
                 </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem as-child>
-                    <a :href="allWorkspacesUrl" class="cursor-pointer">
+                    <a :href="page.props.workspacesUrl" class="cursor-pointer">
                         <LayoutGrid class="size-4" :stroke-width="1.75" />
                         {{ $t('All workspaces') + ' ' }}
                     </a>

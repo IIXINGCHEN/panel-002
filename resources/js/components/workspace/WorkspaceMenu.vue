@@ -20,7 +20,6 @@ import { usePinnedWorkspaces } from '@/composables/usePinnedWorkspaces';
 import { useWorkspaceSwitch } from '@/composables/useWorkspaceSwitch';
 import { workspaceAddress } from '@/lib/workspaceRoute';
 import { workspaceInitial, workspaceTileColor } from '@/lib/workspaceTile';
-import { index as workspacesIndex } from '@/routes/workspaces';
 import type { Workspace, WorkspaceSummary } from '@/types';
 
 const { variant = 'inline', collapsed = false } = defineProps<{
@@ -48,10 +47,6 @@ const workspaces = computed(() => {
 const lastPinned = computed(() => workspaces.value.filter(isPinned).length - 1);
 
 const domain = computed(() => new URL(page.props.dashboardUrl).host);
-
-const allWorkspacesUrl = computed(
-    () => new URL(workspacesIndex.url(), page.props.appUrl).href,
-);
 
 const creating = ref(false);
 
@@ -391,7 +386,7 @@ const newRow =
                     as-child
                     :class="isNew ? newRow : [row, 'text-(--ds-text-muted)']"
                 >
-                    <a :href="allWorkspacesUrl">
+                    <a :href="page.props.workspacesUrl">
                         <LayoutGrid
                             :class="[icon, { 'mx-0.5': isNew }]"
                             :stroke-width="1.6"

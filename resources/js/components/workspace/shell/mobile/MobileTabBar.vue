@@ -146,8 +146,8 @@ function ask(): void {
     background: var(--bar-bg);
 }
 
-/* Room for "Deployments" on the smallest phones. */
-@media (max-width: 389px) {
+/* Room for "Deployments" on every phone but the widest. */
+@media (max-width: 429px) {
     .bar {
         --shoulder: 18px;
     }

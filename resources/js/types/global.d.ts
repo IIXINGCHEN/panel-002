@@ -22,6 +22,8 @@ declare module '@inertiajs/core' {
             /** True on a self-hosted panel, false on serveros.com. */
             selfHostedEdition: boolean;
             dashboardUrl: string;
+            /** The list of all your workspaces. In the ServerOS app it stays on this panel. */
+            workspacesUrl: string;
             statusUrl: string | null;
             brand: {
                 company: string | null;

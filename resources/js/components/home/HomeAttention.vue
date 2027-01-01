@@ -106,33 +106,36 @@ function dismiss(ids: string[]): void {
             <li
                 v-for="issue in shown"
                 :key="issue.id"
-                class="group flex items-center gap-3 border-b-[0.5px] border-edge-tabs py-2.5 pr-3 pl-4"
+                class="group flex items-center gap-3 border-b-[0.5px] border-edge-tabs py-2.5 pr-3 pl-4 max-sm:flex-wrap max-sm:items-start max-sm:gap-y-2"
             >
                 <span
-                    class="size-2 shrink-0 rounded-full"
+                    class="size-2 shrink-0 rounded-full max-sm:mt-1.5"
                     :class="tone[issue.severity]"
                     role="img"
                     :aria-label="issue.severity"
                 />
                 <button
                     type="button"
-                    class="flex min-w-0 grow cursor-pointer flex-col items-start text-left focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
+                    class="flex min-w-0 flex-1 cursor-pointer flex-col items-start text-left focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
                     :aria-expanded="opened === issue.id"
                     @click="opened = opened === issue.id ? null : issue.id"
                 >
                     <span
-                        class="max-w-full truncate text-[13px]/5 tracking-[-0.005em] text-fg-primary"
+                        class="max-w-full text-[13px]/5 tracking-[-0.005em] wrap-anywhere text-fg-primary sm:truncate"
                         >{{ issue.title }}</span
                     >
                     <span
-                        class="max-w-full text-[12px]/4 tracking-[-0.005em] text-pretty text-fg-tertiary"
-                        :class="{ truncate: opened !== issue.id }"
+                        class="max-w-full text-[12px]/4 tracking-[-0.005em] text-pretty wrap-anywhere text-fg-tertiary"
+                        :class="{ 'sm:truncate': opened !== issue.id }"
                         >{{
                             opened === issue.id ? issue.detail : issue.brief
                         }}</span
                     >
                 </button>
-                <div class="flex shrink-0 items-center gap-1.5">
+                <!-- On a phone the buttons go under the words, which need the whole row. -->
+                <div
+                    class="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:pl-5"
+                >
                     <DashButton
                         v-if="issue.ask"
                         size="sm"

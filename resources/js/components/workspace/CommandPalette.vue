@@ -47,7 +47,6 @@ import logsRoutes from '@/routes/workspace/logs';
 import monitorsRoutes from '@/routes/workspace/monitors';
 import settingsRoutes from '@/routes/workspace/settings';
 import workflowsRoutes from '@/routes/workspace/workflows';
-import { index as workspacesIndex } from '@/routes/workspaces';
 import type { Workspace, WorkspaceSummary } from '@/types';
 
 const GROUPS = [
@@ -213,9 +212,7 @@ const workspaces = computed<Command[]>(() => {
         reicon: 'grid',
         run: () => {
             open.value = false;
-            window.location.assign(
-                new URL(workspacesIndex.url(), page.props.appUrl).href,
-            );
+            window.location.assign(page.props.workspacesUrl);
         },
     });
 

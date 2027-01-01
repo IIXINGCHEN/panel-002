@@ -22,4 +22,12 @@ final class NativeApp
     {
         return self::is($request) ? url('/login') : rtrim((string) config('app.url'), '/').$path;
     }
+
+    /** The list of all your workspaces: on the main domain, or in the app on this panel's own address, for the same reason. */
+    public static function workspacesUrl(Request $request): string
+    {
+        $path = route('workspaces.index', absolute: false);
+
+        return self::is($request) ? url($path) : rtrim((string) config('app.url'), '/').$path;
+    }
 }

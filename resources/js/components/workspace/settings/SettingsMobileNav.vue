@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, onMounted, useTemplateRef, watch } from 'vue';
 import SettingsNavIcon from '@/components/workspace/settings/SettingsNavIcon.vue';
 import SettingsScope from '@/components/workspace/settings/SettingsScope.vue';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
+import { showChosen } from '@/lib/showChosen';
 import type { Group } from '@/components/workspace/settingsNav';
 
 const { groups } = defineProps<{ groups: Group[] }>();
@@ -27,6 +28,10 @@ const links = computed(() =>
         .flatMap((group) => group.items),
 );
 
+const row = useTemplateRef('row');
+onMounted(() => showChosen(row.value));
+watch(links, () => showChosen(row.value), { flush: 'post' });
+
 // Pages whose load changes something: GitHub App writes a one-time setup state into the session,
 // so a prefetched copy could carry a state the session no longer holds.
 const NO_PREFETCH = new Set([
@@ -39,10 +44,18 @@ const NO_PREFETCH = new Set([
 <template>
     <nav
         :aria-label="$t('Settings')"
-        class="-mx-5 overflow-x-auto border-b-[0.5px] border-edge px-5 sm:-mx-10 sm:px-10"
+        class="-mx-5 border-b-[0.5px] border-edge sm:-mx-10"
     >
-        <SettingsScope v-if="isNew" :groups="groups" class="mb-1.5" />
-        <div class="flex h-11 items-center gap-0.5">
+        <SettingsScope
+            v-if="isNew"
+            :groups="groups"
+            class="mx-5 mb-1.5 sm:mx-10"
+        />
+        <!-- Only the pages scroll sideways; the switch above them stays where it is. -->
+        <div
+            ref="row"
+            class="flex h-11 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto overscroll-x-contain px-5 sm:px-10 [&::-webkit-scrollbar]:hidden"
+        >
             <Link
                 v-for="link in links"
                 :key="link.href"

@@ -90,3 +90,29 @@ test('the ServerOS app always gets it, whatever SERVEROS_MOBILE says about brows
         ->get($workspace->url().'/')
         ->assertInertia(fn (Assert $page) => $page->where('mobileLayout', true)->where('nativeApp', true));
 })->with([false, 'staff']);
+
+test('All workspaces opens the list on the main domain in a browser, and on the panel itself in the app', function () {
+    $workspace = newDashboardWorkspace();
+    $app = ['User-Agent' => 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 ServerOSApp/1.0.0'];
+    $here = 'https://cloud.'.config('app.domain').'/workspaces';
+
+    $this->actingAs($workspace->owner)->get($workspace->url().'/')
+        ->assertInertia(fn (Assert $page) => $page->where('workspacesUrl', config('app.url').'/workspaces'));
+    $this->actingAs($workspace->owner)->withHeaders($app)->get($workspace->url().'/')
+        ->assertInertia(fn (Assert $page) => $page->where('workspacesUrl', $here));
+    $this->actingAs($workspace->owner)->withHeaders($app)->get($here)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('workspaces/Index')->has('workspaces', 1));
+});
+
+test('deleting a workspace in the app leaves you on the panel’s own list', function () {
+    $workspace = newDashboardWorkspace();
+
+    $this->actingAs($workspace->owner)
+        ->withHeaders(['User-Agent' => 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 ServerOSApp/1.0.0', 'X-Inertia' => 'true'])
+        ->delete($workspace->url('/settings/workspace'), ['confirmation' => $workspace->slug])
+        ->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', 'https://cloud.'.config('app.domain').'/workspaces');
+
+    expect($workspace->fresh())->toBeNull();
+});
