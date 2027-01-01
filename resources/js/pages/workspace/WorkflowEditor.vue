@@ -700,7 +700,7 @@ const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:t
         </template>
     </DashHeader>
 
-    <div class="flex h-full min-h-[560px] flex-col">
+    <div class="flex h-full min-h-[560px] flex-col max-md:min-h-[360px]">
         <div
             v-if="!planAllows"
             class="border-b-[0.5px] border-edge bg-status-pending/8 px-5 py-2 text-[13px]/5 text-fg-secondary"
@@ -861,7 +861,8 @@ const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:t
                 v-if="mode === 'runs'"
                 :aria-label="$t('Runs')"
                 data-canvas-overlay
-                class="absolute top-5 left-5 z-20 flex max-h-[calc(100%-110px)] w-[min(300px,calc(100%-40px))] flex-col overflow-hidden rounded-[14px] border-[0.5px] border-edge-field bg-(color:--light-fa) shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-(color:--dark-17)"
+                data-canvas-top
+                class="absolute top-5 left-5 z-20 flex max-h-[calc(100%-110px)] w-[min(300px,calc(100%-40px))] flex-col overflow-hidden rounded-[14px] border-[0.5px] border-edge-field bg-(color:--light-fa) shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] max-md:max-h-[36%] max-md:w-[calc(100%-40px)] max-md:overflow-y-auto dark:bg-(color:--dark-17)"
                 @pointerdown.stop
             >
                 <div
@@ -888,7 +889,7 @@ const dockQuiet = `${dockButton} text-fg-secondary hover:bg-black/[0.05] hover:t
                 </div>
                 <ol
                     v-if="runs.length"
-                    class="min-h-0 overflow-y-auto px-2 pb-2"
+                    class="min-h-0 overflow-y-auto px-2 pb-2 max-md:shrink-0 max-md:overflow-visible"
                 >
                     <li v-for="r in runs" :key="r.id">
                         <button

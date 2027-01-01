@@ -286,7 +286,7 @@ function openPortPoint(source: WorkflowNode, port: PortId): Point {
     <button
         v-if="target"
         type="button"
-        class="absolute flex size-[22px] -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-[#5fe08f] bg-(--wf-handle) text-fg-primary shadow-[0_0_8px_rgb(62_196_109/0.45)] hover:scale-110"
+        class="absolute flex size-[22px] -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-[#5fe08f] bg-(--wf-handle) text-fg-primary shadow-[0_0_8px_rgb(62_196_109/0.45)] before:absolute before:-inset-3 before:rounded-full hover:scale-110 md:before:hidden"
         :style="{
             left: `${openPortPoint(target.source, target.port).x}px`,
             top: `${openPortPoint(target.source, target.port).y + 34}px`,

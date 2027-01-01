@@ -3,12 +3,16 @@ import { trans } from 'laravel-vue-i18n';
 import { computed, ref } from 'vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
+import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import DialogEsc from '@/components/ui/dialog/DialogEsc.vue';
 import { STEPS } from './kinds';
 import type { StepKind } from './kinds';
 
-const { targetLabel, draggingKind } = defineProps<{
+const { targetLabel, draggingKind, sheet } = defineProps<{
     targetLabel: string | null;
     draggingKind: StepKind | null;
+    /** In a phone's bottom sheet, where a tap adds the step and a drag scrolls the list. */
+    sheet?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -105,6 +109,10 @@ const found = computed(() => {
         );
 });
 
+const handling = computed(() =>
+    sheet ? 'cursor-pointer' : 'cursor-grab touch-none active:cursor-grabbing',
+);
+
 const openGroup = computed(
     () => groups.find((g) => g.key === opened.value) ?? null,
 );
@@ -115,30 +123,46 @@ function onKey(kind: StepKind, event: KeyboardEvent): void {
     emit('add', kind);
 }
 
+function onPress(kind: StepKind, event: PointerEvent): void {
+    if (!sheet) emit('itemPointerdown', kind, event);
+}
+
+function onTap(kind: StepKind): void {
+    if (sheet) emit('add', kind);
+}
+
 function toggle(key: string): void {
     opened.value = opened.value === key ? null : key;
 }
 </script>
 
 <template>
-    <aside
-        :aria-label="$t('What happens next?')"
+    <component
+        :is="sheet ? 'div' : 'aside'"
+        :aria-label="sheet ? undefined : $t('What happens next?')"
         data-canvas-overlay
-        class="absolute top-5 right-5 z-20 flex max-h-[calc(100%-40px)] w-[300px] flex-col overflow-hidden rounded-[14px] border-[0.5px] border-edge-field bg-(color:--light-fa) shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-(color:--dark-17)"
+        class="flex flex-col"
+        :class="{
+            'absolute top-5 right-5 z-20 max-h-[calc(100%-40px)] w-[300px] overflow-hidden rounded-[14px] border-[0.5px] border-edge-field bg-(color:--light-fa) shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:bg-(color:--dark-17)':
+                !sheet,
+        }"
         @pointerdown.stop
     >
         <div class="flex shrink-0 flex-col gap-2.5 px-4 pt-3.5 pb-3">
-            <h2 class="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
-                <span
+            <div class="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+                <component
+                    :is="sheet ? DialogTitle : 'h2'"
                     class="text-[14px]/5 font-medium tracking-[-0.01em] text-fg-primary"
-                    >{{ $t('What happens next?') }}</span
+                    >{{ $t('What happens next?') }}</component
                 >
-                <span
+                <component
+                    :is="sheet ? DialogDescription : 'span'"
                     v-if="targetLabel"
-                    class="truncate text-[12px]/4 tracking-[-0.005em] text-fg-faint"
-                    >{{ $t('after :step', { step: targetLabel }) }}</span
+                    class="min-w-0 truncate text-[12px]/4 tracking-[-0.005em] text-fg-faint"
+                    >{{ $t('after :step', { step: targetLabel }) }}</component
                 >
-            </h2>
+                <DialogEsc v-if="sheet" class="ml-auto self-center pl-2" />
+            </div>
             <label
                 class="flex h-[34px] items-center gap-2 rounded-[8px] border-[0.5px] border-(color:--light-e0) bg-white px-2.5 focus-within:border-edge-checkbox-hover dark:border-(color:--dark-2c) dark:bg-(color:--dark-1e)"
             >
@@ -163,8 +187,10 @@ function toggle(key: string): void {
                     tabindex="0"
                     :title="STEPS[kind].help"
                     :data-dragging="draggingKind === kind || undefined"
-                    class="flex cursor-grab touch-none items-center gap-3 rounded-[10px] p-2 outline-none select-none hover:bg-black/[0.04] focus-visible:ring-1 focus-visible:ring-(--ds-ring) active:cursor-grabbing data-dragging:opacity-50 dark:hover:bg-(color:--dark-1f)"
-                    @pointerdown="emit('itemPointerdown', kind, $event)"
+                    class="flex items-center gap-3 rounded-[10px] p-2 outline-none select-none hover:bg-black/[0.04] focus-visible:ring-1 focus-visible:ring-(--ds-ring) data-dragging:opacity-50 dark:hover:bg-(color:--dark-1f)"
+                    :class="handling"
+                    @pointerdown="onPress(kind, $event)"
+                    @click="onTap(kind)"
                     @keydown="onKey(kind, $event)"
                 >
                     <span
@@ -243,8 +269,10 @@ function toggle(key: string): void {
                             tabindex="0"
                             :title="STEPS[kind].help"
                             :data-dragging="draggingKind === kind || undefined"
-                            class="flex cursor-grab touch-none flex-col rounded-[8px] px-2 py-1.5 outline-none select-none hover:bg-black/[0.04] focus-visible:ring-1 focus-visible:ring-(--ds-ring) active:cursor-grabbing data-dragging:opacity-50 dark:hover:bg-(color:--dark-1f)"
-                            @pointerdown="emit('itemPointerdown', kind, $event)"
+                            class="flex flex-col rounded-[8px] px-2 py-1.5 outline-none select-none hover:bg-black/[0.04] focus-visible:ring-1 focus-visible:ring-(--ds-ring) data-dragging:opacity-50 dark:hover:bg-(color:--dark-1f)"
+                            :class="handling"
+                            @pointerdown="onPress(kind, $event)"
+                            @click="onTap(kind)"
                             @keydown="onKey(kind, $event)"
                         >
                             <span
@@ -260,5 +288,5 @@ function toggle(key: string): void {
                 </li>
             </ul>
         </div>
-    </aside>
+    </component>
 </template>

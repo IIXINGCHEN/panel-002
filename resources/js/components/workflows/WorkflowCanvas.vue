@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Plus } from '@lucide/vue';
+import { useMediaQuery } from '@vueuse/core';
 import {
     computed,
     nextTick,
@@ -9,7 +11,9 @@ import {
     watch,
 } from 'vue';
 import BrandLogo from '@/components/dash/BrandLogo.vue';
+import DashButton from '@/components/dash/DashButton.vue';
 import FilledIcon from '@/components/icons/FilledIcon.vue';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import {
     GRID_SIZE,
     MAX_ZOOM,
@@ -64,8 +68,14 @@ function setPicker(component: unknown): void {
     pickerEl.value = (component as { $el?: HTMLElement } | null)?.$el ?? null;
 }
 
+// A phone has no room for the steps beside the canvas: they come up as a sheet when asked for.
+const phone = useMediaQuery('(max-width: 767px)');
+const picking = ref(false);
+
 const SNAP_RADIUS = 48;
 const DRAG_THRESHOLD = 4;
+const TOUCH_DRAG_THRESHOLD = 10;
+const READABLE_ZOOM = 0.8;
 const ZOOM_STEP = 1.25;
 const PICKER_INSET = 320;
 const INSPECTOR_INSET = 480;
@@ -122,6 +132,66 @@ function track(
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
     stopTracking = () => cancel(new PointerEvent('pointercancel'));
+}
+
+/** How far a press travels before it's a drag: a finger is never quite still. */
+function isDrag(event: PointerEvent, startX: number, startY: number): boolean {
+    return (
+        Math.hypot(event.clientX - startX, event.clientY - startY) >=
+        (event.pointerType === 'touch' ? TOUCH_DRAG_THRESHOLD : DRAG_THRESHOLD)
+    );
+}
+
+// Two fingers zoom and move the canvas together, as on a map.
+const fingers = new Map<number, Point>();
+
+function between(): Point & { apart: number } {
+    const [a, b] = [...fingers.values()];
+
+    return {
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+        apart: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+    };
+}
+
+function onFingerDown(event: PointerEvent): void {
+    if (event.pointerType !== 'touch') return;
+    if (event.isPrimary) fingers.clear();
+    if (
+        event.target instanceof Element &&
+        event.target.closest('[data-canvas-overlay]')
+    )
+        return;
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (fingers.size < 2) return;
+    event.stopPropagation();
+    if (fingers.size > 2) return;
+
+    cancelAnimationFrame(animation);
+    const rect = bounds();
+    let last = between();
+    track(
+        (move) => {
+            if (!fingers.has(move.pointerId)) return;
+            fingers.set(move.pointerId, { x: move.clientX, y: move.clientY });
+            const now = between();
+            const zoomed = zoomAround(
+                view.value,
+                view.value.zoom * (now.apart / last.apart),
+                last.x - rect.left,
+                last.y - rect.top,
+                rect.width,
+            );
+            view.value = {
+                ...zoomed,
+                x: zoomed.x + now.x - last.x,
+                y: zoomed.y + now.y - last.y,
+            };
+            last = now;
+        },
+        (end) => fingers.delete(end.pointerId),
+    );
 }
 
 function animateView(update: (current: View) => View): void {
@@ -401,12 +471,7 @@ function onItemPointerdown(kind: StepKind, event: PointerEvent): void {
     let active = false;
     track(
         (move) => {
-            if (
-                !active &&
-                Math.hypot(move.clientX - startX, move.clientY - startY) <
-                    DRAG_THRESHOLD
-            )
-                return;
+            if (!active && !isDrag(move, startX, startY)) return;
             active = true;
             palette.value = resolvePalette(kind, move.clientX, move.clientY);
         },
@@ -454,7 +519,7 @@ function onNodePointerdown(id: string, event: PointerEvent): void {
             const dx = move.clientX - startX;
             const dy = move.clientY - startY;
             if (!active) {
-                if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+                if (!isDrag(move, startX, startY)) return;
                 active = true;
                 editor.checkpoint();
                 draggingNode.value = id;
@@ -497,12 +562,7 @@ function startLink(
     };
     track(
         (move) => {
-            if (
-                !moved &&
-                Math.hypot(move.clientX - startX, move.clientY - startY) <
-                    DRAG_THRESHOLD
-            )
-                return;
+            if (!moved && !isDrag(move, startX, startY)) return;
             moved = true;
             link.value = measure(move.clientX, move.clientY);
         },
@@ -513,6 +573,7 @@ function startLink(
                 if (port) {
                     editor.pendingPort.value = { source, port };
                     editor.inspector.value = null;
+                    picking.value = true;
                 }
 
                 return;
@@ -548,7 +609,7 @@ function onCanvasPointerdown(event: PointerEvent): void {
             const dx = move.clientX - startX;
             const dy = move.clientY - startY;
             if (!active) {
-                if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+                if (!isDrag(move, startX, startY)) return;
                 active = true;
                 panning.value = true;
             }
@@ -657,7 +718,13 @@ function overlayRect(
     };
 }
 
-function fitView(options: { animate?: boolean } = {}): void {
+/**
+ * Shows the whole workflow. Opening one on a phone (`readable`), where that's too small to read,
+ * starts at its first step instead.
+ */
+function fitView(
+    options: { animate?: boolean; readable?: boolean } = {},
+): void {
     if (!nodes.value.length || !container.value) return;
     const rect = bounds();
     const minX = Math.min(...nodes.value.map((n) => n.x));
@@ -669,12 +736,17 @@ function fitView(options: { animate?: boolean } = {}): void {
     const inset = rightInset(rect.width);
     const left = rect.width >= 900 ? (props.insetLeft ?? 0) : 0;
     const panel = overlayRect(rect);
+    const above = phone.value
+        ? (container.value
+              .querySelector('[data-canvas-top]')
+              ?.getBoundingClientRect().bottom ?? rect.top) - rect.top
+        : 0;
     const place = (room: number): View => {
         const zoom = clampZoom(
             Math.min(
                 1,
                 (room - MARGIN * 2) / (maxX - minX),
-                (rect.height - 200) / (maxY - minY),
+                (rect.height - above - 200) / (maxY - minY),
             ),
         );
         const width = (maxX - minX) * zoom;
@@ -683,7 +755,8 @@ function fitView(options: { animate?: boolean } = {}): void {
             left + (rect.width - left - inset) / 2,
             left + MARGIN + width / 2,
         );
-        const top = Math.max(40, (rect.height - height) / 2 - 8);
+        const top =
+            above + Math.max(40, (rect.height - above - height) / 2 - 8);
 
         return {
             zoom,
@@ -705,6 +778,14 @@ function fitView(options: { animate?: boolean } = {}): void {
         });
     let next = place(rect.width - left);
     if (covered(next)) next = place(rect.width - left - inset);
+    const first = nodes.value.find((n) => n.kind === 'trigger');
+    if (options.readable && phone.value && first && next.zoom < READABLE_ZOOM) {
+        next = {
+            zoom: READABLE_ZOOM,
+            x: -(first.x + NODE_WIDTH / 2) * READABLE_ZOOM,
+            y: above + 40 - first.y * READABLE_ZOOM,
+        };
+    }
     if (options.animate === false) view.value = next;
     else animateView(() => next);
 }
@@ -745,12 +826,12 @@ function openNode(id: string): void {
     focusNode(id);
 }
 
-defineExpose({ fitView });
+defineExpose({ fitView: () => fitView({ readable: true }) });
 
 onMounted(() => {
     container.value?.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('keydown', onKeydown);
-    requestAnimationFrame(() => fitView({ animate: false }));
+    requestAnimationFrame(() => fitView({ animate: false, readable: true }));
 });
 
 onBeforeUnmount(() => {
@@ -760,7 +841,7 @@ onBeforeUnmount(() => {
     cancelAnimationFrame(animation);
 });
 
-watch(readOnly, () => requestAnimationFrame(() => fitView()));
+watch(readOnly, () => requestAnimationFrame(() => fitView({ readable: true })));
 
 const snapKey = computed(() =>
     palette.value?.snap
@@ -827,6 +908,11 @@ const showPicker = computed(
     () => !readOnly.value && editor.inspector.value === null,
 );
 
+function pick(kind: StepKind): void {
+    addToNextSlot(kind);
+    picking.value = false;
+}
+
 const dockButton =
     'flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] px-3 text-[13px]/5 font-medium tracking-[-0.01em] text-fg-secondary transition-colors hover:bg-black/[0.05] hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring) disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-(color:--dark-24)';
 </script>
@@ -838,6 +924,7 @@ const dockButton =
         aria-roledescription="workflow canvas"
         :aria-label="$t('Workflow canvas')"
         class="wf-root relative min-h-0 flex-1 touch-none overflow-hidden bg-surface-main font-ui select-none [--wf-dot:rgb(0_0_0/0.12)] [--wf-handle:#ffffff] [--wf-port-ring:#f4f4f4] [--wf-port:#b8b8b8] [--wf-wire-hover:#9a9a9a] [--wf-wire:#c6c6c6] dark:[--wf-dot:rgb(255_255_255/0.1)] dark:[--wf-handle:var(--dark-1f)] dark:[--wf-port-ring:var(--dark-13)] dark:[--wf-port:var(--dark-4a)] dark:[--wf-wire-hover:var(--dark-5c)] dark:[--wf-wire:var(--dark-3c)]"
+        @pointerdown.capture="onFingerDown"
         @pointerdown="onCanvasPointerdown"
     >
         <div
@@ -896,8 +983,34 @@ const dockButton =
             />
         </div>
 
+        <template v-if="phone">
+            <DashButton
+                v-if="showPicker"
+                variant="primary"
+                :icon="Plus"
+                :label="$t('Add a step')"
+                data-canvas-overlay
+                class="absolute! right-5 bottom-[78px] z-20"
+                @pointerdown.stop
+                @click="picking = true"
+            />
+            <Dialog v-model:open="picking">
+                <DialogContent
+                    class="workspace-panel ds-modal gap-0 p-0 font-ui text-fg-primary"
+                    :show-close-button="false"
+                    :aria-describedby="undefined"
+                >
+                    <StepPicker
+                        sheet
+                        :target-label="targetLabel"
+                        :dragging-kind="null"
+                        @add="pick"
+                    />
+                </DialogContent>
+            </Dialog>
+        </template>
         <StepPicker
-            v-if="showPicker"
+            v-else-if="showPicker"
             :ref="setPicker"
             :target-label="targetLabel"
             :dragging-kind="palette?.kind ?? null"
