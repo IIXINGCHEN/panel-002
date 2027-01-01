@@ -93,10 +93,10 @@ final class DashboardTemplates
         ];
     }
 
-    /** @return list<array{key: string, name: string, about: string, charts: list<array{0: string, 1: int, 2: int}>}> */
+    /** @return list<array{key: string, name: string, about: string, charts: list<array{0: string, 1: int, 2: int}>, sources: list<string>}> */
     public static function props(): array
     {
-        return array_map(fn (string $key, array $one) => ['key' => $key, 'name' => $one['name'], 'about' => $one['about'], 'charts' => array_map(fn (array $tile) => [$tile[1], $tile[2], $tile[3]], $one['tiles'])], array_keys(self::all()), self::all());
+        return array_map(fn (string $key, array $one) => ['key' => $key, 'name' => $one['name'], 'about' => $one['about'], 'charts' => array_map(fn (array $tile) => [$tile[1], $tile[2], $tile[3]], $one['tiles']), 'sources' => array_values(array_unique(array_map(fn (array $tile) => strtok($tile[4], ' ') ?: '', $one['tiles'])))], array_keys(self::all()), self::all());
     }
 
     /** @return list<string> */

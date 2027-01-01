@@ -9454,6 +9454,7 @@
     "Use :max or less.": "请使用 :max 或更小的值。",
     "Use :maxLength characters or fewer.": "请使用 :maxLength 个或更少的字符。",
     "Use :min or more.": "请使用 :min 或更大的值。",
+    "Use :name": "使用 :name",
     "Use Claude on your own key": "使用你自己的密钥运行 Claude",
     "Use GPT models on your own key": "使用你自己的密钥运行 GPT 模型",
     "Use Laravel’s": "使用 Laravel 的",

@@ -1,29 +1,13 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
 import { LoaderCircle } from '@lucide/vue';
-import { ref } from 'vue';
 import LayoutThumb from '@/components/explore/LayoutThumb.vue';
 import type { Template } from '@/components/explore/NewDashboard.vue';
-import { toast } from '@/lib/toast';
-import { workspacePath } from '@/lib/workspaceRoute';
+import { useTemplate } from '@/components/explore/useTemplate';
 
 /** The ready-made dashboards. One click makes a copy to change. */
 const { templates } = defineProps<{ templates: Template[] }>();
 
-const making = ref<string | null>(null);
-
-function make(key: string): void {
-    if (making.value) return;
-    making.value = key;
-    router.post(
-        workspacePath('/monitors/dashboards'),
-        { template: key },
-        {
-            onError: (errors) => toast.error(Object.values(errors)[0] ?? ''),
-            onFinish: () => (making.value = null),
-        },
-    );
-}
+const { making, make } = useTemplate();
 </script>
 
 <template>

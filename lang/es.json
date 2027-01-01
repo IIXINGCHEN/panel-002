@@ -9454,6 +9454,7 @@
     "Use :max or less.": "Usa :max o menos.",
     "Use :maxLength characters or fewer.": "Usa :maxLength caracteres o menos.",
     "Use :min or more.": "Usa :min o más.",
+    "Use :name": "Usar :name",
     "Use Claude on your own key": "Usa Claude con tu propia clave",
     "Use GPT models on your own key": "Usa modelos GPT con tu propia clave",
     "Use Laravel’s": "Usar los de Laravel",

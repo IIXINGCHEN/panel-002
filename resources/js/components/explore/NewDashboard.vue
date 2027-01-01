@@ -20,6 +20,8 @@ export type Template = {
     name: string;
     about: string;
     charts: [ChartKind, number, number][];
+    /** The sources its charts look at. */
+    sources: string[];
 };
 
 /** An empty one with a name, or one of the ready-made ones. */

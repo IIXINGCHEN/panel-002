@@ -3,12 +3,14 @@ import { Head, router } from '@inertiajs/vue3';
 import { Ellipsis, Plus } from '@lucide/vue';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import AssistantRobot from '@/components/assistant/AssistantRobot.vue';
 import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
 import DashTable from '@/components/dash/DashTable.vue';
 import DashTd from '@/components/dash/DashTd.vue';
 import DashTh from '@/components/dash/DashTh.vue';
 import DashTr from '@/components/dash/DashTr.vue';
+import DashTray from '@/components/dash/DashTray.vue';
 import EmptyNote from '@/components/dash/EmptyNote.vue';
 import SearchWell from '@/components/dash/SearchWell.vue';
 import { ahead, notAhead } from '@/components/explore/ahead';
@@ -16,7 +18,7 @@ import ConfirmDialog from '@/components/explore/ConfirmDialog.vue';
 import type { Template } from '@/components/explore/NewDashboard.vue';
 import NewDashboard from '@/components/explore/NewDashboard.vue';
 import AskForDashboard from '@/components/explore/AskForDashboard.vue';
-import TemplateList from '@/components/explore/TemplateList.vue';
+import TemplateTable from '@/components/explore/TemplateTable.vue';
 import { relative } from '@/components/monitors/monitors';
 import MonitorTabs from '@/components/monitors/MonitorTabs.vue';
 import {
@@ -122,6 +124,7 @@ onBeforeUnmount(() => clearInterval(clock));
                     v-model="search"
                     :placeholder="$t('Search dashboards')"
                     :width="260"
+                    class="max-sm:w-full!"
                 />
             </div>
             <DashTable
@@ -135,7 +138,7 @@ onBeforeUnmount(() => clearInterval(clock));
                     <DashTh :drops="2" icon="activity-fill" :width="80">{{
                         $t('Charts')
                     }}</DashTh>
-                    <DashTh :drops="3" icon="search-fill" :width="180">{{
+                    <DashTh :drops="3" icon="search-fill" :width="240">{{
                         $t('Looks at')
                     }}</DashTh>
                     <DashTh :drops="1" icon="user-fill" :width="140">{{
@@ -155,7 +158,7 @@ onBeforeUnmount(() => clearInterval(clock));
                     @click="router.visit(href(row))"
                 >
                     <DashTd first>
-                        <span class="flex min-w-0 items-baseline gap-2">
+                        <span class="flex min-w-0 grow items-baseline gap-2">
                             <a
                                 :href="href(row)"
                                 class="shrink-0 font-medium tracking-[-0.01em] text-fg-primary focus-visible:outline-2 focus-visible:outline-(--ds-ring)"
@@ -174,11 +177,13 @@ onBeforeUnmount(() => clearInterval(clock));
                         <span class="tabular-nums">{{ row.charts }}</span>
                     </DashTd>
                     <DashTd>
-                        <span class="w-0 grow truncate" :title="looksAt(row)">{{
-                            looksAt(row) || '–'
-                        }}</span>
+                        <span
+                            class="truncate sm:w-0 sm:grow"
+                            :title="looksAt(row)"
+                            >{{ looksAt(row) || '–' }}</span
+                        >
                     </DashTd>
-                    <DashTd>
+                    <DashTd class="max-sm:hidden!">
                         <span class="truncate">{{ row.by ?? '–' }}</span>
                     </DashTd>
                     <DashTd>
@@ -242,18 +247,32 @@ onBeforeUnmount(() => clearInterval(clock));
             />
         </template>
         <template v-else-if="canManage">
-            <AskForDashboard v-if="ai" class="max-w-2xl px-5 pt-5 pb-2" />
-            <div class="flex flex-col gap-0.5 px-5 pt-4 pb-3">
-                <h2
-                    class="text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
+            <div v-if="ai" class="px-5 pt-3.5 pb-1">
+                <DashTray
+                    :title="$t('Tell Murphy what you want to see')"
+                    panel-class="px-[18px] py-3.5"
                 >
+                    <template #icon>
+                        <AssistantRobot
+                            small
+                            still
+                            class="-my-1 -ml-1 size-6 shrink-0"
+                        />
+                    </template>
+                    <AskForDashboard titled />
+                </DashTray>
+            </div>
+            <div
+                class="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-0.5 px-5 py-3 text-[13px]/5"
+            >
+                <h2 class="font-medium tracking-[-0.005em] text-fg-primary">
                     {{
                         ai
                             ? $t('Or start from one of these')
                             : $t('Start from one of these')
                     }}
                 </h2>
-                <p class="max-w-2xl text-[13px]/5 text-pretty text-fg-tertiary">
+                <p class="text-pretty text-fg-muted">
                     {{
                         $t(
                             'Each one makes a copy with your own data in it. Change the charts, or add your own.',
@@ -261,10 +280,7 @@ onBeforeUnmount(() => clearInterval(clock));
                     }}
                 </p>
             </div>
-            <TemplateList
-                :templates="templates"
-                class="border-y-[0.5px] border-edge-tabs"
-            />
+            <TemplateTable :templates="templates" :sources="sources" />
         </template>
         <EmptyNote
             v-else

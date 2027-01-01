@@ -6,6 +6,10 @@ import DashButton from '@/components/dash/DashButton.vue';
 import { useAssistant } from '@/composables/useAssistant';
 
 /** A dashboard from a sentence: Murphy lays it out, and shows it before anything is made. */
+const { titled = false } = defineProps<{
+    /** What it's in says “Tell Murphy what you want to see” already. */
+    titled?: boolean;
+}>();
 const emit = defineEmits<{ asked: [] }>();
 
 const { askAbout, streaming } = useAssistant();
@@ -30,6 +34,7 @@ function ask(what = words.value): void {
 <template>
     <form class="flex flex-col gap-2" @submit.prevent="ask()">
         <label
+            v-if="!titled"
             :for="id"
             class="flex items-center gap-1.5 text-[13px]/5 font-medium tracking-[-0.005em] text-fg-primary"
         >
@@ -40,6 +45,9 @@ function ask(what = words.value): void {
             <input
                 :id="id"
                 v-model="words"
+                :aria-label="
+                    titled ? $t('Tell Murphy what you want to see') : undefined
+                "
                 maxlength="500"
                 autocomplete="off"
                 :placeholder="$t('Checkout: how fast, what fails, and why')"

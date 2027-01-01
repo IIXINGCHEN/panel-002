@@ -9454,6 +9454,7 @@
     "Use :max or less.": ":max या उससे कम इस्तेमाल करें।",
     "Use :maxLength characters or fewer.": ":maxLength या उससे कम अक्षर इस्तेमाल करें।",
     "Use :min or more.": ":min या उससे ज़्यादा इस्तेमाल करें।",
+    "Use :name": ":name इस्तेमाल करें",
     "Use Claude on your own key": "अपनी key पर Claude इस्तेमाल करें",
     "Use GPT models on your own key": "अपनी key पर GPT models इस्तेमाल करें",
     "Use Laravel’s": "Laravel का इस्तेमाल करें",

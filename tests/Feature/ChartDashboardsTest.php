@@ -6,6 +6,7 @@ use App\Models\ChartDashboard;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Explore\DashboardTemplates;
+use App\Support\Explore\Sources;
 use App\Support\Explore\Tiles;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -47,6 +48,12 @@ test('every template makes a dashboard whose charts can be drawn', function (str
     $this->get($this->url.'/'.$dashboard->id)->assertOk()->assertInertia(fn (Assert $page) => $page->component('workspace/DashboardShow')->has('dashboard.tiles', count($dashboard->tiles))->has('sources', 11));
     $this->get($this->url)->assertInertia(fn (Assert $page) => $page->component('workspace/Dashboards')->has('dashboards', 1)->has('templates', count(DashboardTemplates::keys())));
 })->with(fn () => DashboardTemplates::keys());
+
+test('the list says what each ready-made one looks at', function () {
+    $this->get($this->url)->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('templates', fn ($templates) => collect($templates)->every(fn ($one) => $one['sources'] !== [] && array_diff($one['sources'], Sources::keys()) === []))
+        ->where('templates.5.sources', ['sites', 'checks']));
+});
 
 test('an empty one opens ready to add to', function () {
     $this->post($this->url, ['name' => ''])->assertSessionHasErrors('name');
