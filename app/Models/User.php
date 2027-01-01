@@ -52,6 +52,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property CarbonImmutable|null $trial_used_at
  * @property bool $is_admin
  * @property int|null $service_for_workspace_id
+ * @property int|null $last_workspace_id
  * @property CarbonImmutable|null $suspended_at
  * @property string|null $suspended_reason
  * @property string|null $remember_token
@@ -61,7 +62,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property-read Membership $pivot
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'avatar_path'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'avatar_path', 'last_workspace_id'])]
 #[Appends(['avatar'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -153,12 +154,25 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasMany(UserNote::class);
     }
 
+    /** The workspace they had open last, or the first one they joined. */
     public function defaultWorkspace(): ?Workspace
     {
-        return $this->workspaces()
+        $last = $this->last_workspace_id === null ? null : $this->workspaces()->find($this->last_workspace_id);
+
+        return $last ?? $this->workspaces()
             ->orderBy('user_workspace.created_at')
             ->orderBy('user_workspace.id')
             ->first();
+    }
+
+    public function rememberWorkspace(Workspace $workspace): void
+    {
+        if ($this->last_workspace_id === $workspace->id) {
+            return;
+        }
+
+        static::query()->whereKey($this->id)->toBase()->update(['last_workspace_id' => $workspace->id]);
+        $this->setAttribute('last_workspace_id', $workspace->id)->syncOriginalAttribute('last_workspace_id');
     }
 
     public function signOutEverywhere(): void
