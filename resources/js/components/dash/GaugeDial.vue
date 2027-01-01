@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue';
+import {
+    computed,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    useId,
+    useTemplateRef,
+} from 'vue';
 
 const {
     value,
@@ -55,6 +62,34 @@ const valuePath = computed(() =>
     fraction.value > 0 ? arc(START, START + SWEEP * fraction.value) : null,
 );
 const shown = computed(() => readout ?? `${Math.round(value)}%`);
+
+// How wide the text can be before it runs over the ring, in the dial's own 124 units.
+const ROOM = 72;
+const numberEl = useTemplateRef<HTMLElement>('number');
+const labelEl = useTemplateRef<HTMLElement>('label');
+const numberFit = ref(1);
+const labelFit = ref(1);
+
+// offsetWidth is the width before scaling, so shrinking the text doesn't set this off again.
+function fit(element: HTMLElement | null): number {
+    return Math.min(1, ROOM / Math.max(1, element?.offsetWidth ?? 1));
+}
+
+function fitText(): void {
+    numberFit.value = fit(numberEl.value);
+    labelFit.value = fit(labelEl.value);
+}
+
+let watcher: ResizeObserver | null = null;
+
+onMounted(() => {
+    fitText();
+    watcher = new ResizeObserver(fitText);
+    if (numberEl.value) watcher.observe(numberEl.value);
+    if (labelEl.value) watcher.observe(labelEl.value);
+});
+
+onBeforeUnmount(() => watcher?.disconnect());
 </script>
 
 <template>
@@ -269,12 +304,18 @@ const shown = computed(() => readout ?? `${Math.round(value)}%`);
             :style="{ scale: size / 124 }"
         >
             <span
+                ref="number"
                 class="text-[22px]/[26px] font-medium tracking-[-0.03em] text-(color:--light-ed)"
+                :style="{ scale: numberFit }"
                 >{{ shown }}</span
             >
-            <span v-if="label" class="text-[11.5px]/3.5 text-[#9a9a9a]">{{
-                label
-            }}</span>
+            <span
+                v-if="label"
+                ref="label"
+                class="text-[11.5px]/3.5 text-[#9a9a9a]"
+                :style="{ scale: labelFit }"
+                >{{ label }}</span
+            >
         </div>
     </div>
 </template>
