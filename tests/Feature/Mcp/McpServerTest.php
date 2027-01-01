@@ -9,6 +9,7 @@ use App\Models\McpToken;
 use App\Models\McpToolCall;
 use App\Models\User;
 use App\Models\Workspace;
+use Illuminate\Support\Str;
 
 test('without a token the server says how to sign in', function () {
     $workspace = Workspace::factory()->create();
@@ -119,6 +120,51 @@ test('workspaces that require two-factor need it for MCP too', function () {
     $key = mcpKey($workspace);
 
     mcpRequest($workspace, $key, 'ping')->assertForbidden();
+});
+
+test('unknown arguments are refused with the names and the schema’s arguments', function () {
+    $workspace = Workspace::factory()->create();
+    $key = mcpKey($workspace);
+
+    $single = mcpCall($workspace, $key, 'get_workspace', ['nope' => true]);
+    expect($single['error'])->toBeTrue()
+        ->and($single['data']['error'])->toBe('Invalid arguments: Unknown argument: nope. This tool takes no arguments.');
+
+    $many = mcpCall($workspace, $key, 'list_machines', ['bogus' => 1, 'limit' => 1, 'machines' => []]);
+    expect($many['error'])->toBeTrue()
+        ->and($many['data']['error'])->toContain('Invalid arguments: Unknown arguments: bogus, machines.')
+        ->and($many['data']['error'])->toContain('Valid arguments:');
+
+    $numeric = mcpCall($workspace, $key, 'get_workspace', ['123' => true]);
+    expect($numeric['data']['error'])->toBe('Invalid arguments: Unknown argument: 123. This tool takes no arguments.');
+
+    expect(mcpCall($workspace, $key, 'get_workspace')['error'])->toBeFalse()
+        ->and(mcpCall($workspace, $key, 'list_machines', ['limit' => 1])['error'])->toBeFalse();
+});
+
+test('long and many unknown argument names are shortened in the error and the call log', function () {
+    $workspace = Workspace::factory()->create();
+    $key = mcpKey($workspace);
+
+    $long = str_repeat('x', 1000);
+    $single = mcpCall($workspace, $key, 'get_workspace', [$long => 'value']);
+    expect($single['error'])->toBeTrue()
+        ->and($single['data']['error'])->toContain('Unknown argument: '.Str::limit($long, 32, '…'))
+        ->and($single['data']['error'])->not->toContain($long)
+        ->and(McpToolCall::query()->sole()->error)->toBe($single['data']['error']);
+
+    $many = [];
+    foreach (range(1, 300) as $i) {
+        $many["unknown_{$i}_".str_repeat('y', 80)] = 'value';
+    }
+    $result = mcpCall($workspace, $key, 'list_machines', $many);
+    $error = $result['data']['error'];
+    expect($result['error'])->toBeTrue()
+        ->and($error)->toContain('Unknown arguments: '.Str::limit((string) array_key_first($many), 32, '…'))
+        ->and($error)->toContain('and 295 more')
+        ->and($error)->not->toContain(str_repeat('y', 80))
+        ->and(mb_strlen($error))->toBeLessThanOrEqual(500)
+        ->and(McpToolCall::query()->latest('id')->first()->error)->toBe($error);
 });
 
 test('changes made through MCP are credited to the person, via MCP', function () {

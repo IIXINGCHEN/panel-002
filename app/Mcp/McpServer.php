@@ -145,6 +145,7 @@ final class McpServer
                 $code = 'forbidden';
                 throw new ToolError($denied);
             }
+            self::rejectUnknownArguments($tool, $arguments);
             if (! ($context->via === 'assistant' && $tool->scope() === Scopes::READ)) {
                 $claimed = McpUsage::claim($context->workspace);
                 if ($claimed === null) {
@@ -188,6 +189,30 @@ final class McpServer
         $this->log($context, $name, $arguments, false, $message, $started);
 
         return [false, $message, $code];
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     */
+    private static function rejectUnknownArguments(Tool $tool, array $arguments): void
+    {
+        $properties = (array) ($tool->inputSchema()['properties'] ?? []);
+        $valid = array_map(strval(...), array_keys($properties));
+        $accepted = [...$valid, ...$tool->helpfulArguments()];
+        $unknown = array_values(array_filter(
+            array_map(strval(...), array_keys($arguments)),
+            fn (string $name) => ! in_array($name, $accepted, true),
+        ));
+        if ($unknown === []) {
+            return;
+        }
+
+        $shown = array_map(fn (string $name): string => Str::limit($name, 32, '…'), array_slice($unknown, 0, 5));
+        $more = count($unknown) - count($shown);
+        $message = 'Invalid arguments: '.(count($unknown) === 1 ? 'Unknown argument' : 'Unknown arguments').': '.implode(', ', $shown).($more > 0 ? ' and '.$more.' more' : '').'. ';
+        $message .= $valid === [] ? 'This tool takes no arguments.' : 'Valid arguments: '.implode(', ', $valid).'.';
+
+        throw new ToolError($message);
     }
 
     private static function outOfCalls(McpContext $context): string

@@ -545,6 +545,7 @@ test('update_workspace renames the workspace like the General tab', function () 
         ->and(mcpCall($workspace, $key, 'update_workspace', ['name' => str_repeat('a', 256)])['text'])->toContain('Invalid arguments')
         ->and(mcpCall($workspace, $key, 'update_workspace', [])['text'])->toContain('Say what to change')
         ->and(mcpCall($workspace, $key, 'update_workspace', ['name' => 'X', 'slug' => 'new-co'])['text'])->toContain('address can’t be changed')
+        ->and(mcpCall($workspace, $key, 'update_workspace', ['name' => 'X', 'address' => 'new-co'])['text'])->toContain('address can’t be changed')
         ->and($workspace->fresh()->only(['name', 'slug']))->toBe(['name' => 'Northwind', 'slug' => 'old-co']);
 });
 

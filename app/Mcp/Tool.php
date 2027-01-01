@@ -57,6 +57,12 @@ abstract class Tool
         return Schema::object();
     }
 
+    /** @return list<string> arguments not in the schema that the tool still answers with a helpful error */
+    public function helpfulArguments(): array
+    {
+        return [];
+    }
+
     public function scope(): string
     {
         return Scopes::READ;

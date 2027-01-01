@@ -88,6 +88,14 @@ test('changes go through the same checks as MCP, and are credited to the API', f
         ->and(Activity::query()->where('workspace_id', $workspace->id)->get()->pluck('meta.via')->filter()->unique()->values()->all())->toBe(['api']);
 });
 
+test('the REST API still ignores arguments a tool doesn’t list', function () {
+    [$workspace, $machine, $key] = apiWorkspace();
+
+    api('PATCH', "machines/{$machine->id}", $key, ['name' => 'api-1', 'nmae' => 'ignored'])->assertOk();
+
+    expect($machine->fresh()->name)->toBe('api-1');
+});
+
 test('a read-only key can’t change anything, and a member’s role still applies', function () {
     [$workspace, $machine, $key] = apiWorkspace([Scopes::READ]);
 

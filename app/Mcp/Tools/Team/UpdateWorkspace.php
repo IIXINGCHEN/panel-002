@@ -43,6 +43,11 @@ final class UpdateWorkspace extends Tool
         ]);
     }
 
+    public function helpfulArguments(): array
+    {
+        return ['slug', 'address'];
+    }
+
     public function scope(): string
     {
         return Scopes::WRITE;

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Plan;
+use App\Models\McpToolCall;
 use App\Models\Workspace;
 use App\Support\Extensions\Extensions;
 use App\Support\Extensions\UpgradeLink;
@@ -41,6 +42,20 @@ test('a tool call that works counts once; failures, lists and pings don’t', fu
 
     $result = mcpCall($workspace, $key, 'get_workspace');
     expect($result['data']['workspace']['aiToolCalls'])->toMatchArray(['used' => 2, 'limit' => 2500]);
+});
+
+test('calls rejected for unknown arguments aren’t counted', function () {
+    $workspace = Workspace::factory()->create();
+    $key = mcpKey($workspace);
+
+    expect(mcpCall($workspace, $key, 'get_workspace', ['nope' => true])['error'])->toBeTrue()
+        ->and(McpUsage::used($workspace))->toBe(0);
+
+    $call = McpToolCall::query()->sole();
+    expect($call->ok)->toBeFalse()->and($call->error)->toContain('Unknown argument: nope');
+
+    expect(mcpCall($workspace, $key, 'get_workspace')['error'])->toBeFalse()
+        ->and(McpUsage::used($workspace))->toBe(1);
 });
 
 test('claiming a call takes one only while there are some left, and a failed call gives it back', function () {

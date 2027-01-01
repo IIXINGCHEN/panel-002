@@ -272,6 +272,23 @@ test('update_machine renames and moves environments like settings, recorded via 
         ->and($machine->fresh()->name)->toBe('api-1');
 });
 
+test('update_machine refuses a misspelled argument and changes nothing', function () {
+    [$workspace, $machine, $key] = machineToolsSetup();
+
+    $result = mcpCall($workspace, $key, 'update_machine', ['machine' => $machine->id, 'nmae' => 'renamed']);
+    expect($result['error'])->toBeTrue()
+        ->and($result['data']['error'])->toContain('Invalid arguments: Unknown argument: nmae.')
+        ->and($result['data']['error'])->toContain('Valid arguments:')
+        ->and($result['data']['error'])->toContain('name');
+
+    expect($machine->fresh()->name)->toBe('web-1')
+        ->and(Activity::query()->whereIn('action', ['machine.rename', 'machine.environment'])->count())->toBe(0);
+
+    $renamed = mcpCall($workspace, $key, 'update_machine', ['machine' => $machine->id, 'name' => 'api-1']);
+    expect($renamed['error'])->toBeFalse()
+        ->and($machine->fresh()->name)->toBe('api-1');
+});
+
 test('set_machine_icon fetches a public image and stores it like an upload; remove_machine_icon clears it', function () {
     Storage::fake('public');
     app()->instance(HostResolver::class, new class extends HostResolver

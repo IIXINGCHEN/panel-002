@@ -85,6 +85,18 @@ test('services are listed, renamed and restarted as the dashboard does, inside t
         ->and(mcpCall($other, $otherKey, 'get_job', ['job' => $job->id])['error'])->toBeTrue();
 });
 
+test('list_services refuses an argument it doesn’t take and still works with the ones it does', function () {
+    [$workspace, , $key] = serviceToolsSetup();
+
+    $result = mcpCall($workspace, $key, 'list_services', ['machine' => 'web-1', 'machines' => ['web-1']]);
+    expect($result['error'])->toBeTrue()
+        ->and($result['data']['error'])->toContain('Invalid arguments: Unknown argument: machines.')
+        ->and($result['data']['error'])->toContain('Valid arguments:')
+        ->and($result['data']['error'])->toContain('machine');
+
+    expect(mcpCall($workspace, $key, 'list_services', ['machine' => 'web-1'])['error'])->toBeFalse();
+});
+
 test('stopping needs the name typed back, commands need two-factor, viewers only look', function () {
     [$workspace, $machine, $key] = serviceToolsSetup();
 

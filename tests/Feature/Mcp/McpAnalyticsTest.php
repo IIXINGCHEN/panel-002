@@ -32,15 +32,15 @@ test('each tool call goes to Databuddy with its tool, time and output size, neve
     $key = mcpKey($workspace);
 
     $response = mcpRequest($workspace, $key, 'tools/call', [
-        'name' => 'get_workspace',
-        'arguments' => ['probe' => 'argument-that-stays-home'],
+        'name' => 'list_members',
+        'arguments' => ['search' => 'argument-that-stays-home'],
         '_meta' => ['io.modelcontextprotocol/clientInfo' => ['name' => 'claude-code', 'version' => '2.1.0']],
     ])->assertOk()->assertJsonPath('result.isError', false);
 
     $calls = databuddyCalls();
     expect($calls)->toHaveCount(1)
         ->and($calls[0])->toMatchArray([
-            'tool' => 'get_workspace',
+            'tool' => 'list_members',
             'serverName' => 'serveros',
             'serverVersion' => '1.0.0',
             'clientName' => 'claude-code',
