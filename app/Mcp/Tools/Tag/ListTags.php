@@ -34,9 +34,17 @@ final class ListTags extends Tool
     public function handle(McpContext $context, array $arguments): array
     {
         $members = (bool) ($arguments['with_members'] ?? false);
+        $query = $context->workspace->tags()->withCount(['machines', 'projects']);
+
+        if ($members) {
+            $query->with([
+                'machines' => fn ($query) => $query->orderBy('name'),
+                'projects' => fn ($query) => $query->orderBy('name'),
+            ]);
+        }
 
         return [
-            'tags' => $context->workspace->tags()->get()->map(fn (Tag $tag) => TagRefs::present($tag, $context, $members))->all(),
+            'tags' => $query->get()->map(fn (Tag $tag) => TagRefs::present($tag, $context, $members))->all(),
             'url' => $context->url('/settings/tags'),
         ];
     }

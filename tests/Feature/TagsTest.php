@@ -3,7 +3,9 @@
 use App\Actions\Machines\MoveMachines;
 use App\Enums\Plan;
 use App\Jobs\ApplyMachinePolicy;
+use App\Mcp\McpContext;
 use App\Mcp\Scopes;
+use App\Mcp\Tools\Tag\ListTags;
 use App\Models\Activity;
 use App\Models\DaemonEnrolment;
 use App\Models\Machine;
@@ -155,6 +157,52 @@ test('the tags settings page lists the workspace’s tags with how many machines
                 ['id' => $web->id, 'name' => 'team:web', 'color' => 'blue', 'description' => null, 'scope' => 'team', 'machines' => 2, 'projects' => 1],
             ]));
 });
+
+test('listing tags uses a fixed number of queries and preserves counts and members', function (bool $withMembers) {
+    $workspace = Workspace::factory()->create();
+    $web = Machine::factory()->for($workspace)->create(['name' => 'web']);
+    $db = Machine::factory()->for($workspace)->create(['name' => 'db']);
+    $shop = aProject($workspace, 'Shop');
+    $blog = aProject($workspace, 'Blog');
+    $tag = aTag($workspace, 'team:infra');
+    aTag($workspace, 'Empty');
+    aTag(Workspace::factory()->create(), 'Elsewhere');
+    $tag->machines()->attach([$web->id, $db->id]);
+    $tag->projects()->attach([$shop->id, $blog->id]);
+    $context = new McpContext($workspace, $workspace->owner);
+    $context->url(); // looks up the workspace's domain once, before the queries are counted
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $listed = (new ListTags)->handle($context, ['with_members' => $withMembers]);
+        $queries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($queries)->toHaveCount($withMembers ? 3 : 1)
+        ->and(collect($listed['tags'])->pluck('name')->all())->toBe(['Empty', 'team:infra'])
+        ->and($listed['tags'][0])->toMatchArray(['machineCount' => 0, 'projectCount' => 0])
+        ->and($listed['tags'][1])->toMatchArray(['machineCount' => 2, 'projectCount' => 2]);
+
+    if ($withMembers) {
+        expect($listed['tags'][0]['machines'])->toBe([])
+            ->and($listed['tags'][0]['projects'])->toBe([])
+            ->and($listed['tags'][1]['machines'])->toBe([
+                ['id' => $db->id, 'name' => 'db'],
+                ['id' => $web->id, 'name' => 'web'],
+            ])
+            ->and($listed['tags'][1]['projects'])->toBe([
+                ['id' => $blog->uid, 'name' => 'Blog'],
+                ['id' => $shop->uid, 'name' => 'Shop'],
+            ]);
+    } else {
+        expect($listed['tags'][0])->not->toHaveKeys(['machines', 'projects'])
+            ->and($listed['tags'][1])->not->toHaveKeys(['machines', 'projects']);
+    }
+})->with([false, true]);
 
 test('machines and projects are tagged a few at a time or all at once', function () {
     $workspace = Workspace::factory()->create();

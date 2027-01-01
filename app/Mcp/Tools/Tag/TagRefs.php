@@ -54,12 +54,16 @@ final class TagRefs
             'scope' => $tag->scope(),
             'color' => $tag->color,
             'description' => $tag->description,
-            'machineCount' => $tag->machines()->count(),
-            'projectCount' => $tag->projects()->count(),
+            'machineCount' => $tag->getAttribute('machines_count') ?? $tag->machines()->count(),
+            'projectCount' => $tag->getAttribute('projects_count') ?? $tag->projects()->count(),
         ];
         if ($members) {
-            $out['machines'] = $tag->machines()->orderBy('name')->get()->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name])->all();
-            $out['projects'] = $tag->projects()->orderBy('name')->get()->map(fn (Project $p) => ['id' => $p->uid, 'name' => $p->name])->all();
+            $tag->loadMissing([
+                'machines' => fn ($query) => $query->orderBy('name'),
+                'projects' => fn ($query) => $query->orderBy('name'),
+            ]);
+            $out['machines'] = $tag->machines->map(fn (Machine $m) => ['id' => $m->id, 'name' => $m->name])->all();
+            $out['projects'] = $tag->projects->map(fn (Project $p) => ['id' => $p->uid, 'name' => $p->name])->all();
         }
 
         return $out;
