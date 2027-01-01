@@ -168,6 +168,16 @@ test('CSS that could leak the page or break out of its tag is refused', function
     'image-set with a panel page' => ['body { background-image: image-set("/workspaces" 1x); }'],
 ]);
 
+test('a theme goes on the page without its comments, and keeps them in the editor', function () {
+    $workspace = Workspace::factory()->create();
+    $css = "/* Northwind blue, from https://example.com/brand */\na { color: #22f; } /* links */";
+    $workspace->forceFill(['theme_css' => $css])->save();
+    $theme = app(DashboardTheme::class);
+
+    expect(trim((string) $theme->shared($workspace, $workspace->owner, request())['css']))->toBe('a { color: #22f; }')
+        ->and($theme->editing($workspace, $workspace->owner))->toBe($css);
+});
+
 test('templates, data URIs, panel images and font files from font hosts are allowed', function () {
     foreach (app(ThemeTemplates::class)->all() as $template) {
         expect(ThemeCss::problem($template['css']))->toBeNull();

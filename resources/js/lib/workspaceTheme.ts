@@ -24,6 +24,17 @@ export function forcedAppearance(css: string | null): 'dark' | 'light' | null {
     return match ? (match[1].toLowerCase() as 'dark' | 'light') : null;
 }
 
+/** The same as ThemeCss::withoutComments() in PHP. */
+export function withoutComments(css: string): string {
+    let before: string;
+    do {
+        before = css;
+        css = css.replace(/\/\*[\s\S]*?(\*\/|$)/g, '');
+    } while (css !== before);
+
+    return css;
+}
+
 function applyAppearance(css: string | null): void {
     const forced = forcedAppearance(css);
     const root = document.documentElement;
@@ -35,7 +46,10 @@ function applyAppearance(css: string | null): void {
 
 function apply(): void {
     if (typeof document === 'undefined') return;
-    const css = themePreview.value ?? pageCss;
+    const css =
+        themePreview.value === null
+            ? pageCss
+            : withoutComments(themePreview.value);
     applyAppearance(css);
     applyThemeStyles(document, css, themeBridgeCss(css, bridgeMap));
 }

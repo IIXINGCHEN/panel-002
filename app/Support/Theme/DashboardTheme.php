@@ -35,7 +35,7 @@ final class DashboardTheme
         $draft = $this->draftOf($workspace, $user) !== null;
 
         return [
-            'css' => $off ? null : self::nonEmpty($draft ? $workspace->theme_draft_css : $workspace->theme_css),
+            'css' => $off ? null : self::nonEmpty(ThemeCss::withoutComments((string) ($draft ? $workspace->theme_draft_css : $workspace->theme_css))),
             'bridgeMap' => ThemeBridge::MAP,
             'draft' => $draft,
             'published' => $workspace->theme_css !== null,

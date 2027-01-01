@@ -52,15 +52,15 @@ final class ThemeCss
             }
         }
 
+        // Base64 may have "//" in it, and an SVG names its namespaces.
         $outside = preg_replace([
-            '/"\s*data:[^"]*"/',
-            "/'\\s*data:[^']*'/",
-            '/url\(\s*data:[^)]*\)/',
-        ], '""', $plain) ?? $plain;
+            '#data:[a-z0-9/+.;=-]*;base64,[a-z0-9+/=]*#',
+            '#https?://www\.w3\.org/[a-z0-9/._-]*#',
+        ], '', $plain) ?? $plain;
 
         if (preg_match_all('/url\(\s*[\'"]?\s*([a-z][a-z0-9+.-]*):/', $outside, $schemes)) {
             foreach ($schemes[1] as $scheme) {
-                if (! in_array($scheme, ['http', 'https'], true)) {
+                if (! in_array($scheme, ['http', 'https', 'data'], true)) {
                     return "Themes can’t load {$scheme}: addresses. Use images on this panel or data: URLs.";
                 }
             }
@@ -94,7 +94,7 @@ final class ThemeCss
     private static function addresses(string $plain): array
     {
         $found = [];
-        preg_match_all('/@import\s+(?:url\(\s*)?(?:"([^"]*)"|\'([^\']*)\'|([^\s);]+))/', $plain, $imports, PREG_SET_ORDER);
+        preg_match_all('/@import\s*(?:url\(\s*)?(?:"([^"]*)"|\'([^\']*)\'|([^\s);]+))/', $plain, $imports, PREG_SET_ORDER);
         foreach ($imports as $m) {
             $found[] = [trim(($m[1] ?? '').($m[2] ?? '').($m[3] ?? '')), true];
         }
@@ -102,7 +102,7 @@ final class ThemeCss
         foreach ($calls as $m) {
             $found[] = [trim($m[2]), false];
         }
-        preg_match_all('/(?:image-set|cross-fade|image)\(([^;}]*)/', $plain, $sets, PREG_SET_ORDER);
+        preg_match_all('/(?:image-set|cross-fade|image)\(((?:"[^"]*"|\'[^\']*\'|[^;}"\'])*)/', $plain, $sets, PREG_SET_ORDER);
         foreach ($sets as $m) {
             preg_match_all('/"([^"]*)"|\'([^\']*)\'/', $m[1], $strings, PREG_SET_ORDER);
             foreach ($strings as $s) {
@@ -141,17 +141,28 @@ final class ThemeCss
         return 'Themes can only use images uploaded in Settings › Theme (url(/storage/…)), the panel’s own images, data: URLs, and fonts from Google Fonts or Bunny Fonts. “'.mb_strimwidth($address, 0, 60, '…').'” isn’t one of those.';
     }
 
+    /** The CSS as it goes on the page, and as problem() reads it: without its comments. */
+    public static function withoutComments(string $css): string
+    {
+        do {
+            $before = $css;
+            $css = preg_replace('#/\*.*?(\*/|$)#s', '', $css) ?? '';
+        } while ($css !== $before);
+
+        return $css;
+    }
+
     /** The CSS as the browser reads it: comments gone, escapes decoded, lower case. */
     private static function plain(string $css): string
     {
-        $css = preg_replace('#/\*.*?(\*/|$)#s', '', $css) ?? $css;
+        $css = self::withoutComments($css);
         $css = preg_replace("/\\\\\r?\n/", '', $css) ?? $css;
         $css = preg_replace_callback('/\\\\([0-9a-fA-F]{1,6})[ \t\r\n\f]?/', function (array $m): string {
             $code = (int) hexdec($m[1]);
 
-            return $code > 0 && $code <= 0x10FFFF ? (mb_chr($code, 'UTF-8') ?: '') : '';
+            return $code > 0 && $code <= 0x10FFFF && ! in_array($code, [0x22, 0x27], true) ? (mb_chr($code, 'UTF-8') ?: '') : '';
         }, $css) ?? $css;
-        $css = preg_replace('/\\\\(.)/su', '$1', $css) ?? $css;
+        $css = preg_replace(['/\\\\["\']/', '/\\\\(.)/su'], ['', '$1'], $css) ?? $css;
 
         return mb_strtolower($css, 'UTF-8');
     }
