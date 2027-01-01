@@ -26,7 +26,7 @@ return [
         'compose.yaml' => <<<'YAML'
 services:
   auth-server:
-    image: ghcr.io/sajanv88/auth-server:v1.12.0
+    image: ghcr.io/sajanv88/auth-server:v1.13.0
     restart: unless-stopped
     depends_on: [db]
     command: ["sh", "-c", "node packages/db/dist/migrate.mjs && exec node apps/auth-server/server.js"]
