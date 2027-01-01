@@ -24,6 +24,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { onWorkspace } from '@/lib/workspaceRoute';
 import codeRoutes from '@/routes/workspace/code';
 import machinesRoutes from '@/routes/workspace/machines';
@@ -58,6 +59,8 @@ const props = defineProps<{
         path: string;
     }[];
 }>();
+
+const { isNew } = useDashboardDesign();
 
 const NEEDS_LOOK_SHOWN = 4;
 
@@ -281,7 +284,10 @@ function lookAt(path: string): void {
         <div
             class="flex shrink-0 flex-col gap-1 border-b-[0.5px] border-edge-tabs px-6 pt-5 pb-[18px]"
         >
-            <h1 class="text-[20px]/7 font-medium text-fg-primary">
+            <h1
+                class="text-[20px]/7 font-medium text-fg-primary"
+                :class="{ 'sr-only': isNew }"
+            >
                 {{ $t('Your setup as files') }}
             </h1>
             <p class="max-w-[720px] text-[13px]/5 text-fg-tertiary">

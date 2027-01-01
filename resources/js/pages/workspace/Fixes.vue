@@ -21,6 +21,7 @@ import {
 import { SelectMenu } from '@/components/ui/select';
 import ActivityTabs from '@/components/workspace/ActivityTabs.vue';
 import WorkspacePage from '@/components/workspace/WorkspacePage.vue';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { appButtonClasses } from '@/lib/appButton';
 import { renderMarkdown } from '@/lib/markdown';
 import { onWorkspace, workspacePath } from '@/lib/workspaceRoute';
@@ -110,6 +111,7 @@ const props = defineProps<{
 }>();
 
 const page = usePage<{ workspace: { slug: string } }>();
+const { isNew } = useDashboardDesign();
 const slug = computed(() => page.props.workspace.slug);
 const mcpHref = computed(() => onWorkspace(settingsRoutes.mcp(slug.value)).url);
 
@@ -415,7 +417,7 @@ const field =
 <template>
     <Head :title="$t('Fixes')" />
     <ActivityTabs active="fixes" />
-    <WorkspacePage :title="$t('Fixes')">
+    <WorkspacePage :title="$t('Fixes')" :quiet="isNew" :quiet-intro="isNew">
         <template #description>
             {{
                 $t(

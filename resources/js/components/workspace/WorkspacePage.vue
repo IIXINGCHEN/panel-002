@@ -5,6 +5,8 @@ type Props = {
     toolbar?: boolean;
     /** The header already names the page: keep the heading for screen readers only. */
     quiet?: boolean;
+    /** Show the description and actions below the screen-reader heading when quiet. */
+    quietIntro?: boolean;
 };
 
 defineProps<Props>();
@@ -19,11 +21,12 @@ defineProps<Props>();
         <header data-theme-part="page-header" class="flex flex-col gap-5">
             <h1 v-if="quiet" class="sr-only">{{ title }}</h1>
             <div
-                v-else
-                class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4"
+                v-if="!quiet || quietIntro"
+                class="flex flex-wrap justify-between gap-x-6 gap-y-4"
+                :class="quiet && quietIntro ? 'items-start' : 'items-end'"
             >
                 <div class="flex min-w-0 flex-1 basis-80 flex-col gap-1">
-                    <slot name="title">
+                    <slot v-if="!quiet" name="title">
                         <h1
                             data-theme-part="page-title"
                             class="text-[21px]/7 font-semibold tracking-[-0.01em]"
@@ -33,7 +36,11 @@ defineProps<Props>();
                     </slot>
                     <p
                         v-if="description || $slots.description"
-                        class="text-[14px]/5 text-(--ds-text-muted)"
+                        :class="
+                            quiet && quietIntro
+                                ? 'text-[13.5px]/[21px] text-pretty text-fg-tertiary'
+                                : 'text-[14px]/5 text-(--ds-text-muted)'
+                        "
                     >
                         <slot name="description">{{ description }}</slot>
                     </p>

@@ -19,6 +19,7 @@ import FilledIcon from '@/components/icons/FilledIcon.vue';
 import type { FilledIconName } from '@/components/icons/filledIcons';
 import McpDialog from '@/components/workspace/McpDialog.vue';
 import { useAssistant } from '@/composables/useAssistant';
+import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { toast } from '@/lib/toast';
 import {
     onWorkspace,
@@ -43,6 +44,7 @@ const page = usePage<{
     docsUrl: string;
 }>();
 const assistant = useAssistant();
+const { isNew } = useDashboardDesign();
 
 const canManage = computed(
     () =>
@@ -183,11 +185,15 @@ const machinesHref = computed(
     </DashHeader>
 
     <div class="grid min-h-full xl:grid-cols-[minmax(0,1fr)_316px]">
-        <div class="flex min-w-0 flex-col gap-3 px-6 pt-7 pb-8">
+        <div
+            class="flex min-w-0 flex-col gap-3 px-6 pb-8"
+            :class="isNew ? 'pt-5' : 'pt-7'"
+        >
             <div class="flex flex-col gap-4 pb-2">
                 <div class="flex flex-col gap-1">
                     <h1
                         class="text-[20px]/7 font-medium tracking-[-0.015em] text-fg-primary"
+                        :class="{ 'sr-only': isNew }"
                     >
                         {{ $t('Setup guide') }}
                     </h1>
