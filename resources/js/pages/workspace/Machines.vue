@@ -1349,9 +1349,13 @@ function formatBytes(bytes: number | undefined): string {
                 <DashTh v-if="!isNew" icon="branch-fill" :width="132">{{
                     $t('Environment')
                 }}</DashTh>
-                <DashTh v-if="hasTags" icon="tag-fill" :width="200">{{
-                    $t('Tags')
-                }}</DashTh>
+                <DashTh
+                    :drops="2"
+                    v-if="hasTags"
+                    icon="tag-fill"
+                    :width="200"
+                    >{{ $t('Tags') }}</DashTh
+                >
                 <DashTh v-if="!isNew" icon="globe-fill" :width="140">{{
                     $t('Provider')
                 }}</DashTh>
@@ -1362,23 +1366,31 @@ function formatBytes(bytes: number | undefined): string {
                     >{{ $t('CPU') }}</DashTh
                 >
                 <DashTh
+                    :drops="5"
                     v-if="showUsage"
                     icon="package-fill"
                     :width="isNew ? 148 : 150"
                     >{{ $t('Memory') }}</DashTh
                 >
                 <DashTh
+                    :drops="4"
                     v-if="showUsage"
                     icon="database-fill"
                     :width="isNew ? 156 : 158"
                     >{{ $t('Disk') }}</DashTh
                 >
-                <DashTh icon="layers-fill" :width="isNew ? 120 : 104">{{
-                    $t('Services')
-                }}</DashTh>
-                <DashTh icon="upload-fill" :width="isNew ? 124 : 126">{{
-                    $t('Last backup')
-                }}</DashTh>
+                <DashTh
+                    :drops="1"
+                    icon="layers-fill"
+                    :width="isNew ? 120 : 104"
+                    >{{ $t('Services') }}</DashTh
+                >
+                <DashTh
+                    :drops="3"
+                    icon="upload-fill"
+                    :width="isNew ? 124 : 126"
+                    >{{ $t('Last backup') }}</DashTh
+                >
                 <DashTh :width="76" :fill="!isNew" class="border-r-0!">
                     <span class="sr-only">{{ $t('Actions') }}</span>
                 </DashTh>

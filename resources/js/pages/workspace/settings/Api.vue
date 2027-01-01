@@ -2,6 +2,7 @@
 import { trans } from 'laravel-vue-i18n';
 import { Head, router } from '@inertiajs/vue3';
 import { Check } from '@lucide/vue';
+import TableFrame from '@/components/dash/TableFrame.vue';
 import {
     SolarCode as Code,
     SolarHistory as History,
@@ -338,8 +339,8 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
                 </AppButton>
             </template>
 
-            <div v-if="keys.length" class="overflow-x-auto">
-                <table class="w-full min-w-[640px] text-[13px]/5">
+            <TableFrame v-if="keys.length">
+                <table class="w-full min-w-[560px] text-[13px]/5">
                     <thead>
                         <tr class="text-(--ds-text-muted)">
                             <th :class="[th, 'pl-5']">{{ $t('Name') }}</th>
@@ -397,7 +398,7 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </TableFrame>
             <p
                 v-else
                 class="px-5 py-6 text-center text-[13px]/5 text-(--ds-text-muted)"

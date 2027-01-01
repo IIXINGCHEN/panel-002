@@ -196,7 +196,7 @@ const checkedLine = computed(() =>
                     <DashTh icon="package-fill" :width="260" first>{{
                         $t('Package')
                     }}</DashTh>
-                    <DashTh icon="history" :width="220">{{
+                    <DashTh :drops="1" icon="history" :width="220">{{
                         $t('Installed')
                     }}</DashTh>
                     <DashTh icon="update-fill" :width="220">{{
@@ -292,7 +292,9 @@ const checkedLine = computed(() =>
                     <DashTh icon="history" :width="220" first>{{
                         $t('When')
                     }}</DashTh>
-                    <DashTh icon="package-fill" fill>{{ $t('What') }}</DashTh>
+                    <DashTh shrinks icon="package-fill" fill>{{
+                        $t('What')
+                    }}</DashTh>
                     <DashTh v-if="canManage" :width="120" class="border-r-0!" />
                 </template>
                 <DashTr v-for="install in scheduled" :key="install.id">

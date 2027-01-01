@@ -131,7 +131,7 @@ function press(): void {
                         v-if="!one && !row.goesOn"
                         class="font-ui text-[12px] font-medium md:hidden"
                         :style="{ color }"
-                        >{{ service }}{{ ' ' }}</span
+                        >{{ service }}{{ '  ' }}</span
                     ><span v-if="read?.logger" class="text-fg-muted"
                         >{{ read.logger }}{{ ' ' }}</span
                     ><LogText :text="text" :search="search" /><span

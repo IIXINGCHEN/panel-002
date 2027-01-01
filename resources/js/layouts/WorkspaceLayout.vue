@@ -44,6 +44,7 @@ import { useDashboardDesign } from '@/composables/useDashboardDesign';
 import { useKeyboardInset } from '@/composables/useKeyboardInset';
 import { useMobileLayout } from '@/composables/useMobileLayout';
 import { useDashShell } from '@/composables/useDashShell';
+import { usePageWidth } from '@/composables/usePageWidth';
 import { useWorkspaceSwitch } from '@/composables/useWorkspaceSwitch';
 import { usePageLoading } from '@/composables/usePageLoading';
 import { usePanelUpdates } from '@/composables/usePanelUpdates';
@@ -82,6 +83,10 @@ const { switchingTo } = useWorkspaceSwitch();
 const { loading: pageLoading, shape: pageShape } = usePageLoading();
 const { open: searching } = useCommandPalette();
 const mobileOpen = ref(false);
+const pageWidths = usePageWidth(
+    useTemplateRef<HTMLElement>('content'),
+    useTemplateRef<HTMLElement>('panel'),
+);
 
 // The phone layout (SERVEROS_MOBILE), under 768px: a tab bar with More for the rest of the
 // sidebar, pull to refresh on the page, and a line when the panel can't be reached.
@@ -394,17 +399,21 @@ watch(
                     </div>
                 </aside>
 
+                <!-- It keeps the width of a phone: Ask AI, expanded, takes half the window only
+                     where that leaves this much. -->
                 <div
+                    ref="content"
                     data-theme-part="content"
-                    class="relative isolate flex min-h-0 min-w-0 flex-1 flex-col bg-surface-main"
-                    :class="
+                    class="relative isolate flex min-h-0 min-w-0 flex-1 flex-col bg-surface-main lg:min-w-94"
+                    :class="[
+                        pageWidths,
                         paneled && [
                             'overflow-hidden border-edge-panel max-lg:border-t-[0.5px]',
                             {
                                 'lg:border-l-[0.5px]': sidebarMode !== 'none',
                             },
-                        ]
-                    "
+                        ],
+                    ]"
                 >
                     <SubscriptionBanner
                         v-if="paneled && subscriptionNotice?.tone !== 'brand'"
@@ -448,7 +457,7 @@ watch(
                             ref="scroller"
                             class="min-h-0 grow overflow-y-auto overscroll-contain"
                             :class="{
-                                'max-md:pb-[calc(var(--mobile-tabbar)+env(safe-area-inset-bottom,0px))]':
+                                'max-window-md:pb-[calc(var(--mobile-tabbar)+env(safe-area-inset-bottom,0px))]':
                                     phone,
                                 'transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none':
                                     !pullDragging,
@@ -482,8 +491,9 @@ watch(
                 <div
                     v-if="isDesktop"
                     id="assistant-panel"
+                    ref="panel"
                     data-theme-part="assistant"
-                    class="hidden shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none lg:block"
+                    class="hidden shrink overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none lg:block"
                     :class="
                         assistantOpen
                             ? 'opacity-100'

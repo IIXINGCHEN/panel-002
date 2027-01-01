@@ -75,13 +75,13 @@ const size = (bytes: number) => (bytes > 0 ? bytesLabel(bytes) : '–');
                 <DashTh icon="layers-fill" :width="280" first>{{
                     $t('App')
                 }}</DashTh>
-                <DashTh icon="database-fill" :width="110">{{
+                <DashTh :drops="3" icon="database-fill" :width="110">{{
                     $t('Data')
                 }}</DashTh>
-                <DashTh icon="package-fill" :width="130">{{
+                <DashTh :drops="2" icon="package-fill" :width="130">{{
                     $t('Docker image')
                 }}</DashTh>
-                <DashTh icon="file-fill" :width="130">{{
+                <DashTh :drops="1" icon="file-fill" :width="130">{{
                     $t('Logs and temp')
                 }}</DashTh>
                 <DashTh icon="activity-fill" fill class="border-r-0!">{{

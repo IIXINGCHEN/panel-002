@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue';
-import { useMediaQuery } from '@vueuse/core';
 import { trans } from 'laravel-vue-i18n';
 import { computed, nextTick, ref, watch } from 'vue';
 import type {
@@ -23,6 +22,7 @@ import FieldSelect from '@/components/machines/settings/FieldSelect.vue';
 import type { FieldOption } from '@/components/machines/settings/FieldSelect.vue';
 import { runtimeOptions } from '@/components/deploy/runtimes';
 import SettingsRow from '@/components/machines/settings/SettingsRow.vue';
+import { usePageUnder } from '@/composables/usePageWidth';
 import { describe, errorMessage } from '@/lib/errors';
 import { toast } from '@/lib/toast';
 import { onWorkspace } from '@/lib/workspaceRoute';
@@ -42,7 +42,7 @@ const props = defineProps<{
 const emit = defineEmits<{ deployed: [jobId: string, deploy: AppDeploy] }>();
 
 // On a phone, a row's control goes under its label.
-const narrow = useMediaQuery('(max-width: 639px)');
+const narrow = usePageUnder('sm');
 
 type Draft = {
     method: BuildMethod;

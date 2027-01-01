@@ -564,9 +564,12 @@ onBeforeUnmount(() => {
                             <DashTh icon="layers-fill" :width="240" first>{{
                                 $t('App')
                             }}</DashTh>
-                            <DashTh icon="layers-fill" :width="260">{{
-                                $t('Calls')
-                            }}</DashTh>
+                            <DashTh
+                                :drops="1"
+                                icon="layers-fill"
+                                :width="260"
+                                >{{ $t('Calls') }}</DashTh
+                            >
                             <DashTh icon="activity-fill" :width="120">{{
                                 $t('Times')
                             }}</DashTh>
@@ -784,7 +787,7 @@ onBeforeUnmount(() => {
                         <DashTh icon="sort-fill" :width="200">{{
                             $t('Took')
                         }}</DashTh>
-                        <DashTh icon="table-fill" :width="80">{{
+                        <DashTh :drops="2" icon="table-fill" :width="80">{{
                             $t('Steps')
                         }}</DashTh>
                         <DashTh icon="machines-fill" :width="160">{{

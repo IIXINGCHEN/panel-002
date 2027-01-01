@@ -780,13 +780,15 @@ const dateField =
                     <DashTh icon="user-fill" :width="200">{{
                         $t('Who')
                     }}</DashTh>
-                    <DashTh icon="activity-fill" :width="398">{{
+                    <DashTh shrinks icon="activity-fill" :width="398">{{
                         $t('What')
                     }}</DashTh>
-                    <DashTh icon="machines-fill" :width="136">{{
+                    <DashTh :drops="2" icon="machines-fill" :width="136">{{
                         $t('Machine')
                     }}</DashTh>
-                    <DashTh icon="globe-fill" fill>{{ $t('From') }}</DashTh>
+                    <DashTh :drops="1" icon="globe-fill" fill>{{
+                        $t('From')
+                    }}</DashTh>
                 </template>
 
                 <template v-for="row in rows" :key="row.key">

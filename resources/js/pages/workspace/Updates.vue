@@ -671,9 +671,7 @@ const nothingWaiting = computed(
         </template>
 
         <template v-else>
-            <div
-                class="flex min-h-14 flex-wrap items-center gap-2 px-5 py-3 lg:flex-nowrap lg:py-0"
-            >
+            <div class="flex min-h-14 flex-wrap items-center gap-2 px-5 py-3">
                 <SearchWell
                     v-model="search"
                     :placeholder="

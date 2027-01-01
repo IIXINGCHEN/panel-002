@@ -59,13 +59,13 @@ const iconButton =
         :class="
             inPanel
                 ? 'h-12 pl-5 max-lg:pl-4 max-sm:h-auto max-sm:min-h-12 max-sm:flex-wrap max-sm:gap-y-2 max-sm:py-2 lg:pr-3'
-                : 'h-14 pl-5 max-lg:pl-3'
+                : 'h-14 pl-5 max-lg:pl-3 max-sm:h-auto max-sm:min-h-14 max-sm:py-2'
         "
     >
         <button
             v-if="menu && !inPanel"
             type="button"
-            class="-ml-1 lg:hidden"
+            class="-ml-1 window-lg:hidden"
             :class="iconButton"
             :aria-label="$t('Open navigation')"
             @click="emit('menu')"
@@ -75,7 +75,7 @@ const iconButton =
         <button
             v-if="inPanel && collapsed"
             type="button"
-            class="-ml-2 max-lg:hidden"
+            class="-ml-2 max-window-lg:hidden"
             :class="iconButton"
             :aria-label="$t('Expand sidebar')"
             aria-expanded="false"
@@ -85,7 +85,7 @@ const iconButton =
         </button>
         <div
             v-if="phone && inPanel && title"
-            class="-ml-2 flex min-w-0 items-center gap-0.5 md:hidden"
+            class="-ml-2 flex min-w-0 items-center gap-0.5 window-md:hidden"
             data-test="mobile-header"
         >
             <Link
@@ -105,7 +105,7 @@ const iconButton =
         <nav
             :aria-label="$t('Breadcrumb')"
             class="flex min-w-0 items-center gap-2.5 overflow-hidden"
-            :class="{ 'max-md:hidden': phone && inPanel && title }"
+            :class="{ 'max-window-md:hidden': phone && inPanel && title }"
         >
             <WorkspaceMenu v-if="!inPanel" variant="crumb" class="shrink-0" />
             <DashBreadcrumb
@@ -135,7 +135,7 @@ const iconButton =
         <IconTip v-if="inPanel" :label="$t('Ask AI')" hint="⌘J">
             <button
                 type="button"
-                class="max-lg:hidden"
+                class="max-window-lg:hidden"
                 :class="[
                     iconButton,
                     assistant.open.value && 'bg-surface-hover text-fg-primary!',
@@ -151,7 +151,7 @@ const iconButton =
         <button
             v-if="!inPanel"
             type="button"
-            class="md:hidden"
+            class="window-md:hidden"
             :class="iconButton"
             :aria-label="$t('Search')"
             aria-haspopup="dialog"

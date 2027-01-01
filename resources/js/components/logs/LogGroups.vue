@@ -91,11 +91,13 @@ const barColor = (group: LogGroup): string =>
                 <DashTh icon="terminal-fill" :width="560" first>{{
                     $t('Message')
                 }}</DashTh>
-                <DashTh icon="info-fill" :width="90">{{ $t('Level') }}</DashTh>
+                <DashTh :drops="2" icon="info-fill" :width="90">{{
+                    $t('Level')
+                }}</DashTh>
                 <DashTh v-if="!one" icon="layers-fill" :width="170">{{
                     $t('Service')
                 }}</DashTh>
-                <DashTh icon="activity-fill" :width="130">{{
+                <DashTh :drops="1" icon="activity-fill" :width="130">{{
                     $t('When')
                 }}</DashTh>
                 <DashTh icon="sort-fill" :width="90">{{ $t('Lines') }}</DashTh>

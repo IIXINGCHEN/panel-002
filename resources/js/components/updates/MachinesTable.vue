@@ -23,12 +23,16 @@ defineEmits<{ open: [machine: UpdatesMachine] }>();
             <DashTh icon="machines-fill" :width="250" first>{{
                 $t('Machine')
             }}</DashTh>
-            <DashTh icon="layers-fill" :width="200">{{ $t('System') }}</DashTh>
+            <DashTh :drops="1" icon="layers-fill" :width="200">{{
+                $t('System')
+            }}</DashTh>
             <DashTh icon="update-fill" :width="160">{{ $t('Updates') }}</DashTh>
             <DashTh icon="monitors-fill" :width="140">{{
                 $t('Security')
             }}</DashTh>
-            <DashTh icon="lock-fill" :width="120">{{ $t('Held') }}</DashTh>
+            <DashTh :drops="2" icon="lock-fill" :width="120">{{
+                $t('Held')
+            }}</DashTh>
             <DashTh icon="activity-fill" fill class="border-r-0!">{{
                 $t('Status')
             }}</DashTh>

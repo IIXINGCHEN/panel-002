@@ -323,10 +323,10 @@ onBeforeUnmount(() => {
                     <DashTh icon="activity-fill" :width="150">{{
                         $t('State')
                     }}</DashTh>
-                    <DashTh icon="branch-fill" :width="230">{{
+                    <DashTh :drops="1" icon="branch-fill" :width="230">{{
                         $t('Repository')
                     }}</DashTh>
-                    <DashTh icon="history" :width="210">{{
+                    <DashTh :drops="2" icon="history" :width="210">{{
                         $t('Live deploy')
                     }}</DashTh>
                     <DashTh icon="globe-fill" fill>{{ $t('Address') }}</DashTh>

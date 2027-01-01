@@ -220,12 +220,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
     <DashTable>
         <template #head>
             <DashTh :width="270" first>{{ $t('App') }}</DashTh>
-            <DashTh fill style="min-width: 220px">{{ $t('Result') }}</DashTh>
-            <DashTh :width="120" class="max-[1240px]:hidden">{{
-                $t('Version')
+            <DashTh shrinks fill style="min-width: 220px">{{
+                $t('Result')
             }}</DashTh>
-            <DashTh :width="160">{{ $t('Started by') }}</DashTh>
-            <DashTh :width="82">{{ $t('Took') }}</DashTh>
+            <DashTh :drops="1" :width="120">{{ $t('Version') }}</DashTh>
+            <DashTh :drops="3" :width="160">{{ $t('Started by') }}</DashTh>
+            <DashTh :drops="2" :width="82">{{ $t('Took') }}</DashTh>
             <DashTh :width="78">{{ $t('Time') }}</DashTh>
         </template>
         <template v-for="day in days" :key="day.key">

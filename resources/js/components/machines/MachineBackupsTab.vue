@@ -133,10 +133,10 @@ async function runNow(): Promise<void> {
                     <DashTh icon="activity-fill" :width="160">{{
                         $t('When')
                     }}</DashTh>
-                    <DashTh icon="database-fill" :width="120">{{
+                    <DashTh :drops="2" icon="database-fill" :width="120">{{
                         $t('Size')
                     }}</DashTh>
-                    <DashTh icon="upload-fill" :width="180">{{
+                    <DashTh :drops="1" icon="upload-fill" :width="180">{{
                         $t('Destination')
                     }}</DashTh>
                     <DashTh icon="check" fill class="border-r-0!">{{

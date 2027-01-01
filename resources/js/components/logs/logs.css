@@ -46,14 +46,14 @@
 }
 
 @media (width >= 48rem) {
-    .log-row {
+    .log-row:where(:not(.under-md *)) {
         grid-template-columns: 94px 46px var(--log-service, 148px) minmax(
                 0,
                 1fr
             );
     }
 
-    .log-row--one {
+    .log-row--one:where(:not(.under-md *)) {
         grid-template-columns: 94px 46px minmax(0, 1fr);
     }
 }

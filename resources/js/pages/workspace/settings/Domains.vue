@@ -2,6 +2,7 @@
 import { trans } from 'laravel-vue-i18n';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Check, ExternalLink } from '@lucide/vue';
+import TableFrame from '@/components/dash/TableFrame.vue';
 import {
     SolarGlobe as Globe,
     SolarCopy as Copy,
@@ -259,8 +260,8 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
             }}</template>
         </p>
 
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[620px] text-[13px]/5">
+        <TableFrame>
+            <table class="w-full min-w-[560px] text-[13px]/5">
                 <thead>
                     <tr class="text-(--ds-text-muted)">
                         <th :class="[th, 'w-40 pl-5']">{{ $t('For') }}</th>
@@ -479,7 +480,7 @@ const th = 'px-3 py-2.5 text-left text-[12px]/4 font-medium';
                     </template>
                 </tbody>
             </table>
-        </div>
+        </TableFrame>
 
         <p
             class="border-t border-(--ds-divider) px-5 py-3 text-[12.5px]/5 text-(--ds-text-muted)"

@@ -338,13 +338,13 @@ function pick(id: number, on: boolean): void {
                     </template>
                     {{ $t('Container') }}
                 </DashTh>
-                <DashTh icon="package-fill" :width="300">{{
+                <DashTh :drops="1" icon="package-fill" :width="300">{{
                     $t('Image')
                 }}</DashTh>
                 <DashTh icon="update-fill" :width="230">{{
                     $t('Status')
                 }}</DashTh>
-                <DashTh icon="monitors-fill" :width="200">{{
+                <DashTh :drops="2" icon="monitors-fill" :width="200">{{
                     $t('Vulnerabilities')
                 }}</DashTh>
                 <DashTh fill class="border-r-0!" />

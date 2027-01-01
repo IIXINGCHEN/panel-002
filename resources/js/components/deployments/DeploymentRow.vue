@@ -86,7 +86,7 @@ const height = computed(() => (nested ? 44 : 58));
                 >{{ why }}</span
             >
         </DashTd>
-        <DashTd class="max-[1240px]:hidden!" :height="height">
+        <DashTd :height="height">
             <span
                 class="max-w-[150px] truncate font-ui-mono text-[12.5px] text-fg-muted"
                 :title="row.commit ?? row.image ?? undefined"

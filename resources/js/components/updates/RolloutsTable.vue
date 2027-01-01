@@ -45,15 +45,19 @@ const icons: Record<Rollout['state'], Component> = {
             <DashTh icon="update-fill" :width="300" first>{{
                 $t('Rollout')
             }}</DashTh>
-            <DashTh icon="table-fill" :width="140">{{ $t('Versions') }}</DashTh>
+            <DashTh :drops="2" icon="table-fill" :width="140">{{
+                $t('Versions')
+            }}</DashTh>
             <DashTh icon="activity-fill" :width="150">{{
                 $t('Status')
             }}</DashTh>
             <DashTh icon="machines-fill" :width="200">{{
                 $t('Machines')
             }}</DashTh>
-            <DashTh icon="user-fill" :width="160">{{ $t('By') }}</DashTh>
-            <DashTh icon="history" fill class="border-r-0!">{{
+            <DashTh :drops="1" icon="user-fill" :width="160">{{
+                $t('By')
+            }}</DashTh>
+            <DashTh :drops="3" icon="history" fill class="border-r-0!">{{
                 $t('Started')
             }}</DashTh>
         </template>

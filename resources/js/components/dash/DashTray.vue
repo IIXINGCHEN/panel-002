@@ -83,7 +83,10 @@ const titled = computed(() => title !== '' || slots.title !== undefined);
                 :class="
                     stacked
                         ? 'flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-24px)]'
-                        : 'items-center gap-[9px]'
+                        : [
+                              'items-center gap-[9px]',
+                              { 'dash-tray-line': meta && !$slots.meta },
+                          ]
                 "
             >
                 <h2

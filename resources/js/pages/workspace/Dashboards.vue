@@ -132,13 +132,13 @@ onBeforeUnmount(() => clearInterval(clock));
                     <DashTh icon="layout-grid" fill first>{{
                         $t('Dashboard')
                     }}</DashTh>
-                    <DashTh icon="activity-fill" :width="80">{{
+                    <DashTh :drops="2" icon="activity-fill" :width="80">{{
                         $t('Charts')
                     }}</DashTh>
-                    <DashTh icon="search-fill" :width="180">{{
+                    <DashTh :drops="3" icon="search-fill" :width="180">{{
                         $t('Looks at')
                     }}</DashTh>
-                    <DashTh icon="user-fill" :width="140">{{
+                    <DashTh :drops="1" icon="user-fill" :width="140">{{
                         $t('Made by')
                     }}</DashTh>
                     <DashTh icon="history" :width="110">{{

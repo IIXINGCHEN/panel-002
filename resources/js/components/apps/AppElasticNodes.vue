@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useMediaQuery } from '@vueuse/core';
 import { trans } from 'laravel-vue-i18n';
 import { computed, ref, watch } from 'vue';
 import { fieldErrors, sendJson } from '@/components/apps/appTypes';
@@ -14,6 +13,7 @@ import type { DashStatus } from '@/components/dash/StatusBadge.vue';
 import SettingsRow from '@/components/machines/settings/SettingsRow.vue';
 import SelectMenu from '@/components/ui/select/SelectMenu.vue';
 import type { SelectMenuOption } from '@/components/ui/select/SelectMenu.vue';
+import { usePageUnder } from '@/composables/usePageWidth';
 import { describe, errorMessage } from '@/lib/errors';
 import { timeAgo } from '@/lib/timeAgo';
 import { toast } from '@/lib/toast';
@@ -121,7 +121,7 @@ const ACTIVE = [
 // States a worker can be removed by hand from.
 const REMOVABLE = ['provisioning', 'joining_network', 'ready', 'failed'];
 
-const narrow = useMediaQuery('(max-width: 639px)');
+const narrow = usePageUnder('sm');
 
 // Declared before the watches and computeds that read them.
 const on = ref(false);

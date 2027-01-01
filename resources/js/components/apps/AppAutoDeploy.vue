@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useMediaQuery } from '@vueuse/core';
 import { trans } from 'laravel-vue-i18n';
 import { computed, ref, watch } from 'vue';
 import type { AppDeploy, Hook } from '@/components/apps/appTypes';
@@ -16,6 +15,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { usePageUnder } from '@/composables/usePageWidth';
 import { describe, errorMessage } from '@/lib/errors';
 import { timeAgo } from '@/lib/timeAgo';
 import { toast } from '@/lib/toast';
@@ -32,7 +32,7 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [] }>();
 
 // On a phone, a row's control goes under its label.
-const narrow = useMediaQuery('(max-width: 639px)');
+const narrow = usePageUnder('sm');
 
 const args = computed(() => ({
     workspace: props.workspaceSlug,

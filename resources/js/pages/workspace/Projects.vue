@@ -895,16 +895,20 @@ const countLabel = computed(() => {
                     <DashTh icon="monitors-fill" :width="156">{{
                         $t('Status')
                     }}</DashTh>
-                    <DashTh v-if="hasTags" icon="tag-fill" :width="184">{{
-                        $t('Tags')
-                    }}</DashTh>
-                    <DashTh icon="layers-fill" :width="216">{{
+                    <DashTh
+                        :drops="2"
+                        v-if="hasTags"
+                        icon="tag-fill"
+                        :width="184"
+                        >{{ $t('Tags') }}</DashTh
+                    >
+                    <DashTh :drops="1" icon="layers-fill" :width="216">{{
                         $t('Works with')
                     }}</DashTh>
-                    <DashTh icon="machines-fill" :width="176">{{
+                    <DashTh :drops="3" icon="machines-fill" :width="176">{{
                         $t('Machine')
                     }}</DashTh>
-                    <DashTh icon="globe-fill" :width="168">{{
+                    <DashTh :drops="4" icon="globe-fill" :width="168">{{
                         $t('Domain')
                     }}</DashTh>
                     <DashTh icon="activity-fill" fill>{{

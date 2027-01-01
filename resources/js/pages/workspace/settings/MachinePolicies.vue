@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import { ArrowDown, ArrowUp, Plus, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import TableFrame from '@/components/dash/TableFrame.vue';
 import InputError from '@/components/InputError.vue';
 import PolicySends from '@/components/machines/PolicySends.vue';
 import PolicySwitches from '@/components/machines/PolicySwitches.vue';
@@ -290,13 +291,13 @@ const labelClass = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                 </AppButton>
             </template>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-[13px]/5 sm:min-w-[640px]">
+            <TableFrame>
+                <table class="w-full min-w-[560px] text-[13px]/5">
                     <thead>
                         <tr class="text-(--ds-text-muted)">
                             <th :class="[th, 'pl-5']">{{ $t('Name') }}</th>
                             <th :class="th">{{ $t('What it does') }}</th>
-                            <th :class="[th, 'max-sm:hidden']">
+                            <th :class="th">
                                 {{ $t('Followed by') }}
                             </th>
                             <th :class="[th, 'pr-5']" />
@@ -342,9 +343,7 @@ const labelClass = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                                     </span>
                                 </span>
                             </td>
-                            <td
-                                class="px-3 py-3 text-(--ds-text-secondary) max-sm:hidden"
-                            >
+                            <td class="px-3 py-3 text-(--ds-text-secondary)">
                                 <span class="flex flex-col">
                                     <span>{{ followers(policy) }}</span>
                                     <span
@@ -428,7 +427,7 @@ const labelClass = 'text-[13px]/5 font-medium text-(--ds-text-muted)';
                         </tr>
                     </tbody>
                 </table>
-            </div>
+            </TableFrame>
             <p
                 class="border-t border-(--ds-divider) px-5 py-3 text-[12.5px]/4.5 text-(--ds-text-muted)"
             >

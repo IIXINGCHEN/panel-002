@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useMediaQuery } from '@vueuse/core';
 import { trans } from 'laravel-vue-i18n';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppElasticNodes from '@/components/apps/AppElasticNodes.vue';
@@ -20,6 +19,7 @@ import FilledIcon from '@/components/icons/FilledIcon.vue';
 import SettingsRow from '@/components/machines/settings/SettingsRow.vue';
 import SelectMenu from '@/components/ui/select/SelectMenu.vue';
 import type { SelectMenuOption } from '@/components/ui/select/SelectMenu.vue';
+import { usePageUnder } from '@/composables/usePageWidth';
 import { describe, errorMessage } from '@/lib/errors';
 import { timeAgo } from '@/lib/timeAgo';
 import { toast } from '@/lib/toast';
@@ -107,7 +107,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ log: [jobId: string, title: string] }>();
 
-const narrow = useMediaQuery('(max-width: 639px)');
+const narrow = usePageUnder('sm');
 
 // The autoscaler's defaults (Autoscaler::UP_COOLDOWN, DOWN_COOLDOWN and
 // AppScaling::DEFAULT_STEP).

@@ -35,7 +35,7 @@ const {
                 "
             />
         </span>
-        <span class="min-w-0 grow truncate text-[13px]/5">
+        <span class="min-w-0 grow text-[13px]/5 text-pretty sm:truncate">
             <span class="font-medium text-fg-primary">{{ title }}</span>
             <span v-if="detail" class="text-fg-tertiary"> · {{ detail }}</span>
         </span>

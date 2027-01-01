@@ -115,7 +115,7 @@ useTableLabels(useTemplateRef<HTMLTableElement>('table'));
     <div class="dash-table dash-table-bare overflow-x-auto">
         <table
             ref="table"
-            class="w-full min-w-[760px] border-separate border-spacing-0"
+            class="w-full min-w-[600px] border-separate border-spacing-0"
         >
             <thead>
                 <tr class="h-9 [&>th]:border-b-[0.5px] [&>th]:border-edge-tabs">

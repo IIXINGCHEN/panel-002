@@ -6,6 +6,7 @@ import DashButton from '@/components/dash/DashButton.vue';
 import DashHeader from '@/components/dash/DashHeader.vue';
 import DashRobot from '@/components/dash/DashRobot.vue';
 import DashTray from '@/components/dash/DashTray.vue';
+import TableFrame from '@/components/dash/TableFrame.vue';
 import GuideButton from '@/components/docs/GuideButton.vue';
 import ActivityTabs from '@/components/workspace/ActivityTabs.vue';
 import EvidenceCards from '@/components/evidence/EvidenceCards.vue';
@@ -483,8 +484,8 @@ function since(item: AccessItem): string {
                         @click="editTargets"
                     />
                 </template>
-                <div class="overflow-x-auto">
-                    <table class="w-full min-w-[600px] text-[13px]/5">
+                <TableFrame>
+                    <table class="w-full min-w-[560px] text-[13px]/5">
                         <thead>
                             <tr class="h-9 text-[12px]/4 text-fg-muted">
                                 <th class="px-4 text-left font-normal">
@@ -568,7 +569,7 @@ function since(item: AccessItem): string {
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableFrame>
             </DashTray>
 
             <DashTray

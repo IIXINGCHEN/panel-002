@@ -9,6 +9,8 @@
 @source '../../vendor/serveroshq/*/resources/js';
 @source not '../../vendor/serveroshq/*/resources/vendor';
 
+@plugin './page-widths.ts';
+
 @custom-variant dark (&:is(.dark *));
 @custom-variant no-gpu (&:is(.no-gpu *));
 
@@ -3427,27 +3429,26 @@ html.dark
    so rows end flush instead of wrapping ragged to the right. Icon-only
    buttons (an aria-label, or just icons and screen-reader text) stay
    square. */
-@media (width < 40rem) {
-    .ds-page-actions {
+.ds-page-actions {
+    @variant max-sm {
         justify-content: flex-start;
-    }
 
-    .ds-page-actions > * {
-        flex-grow: 1;
-    }
+        & > * {
+            flex-grow: 1;
+        }
 
-    .ds-page-actions > :is(button, a) {
-        justify-content: center;
-    }
+        & > :is(button, a) {
+            justify-content: center;
+        }
 
-    .ds-page-actions > :not(button, a, label) > :is(button, a):only-child {
-        flex-grow: 1;
-        justify-content: center;
-    }
+        & > :not(button, a, label) > :is(button, a):only-child {
+            flex-grow: 1;
+            justify-content: center;
+        }
 
-    .ds-page-actions
-        > :is([aria-label], :has(> .sr-only):not(:has(> :not(svg, span)))) {
-        flex-grow: 0;
+        & > :is([aria-label], :has(> .sr-only):not(:has(> :not(svg, span)))) {
+            flex-grow: 0;
+        }
     }
 }
 
@@ -3920,9 +3921,44 @@ html.dark {
     font-size: 13.5px;
 }
 
+/* The note beside the title is cut short to fit, but goes away before it's down to a letter: it
+   then wraps to a second line, which is out of sight. */
+.dash-tray-line {
+    flex-wrap: wrap;
+    row-gap: 12px;
+    height: 20px;
+    overflow: clip;
+    overflow-clip-margin: 3px;
+
+    & > h2 + span {
+        flex: 1 1 4rem;
+        max-width: max-content;
+    }
+}
+
 /* Rows are enough to read a table by: no rule between every column. */
 .dash-new .dash-table :is(th, td) {
     border-right-width: 0;
+}
+
+/* Where there's no room for every column (tableFit.ts). */
+.dash-table [data-off] {
+    display: none;
+}
+
+.dash-table th[data-short] {
+    width: var(--table-short) !important;
+    min-width: 0 !important;
+}
+
+.dash-table [data-short] > div {
+    max-width: var(--table-short);
+    overflow: hidden;
+}
+
+/* The machine's logo says the provider too, and its address needs the room. */
+.dash-table [data-short] .machine-provider {
+    display: none;
 }
 
 /* With no rows, the page's empty state says so; a header alone over it says nothing. */
@@ -3954,17 +3990,19 @@ html.dark {
  * first cell is its title, and the other cells sit under it with their column's name (DashTable.vue
  * puts the name on each cell). Nothing is cut off at the panel's edge.
  */
-@media (width < 40rem) {
-    .dash-new
-        #main
-        .dash-table:not(
-            :is(.dash-card, .dash-tray, .dash-box, .ds-tile) .dash-table,
-            .dash-table-bare
-        ) {
+.dash-new
+    #main
+    .dash-table:not(
+        :is(.dash-card, .dash-tray, .dash-box, .ds-tile) .dash-table,
+        .dash-table-bare
+    ) {
+    @variant max-sm {
         margin: 0 1rem 1rem;
     }
+}
 
-    .dash-new .dash-table {
+.dash-new .dash-table {
+    @variant max-sm {
         overflow-x: visible;
 
         & > table {
@@ -3986,6 +4024,7 @@ html.dark {
             align-items: flex-start;
             gap: 10px 22px;
             padding: 12px 16px;
+            border-top: 0;
             border-bottom: 0.5px solid var(--dash-edge-row);
         }
 

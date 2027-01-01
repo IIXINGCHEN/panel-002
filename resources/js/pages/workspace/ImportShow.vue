@@ -579,9 +579,7 @@ function discard(): void {
                 </div>
             </div>
 
-            <div
-                class="flex min-h-14 flex-wrap items-center gap-2 px-5 py-3 lg:flex-nowrap lg:py-0"
-            >
+            <div class="flex min-h-14 flex-wrap items-center gap-2 px-5 py-3">
                 <SearchWell
                     v-model="search"
                     :placeholder="$t('Search services')"
@@ -602,10 +600,10 @@ function discard(): void {
                     <DashTh icon="layers-fill" :width="220" first>{{
                         $t('Service')
                     }}</DashTh>
-                    <DashTh icon="projects-fill" :width="150">{{
+                    <DashTh :drops="2" icon="projects-fill" :width="150">{{
                         $t('Project')
                     }}</DashTh>
-                    <DashTh icon="branch-fill" :width="190">{{
+                    <DashTh :drops="1" icon="branch-fill" :width="190">{{
                         $t('From')
                     }}</DashTh>
                     <DashTh icon="package-fill" :width="160">{{

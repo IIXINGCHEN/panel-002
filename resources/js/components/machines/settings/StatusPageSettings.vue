@@ -458,12 +458,13 @@ const rowValue =
                 <div
                     class="dash-field w-[320px] max-w-full gap-0 font-ui-mono text-[12px]/4"
                 >
-                    <span class="shrink-0 truncate text-fg-faint"
+                    <span class="min-w-0 truncate text-fg-faint"
                         >{{ host }}/status/</span
                     >
                     <input
                         id="status-slug"
                         v-model="form.slug"
+                        class="min-w-20!"
                         maxlength="60"
                         spellcheck="false"
                         autocomplete="off"

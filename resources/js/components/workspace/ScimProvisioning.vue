@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TableFrame from '@/components/dash/TableFrame.vue';
 import { workspacePath } from '@/lib/workspaceRoute';
 import { Link, router } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
@@ -307,9 +308,9 @@ const code =
                         {{ $t('New token') }}
                     </AppButton>
                 </div>
-                <div
+                <TableFrame
                     v-if="scim.tokens.length"
-                    class="overflow-x-auto border-t border-(--ds-divider)"
+                    class="border-t border-(--ds-divider)"
                 >
                     <table class="w-full min-w-[560px] text-[13px]/5">
                         <thead>
@@ -366,7 +367,7 @@ const code =
                             </tr>
                         </tbody>
                     </table>
-                </div>
+                </TableFrame>
                 <p
                     v-else
                     class="border-t border-(--ds-divider) px-5 py-5 text-center text-[13px]/5 text-(--ds-text-muted)"

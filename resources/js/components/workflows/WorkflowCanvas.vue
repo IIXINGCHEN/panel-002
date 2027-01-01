@@ -919,7 +919,7 @@ const dockButton =
             role="toolbar"
             :aria-label="$t('Canvas')"
             data-canvas-overlay
-            class="absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100%-40px)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] border-[0.5px] border-(color:--light-e0) bg-white p-1.5 shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:border-(color:--dark-2c) dark:bg-(color:--dark-1a)"
+            class="absolute bottom-5 left-1/2 z-20 flex w-max max-w-[calc(100%-40px)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] border-[0.5px] border-(color:--light-e0) bg-white p-1.5 shadow-[0_10px_24px_-6px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5)] dark:border-(color:--dark-2c) dark:bg-(color:--dark-1a)"
             @pointerdown.stop
         >
             <template v-if="$slots.dock">

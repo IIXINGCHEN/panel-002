@@ -421,7 +421,7 @@ function serviceUrl(key: string): string {
                         <DashTh icon="history" :width="200">{{
                             $t('Runs')
                         }}</DashTh>
-                        <DashTh icon="user-fill" :width="110">{{
+                        <DashTh :drops="1" icon="user-fill" :width="110">{{
                             $t('As')
                         }}</DashTh>
                         <DashTh icon="activity-fill" fill class="border-r-0!">{{

@@ -242,11 +242,13 @@ onBeforeUnmount(() => {
                     <DashTh icon="table-fill" :width="150">{{
                         $t('Now')
                     }}</DashTh>
-                    <DashTh icon="filter-fill" :width="200">{{
+                    <DashTh :drops="3" icon="filter-fill" :width="200">{{
                         $t('Goes off')
                     }}</DashTh>
-                    <DashTh icon="search-fill" fill>{{ $t('Watches') }}</DashTh>
-                    <DashTh icon="history" :width="90">{{
+                    <DashTh :drops="1" icon="search-fill" fill>{{
+                        $t('Watches')
+                    }}</DashTh>
+                    <DashTh :drops="2" icon="history" :width="90">{{
                         $t('Checked')
                     }}</DashTh>
                     <DashTh v-if="canManage" :width="56" />

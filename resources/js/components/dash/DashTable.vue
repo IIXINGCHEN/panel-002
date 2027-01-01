@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue';
+import { useTableFit } from '@/lib/tableFit';
 import { useTableLabels } from '@/lib/tableLabels';
 
 defineSlots<{ head?: () => unknown; default?: () => unknown }>();
 
-useTableLabels(useTemplateRef<HTMLTableElement>('table'));
+const table = useTemplateRef<HTMLTableElement>('table');
+useTableLabels(table);
+useTableFit(table);
 </script>
 
 <template>

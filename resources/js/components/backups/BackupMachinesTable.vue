@@ -214,21 +214,25 @@ const machineHref = (id: number) => workspacePath(`/machines/${id}`);
                 </template>
                 {{ $t('Machine') }}
             </DashTh>
-            <DashTh icon="database-fill" :width="196">{{
+            <DashTh :drops="3" icon="database-fill" :width="196">{{
                 $t('Destination')
             }}</DashTh>
             <DashTh icon="activity-fill" :width="116">{{
                 $t('Schedule')
             }}</DashTh>
-            <DashTh icon="layers-fill" :width="140">{{
+            <DashTh :drops="2" icon="layers-fill" :width="140">{{
                 $t('Services')
             }}</DashTh>
             <DashTh icon="setup-fill" :width="200">{{
                 $t('Last backup')
             }}</DashTh>
-            <DashTh icon="zip-fill" :width="90" class="border-r-0!">{{
-                $t('Size')
-            }}</DashTh>
+            <DashTh
+                :drops="1"
+                icon="zip-fill"
+                :width="90"
+                class="border-r-0!"
+                >{{ $t('Size') }}</DashTh
+            >
             <DashTh fill class="border-r-0!" />
         </template>
 

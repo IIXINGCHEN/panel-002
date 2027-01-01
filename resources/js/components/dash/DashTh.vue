@@ -9,6 +9,8 @@ const {
     width,
     first = false,
     fill = false,
+    shrinks = false,
+    drops = undefined,
     sortable = false,
     sortDir = null,
 } = defineProps<{
@@ -16,6 +18,10 @@ const {
     width?: number;
     first?: boolean;
     fill?: boolean;
+    /** Where the table doesn't fit, its text is shortened before the first column's. */
+    shrinks?: boolean;
+    /** Where the table doesn't fit, the columns with this go first, 1 before 2. */
+    drops?: number;
     /** The column can be sorted by clicking its header. */
     sortable?: boolean;
     /** Set when this is the sorted column; the header shows the arrow and aria-sort. */
@@ -37,6 +43,8 @@ defineSlots<{
 <template>
     <th
         scope="col"
+        :data-shrinks="shrinks ? '' : undefined"
+        :data-drops="drops"
         class="h-10 border-r-[0.5px] border-b-[0.5px] border-r-edge-cell border-b-edge p-0 align-middle font-normal"
         :aria-sort="
             sortable

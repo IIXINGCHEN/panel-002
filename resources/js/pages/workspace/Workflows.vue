@@ -348,7 +348,7 @@ const runLook: Record<string, { status: DashStatus; label: string }> = {
                         <DashTh icon="branch-fill" :width="300" first>{{
                             $t('Workflow')
                         }}</DashTh>
-                        <DashTh icon="user-fill" :width="220">{{
+                        <DashTh :drops="3" icon="user-fill" :width="220">{{
                             $t('Asked by')
                         }}</DashTh>
                         <DashTh icon="activity-fill" :width="300">{{
@@ -404,16 +404,16 @@ const runLook: Record<string, { status: DashStatus; label: string }> = {
                     <DashTh icon="branch-fill" :width="300" first>{{
                         $t('Workflow')
                     }}</DashTh>
-                    <DashTh icon="activity-fill" :width="220">{{
+                    <DashTh :drops="4" icon="activity-fill" :width="220">{{
                         $t('Starts when')
                     }}</DashTh>
-                    <DashTh icon="layers-fill" :width="80">{{
+                    <DashTh :drops="2" icon="layers-fill" :width="80">{{
                         $t('Steps')
                     }}</DashTh>
                     <DashTh icon="history" :width="210">{{
                         $t('Last run')
                     }}</DashTh>
-                    <DashTh icon="table-fill" :width="120">{{
+                    <DashTh :drops="1" icon="table-fill" :width="120">{{
                         $t('Last 7 days')
                     }}</DashTh>
                     <DashTh icon="setup-fill" fill>{{ $t('State') }}</DashTh>

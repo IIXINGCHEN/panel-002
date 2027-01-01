@@ -45,14 +45,18 @@ const emit = defineEmits<{
             <DashTh icon="database-fill" :width="320" first>{{
                 $t('Destination')
             }}</DashTh>
-            <DashTh icon="table-fill" :width="180">{{ $t('Kind') }}</DashTh>
+            <DashTh :drops="1" icon="table-fill" :width="180">{{
+                $t('Kind')
+            }}</DashTh>
             <DashTh icon="activity-fill" :width="220">{{
                 $t('Status')
             }}</DashTh>
-            <DashTh icon="machines-fill" :width="140">{{
+            <DashTh :drops="3" icon="machines-fill" :width="140">{{
                 $t('Used by')
             }}</DashTh>
-            <DashTh icon="zip-fill" :width="110">{{ $t('Stored') }}</DashTh>
+            <DashTh :drops="2" icon="zip-fill" :width="110">{{
+                $t('Stored')
+            }}</DashTh>
             <DashTh fill class="border-r-0!" />
         </template>
         <DashTr v-for="destination in destinations" :key="destination.id">

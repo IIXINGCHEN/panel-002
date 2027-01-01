@@ -388,10 +388,12 @@ onBeforeUnmount(() => clearInterval(tick));
                     <DashTh icon="activity-fill" :width="250">{{
                         $t('Status')
                     }}</DashTh>
-                    <DashTh icon="layers-fill" :width="230">{{
+                    <DashTh :drops="2" icon="layers-fill" :width="230">{{
                         $t('Sends')
                     }}</DashTh>
-                    <DashTh icon="machines-fill" fill>{{ $t('From') }}</DashTh>
+                    <DashTh :drops="1" icon="machines-fill" fill>{{
+                        $t('From')
+                    }}</DashTh>
                     <DashTh v-if="canManage" :width="56" />
                 </template>
                 <DashTr
@@ -636,7 +638,9 @@ onBeforeUnmount(() => clearInterval(tick));
                     <DashTh icon="layers-fill" :width="220">{{
                         $t('Apps traced')
                     }}</DashTh>
-                    <DashTh icon="info-fill" fill>{{ $t('Details') }}</DashTh>
+                    <DashTh :drops="3" icon="info-fill" fill>{{
+                        $t('Details')
+                    }}</DashTh>
                     <DashTh v-if="canDeploy" :width="110" />
                 </template>
                 <DashTr

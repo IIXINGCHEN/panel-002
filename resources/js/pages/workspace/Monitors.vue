@@ -1145,7 +1145,7 @@ onBeforeUnmount(() => {
                     <DashTh icon="setup-fill" :width="160">{{
                         $t('Status')
                     }}</DashTh>
-                    <DashTh icon="machines-fill" :width="180">{{
+                    <DashTh :drops="1" icon="machines-fill" :width="180">{{
                         $t('Shown on')
                     }}</DashTh>
                     <DashTh icon="history" fill>{{ $t('Started') }}</DashTh>
@@ -1244,46 +1244,47 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
+/* Like sm: in a template (page-widths.ts). */
 @media (width >= 40rem) {
-    .monitors-table {
+    .monitors-table:where(:not(.under-sm *)) {
         container-type: inline-size;
     }
 
-    .monitors-table > table {
+    .monitors-table:where(:not(.under-sm *)) > table {
         min-width: 0;
     }
 
-    .monitors-table th.monitor-head {
+    .monitors-table:where(:not(.under-sm *)) th.monitor-head {
         width: 420px;
         min-width: 262px;
     }
 
-    .monitors-table th.fit-head {
+    .monitors-table:where(:not(.under-sm *)) th.fit-head {
         width: 1px;
         min-width: 0;
     }
 
     @container (width < 1210px) {
         /* Only the words: this cell also holds the row's menu. */
-        .monitors-table .checked-part {
+        .monitors-table:where(:not(.under-sm *)) .checked-part {
             display: none;
         }
     }
 
     @container (width < 1050px) {
-        .monitors-table .machine-col {
+        .monitors-table:where(:not(.under-sm *)) .machine-col {
             display: none;
         }
     }
 
     @container (width < 990px) {
-        .monitors-table .response-col {
+        .monitors-table:where(:not(.under-sm *)) .response-col {
             display: none;
         }
     }
 
     @container (width < 950px) {
-        .monitors-table .uptime-col {
+        .monitors-table:where(:not(.under-sm *)) .uptime-col {
             display: none;
         }
     }

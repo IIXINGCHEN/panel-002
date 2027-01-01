@@ -20,7 +20,10 @@ const anchor = cell.match(/<a\b[^>]*showHref\(monitor\)[^>]*>/)?.[0] ?? '';
 const address = cell.match(/<span\b[^>]*font-ui-mono[^>]*>/)?.[0] ?? '';
 const inner =
     cell.match(/<span\b[^>]*class="[^"]*\bflex-wrap\b[^"]*"[^>]*>/)?.[0] ?? '';
-const style = source.slice(source.indexOf('<style>'));
+const style = source
+    .slice(source.indexOf('<style>'))
+    // What goes by the page's width instead of the window's (page-widths.ts).
+    .replaceAll(/:where\((?:[^()]|\([^()]*\))*\)/g, '');
 
 await test('a monitor name ends in an ellipsis with the full name as its title', () => {
     assert.match(anchor, /\btruncate\b/);

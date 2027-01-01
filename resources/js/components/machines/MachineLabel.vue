@@ -46,9 +46,11 @@ defineProps<{
                 >{{ name }}</span
             >
             <span class="truncate text-[12px]/4 text-fg-tertiary">
-                <template v-if="provider && provider !== 'Other'"
+                <span
+                    v-if="provider && provider !== 'Other'"
+                    class="machine-provider"
                     >{{ provider }} ·
-                </template>
+                </span>
                 <slot />
             </span>
         </span>

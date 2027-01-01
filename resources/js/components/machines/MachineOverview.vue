@@ -647,7 +647,9 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                 panel-class="gap-1.5 px-[18px] pt-3 pb-2.5"
             >
                 <template #meta>
-                    <span class="flex items-center gap-[9px]">
+                    <span
+                        class="flex flex-wrap items-center gap-x-[9px] gap-y-2"
+                    >
                         <span
                             class="flex gap-0.5 rounded-[7px] border-[0.5px] border-edge-row bg-surface-well p-0.5"
                             role="group"
@@ -709,7 +711,7 @@ const cloudButtons = computed<{ key: ServerAction; label: string }[]>(() => [
                         >{{ $t('Avg') }} {{ formatValue(stats.avg) }}</span
                     >
                     <span
-                        class="shrink-0 font-ui-mono text-[10.5px]/3.5 tracking-[0.04em] text-fg-secondary uppercase"
+                        class="shrink-0 font-ui-mono text-[10.5px]/3.5 tracking-[0.04em] text-fg-secondary uppercase max-sm:hidden"
                         >{{ $t('Peak') }} {{ formatValue(stats.peak) }}</span
                     >
                 </template>

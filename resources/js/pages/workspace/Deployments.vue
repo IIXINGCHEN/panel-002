@@ -285,20 +285,26 @@ onBeforeUnmount(() => {
                 <DashTh icon="history" :width="150" first>{{
                     $t('When')
                 }}</DashTh>
-                <DashTh icon="layers-fill" fill>{{ $t('App') }}</DashTh>
-                <DashTh icon="code-fill" :width="200">{{
+                <DashTh shrinks icon="layers-fill" fill>{{ $t('App') }}</DashTh>
+                <DashTh :drops="4" icon="code-fill" :width="200">{{
                     $t('Version')
                 }}</DashTh>
-                <DashTh icon="branch-fill" :width="140">{{
+                <DashTh :drops="1" icon="branch-fill" :width="140">{{
                     $t('Trigger')
                 }}</DashTh>
-                <DashTh icon="user-fill" :width="150">{{ $t('By') }}</DashTh>
+                <DashTh :drops="3" icon="user-fill" :width="150">{{
+                    $t('By')
+                }}</DashTh>
                 <DashTh icon="activity-fill" :width="160">{{
                     $t('State')
                 }}</DashTh>
-                <DashTh icon="update-fill" :width="110" class="border-r-0!">{{
-                    $t('Took')
-                }}</DashTh>
+                <DashTh
+                    :drops="2"
+                    icon="update-fill"
+                    :width="110"
+                    class="border-r-0!"
+                    >{{ $t('Took') }}</DashTh
+                >
             </template>
             <DashTr
                 v-for="row in paged"

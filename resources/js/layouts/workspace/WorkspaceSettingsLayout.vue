@@ -292,8 +292,11 @@ onBeforeUnmount(() => stopNavigate?.());
     line-height: 20px;
 }
 
+/* Like lg: in a template (page-widths.ts). */
 @media (width >= 64rem) {
-    :is(.settings-body, .settings-body > div, .settings-body > form)
+    :is(.settings-body, .settings-body > div, .settings-body > form):where(
+            :not(.under-lg *)
+        )
         > section:not(.settings-section, .settings-wide) {
         display: grid;
         grid-template-columns: 240px minmax(0, 1fr);
@@ -302,20 +305,26 @@ onBeforeUnmount(() => stopNavigate?.());
         row-gap: 0;
     }
 
-    :is(.settings-body, .settings-body > div, .settings-body > form)
+    :is(.settings-body, .settings-body > div, .settings-body > form):where(
+            :not(.under-lg *)
+        )
         > section:not(.settings-section, .settings-wide)
         > :first-child {
         grid-row: 1 / span 8;
         grid-column: 1;
     }
 
-    :is(.settings-body, .settings-body > div, .settings-body > form)
+    :is(.settings-body, .settings-body > div, .settings-body > form):where(
+            :not(.under-lg *)
+        )
         > section:not(.settings-section, .settings-wide)
         > :not(:first-child) {
         grid-column: 2;
     }
 
-    :is(.settings-body, .settings-body > div, .settings-body > form)
+    :is(.settings-body, .settings-body > div, .settings-body > form):where(
+            :not(.under-lg *)
+        )
         > section:not(.settings-section, .settings-wide)
         > :nth-child(n + 3) {
         margin-top: 12px;

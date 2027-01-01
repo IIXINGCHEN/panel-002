@@ -171,7 +171,7 @@ const dayNote = computed(() => {
                         : $t('nothing has run yet')
                 }}</span>
             </template>
-            <div class="flex items-center gap-[18px]">
+            <div class="flex flex-wrap items-center gap-[18px]">
                 <GaugeDial
                     :value="
                         summary.machines
@@ -197,7 +197,10 @@ const dayNote = computed(() => {
                     :label="$t('Succeeded')"
                     tone="sky"
                 />
-                <StatGrid :stats="stats" class="max-sm:hidden" />
+                <StatGrid
+                    :stats="stats"
+                    class="min-w-[220px]! max-window-sm:hidden"
+                />
             </div>
         </DashTray>
 
