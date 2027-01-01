@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\DaemonRelease;
 use App\Support\DaemonUpdates;
+use App\Support\Updates\DaemonNotes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -79,7 +80,11 @@ class DaemonReleaseController extends Controller
 
         if ($release->channel === 'stable') {
             $arch = $release->arch;
-            defer(fn () => app(DaemonUpdates::class)->push($arch));
+            defer(function () use ($arch) {
+                // First, so the notice that an update waits can say what's in it.
+                DaemonNotes::refresh();
+                app(DaemonUpdates::class)->push($arch);
+            });
         }
 
         return response()->json($release->toCandidate(), $release->wasRecentlyCreated ? 201 : 200);

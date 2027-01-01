@@ -1,17 +1,47 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { ArrowUpRight } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import ReleaseNotesList from '@/components/workspace/ReleaseNotesList.vue';
 import { useWhatsNew } from '@/composables/useWhatsNew';
 import { changelogDate, changelogTone } from '@/lib/changelog';
+import type { ReleaseNote } from '@/lib/releaseNotes';
+import { workspacePath } from '@/lib/workspaceRoute';
 
 const page = usePage<{ changelogLinks: { page: string; feed: string } }>();
 const { open, fresh, latest } = useWhatsNew();
+
+// Every change, straight from the releases on GitHub. Fetched when the dialog
+// opens; without it the dialog is the changelog alone, as before.
+const releases = ref<ReleaseNote[]>([]);
+const everything = ref(false);
+// A self-hosted install has no changelog of its own: its entries are the releases.
+const written = computed(
+    () =>
+        latest.value.length > 0 &&
+        !page.props.changelogLinks.page.startsWith('https://github.com/'),
+);
+const showReleases = computed(
+    () => releases.value.length > 0 && (everything.value || !written.value),
+);
+
+watch(open, async (isOpen) => {
+    if (!isOpen || releases.value.length) return;
+    const response = await fetch(workspacePath('/release-notes'), {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+    }).catch(() => null);
+    if (response?.ok) {
+        const data = (await response.json()) as { releases?: ReleaseNote[] };
+        releases.value = data.releases ?? [];
+    }
+});
 
 const focusRing =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ds-ring)';
@@ -41,7 +71,38 @@ const focusRing =
                 </div>
             </div>
 
-            <ol v-if="latest.length" class="min-h-0 overflow-y-auto">
+            <div
+                v-if="written && releases.length"
+                class="shrink-0 border-b border-(--ds-border) px-5 py-2.5"
+            >
+                <div
+                    class="ds-segments"
+                    role="group"
+                    :aria-label="$t('What’s new')"
+                >
+                    <button
+                        type="button"
+                        class="cursor-pointer"
+                        :aria-pressed="!everything"
+                        @click="everything = false"
+                    >
+                        {{ $t('Highlights') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="cursor-pointer"
+                        :aria-pressed="everything"
+                        @click="everything = true"
+                    >
+                        {{ $t('Every change') }}
+                    </button>
+                </div>
+            </div>
+
+            <div v-if="showReleases" class="min-h-0 overflow-y-auto px-5 py-4">
+                <ReleaseNotesList :notes="releases" />
+            </div>
+            <ol v-else-if="latest.length" class="min-h-0 overflow-y-auto">
                 <li
                     v-for="(entry, index) in latest"
                     :key="entry.id"

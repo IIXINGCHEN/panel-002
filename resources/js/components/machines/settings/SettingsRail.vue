@@ -18,7 +18,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import ReleaseNotesDialog from '@/components/workspace/ReleaseNotesDialog.vue';
 import { useDashboardDesign } from '@/composables/useDashboardDesign';
+import type { ReleaseNote } from '@/lib/releaseNotes';
 import { fieldLabel } from '@/lib/machinePolicies';
 import type {
     MachinePolicy,
@@ -42,6 +44,8 @@ export type PolicyProps = {
         version: string | null;
         available: string | null;
         notesUrl: string | null;
+        /** What the waiting update changes, or what the running version did. */
+        notes: ReleaseNote[];
         compareUrl: string | null;
         pinned: string | null;
         online: boolean;
@@ -208,6 +212,25 @@ const releaseUrl = computed(
     () => props.policy.daemon.notesUrl ?? props.policy.daemon.compareUrl,
 );
 
+const notesOpen = ref(false);
+const notesDescription = computed(() => {
+    const { available, version, notes } = props.policy.daemon;
+    const running = (version ?? '').replace(/^v/, '');
+    if (!available) {
+        return trans('What :version changed.', { version: running });
+    }
+
+    return notes.length > 1
+        ? trans('Everything since :version, which it runs now.', {
+              version: running,
+          })
+        : trans('It runs :version now.', { version: running });
+});
+const notesTitle = computed(
+    () =>
+        `serverosd ${(props.policy.daemon.available ?? props.policy.daemon.version ?? '').replace(/^v/, '')}`,
+);
+
 const updateMode = computed(() =>
     props.policy.current.updates === 'pinned'
         ? trans('Stays on :version, even when a newer one is out.', {
@@ -347,6 +370,16 @@ const rowLabel =
         >
             <div class="flex items-center gap-2">
                 <span :class="rowLabel">{{ $t('Version') }}</span>
+                <button
+                    v-if="
+                        !policy.daemon.available && policy.daemon.notes.length
+                    "
+                    type="button"
+                    class="cursor-pointer text-[12px]/5 text-fg-muted underline underline-offset-2 hover:text-fg-secondary"
+                    @click="notesOpen = true"
+                >
+                    {{ $t('What changed') }}
+                </button>
                 <span
                     class="font-ui-mono text-[12px]/5 whitespace-nowrap text-fg-secondary"
                     >{{
@@ -425,8 +458,16 @@ const rowLabel =
                             class="truncate text-[13px]/5 tracking-[-0.005em] text-fg-primary"
                             >{{ updateTitle }}</span
                         >
+                        <button
+                            v-if="policy.daemon.notes.length"
+                            type="button"
+                            class="w-fit cursor-pointer text-[12px]/4 tracking-[-0.005em] text-fg-muted underline underline-offset-2 hover:text-fg-secondary"
+                            @click="notesOpen = true"
+                        >
+                            {{ $t('What’s in it') }}
+                        </button>
                         <a
-                            v-if="releaseUrl"
+                            v-else-if="releaseUrl"
                             :href="releaseUrl"
                             target="_blank"
                             rel="noopener"
@@ -586,6 +627,26 @@ const rowLabel =
         :sizes="dataSizes"
         @done="emit('cleared')"
     />
+
+    <ReleaseNotesDialog
+        v-model:open="notesOpen"
+        :title="notesTitle"
+        :description="notesDescription"
+        :notes="policy.daemon.notes"
+    >
+        <DashButton
+            v-if="canManage && policy.daemon.available"
+            variant="primary"
+            :label="$t('Install')"
+            :loading="updateBusy"
+            :disabled="!policy.daemon.online"
+            :title="policy.daemon.online ? undefined : $t('Once it’s online')"
+            @click="
+                notesOpen = false;
+                installUpdate();
+            "
+        />
+    </ReleaseNotesDialog>
 
     <Dialog v-model:open="removing">
         <DialogContent

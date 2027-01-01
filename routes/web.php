@@ -84,6 +84,7 @@ use App\Http\Controllers\PanelUpdateController;
 use App\Http\Controllers\PanelVersionController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PublicStatusController;
+use App\Http\Controllers\ReleaseNotesController;
 use App\Http\Controllers\RobotsTxtController;
 use App\Http\Controllers\SavedViewController;
 use App\Http\Controllers\SearchController;
@@ -280,6 +281,7 @@ Route::domain(Dashboard::host())
         Route::post('issues/dismiss', [WorkspaceHomeController::class, 'dismiss'])->name('workspace.issues.dismiss');
         Route::get('switch', WorkspaceSwitchController::class)->name('workspace.switch');
         Route::get('panel-version', PanelVersionController::class)->middleware('throttle:30,1')->name('workspace.panel-version');
+        Route::get('release-notes', ReleaseNotesController::class)->middleware('throttle:30,1')->name('workspace.release-notes');
         Route::post('onboarding/dismiss', [WorkspaceOnboardingController::class, 'dismiss'])->name('workspace.onboarding.dismiss');
         Route::delete('onboarding/dismiss', [WorkspaceOnboardingController::class, 'resume'])->name('workspace.onboarding.resume');
         Route::get('welcome', [WorkspaceWelcomeController::class, 'show'])->name('workspace.welcome.show');

@@ -66,6 +66,7 @@ Schedule::command('deploys:release-waiting')->everyMinute()->withoutOverlapping(
 Schedule::command('apps:run-schedules')->everyMinute()->withoutOverlapping(5)->onOneServer();
 Schedule::command('apps:autoscale')->everyMinute()->withoutOverlapping(5)->onOneServer();
 Schedule::command('apps:cloud-cleanup')->everyMinute()->withoutOverlapping(10)->onOneServer();
+Schedule::command('releases:refresh-notes')->hourlyAt(SyncDaemonReleases::minute())->withoutOverlapping(10)->onOneServer();
 Schedule::command('ssh-access:end')->everyMinute()->withoutOverlapping(5);
 
 if (Edition::selfHosted()) {

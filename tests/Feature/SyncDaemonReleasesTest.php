@@ -26,7 +26,7 @@ test('a self-hosted panel copies serveros.com’s daemon releases, so its machin
     Http::fake(function ($request) {
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
-        return match ([$query['channel'], $query['arch']]) {
+        return match ([$query['channel'] ?? null, $query['arch'] ?? null]) {
             ['stable', 'amd64'] => Http::response(feedRelease('v0.1.1-pre.36')),
             ['canary', 'amd64'] => Http::response(feedRelease('v0.1.2-canary.1', 'canary')),
             default => Http::response(['message' => 'Not found'], 404),

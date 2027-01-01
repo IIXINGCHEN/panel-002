@@ -6,12 +6,15 @@ import InputError from '@/components/InputError.vue';
 import { Input } from '@/components/ui/input';
 import { SelectMenu } from '@/components/ui/select';
 import AppButton from '@/components/workspace/AppButton.vue';
+import ReleaseNotesList from '@/components/workspace/ReleaseNotesList.vue';
 import ShellCommand from '@/components/workspace/ShellCommand.vue';
 import Tile from '@/components/workspace/Tile.vue';
 import { suspectRestart, watchForRestart } from '@/composables/usePanelRestart';
 import { appButtonClasses } from '@/lib/appButton';
 import WhenPicker from '@/components/workspace/WhenPicker.vue';
 import { localInput, tomorrowEarly } from '@/lib/localInput';
+import { compareVersions } from '@/lib/releaseNotes';
+import type { ReleaseNote } from '@/lib/releaseNotes';
 import { isAwayStatus } from '@/lib/panelHealth';
 import { SolarCopy as Copy, SolarDownload as Download } from '@/lib/solarIcons';
 import { timeAgo } from '@/lib/timeAgo';
@@ -27,6 +30,8 @@ export type PanelUpdateState = {
         url: string | null;
         publishedAt: string | null;
     } | null;
+    /** The release it runs and every newer one. Older panels don't send it. */
+    notes?: ReleaseNote[];
     available: boolean;
     upgrades: string[];
     rollback: string | null;
@@ -104,6 +109,24 @@ watch(versions, (options) => {
         selected.value = null;
     }
 });
+
+// Every release on the way to the chosen one, or the one a step back undoes.
+const notes = computed<ReleaseNote[]>(() => {
+    const { current, update } = state.value;
+    const all = state.value.notes ?? [];
+    const to = pending.value ? update?.version : target.value;
+    if (!to) return [];
+    if (compareVersions(to, current) < 0) {
+        return all.filter((note) => note.version === current);
+    }
+
+    return all.filter(
+        (note) =>
+            compareVersions(note.version, current) > 0 &&
+            compareVersions(note.version, to) <= 0,
+    );
+});
+const undoing = computed(() => notes.value[0]?.version === state.value.current);
 
 const canUpdate = computed(
     () =>
@@ -399,6 +422,7 @@ onBeforeUnmount(() => clearInterval(timer));
             <div v-else-if="!pending" class="flex flex-wrap items-center gap-1">
                 <a
                     v-if="
+                        !notes.length &&
                         state.available &&
                         state.latest?.url &&
                         (!canUpdate || target === state.latest.version)
@@ -492,5 +516,18 @@ onBeforeUnmount(() => clearInterval(timer));
             <ShellCommand :command="UPDATE_COMMAND" />
         </div>
         <InputError :message="error ?? undefined" class="mt-3" />
+        <div
+            v-if="notes.length"
+            class="mt-4 flex flex-col gap-3 border-t border-(--ds-divider) pt-4"
+        >
+            <h3 class="text-[13px]/5 font-medium">
+                {{
+                    undoing
+                        ? $t('What you’d lose by rolling back')
+                        : $t('What’s in this update')
+                }}
+            </h3>
+            <ReleaseNotesList :notes="notes" :limit="8" />
+        </div>
     </Tile>
 </template>

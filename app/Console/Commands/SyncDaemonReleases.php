@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\DaemonRelease;
 use App\Support\DaemonUpdates;
+use App\Support\Updates\DaemonNotes;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -76,6 +77,10 @@ class SyncDaemonReleases extends Command
             }
         }
 
+        if ($new !== []) {
+            // First, so the notice that an update waits can say what's in it.
+            DaemonNotes::refresh();
+        }
         foreach (array_keys($new) as $arch) {
             $updates->push($arch);
         }

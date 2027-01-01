@@ -552,3 +552,18 @@ test('a missed schedule expires thirty minutes after its start', function () {
     expect(PanelUpdates::claim())->toBeNull()
         ->and($update->refresh()->status)->toBe(PanelUpdate::FAILED);
 });
+
+test('the update says what changes in every version on the way, and what a step back would undo', function () {
+    selfHostedPanel();
+    config(['serveros.updates.version_file' => $file = tempnam(sys_get_temp_dir(), 'version')]);
+    file_put_contents($file, '1.1.0');
+    $release = fn (string $tag, string $change) => ['tag_name' => $tag, 'html_url' => "https://github.com/serveroshq/panel/releases/tag/{$tag}", 'published_at' => '2026-12-30T09:00:00Z', 'body' => "## Changes\n\n- {$change}, by @someone\n\n## Upgrading\n\n- Click Update"];
+    Http::swap(new Factory);
+    Http::fake([PANEL_RELEASES => Http::response([$release('v1.3.0', 'Three'), $release('v1.2.0', 'Two'), $release('v1.1.0', 'One'), $release('v1.0.0', 'Zero')])]);
+    PanelUpdates::check();
+
+    $props = PanelUpdates::props();
+    unlink($file);
+    expect($props['rollback'])->toBe('1.0.0')
+        ->and(array_column($props['notes'], 'changes', 'version'))->toBe(['1.3.0' => ['Three'], '1.2.0' => ['Two'], '1.1.0' => ['One']]);
+});

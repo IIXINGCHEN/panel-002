@@ -31,6 +31,7 @@ use App\Support\Machines\MachinePolicies;
 use App\Support\StatusPages\StatusReport;
 use App\Support\Tags\Tags;
 use App\Support\Traffic\TrafficSwitch;
+use App\Support\Updates\DaemonNotes;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -401,6 +402,9 @@ class MachineSettingsController extends Controller
                 'version' => $machine->daemon_version,
                 'available' => $release?->version,
                 'notesUrl' => $release?->notes_url,
+                'notes' => $release !== null
+                    ? DaemonNotes::between($machine->daemon_version, $release->version)
+                    : ($machine->daemon_version !== null ? DaemonNotes::between(null, $machine->daemon_version) : []),
                 'compareUrl' => $release !== null && preg_match('/^v?\d+\.\d+\.\d+/', (string) $machine->daemon_version) === 1
                     ? 'https://github.com/serveroshq/daemon/compare/v'.ltrim((string) $machine->daemon_version, 'v').'...'.$release->version
                     : null,

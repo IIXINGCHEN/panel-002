@@ -21,7 +21,7 @@ use RuntimeException;
 
 /**
  * @phpstan-type Release array{version: string, url: string|null, publishedAt: string|null}
- * @phpstan-type Note array{version: string, url: string|null, publishedAt: string|null, name: string|null, summary: string}
+ * @phpstan-type Note array{version: string, url: string|null, publishedAt: string|null, name: string|null, summary: string, intro: string|null, changes: list<string>, security: bool}
  * @phpstan-type Check array{release: Release|null, versions: list<string>, notes: list<Note>, checkedAt: int, reached: bool}
  */
 final class PanelUpdates
@@ -32,8 +32,11 @@ final class PanelUpdates
 
     private const STALE_MINUTES = 30;
 
-    /** How many of the newest releases What's new keeps from each check. */
-    private const NOTES = 10;
+    /** How many of the newest releases each check keeps the notes of. */
+    private const NOTES = 30;
+
+    /** How many of those What's new lists. */
+    private const WHATS_NEW = 10;
 
     public function __construct(private readonly DaemonUpdates $daemons) {}
 
@@ -93,7 +96,7 @@ final class PanelUpdates
     public static function whatsNew(): array
     {
         $entries = [];
-        foreach (self::lastCheck()['notes'] ?? [] as $note) {
+        foreach (array_slice(self::lastCheck()['notes'] ?? [], 0, self::WHATS_NEW) as $note) {
             $named = $note['name'] !== null && ltrim($note['name'], 'v') !== $note['version'];
             $entries[] = [
                 'id' => count($entries) + 1,
@@ -115,6 +118,53 @@ final class PanelUpdates
         return $entries;
     }
 
+    /**
+     * The notes of the newest releases, as pages show them.
+     *
+     * @return list<array{version: string, url: string|null, publishedAt: string|null, intro: string|null, changes: list<string>, security: bool}>
+     */
+    public static function releaseNotes(int $limit = self::WHATS_NEW): array
+    {
+        return array_map(self::pageNote(...), array_slice(self::lastCheck()['notes'] ?? [], 0, $limit));
+    }
+
+    /**
+     * What each version this install can move to would change. A step back
+     * undoes the release it runs now, so that one is in here too.
+     *
+     * @param  Check|null  $check
+     * @return list<array{version: string, url: string|null, publishedAt: string|null, intro: string|null, changes: list<string>, security: bool}>
+     */
+    private static function updateNotes(?array $check): array
+    {
+        $current = self::current();
+        if ($check === null || $current === 'dev') {
+            return [];
+        }
+
+        return array_map(self::pageNote(...), array_values(array_filter(
+            $check['notes'],
+            fn (array $note) => $note['version'] === $current || DaemonUpdates::newer($note['version'], $current),
+        )));
+    }
+
+    /**
+     * @param  Note  $note
+     * @return array{version: string, url: string|null, publishedAt: string|null, intro: string|null, changes: list<string>, security: bool}
+     */
+    private static function pageNote(array $note): array
+    {
+        return [
+            'version' => $note['version'],
+            // Links go to github.com only, even with a custom feed.
+            'url' => str_starts_with($note['url'] ?? '', 'https://github.com/') ? $note['url'] : null,
+            'publishedAt' => $note['publishedAt'],
+            'intro' => $note['intro'],
+            'changes' => $note['changes'],
+            'security' => $note['security'],
+        ];
+    }
+
     /** @return list<Note> */
     private static function validNotes(mixed $notes): array
     {
@@ -129,6 +179,7 @@ final class PanelUpdates
                 'publishedAt' => is_string($note['publishedAt'] ?? null) ? $note['publishedAt'] : null,
                 'name' => is_string($note['name'] ?? null) && $note['name'] !== '' ? $note['name'] : null,
                 'summary' => is_string($note['summary'] ?? null) ? $note['summary'] : '',
+                ...ReleaseNotes::valid($note),
             ];
         }
 
@@ -361,6 +412,7 @@ final class PanelUpdates
             'current' => self::current(),
             'docker' => (bool) config('serveros.install.docker'),
             'latest' => $check['release'] ?? null,
+            'notes' => self::updateNotes($check),
             'available' => self::available() !== null,
             'checkedAt' => isset($check['checkedAt']) ? now()->setTimestamp($check['checkedAt'])->toIso8601String() : null,
             'reached' => $check['reached'] ?? true,
@@ -425,6 +477,7 @@ final class PanelUpdates
                 'publishedAt' => is_string($published) ? $published : null,
                 'name' => is_string($item['name'] ?? null) ? Str::limit(trim($item['name']), 120, '') : null,
                 'summary' => is_string($item['body'] ?? null) ? ReleaseNotes::excerpt($item['body']) : '',
+                ...ReleaseNotes::changes(is_string($item['body'] ?? null) ? $item['body'] : ''),
             ];
         }
         // A page of prereleases can push the last stable release out of view.

@@ -8,6 +8,7 @@ use App\Models\Machine;
 use App\Models\Workspace;
 use App\Support\DaemonUpdates;
 use App\Support\Monitors\MonitorAlerts;
+use App\Support\Updates\DaemonNotes;
 
 final class DaemonUpdateNotices
 {
@@ -29,8 +30,13 @@ final class DaemonUpdateNotices
                 : "{$count} machines wait for you to approve it, because their policy asks first: {$names}.",
             'Open a machine’s settings to see what’s in it and install it, or install it on every machine a policy covers from Settings › Machine policies.',
         ];
+        $oldest = collect($machines)->pluck('daemon_version')->filter()->sort(DaemonRelease::compare(...))->first();
+        $changes = array_merge(...array_column(DaemonNotes::between($oldest, $release->version), 'changes'));
+        if ($changes !== []) {
+            $lines[] = 'What changes: '.implode('; ', array_slice($changes, 0, 5)).(count($changes) > 5 ? '; and '.(count($changes) - 5).' more' : '').'.';
+        }
         if ($release->notes_url !== null) {
-            $lines[] = "What’s in it: {$release->notes_url}";
+            $lines[] = ($changes === [] ? 'What’s in it' : 'All of it').": {$release->notes_url}";
         }
         $this->alerts->notify($workspace, 'daemon.update_waiting', "Daemon {$release->version} is ready to install", $lines,
             $workspace->url('/settings/machine-policies'), false, 'Review the update',

@@ -144,6 +144,8 @@ return [
     'releases_url' => env('DAEMON_RELEASES_URL', 'https://releases.serveros.com'),
     'release_pubkey' => env('DAEMON_RELEASE_PUBKEY'),
     'release_feed_url' => env('DAEMON_RELEASE_FEED_URL', 'https://serveros.com/api/daemon/releases/latest'),
+    // What each daemon release changed, shown before a machine updates.
+    'notes_feed_url' => env('DAEMON_NOTES_FEED_URL', 'https://api.github.com/repos/serveroshq/daemon/releases?per_page=50'),
     'releases_path' => env('DAEMON_RELEASES_PATH', public_path('releases/daemon')),
     'deploy_token' => env('SERVEROS_DEPLOY_TOKEN'),
     'local_node_port' => env('DAEMON_LOCAL_NODE_PORT'),
